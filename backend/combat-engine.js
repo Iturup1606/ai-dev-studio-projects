@@ -337,14 +337,87 @@ function hasActiveStatus(fighter, types, currentRound) {
 }
 
 
+/**
+ * ЗАТУХАНИЕ КОНТРОЛЯ (1.9.68).
+ *
+ * До этого повторный стан по той же цели длился полную длительность, и отряд с
+ * двумя станящими навыками запирал героя насмерть: у нас нет ни сопротивления,
+ * ни иммунитета, а бой идёт всего ~7 раундов — два стана по два хода это уже
+ * больше половины боя. Стандартное решение жанра: каждое следующее применение
+ * ТОГО ЖЕ типа контроля по той же цели короче предыдущего, а после четвёртого
+ * цель невосприимчива, пока счётчик не остынет.
+ *
+ * Множители 1 → 0.6 → 0.35 → 0.15 → иммунитет. Счётчик живёт на самой цели и
+ * сбрасывается, если контроля этого типа не было CC_DR_RESET_ROUNDS раундов.
+ *
+ * Кривая подобрана замером, а не на глаз: при более щедрых 0.5/0.25/0.1 контроль
+ * слабел и у МОНСТРОВ тоже, и башня F20 уходила с 70% на 71.8% — за верхнюю
+ * границу «лёгкой зоны», которую стережёт тест. Эти множители возвращают PvE в
+ * рамки и при этом убирают бесконечный стан-лок.
+ */
+const CC_DR_TYPES = new Set(['stun', 'freeze', 'silence']);
+const CC_DR_STEPS = [1, 0.6, 0.35, 0.15];
+const CC_DR_RESET_ROUNDS = 3;
+
+/** Во сколько раз короче будет следующий контроль этого типа по этой цели. */
+function ccDiminishFactor(target, statusType, currentRound) {
+  if (!CC_DR_TYPES.has(statusType)) return 1;
+  const dr = target.ccDr && target.ccDr[statusType];
+  if (!dr) return 1;
+  if (currentRound - dr.lastRound > CC_DR_RESET_ROUNDS) return 1;  // остыл
+  return CC_DR_STEPS[dr.count] ?? 0;                               // 0 = иммунитет
+}
+
+function noteCcApplied(target, statusType, currentRound) {
+  if (!CC_DR_TYPES.has(statusType)) return;
+  if (!target.ccDr) target.ccDr = {};
+  const dr = target.ccDr[statusType];
+  if (!dr || currentRound - dr.lastRound > CC_DR_RESET_ROUNDS) {
+    target.ccDr[statusType] = { count: 1, lastRound: currentRound };
+    return;
+  }
+  dr.count = Math.min(CC_DR_STEPS.length, dr.count + 1);
+  dr.lastRound = currentRound;
+}
+
+/**
+ * СТАКИ УРОНА ПО ВРЕМЕНИ (1.9.68).
+ *
+ * Ожог и яд перезаписывались по максимуму силы: третий ожог не был сильнее
+ * первого, хотя описание обещает обратное. Теперь они копятся до DOT_MAX_STACKS,
+ * а сила стака складывается — архетип «навесил горение и отошёл» наконец
+ * работает. Остальные статусы по-прежнему обновляются, а не множатся: два щита
+ * или две провокации складывать нельзя, это ломает бой.
+ */
+const DOT_STACK_TYPES = new Set(['dot', 'burn', 'poison']);
+const DOT_MAX_STACKS = 3;
+/** Потолок суммарного тика урона по времени — доля максимума HP цели за раунд. */
+const DOT_TICK_CAP_PCT = 0.045;
+
 function applyStatusToTarget(target, statusType, duration, currentRound, power = 1) {
   if (!statusType || duration <= 0) return;
-  const normalizedDuration = Math.max(1, Math.round(duration));
+  const dr = ccDiminishFactor(target, statusType, currentRound);
+  if (dr <= 0) return;                       // цель невосприимчива к этому контролю
+  const normalizedDuration = Math.max(1, Math.round(duration * dr));
   const clampedPower = Math.max(0.5, Math.min(2.5, power || 1));
   const newExpires = currentRound + normalizedDuration;
   if (!target.statuses) target.statuses = [];
   const existing = target.statuses.find((s) => s.type === statusType);
   if (existing) {
+    if (DOT_STACK_TYPES.has(statusType)) {
+      // Урон по времени копится стаками, а не перезаписывается. Сила растёт
+      // ТОЛЬКО пока счётчик стаков не упёрся в потолок — иначе четвёртое и
+      // последующие наложения продолжали бы усиливать эффект в обход лимита.
+      const prevStacks = existing.stacks || 1;
+      if (prevStacks < DOT_MAX_STACKS) {
+        existing.stacks = prevStacks + 1;
+        existing.power = Math.min(2.5 * DOT_MAX_STACKS, (existing.power || 1) + clampedPower);
+      } else {
+        existing.power = Math.max(existing.power || 1, clampedPower);
+      }
+      existing.expiresRound = Math.max(existing.expiresRound || 0, newExpires);
+      return;
+    }
     // Re-applying the same status keeps the STRONGER value: never downgrade an
     // active status by overwriting it with a weaker/shorter fresh application.
     existing.power = Math.max(existing.power || 1, clampedPower);
@@ -352,14 +425,17 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     if (CC_SKIP_TURN.has(statusType)) {
       existing.remainingSkips = Math.max(existing.remainingSkips || 0, normalizedDuration);
     }
+    noteCcApplied(target, statusType, currentRound);
     return;
   }
   target.statuses.push({
     type: statusType,
     expiresRound: newExpires,
     remainingSkips: CC_SKIP_TURN.has(statusType) ? normalizedDuration : undefined,
+    stacks: DOT_STACK_TYPES.has(statusType) ? 1 : undefined,
     power: clampedPower,
   });
+  noteCcApplied(target, statusType, currentRound);
 }
 
 function statusPower(fighter, type, currentRound) {
@@ -1360,6 +1436,18 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         const d = Math.max(6, Math.round(f.maxHp * 0.012 * dotPow));
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'dot'; }
+      }
+      // ПОТОЛОК УРОНА ПО ВРЕМЕНИ (1.9.68, вместе со стаками).
+      //
+      // Тик считается в процентах от максимума HP ЦЕЛИ. Со стаками сила ожога
+      // растёт втрое, и по мировому боссу с 30 млн HP один тик доходил бы до
+      // 2.7 млн — то же самое, на чём в 1.9.64 погорел «урон в процентах от HP».
+      // Суммарный тик по времени ограничен DOT_TICK_CAP_PCT от максимума цели:
+      // стаки остаются осмысленными на героях и не ломают боссов.
+      const dotCap = Math.max(6, Math.round(f.maxHp * DOT_TICK_CAP_PCT));
+      if (delta < -dotCap) {
+        if (dotTop > dotCap) dotTop = dotCap;
+        delta = -dotCap;
       }
       if (regenPow > 0) {
         // Бюджетный режим (боссы): прежняя формула с полом 0.25. Бой на

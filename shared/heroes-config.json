@@ -4106,7 +4106,7 @@
           "damagePct": 450,
           "healPct": 20,
           "durationTurns": 0,
-          "cooldown": 6,
+          "cooldown": 4,
           "behavior": {
             "mark": true,
             "antiHeal": true,
@@ -4124,7 +4124,7 @@
           "damagePct": 401,
           "healPct": 30,
           "durationTurns": 2,
-          "cooldown": 4,
+          "cooldown": 2,
           "behavior": {
             "lifesteal": true
           }
@@ -4135,7 +4135,7 @@
           "name": "Sanguine Tempo",
           "desc": "Gains SPD after killing a marked foe.",
           "unlockLevel": 5,
-          "damagePct": 0,
+          "damagePct": 150,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
@@ -4150,10 +4150,10 @@
           "name": "Noble Poise",
           "desc": "Raises CRIT and lifesteal for 2 turns.",
           "unlockLevel": 10,
-          "damagePct": 0,
+          "damagePct": 130,
           "healPct": 20,
           "durationTurns": 2,
-          "cooldown": 6,
+          "cooldown": 4,
           "behavior": {
             "lifesteal": true
           }
