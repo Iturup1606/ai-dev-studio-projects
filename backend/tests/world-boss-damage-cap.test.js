@@ -108,14 +108,15 @@ describe('потолок суток: 175% способности, по вчер�
     ...extra,
   });
 
-  it('коэффициент = 2 461 239 × 1,75', () => {
-    assert.equal(wb.HP_PER_PARTICIPANT, 4_307_168);
+  it('коэффициент = прогноз постфикс 962 036 × 1,75, округлённый вверх', () => {
+    // Кап DoT (fix/boss-dot-cap): прежние 4 307 168 были сняты с burn-эксплоита.
+    assert.equal(wb.HP_PER_PARTICIPANT, 1_700_000);
   });
 
-  it('вчера били 21 — потолок 90,4M против способности 51,7M', () => {
+  it('вчера били 21 — потолок 35,7M против способности 20,2M', () => {
     const hp = wb.plannedMaxHp(day(21));
-    assert.equal(hp, 21 * 4_307_168);
-    assert.ok(hp > 51_686_013 * 1.7, `${hp} — запас 75% над суточной способностью`);
+    assert.equal(hp, 21 * 1_700_000);
+    assert.ok(hp > 962_036 * 21 * 1.7, `${hp} — запас ~75% над суточной способностью`);
   });
 
   it('данных за вчера нет — считаем день типичным (20 участников)', () => {
@@ -124,26 +125,27 @@ describe('потолок суток: 175% способности, по вчер�
   });
 
   it('QA-аккаунты в число участников не входят', () => {
-    const d = day(3);
-    d.ranking.push({ userId: 'guest_qa_probe', damage: 5, rank: 4 });
+    // 6 участников — чтобы расчёт был выше предохранителя HP_MIN=10M.
+    const d = day(6);
+    d.ranking.push({ userId: 'guest_qa_probe', damage: 5, rank: 7 });
     d.damage.guest_qa_probe = 5;
     const isQa = (id) => id === 'guest_qa_probe';
-    assert.equal(wb.plannedMaxHp(d, isQa), 3 * wb.HP_PER_PARTICIPANT);
+    assert.equal(wb.plannedMaxHp(d, isQa), 6 * wb.HP_PER_PARTICIPANT);
   });
 
   it('масштабируется линейно — наклон совпадает со способностью игроков', () => {
-    // n = 1-2 сюда не входят: там работает нижний предохранитель 10M, и запас
+    // n < 7 сюда не входят: там работает нижний предохранитель 10M, и запас
     // получается больше расчётного (это проверяется отдельным тестом ниже).
-    for (const n of [5, 21, 40, 100]) {
+    for (const n of [7, 21, 40, 100]) {
       const hp = wb.plannedMaxHp(day(n));
-      const capacity = 2_461_239 * n;
+      const capacity = 962_036 * n; // прогноз постфикс-способности (замер 04.08)
       const ratio = hp / capacity;
-      assert.ok(ratio > 1.7 && ratio < 1.8, `${n} уч.: запас ×${ratio.toFixed(2)}, ожидали ×1,75`);
+      assert.ok(ratio > 1.7 && ratio < 1.85, `${n} уч.: запас ×${ratio.toFixed(2)}, ожидали ~×1,77`);
     }
   });
 
   it('абсолютные предохранители: не ниже 10M и не выше 500M', () => {
-    assert.equal(wb.plannedMaxHp(day(1)), Math.max(wb.HP_MIN, 4_307_168));
+    assert.equal(wb.plannedMaxHp(day(1)), Math.max(wb.HP_MIN, 1_700_000));
     assert.equal(wb.plannedMaxHp(day(1000)), wb.HP_MAX);
   });
 
@@ -155,11 +157,11 @@ describe('потолок суток: 175% способности, по вчер�
 });
 
 describe('потолок текущих суток поднимается, если он ниже расчётного', () => {
-  it('сегодняшние 49M поднимаются до расчётных, урон сохраняется', () => {
+  it('сегодняшние 20M поднимаются до расчётных, урон сохраняется', () => {
     const now = Date.parse('2026-08-02T08:00:00Z');
     const world = {
       current: {
-        date: '2026-08-02', bossId: 'x', maxHp: 49_000_000, hp: 31_771_329,
+        date: '2026-08-02', bossId: 'x', maxHp: 20_000_000, hp: 2_771_329,
         damage: { p1: 17_228_671 }, best: {}, attacks: {}, claimed: {}, rankClaimed: {},
         closed: false, ranking: null,
       },
