@@ -392,7 +392,13 @@ function registerWorldBossRoutes(app, deps) {
     const power = teamPowerSum(playerTeam);
     const teamHp = playerTeam.reduce((s, f) => s + (f.maxHp || 0), 0);
     const level = Math.round(playerTeam.reduce((s, f) => s + (f.level || 1), 0) / Math.max(1, playerTeam.length));
-    const statBase = Math.max(60, Math.round(power / 26));
+    // 1.9.63: делитель 26 → 44. Сила копии босса считается ОТ МОЩИ ОТРЯДА, а
+    // мощь с 1.9.61 учитывает наборы навыков и выросла в среднем в 1.7 раза —
+    // босс стал бить настолько же сильнее, отряды начали гибнуть до конца боя и
+    // переставали наносить урон. Сильных игроков это било больнее всех: у
+    // мификов множитель мощи ×2.2, то есть их копия босса выросла больше всех —
+    // отсюда «игрок с 50К мощи нанёс меньше, чем с 13К».
+    const statBase = Math.max(60, Math.round(power / 44));
     return [{
       templateId: boss.id,
       monsterId: boss.id,
