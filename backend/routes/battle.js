@@ -15,6 +15,7 @@ const glory = require('../glory');
 const { battleSimOpts } = require('../battle-utils');
 const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
 const { TEMPER_MATERIAL } = require('../gear-forging');
+const { REFORGE_MATERIAL, mapReforgeRunes } = require('../gear-reforge');
 // Шанс закалочного ядра на обычном этаже карты: 8% на первом, +3% за этаж
 // (до 32% на девятом). На боссе — всегда, и тем больше, чем дальше карта.
 const MAP_TEMPER_CORE_BASE_CHANCE = 0.08;
@@ -679,6 +680,19 @@ function registerBattleRoutes(app, deps) {
       }
     }
 
+    // 1.9.71 (решение владельца): руны перековки падают со ВТОРОЙ карты.
+    // Без шанса — фиксированно за победу: этап карты и так ограничен одной
+    // попыткой в сутки, поэтому приток считается заранее (см. gear-reforge.js),
+    // а не превращается в лотерею поверх лотереи.
+    let reforgeRuneDrop = 0;
+    if (isMap && result.winner === 'A') {
+      reforgeRuneDrop = mapReforgeRunes(worldIdx, stageIdx);
+      if (reforgeRuneDrop > 0) {
+        ensureUserMaterials(user);
+        user.materials[REFORGE_MATERIAL] = (user.materials[REFORGE_MATERIAL] || 0) + reforgeRuneDrop;
+      }
+    }
+
     appendBattleLog(user, {
       battleId,
       type: isMap ? 'map' : 'pve',
@@ -708,6 +722,7 @@ function registerBattleRoutes(app, deps) {
       bossChestDrop,
       materialDrop,
       temperCoreDrop,
+      reforgeRuneDrop,
       battleId,
       battleLogHash: hashBattleLog(result),
       combatReport: buildCombatReport(result),

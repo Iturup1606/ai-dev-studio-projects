@@ -15,15 +15,27 @@ const WORLD_IDS = ['forest', 'desert', 'winter'];
  */
 const MAP_WORLD_UNLOCK_HERO_LEVEL = { forest: 1, desert: 15, winter: 30 };
 
+/**
+ * 1.9.71 (решение владельца): третья карта закрыта до отдельного решения.
+ * Причина — ей нечего давать: руны перековки закреплены за второй картой, а
+ * содержимого сверх неё у зимы нет. Прогресс игроков не стирается, вход просто
+ * не пускает; снять — убрать карту отсюда, ничего больше править не нужно.
+ */
+const MAP_WORLD_CLOSED = new Set(['winter']);
+
+function isWorldClosed(worldIdx) {
+  return MAP_WORLD_CLOSED.has(WORLD_IDS[worldIdx]);
+}
+
 /** Лучший уровень героя в отряде — по нему и открываются карты. */
 function bestHeroLevel(user) {
   return (user?.heroes || []).reduce((max, h) => Math.max(max, Number(h?.level) || 1), 1);
 }
 
-/** Открыта ли карта по уровню героя. */
+/** Открыта ли карта по уровню героя (закрытая не открыта никогда). */
 function isWorldUnlocked(user, worldIdx) {
   const worldId = WORLD_IDS[worldIdx];
-  if (!worldId) return false;
+  if (!worldId || MAP_WORLD_CLOSED.has(worldId)) return false;
   return bestHeroLevel(user) >= (MAP_WORLD_UNLOCK_HERO_LEVEL[worldId] || 1);
 }
 
@@ -205,6 +217,8 @@ function commitRewardEvent(user, rewardId, context = {}) {
 
 module.exports = {
   MAP_WORLD_UNLOCK_HERO_LEVEL,
+  MAP_WORLD_CLOSED,
+  isWorldClosed,
   bestHeroLevel,
   isWorldUnlocked,
   defaultMapProgress,

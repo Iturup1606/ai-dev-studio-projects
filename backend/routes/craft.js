@@ -1,7 +1,9 @@
 // Крафт (кузница: переплавка материалов, рецепты, расходники) — роуты вынесены из server.js.
 const { RECIPE_BY_ID, enrichRecipe } = require('../equipment-data');
+const { recipeOf, newItemUid } = require('../equipment-items');
 const gearForging = require('../gear-forging');
-const { rollEquipmentItem, formatCombatBonus } = require('../equipment-roll');
+const gearReforge = require('../gear-reforge');
+const { rollEquipmentItem, formatCombatBonus, normalizeRoll } = require('../equipment-roll');
 const { backpackAddItem } = require('../backpack');
 const {
   ensureUserMaterials,
@@ -47,6 +49,18 @@ function registerCraftRoutes(app, deps) {
       sellRatio: MATERIAL_SELL_RATIO,
       reforgeCost: REFORGE_COMMON_COST,
       epicReforgeCost: REFORGE_EPIC_COST,
+      // Перековка снаряжения (1.9.71). Экран не считает ничего сам: цены,
+      // редкости и шанс дополнительного слота приходят отсюда — иначе
+      // интерфейс начнёт врать после первой же правки баланса.
+      gearReforge: {
+        material: gearReforge.REFORGE_MATERIAL,
+        costByLocks: gearReforge.REFORGE_COST_BY_LOCKS,
+        maxLocks: gearReforge.MAX_LOCKS,
+        rarities: gearReforge.REFORGE_RARITIES,
+        bonusSlotChance: gearReforge.BONUS_SLOT_CHANCE,
+        bonusSlotKeys: gearReforge.BONUS_SLOT_KEYS,
+        salvageRunes: gearReforge.SALVAGE_RUNES_BY_RARITY,
+      },
       dustExchangeCost: DUST_EXCHANGE_COST,
       dustExchangeReward: DUST_EXCHANGE_REWARD,
       craftedItemEffects: publicCraftedItemEffects(),
@@ -75,7 +89,9 @@ function registerCraftRoutes(app, deps) {
       const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
         if (!user) return { status: 404, body: { error: 'not found' } };
         const itemId = String(req.body.itemId || '');
-        const recipe = RECIPE_BY_ID[itemId];
+        normalizeEquipment(user);
+        // 1.9.71: itemId — ключ ЭКЗЕМПЛЯРА, рецепт достаём из ролла.
+        const recipe = recipeOf(user, itemId);
         if (!recipe) return { status: 400, body: { error: 'Предмет не найден', code: 'ITEM_UNKNOWN' } };
         if (!(user.equipmentInventory || []).includes(itemId)) {
           return { status: 400, body: { error: 'Этого предмета у тебя нет', code: 'ITEM_NOT_OWNED' } };
@@ -111,6 +127,71 @@ function registerCraftRoutes(app, deps) {
             chance: roll.chance,
             level: user.forgeLevels[itemId] || level,
             guaranteed: roll.guaranteed,
+            user: publicState(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
+  /**
+   * Перековка предмета (1.9.71): перекат характеристик за руны перековки.
+   *
+   * Не путать с /api/craft/reforge — там переплавка МАТЕРИАЛОВ, механика
+   * старше и к снаряжению отношения не имеет.
+   *
+   * Первая характеристика не трогается никогда. До двух остальных можно
+   * закрепить: 20 рун без замков, 50 с одним, 100 с двумя. С шансом 5% у
+   * предмета появляется дополнительный слот.
+   */
+  app.post('/api/gear/reforge', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const itemId = String(req.body.itemId || '');
+        normalizeEquipment(user);
+        const recipe = recipeOf(user, itemId);
+        if (!recipe) return { status: 400, body: { error: 'Предмет не найден', code: 'ITEM_UNKNOWN' } };
+        if (!(user.equipmentInventory || []).includes(itemId)) {
+          return { status: 400, body: { error: 'Этого предмета у тебя нет', code: 'ITEM_NOT_OWNED' } };
+        }
+        ensureUserMaterials(user);
+
+        const enriched = enrichRecipe(recipe);
+        // Старый ролл сначала переезжает в актуальный формат — перековывать
+        // плоские характеристики (v≤2) нечем, у них нет диапазонов.
+        const roll = normalizeRoll(user.equipmentRolls?.[itemId], enriched);
+        const check = gearReforge.validateReforgeRequest(roll, enriched, req.body.locks);
+        if (!check.ok) return { status: 400, body: { error: check.error, code: check.code } };
+
+        const cost = { [gearReforge.REFORGE_MATERIAL]: check.cost };
+        if (!canPayMaterials(user, cost)) {
+          return {
+            status: 400,
+            body: { error: insufficientMaterialsError(user, cost), code: 'NO_REFORGE_RUNES' },
+          };
+        }
+        payMaterials(user, cost);
+
+        const before = roll.props.map((p) => ({ ...p }));
+        const outcome = gearReforge.reforgeItemRoll(roll, enriched, { locks: check.locks });
+        user.equipmentRolls[itemId] = outcome.roll;
+
+        const result = {
+          status: 200,
+          body: {
+            itemId,
+            locks: check.locks,
+            costPaid: cost,
+            before,
+            roll: outcome.roll,
+            bonusSlotAdded: outcome.bonusSlotAdded,
             user: publicState(user),
           },
         };
@@ -210,17 +291,16 @@ function registerCraftRoutes(app, deps) {
     if (recipe.outputType === 'equip') {
       const equipRecipe = RECIPE_BY_ID[recipe.outputId];
       if (!equipRecipe) return { ok: false, status: 400, error: 'Снаряжение не найдено' };
-      if (user.equipmentInventory.includes(recipe.outputId)) {
-        return { ok: false, status: 409, error: 'Такой предмет уже создан. Продайте его перед повторным крафтом.' };
-      }
-      const add = backpackAddItem(user, 'equip', recipe.outputId, 1);
+      // 1.9.71: повторный крафт разрешён — каждый предмет получает свой itemUid.
+      const roll = rollEquipmentItem(enrichRecipe(equipRecipe));
+      const itemUid = roll.itemUid || newItemUid();
+      roll.itemUid = itemUid;
+      roll.recipeId = equipRecipe.id;
+      const add = backpackAddItem(user, 'equip', itemUid, 1);
       if (!add.ok) return { ok: false, status: 400, error: 'Рюкзак полон — освободите место' };
       payMaterials(user, recipe.cost);
-      const roll = rollEquipmentItem(enrichRecipe(equipRecipe));
-      user.equipmentRolls[recipe.outputId] = roll;
-      if (!user.equipmentInventory.includes(recipe.outputId)) {
-        user.equipmentInventory.push(recipe.outputId);
-      }
+      user.equipmentRolls[itemUid] = roll;
+      user.equipmentInventory.push(itemUid);
       questProgress(user, 'crafts');
       return {
         ok: true,
@@ -228,8 +308,10 @@ function registerCraftRoutes(app, deps) {
         itemName: recipe.name,
         outputType: recipe.outputType,
         outputId: recipe.outputId,
+        itemUid,
         item: {
           ...enrichRecipe(equipRecipe),
+          itemUid,
           roll,
           bonus: roll.bonus,
           bonusText: formatCombatBonus(roll.bonus),

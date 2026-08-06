@@ -1083,6 +1083,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       legendaryReward: '✨ Legendary reward!',
       passPrevWorld: 'Clear the previous world',
       needHeroLevel: 'Requires a level {n} hero',
+      closed: 'This map is closed for now',
       completed: '✅ Completed',
       levels: '{n}/10 levels',
     },
@@ -1486,6 +1487,19 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   },
   forge: {
     tabForgingShort: 'Forging',
+    tabReforgeShort: 'Reforge',
+    reforge: {
+      hint: 'Reforging rerolls the item\u2019s stats. The first one never changes; the rest are rerolled. Locks keep a stat, but cost far more.',
+      choose: 'Pick an item to reforge.',
+      empty: 'Only epic and legendary items can be reforged — you have none yet.',
+      fixed: 'fixed',
+      action: 'Reforge',
+      done: 'Done — stats rerolled.',
+      bonusSlot: 'Lucky: the item gained an extra slot!',
+      bonusChance: 'Extra slot chance: {pct}%',
+      locksCount: 'locks: {n}',
+      noRunes: 'Not enough reforge runes.',
+    },
     forging: {
       choose: 'Pick an item to forge.',
       hint: 'Forging boosts an item: +4% stats per level. Temper cores drop from bosses and deep floors.',
@@ -1603,8 +1617,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     amulet: 'Amulet',
   },
   material: {
-    name: { iron_ore: 'Iron Ore', wood_mat: 'Timber (mat.)', stone_dust: 'Stone Dust', beast_leather: 'Beast Leather', silver_shard: 'Silver Shard', blood_crystal: 'Blood Crystal', rune_shard: 'Rune Shard', magic_essence: 'Magic Essence', boss_heart: 'Boss Heart', ancient_seal: 'Ancient Seal', dragon_shard: 'Dragon Shard', dark_relic: 'Dark Relic' , world_boss_shard: 'World Boss Shard', temper_core: 'Temper Core' },
-    desc: { iron_ore: 'Raw ore from the mines.', wood_mat: 'A forge material, not a castle resource.', stone_dust: 'Crushed stone.', beast_leather: 'Hide of a slain beast.', silver_shard: 'A shard of silver.', blood_crystal: 'A crystal from an enemy\'s heart.', rune_shard: 'A fragment of an ancient rune.', magic_essence: 'Concentrated magic.', boss_heart: 'Heart of a fallen overlord.', ancient_seal: 'Seal of a forgotten era.', dragon_shard: 'A shard of dragon scale.', dark_relic: 'An artifact from the shadows.' , world_boss_shard: 'A crystal left by a fallen world boss. Kept between seasons.', temper_core: 'Red-hot core for forging. A rare drop from bosses and deep floors.' },
+    name: { iron_ore: 'Iron Ore', wood_mat: 'Timber (mat.)', stone_dust: 'Stone Dust', beast_leather: 'Beast Leather', silver_shard: 'Silver Shard', blood_crystal: 'Blood Crystal', rune_shard: 'Rune Shard', magic_essence: 'Magic Essence', boss_heart: 'Boss Heart', ancient_seal: 'Ancient Seal', dragon_shard: 'Dragon Shard', dark_relic: 'Dark Relic' , world_boss_shard: 'World Boss Shard', temper_core: 'Temper Core', reforge_rune: 'Reforge Rune' },
+    desc: { iron_ore: 'Raw ore from the mines.', wood_mat: 'A forge material, not a castle resource.', stone_dust: 'Crushed stone.', beast_leather: 'Hide of a slain beast.', silver_shard: 'A shard of silver.', blood_crystal: 'A crystal from an enemy\'s heart.', rune_shard: 'A fragment of an ancient rune.', magic_essence: 'Concentrated magic.', boss_heart: 'Heart of a fallen overlord.', ancient_seal: 'Seal of a forgotten era.', dragon_shard: 'A shard of dragon scale.', dark_relic: 'An artifact from the shadows.' , world_boss_shard: 'A crystal left by a fallen world boss. Kept between seasons.', temper_core: 'Red-hot core for forging. A rare drop from bosses and deep floors.', reforge_rune: 'Erases the memory of metal. Needed to reforge an item\u2019s stats.' },
     warehouse: '📦 Material warehouse',
     total: 'Total: {n}',
     received: 'Received: {reward}',
@@ -1811,6 +1825,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     lot: {
       temper_core: 'Tempering core',
       temper_core_pack: 'Tempering cores ×3',
+      reforge_rune_pack: 'Reforge runes ×10',
       summon_card: 'Summon card',
       summon_card_bundle: 'Summon cards ×5',
       crystals_small: 'Diamonds ×50',

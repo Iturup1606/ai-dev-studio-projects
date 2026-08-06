@@ -5,15 +5,17 @@
 export const RANDOM_CRAFT_SLOTS = ['weapon', 'armor', 'helm', 'boots', 'ring'];
 export const RANDOM_CRAFT_RARITIES = ['common', 'rare', 'epic', 'legendary'];
 
-/** Все предметы группы слот+редкость (включая уже скованные). */
+/** Все предметы группы слот+редкость. */
 export function craftGroup(recipes, slot, rarity) {
   return (recipes || []).filter((r) => r && r.slot === slot && r.rarity === rarity);
 }
 
-/** Кандидаты на ковку: группа минус то, что уже лежит в инвентаре. */
-export function craftPool(recipes, slot, rarity, ownedIds = []) {
-  const owned = new Set(ownedIds || []);
-  return craftGroup(recipes, slot, rarity).filter((r) => !owned.has(r.id));
+/**
+ * Кандидаты на ковку — вся группа (1.9.71: наличие предмета больше не мешает
+ * выковать ещё один). ownedIds принимается ради совместимости вызовов.
+ */
+export function craftPool(recipes, slot, rarity, _ownedIds = []) {
+  return craftGroup(recipes, slot, rarity);
 }
 
 /** Цена ковки случайного предмета из пула — среднее по кандидатам, вверх. */

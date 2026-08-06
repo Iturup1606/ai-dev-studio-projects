@@ -1155,6 +1155,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (target.weeklyModifier?.damageTakenMult) {
       dmg = Math.max(1, Math.round(dmg * target.weeklyModifier.damageTakenMult));
     }
+    // 1.9.71: «урон по боссу» с дополнительного слота перековки. Работает по
+    // ЛЮБОМУ помеченному боссу PvE (мировой, альянсовый, подземелье, башня,
+    // карта, ежедневный) и не действует в PvP — там боссов нет вовсе.
+    //
+    // Место выбрано до потолка удара (maxHit) намеренно: множитель усиливает
+    // удар, но не пробивает ограничитель. Иначе повторилась бы история капа
+    // DoT — процент, посчитанный от здоровья босса, обходил бы все рамки.
+    if (target.isBoss) {
+      const vsBoss = attacker.equipSpecials?.bossDamage || 0;
+      if (vsBoss > 0) dmg = Math.max(1, Math.round(dmg * (1 + vsBoss)));
+    }
     // Потолок за удар. В бою на уничтожение sudden death поднимает и его
     // (sdHitCapPct), иначе кап 42% + кап митигации 80% могли бы удержать
     // «вечную» раскладку против сильного лечения. В бюджетном режиме — как было.

@@ -38,6 +38,7 @@ const {
   combatBonusToFighterMods,
   formatCombatBonus,
   aggregateRollMeta,
+  aggregateBossDamage,
   sellGoldForRecipe,
   ROLL_VERSION,
 } = require('./equipment-roll');
@@ -100,6 +101,7 @@ const {
   migrateUserBackpack,
   backpackUsedSlots,
   backpackAddItem,
+  backpackHasGearSpace,
   backpackRemoveItem,
   backpackCount,
   legacyCardBackpack,
@@ -309,6 +311,7 @@ const {
   defaultMapProgress,
   ensureMapProgress,
   isWorldUnlocked,
+  isWorldClosed,
   bestHeroLevel,
   MAP_WORLD_UNLOCK_HERO_LEVEL,
   WORLD_IDS,
@@ -326,6 +329,10 @@ function publicMapWorldUnlock(user) {
     out[worldId] = {
       need: MAP_WORLD_UNLOCK_HERO_LEVEL[worldId] || 1,
       unlocked: isWorldUnlocked(user, idx),
+      // 1.9.71: закрытая карта — не то же самое, что «не хватает уровня».
+      // Экран обязан различать это, иначе игрок 30 уровня видит замок с
+      // требованием 30 уровня и считает его багом.
+      closed: isWorldClosed(idx),
       bestHeroLevel: best,
     };
   });
@@ -352,6 +359,10 @@ const {
   payMaterials,
   insufficientMaterialsError,
 } = require('./materials');
+const { REFORGE_MATERIAL, salvageRunes } = require('./gear-reforge');
+const {
+  newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
+} = require('./equipment-items');
 const {
   ensureCraftBuffs,
   consumeCraftBuffBattle,
@@ -1972,6 +1983,9 @@ function sumEquipSpecials(base = {}, add = {}) {
     damageAbsorb: (base.damageAbsorb || 0) + (add.damageAbsorb || 0),
     // lifesteal с legacy-роллов раньше выбрасывался здесь — боец его не видел
     lifesteal: (base.lifesteal || 0) + (add.lifesteal || 0),
+    // 1.9.71: «урон по боссу» с дополнительного слота перековки. Складывать
+    // его надо ЗДЕСЬ же, иначе он потеряется ровно так, как терялся lifesteal.
+    bossDamage: (base.bossDamage || 0) + (add.bossDamage || 0),
   };
 }
 
@@ -4123,12 +4137,12 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
         }
       }
 
-      const alreadyOwned = user.equipmentInventory.includes(recipeId);
-      if (alreadyOwned) {
-        return { status: 409, body: { error: 'Такой предмет уже создан. Продайте его перед повторным крафтом.' } };
+      // 1.9.71 (решение владельца): ограничение «такой предмет уже создан»
+      // снято — мечей можно ковать сколько угодно. Единственный предел —
+      // место в рюкзаке, и проверить его надо ДО списания.
+      if (!backpackHasGearSpace(user)) {
+        return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
       }
-      const add = backpackAddItem(user, 'equip', recipeId, 1);
-      if (!add.ok) return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
 
       // chargeResources (а не payCost): requestId-дедуп списания + audit-лог,
       // как в соседних тратах. canPayCost выше уже дал человеческую ошибку.
@@ -4139,12 +4153,13 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
-      const roll = rollEquipmentItem(enrichRecipe(recipe));
-      user.equipmentRolls[recipeId] = roll;
-      user.equipmentInventory.push(recipeId);
+      const granted = grantEquipmentItem(user, recipe);
+      if (!granted.ok) return { status: 400, body: { error: granted.error } };
+      const roll = granted.roll;
       questProgress(user, 'crafts');
       const item = {
         ...enrichRecipe(recipe),
+        itemUid: granted.itemUid,
         roll,
         bonus: roll.bonus,
         bonusText: formatCombatBonus(roll.bonus),
@@ -4208,8 +4223,9 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       }
 
       const recipe = pool[Math.floor(Math.random() * pool.length)];
-      const add = backpackAddItem(user, 'equip', recipe.id, 1);
-      if (!add.ok) return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
+      if (!backpackHasGearSpace(user)) {
+        return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
+      }
 
       const charge = ac.chargeResources(user, cost, {
         actionType: 'equipment_craft_random',
@@ -4219,12 +4235,13 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
 
-      const roll = rollEquipmentItem(enrichRecipe(recipe));
-      user.equipmentRolls[recipe.id] = roll;
-      user.equipmentInventory.push(recipe.id);
+      const granted = grantEquipmentItem(user, recipe);
+      if (!granted.ok) return { status: 400, body: { error: granted.error } };
+      const roll = granted.roll;
       questProgress(user, 'crafts');
       const item = {
         ...enrichRecipe(recipe),
+        itemUid: granted.itemUid,
         roll,
         bonus: roll.bonus,
         bonusText: formatCombatBonus(roll.bonus),
@@ -4329,23 +4346,39 @@ app.post('/api/hero/gear/unequip', guardAsync(async (req, res) => {
 app.post('/api/equipment/sell', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
-      const { recipeId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       normalizeEquipment(user);
+      // itemId — ключ экземпляра. Старое имя поля recipeId оставлено рабочим:
+      // клиенты обновляются не мгновенно, а до миграции ключи совпадали.
+      const itemId = String(req.body.itemId || req.body.recipeId || '');
 
-      const recipe = RECIPE_BY_ID[recipeId];
+      const recipe = recipeOf(user, itemId);
       if (!recipe) return { status: 400, body: { error: 'unknown recipe' } };
-      if (!user.equipmentInventory.includes(recipeId)) {
+      if (!user.equipmentInventory.includes(itemId)) {
         return { status: 400, body: { error: 'Предмет не найден' } };
       }
-      user.equipmentInventory = user.equipmentInventory.filter((id) => id !== recipeId);
-      delete user.equipmentRolls[recipeId];
+      user.equipmentInventory = user.equipmentInventory.filter((id) => id !== itemId);
+      delete user.equipmentRolls[itemId];
+      delete user.forgeLevels?.[itemId];
       // 1.7.0: если предмет был надет на героя — снимаем (ensure вычищает битую ссылку).
       ensureHeroGear(user);
-      backpackRemoveItem(user, 'equip', recipeId, 1);
+      backpackRemoveItem(user, 'equip', itemId, 1);
       const gold = sellGoldForRecipe(recipe);
       user.resources.gold = (user.resources.gold || 0) + gold;
-      const result = { status: 200, body: { user: publicState(user), gold, recipeId } };
+      // 1.9.71: разбор отдаёт ещё и руны перековки — по редкости, начиная с
+      // редких. Ненужная вещь перестаёт быть просто золотом: она становится
+      // шансом исправить характеристики той, которую игрок носит.
+      const runes = salvageRunes(recipe.rarity);
+      if (runes > 0) {
+        ensureUserMaterials(user);
+        user.materials[REFORGE_MATERIAL] = (user.materials[REFORGE_MATERIAL] || 0) + runes;
+      }
+      const result = {
+        status: 200,
+        body: {
+          user: publicState(user), gold, runes, itemId, recipeId: recipe.id,
+        },
+      };
       markResult(result);
       await saveDataToDisk(user.id);
       return result;
@@ -4452,34 +4485,46 @@ app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
 function normalizeEquipment(user) {
   if (!user.equipped) user.equipped = {};
   if (!Array.isArray(user.equipmentInventory)) user.equipmentInventory = [];
-  user.equipmentInventory = [...new Set(user.equipmentInventory.filter((id) => RECIPE_BY_ID[id]))];
   if (!user.equipmentRolls || typeof user.equipmentRolls !== 'object') user.equipmentRolls = {};
+  // 1.9.71: снаряжение переехало с ключа-рецепта на ключ-экземпляр (itemUid),
+  // иначе второй такой же меч физически некуда положить. Миграция одноразовая
+  // и идемпотентная — см. equipment-items.js.
+  migrateEquipmentToUids(user);
+  // Дубли uid чистим (один экземпляр — одна запись), а вот два предмета по
+  // одному рецепту теперь законны и схлопываться НЕ должны.
+  user.equipmentInventory = [...new Set(user.equipmentInventory)]
+    .filter((itemUid) => recipeIdOf(user, itemUid));
+  // Роллы без предмета в инвентаре — мусор от продаж и старых миграций.
+  const ownedUids = new Set(user.equipmentInventory);
+  for (const key of Object.keys(user.equipmentRolls)) {
+    if (!ownedUids.has(key)) delete user.equipmentRolls[key];
+  }
   if (user.backpackItems) {
-    const owned = new Set(user.equipmentInventory);
     for (const key of Object.keys(user.backpackItems)) {
       if (!key.startsWith('equip:')) continue;
-      const recipeId = key.slice('equip:'.length);
-      if (!owned.has(recipeId)) delete user.backpackItems[key];
+      const itemUid = key.slice('equip:'.length);
+      if (!ownedUids.has(itemUid)) delete user.backpackItems[key];
       else user.backpackItems[key] = 1;
     }
-    for (const recipeId of owned) user.backpackItems[`equip:${recipeId}`] = 1;
+    for (const itemUid of ownedUids) user.backpackItems[`equip:${itemUid}`] = 1;
   }
   // Миграция: старые фиксированные шмотки → mid-roll, чтобы UI/бой видели combat-статы.
-  for (const recipeId of user.equipmentInventory) {
-    const existingRoll = user.equipmentRolls[recipeId];
+  for (const itemUid of user.equipmentInventory) {
+    const existingRoll = user.equipmentRolls[itemUid];
     // Роллы актуальной версии (и старые sharpen-роллы) не трогаем — свежий крафт
     // не должен попадать в legacy-миграцию с фантомной Защитой.
     if (existingRoll?.itemUid && (existingRoll.v === ROLL_VERSION || existingRoll.sharpen)) continue;
+    const recipeId = recipeIdOf(user, itemUid);
     const recipe = RECIPE_BY_ID[recipeId];
     if (!recipe) continue;
-    if (user.equipmentRolls[recipeId]?.bonus) {
-      user.equipmentRolls[recipeId] = normalizeRoll(user.equipmentRolls[recipeId], recipe);
+    if (existingRoll?.bonus) {
+      user.equipmentRolls[itemUid] = normalizeRoll(existingRoll, recipe);
     } else {
-      user.equipmentRolls[recipeId] = normalizeRoll({ bonus: midpointBonus(enrichRecipe(recipe)) }, recipe);
+      user.equipmentRolls[itemUid] = normalizeRoll({ bonus: midpointBonus(enrichRecipe(recipe)) }, recipe);
     }
-    if (!user.equipmentRolls[recipeId].itemUid) {
-      user.equipmentRolls[recipeId].itemUid = `eq_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-    }
+    // Ключ инвентаря — источник правды: ролл обязан знать и свой uid, и рецепт.
+    user.equipmentRolls[itemUid].itemUid = itemUid;
+    user.equipmentRolls[itemUid].recipeId = recipeId;
   }
   // 1.7.0: комплект лорда расформирован (предметы остаются в рюкзаке), дальше
   // экипировка персональная — hero.gear. ensure вычищает битые ссылки и дубли.
@@ -4487,22 +4532,45 @@ function normalizeEquipment(user) {
   ensureHeroGear(user);
 }
 
-function getRolledEquipBonus(user, recipeId) {
+/**
+ * Выдать игроку НОВЫЙ экземпляр предмета (1.9.71).
+ *
+ * Один вход для всех источников — крафт, случайный крафт, награды магазина:
+ * каждый предмет получает свой itemUid, поэтому два одинаковых меча спокойно
+ * лежат рядом и перековываются по отдельности. Место в рюкзаке проверяется
+ * ЗДЕСЬ же: раньше проверка стояла до списания, и её легко было забыть.
+ */
+function grantEquipmentItem(user, recipe) {
   normalizeEquipment(user);
-  const recipe = RECIPE_BY_ID[recipeId];
-  const roll = normalizeRoll(user.equipmentRolls?.[recipeId], recipe);
+  const roll = rollEquipmentItem(enrichRecipe(recipe));
+  const itemUid = roll.itemUid || newItemUid();
+  roll.itemUid = itemUid;
+  roll.recipeId = recipe.id;
+  const add = backpackAddItem(user, 'equip', itemUid, 1);
+  if (!add.ok) return { ok: false, error: 'Рюкзак полон — освободите место' };
+  user.equipmentRolls[itemUid] = roll;
+  user.equipmentInventory.push(itemUid);
+  return { ok: true, itemUid, roll };
+}
+
+// itemId — ключ экземпляра (itemUid). Старый recipeId тоже принимается: до
+// миграции профиля и в чужих снапшотах ключ может быть прежним.
+function getRolledEquipBonus(user, itemId) {
+  normalizeEquipment(user);
+  const recipe = RECIPE_BY_ID[recipeIdOf(user, itemId)];
+  const roll = normalizeRoll(user.equipmentRolls?.[itemId], recipe);
   if (roll) {
-    user.equipmentRolls[recipeId] = roll;
+    user.equipmentRolls[itemId] = roll;
     return roll.bonus || compactCombatBonus({});
   }
   return recipe ? midpointBonus(enrichRecipe(recipe)) : null;
 }
 
-function getRollData(user, recipeId) {
+function getRollData(user, itemId) {
   normalizeEquipment(user);
-  const recipe = RECIPE_BY_ID[recipeId];
-  const roll = normalizeRoll(user.equipmentRolls?.[recipeId], recipe);
-  if (roll) user.equipmentRolls[recipeId] = roll;
+  const recipe = RECIPE_BY_ID[recipeIdOf(user, itemId)];
+  const roll = normalizeRoll(user.equipmentRolls?.[itemId], recipe);
+  if (roll) user.equipmentRolls[itemId] = roll;
   return roll;
 }
 
@@ -4535,7 +4603,8 @@ function getHeroGearItems(user, hero) {
   const wearer = hero ? heroCombatBase(user, hero) : null;
   Object.entries(hero?.gear || {}).forEach(([slot, id]) => {
     if (!id) return;
-    const recipe = RECIPE_BY_ID[id];
+    // 1.9.71: в слоте героя лежит itemUid экземпляра — рецепт через ролл.
+    const recipe = recipeOf(user, id);
     if (!recipe) return;
     const base = enrichRecipe(recipe);
     const roll = getRollData(user, id);
@@ -4593,6 +4662,8 @@ function applyEquipmentToTeam(team, user) {
     const mods = combatBonusToFighterMods(combatBonus);
     const equipSpecials = aggregateEquipSpecials(equipped);
     const rollMeta = aggregateRollMeta(equipped);
+    // 1.9.71: «урон по боссу» живёт в props ролла, а не в meta — своя выборка.
+    const bossDamage = aggregateBossDamage(equipped);
     return {
       ...f,
       stats: {
@@ -4604,7 +4675,10 @@ function applyEquipmentToTeam(team, user) {
       },
       maxHp: f.maxHp + mods.flatHp,
       critChanceBonus: (f.critChanceBonus || 0) + mods.critChanceBonus,
-      equipSpecials: sumEquipSpecials(sumEquipSpecials(f.equipSpecials || {}, equipSpecials), rollMeta),
+      equipSpecials: sumEquipSpecials(
+        sumEquipSpecials(sumEquipSpecials(f.equipSpecials || {}, equipSpecials), rollMeta),
+        { bossDamage },
+      ),
     };
   });
 }
@@ -5541,23 +5615,23 @@ for (const r of CRAFT_RECIPES) {
 
 function grantSeasonGear(user, rarity) {
   normalizeEquipment(user);
-  const owned = new Set(user.equipmentInventory || []);
-  const pool = (SEASON_GEAR_BY_RARITY[rarity] || []).filter((recipe) => !owned.has(recipe.id));
+  // 1.9.71: дубль больше не проблема — пул не режется по уже имеющемуся.
+  // Пылью компенсируем только пустую редкость и полный рюкзак.
+  const pool = SEASON_GEAR_BY_RARITY[rarity] || [];
   if (!pool.length) {
     const fallbackDust = rarity === 'legendary' ? 250 : rarity === 'epic' ? 120 : 50;
     user.heroDust = (user.heroDust || 0) + fallbackDust;
     return { fallbackDust };
   }
   const recipe = pool[Math.floor(Math.random() * pool.length)];
-  const add = backpackAddItem(user, 'equip', recipe.id, 1);
-  if (!add.ok) {
+  const granted = grantEquipmentItem(user, recipe);
+  if (!granted.ok) {
     user.heroDust = (user.heroDust || 0) + 30; // рюкзак полон — компенсация пылью
     return { fallbackDust: 30 };
   }
-  const roll = rollEquipmentItem(enrichRecipe(recipe));
-  user.equipmentRolls[recipe.id] = roll;
-  user.equipmentInventory.push(recipe.id);
-  return { id: recipe.id, name: recipe.name, rarity };
+  return {
+    id: recipe.id, itemUid: granted.itemUid, name: recipe.name, rarity,
+  };
 }
 
 /**

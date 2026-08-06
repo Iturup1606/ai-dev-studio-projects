@@ -488,7 +488,13 @@ export function useGameActions(ctx) {
   async function handleSellEquip(item) {
     if (!(await confirm({ title: t('confirm.sellTitle'), message: t('confirm.sellMsg', { name: item?.name || '' }), confirmLabel: t('confirm.sellOk') }))) return;
     try {
-      const data = await api('/api/equipment/sell', { userId, recipeId: item.id });
+      // 1.9.71: сервер ждёт ключ ЭКЗЕМПЛЯРА (itemUid). recipeId шлём следом —
+      // он остаётся понятным фолбэком для профилей до миграции.
+      const data = await api('/api/equipment/sell', {
+        userId,
+        itemId: item.itemUid || item.id,
+        recipeId: item.recipeId || item.id,
+      });
       setUser(data.user);
       setError('');
     } catch (e) {

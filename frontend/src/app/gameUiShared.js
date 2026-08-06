@@ -629,13 +629,18 @@ export function resolveEquipmentFromUser(user, catalog) {
       ? { ...byId[id], bonus: rolled, bonusText: formatBonus(rolled), rolled: true }
       : byId[id];
   });
-  const inventory = (user?.equipmentInventory || []).map((id) => {
-    const base = byId[id];
+  // 1.9.71: ключ инвентаря — itemUid экземпляра; рецепт берём из ролла, а сам
+  // uid оставляем в itemUid, иначе два одинаковых меча склеятся в один.
+  const inventory = (user?.equipmentInventory || []).map((itemUid) => {
+    const roll = rolls[itemUid];
+    const base = byId[roll?.recipeId || itemUid];
     if (!base) return null;
-    const rolled = rolls[id]?.bonus;
+    const rolled = roll?.bonus;
     return rolled
-      ? { ...base, bonus: rolled, bonusText: formatBonus(rolled), rolled: true }
-      : base;
+      ? {
+        ...base, itemUid, bonus: rolled, bonusText: formatBonus(rolled), rolled: true,
+      }
+      : { ...base, itemUid };
   }).filter(Boolean);
   return { equipped, inventory };
 }

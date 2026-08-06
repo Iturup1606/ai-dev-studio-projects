@@ -36,19 +36,23 @@ function costFor(level, rarity) {
   };
 }
 
-export default function ForgingSection({ userId, resources, ownedIds, recipes, forgeLevels, materials, onUserUpdate }) {
+export default function ForgingSection({ userId, resources, ownedIds, recipes, equipmentRolls, forgeLevels, materials, onUserUpdate }) {
   const { t } = useI18n();
   const [busyId, setBusyId] = useState(null);
   const [msg, setMsg] = useState(null);
 
-  const owned = useMemo(
-    () => (recipes || []).filter((r) => (ownedIds || []).includes(r.id || r.outputId)),
-    [recipes, ownedIds],
-  );
+  // 1.9.71: куётся ЭКЗЕМПЛЯР, а не рецепт. Два одинаковых меча — две записи
+  // со своими уровнями ковки, поэтому список строится по инвентарю, а рецепт
+  // подтягивается из ролла.
+  const owned = useMemo(() => (ownedIds || []).map((itemUid) => {
+    const recipeId = equipmentRolls?.[itemUid]?.recipeId || itemUid;
+    const recipe = (recipes || []).find((r) => (r.id || r.outputId) === recipeId);
+    return recipe ? { ...recipe, itemUid } : null;
+  }).filter(Boolean), [ownedIds, recipes, equipmentRolls]);
   const cores = Number(materials?.temper_core || 0);
 
   async function forge(item) {
-    const id = item.id || item.outputId;
+    const id = item.itemUid || item.id || item.outputId;
     setBusyId(id);
     setMsg(null);
     try {
@@ -68,7 +72,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
 
   // Выбор предмета: сначала витрина «что качать», потом карточка ковки.
   const [pickedId, setPickedId] = useState(null);
-  const picked = owned.find((i) => (i.id || i.outputId) === pickedId) || null;
+  const picked = owned.find((i) => i.itemUid === pickedId) || null;
 
   return (
     <div className="forging-section">
@@ -85,7 +89,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
       {owned.length > 0 && (
         <div className="forging-picker">
           {owned.map((item) => {
-            const id = item.id || item.outputId;
+            const id = item.itemUid;
             const lvl = Math.max(0, Math.floor(forgeLevels?.[id] || 0));
             return (
               <button
@@ -115,7 +119,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, f
 
       {picked && (() => {
         const item = picked;
-        const id = item.id || item.outputId;
+        const id = item.itemUid;
         const lvl = Math.max(0, Math.floor(forgeLevels?.[id] || 0));
         const maxed = lvl >= MAX_FORGE_LEVEL;
         const cost = costFor(lvl, item.rarity);

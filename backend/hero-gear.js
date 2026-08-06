@@ -11,6 +11,7 @@
  * Чистая логика без Express — роуты и боевой пайплайн в server.js.
  */
 const { CRAFT_RECIPES, RECIPE_BY_ID } = require('./equipment-data');
+const { recipeOf } = require('./equipment-items');
 
 // Слоты — все типы slot из каталога кузницы (weapon/armor/helm/boots/ring),
 // единый источник правды — equipment-data.
@@ -40,7 +41,8 @@ function ensureHeroGear(user) {
     for (const slot of GEAR_SLOTS) {
       const id = raw[slot] || null;
       if (!id) continue;
-      const recipe = RECIPE_BY_ID[id];
+      // 1.9.71: в hero.gear лежит itemUid экземпляра, рецепт достаём из ролла.
+      const recipe = recipeOf(user, id);
       if (!recipe || recipe.slot !== slot) continue;
       if (!inventory.has(id) || !rolls[id]) continue;
       if (taken.has(id)) continue; // дубль между героями — снимаем
@@ -79,7 +81,7 @@ function equipHeroGear(user, heroUid, itemUid) {
   if (typeof itemUid !== 'string' || !itemUid) {
     return { ok: false, status: 400, code: 'GEAR_BAD_ITEM', error: 'itemUid обязателен' };
   }
-  const recipe = RECIPE_BY_ID[itemUid];
+  const recipe = recipeOf(user, itemUid);
   if (!recipe) {
     return { ok: false, status: 400, code: 'GEAR_UNKNOWN_ITEM', error: 'Неизвестный предмет' };
   }

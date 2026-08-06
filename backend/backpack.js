@@ -59,6 +59,18 @@ function backpackAddItem(user, type, id, count = 1) {
   return { ok: true };
 }
 
+/**
+ * Есть ли место под ЕЩЁ ОДИН новый предмет снаряжения (1.9.71).
+ *
+ * С экземплярами каждый скованный меч занимает свою ячейку, поэтому проверять
+ * место нужно ДО списания ресурсов — иначе игрок платит и получает «рюкзак
+ * полон». Раньше проверка держалась на том, что предмет один на рецепт.
+ */
+function backpackHasGearSpace(user) {
+  ensureBackpackItems(user);
+  return backpackUsedSlots(user) < (user.backpackSlots || BACKPACK_DEFAULT_SLOTS);
+}
+
 function backpackRemoveItem(user, type, id, count = 1) {
   ensureBackpackItems(user);
   const k = itemKey(type, id);
@@ -112,6 +124,7 @@ module.exports = {
   ensureBackpackItems,
   backpackUsedSlots,
   backpackAddItem,
+  backpackHasGearSpace,
   backpackRemoveItem,
   backpackCount,
   legacyCardBackpack,

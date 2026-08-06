@@ -1,4 +1,6 @@
-const { WORLD_IDS, defaultMapProgress, isWorldUnlocked, MAP_WORLD_UNLOCK_HERO_LEVEL } = require('./token-events');
+const {
+  WORLD_IDS, defaultMapProgress, isWorldUnlocked, isWorldClosed, MAP_WORLD_UNLOCK_HERO_LEVEL,
+} = require('./token-events');
 
 const MAP_STAGE_MIN = 0;
 const MAP_STAGE_MAX = 9;
@@ -74,6 +76,11 @@ function validateMapSelection(user, worldIdxValue, stageIdxValue) {
   }
 
   const worldId = WORLD_IDS[worldIdx];
+  // 1.9.71: закрытая карта отвечает своей причиной — иначе игрок 30 уровня
+  // видел бы «откроется с героем 30 уровня» и считал это багом.
+  if (isWorldClosed(worldIdx)) {
+    return { ok: false, error: 'Эта карта пока закрыта', code: 'MAP_WORLD_CLOSED' };
+  }
   // 1.9.38: карта открывается УРОВНЕМ ГЕРОЯ, а не прохождением предыдущей.
   if (!isWorldUnlocked(user, worldIdx)) {
     const need = MAP_WORLD_UNLOCK_HERO_LEVEL[worldId] || 1;

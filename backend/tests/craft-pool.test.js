@@ -25,17 +25,19 @@ describe('пул случайного крафта', () => {
     }
   });
 
-  it('уже скованные предметы выпадают из пула', () => {
+  // 1.9.71 (решение владельца): ограничение «предмет уже есть» снято — мечей
+  // можно ковать сколько угодно, поэтому пул больше не режется по инвентарю.
+  it('уже скованный предмет остаётся в пуле — дубли разрешены', () => {
     const group = craftGroup(CRAFT_RECIPES, 'weapon', 'common');
-    const owned = [group[0].id];
-    const pool = craftPool(CRAFT_RECIPES, 'weapon', 'common', owned);
-    assert.equal(pool.length, 2);
-    assert.ok(!pool.some((r) => r.id === group[0].id), 'скованный предмет не должен предлагаться');
+    const pool = craftPool(CRAFT_RECIPES, 'weapon', 'common', [group[0].id]);
+    assert.equal(pool.length, group.length);
+    assert.ok(pool.some((r) => r.id === group[0].id), 'повторная ковка должна быть доступна');
   });
 
-  it('пустой пул, когда скованы все три', () => {
-    const owned = craftGroup(CRAFT_RECIPES, 'ring', 'rare').map((r) => r.id);
-    assert.deepEqual(craftPool(CRAFT_RECIPES, 'ring', 'rare', owned), []);
+  it('пул не пустеет, даже когда скованы все три', () => {
+    const group = craftGroup(CRAFT_RECIPES, 'ring', 'rare');
+    const owned = group.map((r) => r.id);
+    assert.equal(craftPool(CRAFT_RECIPES, 'ring', 'rare', owned).length, group.length);
   });
 
   it('цена пула — среднее по кандидатам вверх, а не минимум и не максимум', () => {

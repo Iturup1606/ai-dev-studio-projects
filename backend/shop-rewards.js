@@ -6,6 +6,7 @@ const path = require('path');
 const { CRAFT_RECIPES, enrichRecipe } = require('./equipment-data');
 const { rollEquipmentItem } = require('./equipment-roll');
 const { backpackAddItem } = require('./backpack');
+const { newItemUid } = require('./equipment-items');
 
 const heroesConfig = JSON.parse(
   fs.readFileSync(path.join(__dirname, '..', 'shared', 'heroes-config.json'), 'utf8'),
@@ -42,18 +43,21 @@ function grantEpicEquipment(user, normalizeEquipment) {
   if (!recipe) return { ok: false, error: 'Нет эпического снаряжения в каталоге' };
 
   normalizeEquipment(user);
+  // 1.9.71: предмет — экземпляр со своим itemUid, дубли законны.
   const roll = rollEquipmentItem(enrichRecipe(recipe));
-  user.equipmentRolls[recipe.id] = roll;
+  const itemUid = roll.itemUid || newItemUid();
+  roll.itemUid = itemUid;
+  roll.recipeId = recipe.id;
 
-  const add = backpackAddItem(user, 'equip', recipe.id, 1);
+  const add = backpackAddItem(user, 'equip', itemUid, 1);
   if (!add.ok) return { ok: false, error: add.error || 'Рюкзак полон' };
 
-  if (!user.equipmentInventory.includes(recipe.id)) {
-    user.equipmentInventory.push(recipe.id);
-  }
+  user.equipmentRolls[itemUid] = roll;
+  user.equipmentInventory.push(itemUid);
 
   return {
     ok: true,
+    itemUid,
     recipeId: recipe.id,
     name: recipe.name,
     slot: recipe.slot,

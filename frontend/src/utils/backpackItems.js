@@ -197,7 +197,10 @@ export function filterBackpackGearGrid(slots) {
 }
 
 /** Короткие подписи боевых статов для строки свойств предмета. */
-export const EQUIP_STAT_LABELS = { hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', int: 'INT' };
+// bossDamage — характеристика дополнительного слота перековки (1.9.71).
+export const EQUIP_STAT_LABELS = {
+  hp: 'HP', atk: 'ATK', def: 'DEF', spd: 'SPD', crit: 'CRIT', int: 'INT', bossDamage: '👹 DMG',
+};
 
 export function formatEquipBonus(bonus) {
   if (!bonus) return '';
@@ -281,9 +284,13 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
   }
 
   if (type === 'equip') {
-    const recipe = equipmentCatalog?.find((r) => r.id === id)
-      || EQUIPMENT_CATALOG_LOCAL.find((r) => r.id === id);
+    // 1.9.71: в инвентаре лежит itemUid ЭКЗЕМПЛЯРА, а рецепт записан в ролле.
+    // Старые ключи (сам recipeId) тоже понимаем — профиль мог не пройти
+    // миграцию, и предмет не должен исчезать с экрана из-за этого.
     const roll = equipmentRolls?.[id] || null;
+    const recipeId = roll?.recipeId || id;
+    const recipe = equipmentCatalog?.find((r) => r.id === recipeId)
+      || EQUIPMENT_CATALOG_LOCAL.find((r) => r.id === recipeId);
     const rarity = recipe?.rarity || 'common';
     const rarityMeta = EQUIP_RARITY_META[rarity] || EQUIP_RARITY_META.common;
     const slotMeta = EQUIP_SLOT_META[recipe?.slot] || { icon: '⚔️', name: 'Снаряжение' };
@@ -298,14 +305,15 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     return {
       ...base,
       id,
+      recipeId,
       recipe,
       roll,
-      name: recipe?.name || id,
-      nameKey: `equip.name.${id}`,
+      name: recipe?.name || recipeId,
+      nameKey: `equip.name.${recipeId}`,
       subtitle: slotMeta.name,
       subtitleKey: slotMeta.nameKey || 'backpack.sub.equip',
       slotIcon: slotMeta.icon,
-      image: recipe ? equipImageSrc(recipe) : equipAsset(id),
+      image: recipe ? equipImageSrc(recipe) : equipAsset(recipeId),
       rarity,
       rarityLabel: rarityMeta.label,
       rarityLabelKey: rarityMeta.labelKey,

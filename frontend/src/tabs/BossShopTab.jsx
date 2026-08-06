@@ -20,7 +20,7 @@ const STAGE_BG = assetUrl('/images/backgrounds/chest-vault-bg.webp');
 
 /** Порядок разделов витрины. Ковка первой — ради неё сюда и заходят. */
 const GROUPS = [
-  { id: 'forge', ids: ['temper_core', 'temper_core_pack'], accent: true },
+  { id: 'forge', ids: ['temper_core', 'temper_core_pack', 'reforge_rune_pack'], accent: true },
   { id: 'summons', ids: ['summon_card', 'summon_card_bundle'] },
   { id: 'crystals', ids: ['crystals_small', 'crystals_big'] },
   { id: 'materials', ids: ['mat_common', 'mat_rare', 'mat_epic'] },

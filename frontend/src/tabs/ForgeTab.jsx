@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import ForgingSection from '../components/ForgingSection';
+import ReforgeSection from '../components/ReforgeSection';
 import { fmt, normalizeAppError, EQUIP_META } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
 import { MATERIAL_RARITY_META, CRAFT_MATERIALS, MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
@@ -265,11 +266,18 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
 // 1.9.0: три раздела кузницы листаются свайпом и стрелками — «Снаряжение»
 // (алтарь случайного крафта), «Материалы», «Амулеты».
 // 1.9.38: добавлен раздел «Ковка» — лестница улучшения предметов +1…+10.
-const SUB_TABS = ['gear', 'forging', 'materials', 'amulets'];
-const SUB_TAB_LABEL = { gear: 'forge.tabGearShort', forging: 'forge.tabForgingShort', materials: 'forge.tabMaterialsShort', amulets: 'forge.tabAmuletsShort' };
+// 1.9.71: добавлен раздел «Перековка» — перекат характеристик готового предмета.
+const SUB_TABS = ['gear', 'forging', 'reforge', 'materials', 'amulets'];
+const SUB_TAB_LABEL = {
+  gear: 'forge.tabGearShort',
+  forging: 'forge.tabForgingShort',
+  reforge: 'forge.tabReforgeShort',
+  materials: 'forge.tabMaterialsShort',
+  amulets: 'forge.tabAmuletsShort',
+};
 const SWIPE_MIN_PX = 48;
 
-export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, ownedIds = [], onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, forgeLevels = {}, embedded = false }) {
+export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, ownedIds = [], onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, forgeLevels = {}, equipmentRolls = {}, embedded = false }) {
   const { t } = useI18n();
   const [craftMsg,   setCraftMsg]   = useState('');
   const [subTab, setSubTab]         = useState('gear');
@@ -342,8 +350,19 @@ export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, 
           resources={resources}
           ownedIds={ownedIds}
           recipes={recipes}
+          equipmentRolls={equipmentRolls}
           forgeLevels={forgeLevels}
           materials={materials}
+          onUserUpdate={onUserUpdate}
+        />
+      ) : subTab === 'reforge' ? (
+        <ReforgeSection
+          userId={userId}
+          ownedIds={ownedIds}
+          recipes={recipes}
+          equipmentRolls={equipmentRolls}
+          materials={materials}
+          craftConfig={craftConfig}
           onUserUpdate={onUserUpdate}
         />
       ) : subTab === 'amulets' ? (

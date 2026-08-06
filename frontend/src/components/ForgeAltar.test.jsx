@@ -80,16 +80,18 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     await waitFor(() => expect(onReveal).toHaveBeenCalledWith(item), { timeout: 4000 });
   });
 
-  it('уже скованные предметы выпадают из пула и цена пересчитывается', () => {
+  // 1.9.71: ограничение «предмет уже есть» снято — наличие предмета больше не
+  // сужает пул и не меняет цену.
+  it('уже скованный предмет остаётся в пуле, цена не меняется', () => {
     wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} ownedIds={['w_c1']} />);
-    expect(screen.getByText(/1 из 2/i)).toBeTruthy();
-    // среднее по оставшимся 200 и 301 → 251 (вверх)
-    expect(screen.getByText('251')).toBeTruthy();
+    expect(screen.getByText(/1 из 3/i)).toBeTruthy();
+    // среднее по всем трём: 100, 200, 301 → 201 (вверх)
+    expect(screen.getByText('201')).toBeTruthy();
   });
 
-  it('когда скованы все три — ковать нечего', () => {
+  it('когда скованы все три — ковать по-прежнему можно', () => {
     wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} ownedIds={['w_c1', 'w_c2', 'w_c3']} />);
-    expect(screen.getByRole('button', { name: /Всё уже сковано/i }).disabled).toBe(true);
+    expect(screen.getByRole('button', { name: /^Скрафтить$/i }).disabled).toBe(false);
   });
 });
 
@@ -130,6 +132,9 @@ describe('ForgeTab — листание разделов кузницы', () => 
     const next = screen.getByRole('button', { name: 'Следующий раздел' });
     fireEvent.click(next);
     expect(screen.getByText('Ковка')).toBeTruthy();
+    // 1.9.71: между «Ковкой» и «Материалами» встала «Перековка».
+    fireEvent.click(next);
+    expect(screen.getByText('Перековка')).toBeTruthy();
     fireEvent.click(next);
     expect(screen.getByText('Материалы')).toBeTruthy();
     fireEvent.click(next);

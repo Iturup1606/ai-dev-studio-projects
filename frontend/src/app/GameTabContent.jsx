@@ -115,6 +115,7 @@ export default function GameTabContent(props) {
             onCraftRandom={handleCraftRandom}
             onReveal={revealCraftedItem}
             ownedIds={user.equipmentInventory || []}
+            equipmentRolls={user.equipmentRolls || {}}
             onMaterialCraft={handleMaterialCraft}
             kuznitsaLevel={user.buildings.kuznitsa.level}
             userId={userId}
@@ -359,6 +360,8 @@ export default function GameTabContent(props) {
         onCraftRandom={handleCraftRandom}
         onReveal={revealCraftedItem}
         ownedIds={user.equipmentInventory || []}
+        equipmentRolls={user.equipmentRolls || {}}
+        forgeLevels={user.forgeLevels}
         onMaterialCraft={handleMaterialCraft}
         kuznitsaLevel={user.buildings.kuznitsa.level}
         userId={userId}

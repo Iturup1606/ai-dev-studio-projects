@@ -40,7 +40,16 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
   // просматриваются и продаются.
 
   async function handleSellFromBackpack() {
-    const recipe = selectedDisplay?.recipe || (selectedDisplay?.id ? { id: selectedDisplay.id } : null);
+    // 1.9.71: продаём КОНКРЕТНЫЙ экземпляр (selectedDisplay.id — его itemUid),
+    // а не рецепт: одинаковых мечей теперь может быть несколько.
+    const recipe = selectedDisplay?.id
+      ? {
+        ...(selectedDisplay.recipe || {}),
+        id: selectedDisplay.id,
+        itemUid: selectedDisplay.id,
+        recipeId: selectedDisplay.recipeId,
+      }
+      : null;
     if (!recipe?.id || actionBusy) return;
     setActionBusy(true);
     try {
@@ -186,7 +195,20 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
                     style={{ '--mat-rarity-color': rarityMeta.color, '--mat-rarity-glow': rarityMeta.glow }}
                   >
                     <span className="backpack-material-card__icon">
-                      <img src={m.image ? uiAsset(m.image) : materialAsset(m.id)} alt="" loading="lazy" decoding="async" />
+                      {/* Материал может появиться раньше своей картинки (руна
+                          перековки, 1.9.71) — тогда показываем эмодзи из
+                          каталога, а не битую иконку. */}
+                      <img
+                        src={m.image ? uiAsset(m.image) : materialAsset(m.id)}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => {
+                          e.target.style.display = 'none';
+                          if (e.target.nextSibling) e.target.nextSibling.style.display = 'inline';
+                        }}
+                      />
+                      <span className="backpack-material-card__emoji" style={{ display: 'none' }}>{m.icon || '🧪'}</span>
                     </span>
                     <div className="backpack-material-card__info">
                       <span className="backpack-material-card__name">{m.nameKey ? t(m.nameKey) : m.name}</span>

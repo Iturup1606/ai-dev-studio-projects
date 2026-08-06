@@ -65,6 +65,15 @@ const LOTS = [
   { id: 'temper_core', kind: 'material', key: 'temper_core', amount: 1, cost: 120, limit: 5 },
   { id: 'temper_core_pack', kind: 'material', key: 'temper_core', amount: 3, cost: 330, limit: 2 },
 
+  // ── РУНЫ ПЕРЕКОВКИ — вторая валюта снаряжения (1.9.71) ──
+  // Основной приток — вторая карта: 25 рун за попытку, 250 в день при полном
+  // проходе. Лавка подстроена под этот масштаб (решение владельца): 500 рун в
+  // неделю за 300 осколков — примерно четверть недельного дохода с карты.
+  // Заметная добавка тому, кто карту не проходит, но не замена ей.
+  // Поднимали amount, а не cost: курс к осколкам (0.6 осколка за руну) и так
+  // честный, дешевить его незачем.
+  { id: 'reforge_rune_pack', kind: 'material', key: 'reforge_rune', amount: 100, cost: 60, limit: 5 },
+
   // ── Призывы ──
   { id: 'summon_card', kind: 'resource', key: 'summonCards', amount: 1, cost: 100, limit: 3 },
   { id: 'summon_card_bundle', kind: 'resource', key: 'summonCards', amount: 5, cost: 450, limit: 1 },

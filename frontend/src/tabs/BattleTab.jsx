@@ -1485,6 +1485,9 @@ export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttem
           // прогресс -1 остаётся фолбэком для старых снапшотов пользователя.
           const gate = mapWorldUnlock?.[w.id] || null;
           const isLocked = gate ? !gate.unlocked : unlocked < 0;
+          // Закрытая карта (1.9.71) — отдельная причина замка, приходит с
+          // сервера. Требование уровня к ней не относится вовсе.
+          const isClosed = !!gate?.closed;
           const needLevel = gate?.need ?? w.unlockHeroLevel ?? 1;
           const done     = unlocked >= 9;
           const pct      = isLocked ? 0 : Math.round(((unlocked+1)/10)*100);
@@ -1501,7 +1504,9 @@ export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttem
                   <>
                     <span className="world-lock-icon">🔒</span>
                     <p className="world-card-locked-hint">
-                      {gate ? t('battle.world.needHeroLevel', { n: needLevel }) : t('battle.world.passPrevWorld')}
+                      {isClosed
+                        ? t('battle.world.closed')
+                        : gate ? t('battle.world.needHeroLevel', { n: needLevel }) : t('battle.world.passPrevWorld')}
                     </p>
                   </>
                 ) : (

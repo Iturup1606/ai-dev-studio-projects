@@ -125,13 +125,28 @@ const MATERIALS = {
     stackable: true,
     seasonPersistent: true,
   },
+  // 1.9.71: валюта ПЕРЕКОВКИ (перекат характеристик готового предмета).
+  // Намеренно отдельная от закалочного ядра: ковка (+1…+10) и перековка —
+  // две разные лестницы, и общая валюта заставляла бы выбирать между ними
+  // вслепую. Источники — вторая карта, разбор снаряжения и лавка мирового
+  // босса; в случайные дропы сундуков не попадает (нет в MATERIALS_BY_RARITY).
+  // Между сезонами не сбрасывается: снаряжение тоже переносится.
+  reforge_rune: {
+    id: 'reforge_rune',
+    name: 'Руна перековки',
+    rarity: 'epic',
+    icon: '⚒️',
+    description: 'Руна, стирающая память металла. Позволяет перековать характеристики готового предмета.',
+    stackable: true,
+    seasonPersistent: true,
+  },
 };
 
 const MATERIAL_KEYS = [
   'iron_ore', 'wood_mat', 'stone_dust', 'beast_leather',
   'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
   'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
-  'world_boss_shard', 'temper_core',
+  'world_boss_shard', 'temper_core', 'reforge_rune',
 ];
 
 /** Материалы, которые НЕ сбрасываются при смене сезона. */

@@ -261,8 +261,17 @@ const FLAT_STAT_POOL = [
   { key: 'spd', label: 'Скорость', weight: 14 },
   { key: 'int', label: 'Интеллект', weight: 14 },
 ];
-/** Сколько свойств по редкости (чем выше — тем больше). */
-const RARITY_PROP_COUNT = { common: 2, rare: 3, epic: 3, legendary: 4 };
+/**
+ * Сколько свойств по редкости (чем выше — тем больше).
+ *
+ * 1.9.71 (решение владельца): у эпика тоже ЧЕТЫРЕ свойства — «чтоб было
+ * похоже» на легендарку. Причина не косметическая: перековка закрепляет до
+ * двух характеристик, а при трёх свойствах (одно из которых несменяемое)
+ * второй замок закреплять было нечего — вариант за 100 рун существовал только
+ * на легендарках. Сила редкостей по-прежнему разная: проценты берутся из
+ * диапазона своей редкости (RARITY_PCT_RANGE).
+ */
+const RARITY_PROP_COUNT = { common: 2, rare: 3, epic: 4, legendary: 4 };
 
 // 1.9.0: статы задаёт ЦВЕТ предмета — красный бьёт, золотой держит, фиолетовый
 // колдует. primary — гарантированный «главный» стат (он крупнее остальных),
@@ -366,6 +375,25 @@ function gearBonusForWearer(roll, wearer = {}) {
     else out[prop.key] += Math.round(Number(prop.value) || 0);
   }
   return compactCombatBonus(out);
+}
+
+/**
+ * «Урон по боссу» с одного предмета (1.9.71), в долях: 12% → 0.12.
+ *
+ * Это НЕ процент от стата носителя — он не проходит через gearBonusForWearer
+ * (там прибавка считается к боевым статам, а урона по боссу среди них нет).
+ * Множитель применяется в бою, и только когда цель помечена боссом.
+ */
+function rollBossDamage(roll) {
+  return (roll?.props || []).reduce(
+    (sum, p) => (p?.key === 'bossDamage' ? sum + (Number(p.value) || 0) / 100 : sum),
+    0,
+  );
+}
+
+/** Суммарный «урон по боссу» надетого набора. */
+function aggregateBossDamage(equippedMap = {}) {
+  return Object.values(equippedMap || {}).reduce((sum, item) => sum + rollBossDamage(item?.roll), 0);
 }
 
 /** Мощь предмета в отрыве от носителя — по сумме процентов (для сортировки/показа). */
@@ -496,10 +524,63 @@ function migrateFlatRollToPercent(roll, recipe) {
   };
 }
 
+/**
+ * Догоняет число свойств до нормы своей редкости (1.9.71).
+ *
+ * У эпика стало четыре свойства вместо трёх, и предметы, скованные раньше,
+ * обязаны получить недостающий слот — иначе игрок с «старым» эпиком навсегда
+ * слабее того, кто скуёт такой же сегодня.
+ *
+ * Ролл ДЕТЕРМИНИРОВАННЫЙ (сид — itemUid): нормализация проходит при каждой
+ * загрузке профиля, и случайный бросок здесь означал бы бесплатный перекат
+ * четвёртой характеристики по кнопке «обновить».
+ */
+function ensureRarityPropCount(roll, recipe) {
+  const rarity = recipe?.rarity || 'common';
+  const want = RARITY_PROP_COUNT[rarity] || 2;
+  const props = Array.isArray(roll?.props) ? roll.props : [];
+  if (!roll || props.length >= want) return roll;
+
+  const affinity = resolveAffinity(recipe || {});
+  const profile = COLOR_STAT_PROFILE[recipe?.color]
+    || COLOR_STAT_PROFILE[affinity === 'mage' ? 'violet' : 'red'];
+  const rng = seededRng(`${roll.itemUid || recipe?.id || 'aob'}:propcount:${want}`);
+  const taken = new Set(props.map((p) => p.key));
+  const next = [...props];
+
+  while (next.length < want) {
+    const pool = FLAT_STAT_POOL
+      .filter((p) => !taken.has(p.key) && (profile.weights[p.key] || 0) > 0)
+      .map((p) => ({ ...p, weight: profile.weights[p.key] }));
+    if (!pool.length) break;
+    const def = pickWeighted(pool, rng);
+    taken.add(def.key);
+    const { min, max } = pctRange(rarity, false);
+    const value = randInt(min, max, rng);
+    next.push({
+      key: def.key,
+      label: def.label,
+      value,
+      min,
+      max,
+      quality: rollQuality(value, min, max),
+      isPercent: true,
+      primary: false,
+      tier: 'normal',
+      display: `+${value}%`,
+    });
+  }
+
+  if (next.length === props.length) return roll;
+  return { ...roll, props: next, power: percentItemPower(next) };
+}
+
 function normalizeRoll(roll, recipe) {
   if (!roll) return null;
-  // Актуальная версия — возвращаем как есть: свежий крафт не должен мигрироваться.
-  if (roll.v === ROLL_VERSION) return roll;
+  // Актуальная версия — возвращаем как есть: свежий крафт не должен
+  // мигрироваться. Число свойств всё равно проверяем: норма редкости менялась
+  // уже после того, как роллы получили версию v3.
+  if (roll.v === ROLL_VERSION) return ensureRarityPropCount(roll, recipe);
   // Всё, что старше v3, переезжает на проценты (плоские значения больше не
   // применяются нигде — combat/мощь ждут процентных props).
   if (!roll.v || roll.v < ROLL_VERSION) return migrateFlatRollToPercent(roll, recipe);
@@ -509,7 +590,7 @@ function normalizeRoll(roll, recipe) {
   // до flat-формата всегда имели truthy sharpen, поэтому пересечения нет.
   if (roll.itemUid && Array.isArray(roll.props) && roll.sharpen == null) {
     roll.v = ROLL_VERSION;
-    return roll;
+    return ensureRarityPropCount(roll, recipe);
   }
   if (roll.sharpen && roll.props) return roll;
   return migrateLegacyRoll(roll, recipe);
@@ -677,5 +758,11 @@ module.exports = {
   RARITY_PCT_RANGE,
   RARITY_PROP_COUNT,
   rollPreviewRanges,
+  ensureRarityPropCount,
   COLOR_STAT_PROFILE,
+  FLAT_STAT_POOL,
+  pickWeighted,
+  randInt,
+  rollBossDamage,
+  aggregateBossDamage,
 };

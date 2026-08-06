@@ -21,6 +21,9 @@ const RETRY_ROUTES = [
   '/api/chest/open',
   '/api/craft/reforge',
   '/api/craft/reforge-epic',
+  // 1.9.71: перековка снаряжения — трата рун, повтор requestId не должен
+  // перекатывать предмет второй раз.
+  '/api/gear/reforge',
   '/api/craft/sell-material',
   '/api/dust/exchange',
   '/api/castle/invest',
