@@ -13192,3 +13192,104 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 /* Слот арены заметно мельче карточки в разделе героев, поэтому значок тут
    компактнее — он должен подсказывать стихию, а не закрывать героя. */
 .arena-hero-picker__elem-badge { top: 2px; right: 2px; }
+
+/* ── Полки сундуков по макету Figma (chests-redesign, 1.9.72) ──────────
+   Витрина «сундуки стоят на полу» заменена карточками: рамка, арт в рамке,
+   счётчик пилюлей, название и строчка «откуда падает». Пустая карточка
+   приглушена, но читаема — по макету она работает указателем, а не дырой.
+   Блок идёт ПОСЛЕ старых правил намеренно: перекрывает раскладку, оставляя
+   анимации открытия и свечение из прежних стилей. */
+.chest-vault-screen__stage {
+  display: grid;
+  /* minmax(0, 1fr), а не 1fr: колонка по умолчанию не уже своего содержимого,
+     и длинные названия сундуков растягивали сетку — третья карточка уезжала
+     за экран. */
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 8px;
+  padding: 4px 0 0;
+  min-height: 0;
+}
+.chest-vault-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 6px 8px;
+  border-radius: 16px;
+  border: 1px solid rgba(150, 116, 62, .55);
+  background: rgba(24, 18, 12, .92);
+  text-align: center;
+}
+.chest-vault-item--gold { transform: none; }
+.chest-vault-item--empty { opacity: .55; }
+.chest-vault-item--ready { border-color: rgba(210, 165, 80, .85); }
+.chest-vault-item--boss { border-color: var(--chest-rarity-color, rgba(150, 116, 62, .55)); }
+.chest-vault-item__hit {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border: 1px solid rgba(150, 116, 62, .35);
+  border-radius: 12px;
+  background: rgba(255, 190, 90, .06);
+}
+.chest-vault-item__sprite { width: 78%; height: 78%; }
+.chest-vault-item__img { max-width: 100%; max-height: 100%; object-fit: contain; }
+/* Счётчик — пилюля в правом верхнем углу карточки, как в макете. */
+.chest-vault-item__count {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  min-width: 34px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(210, 165, 80, .9);
+  background: rgba(20, 15, 10, .95);
+  color: #f4e2bd;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.5;
+}
+.chest-vault-item__name {
+  width: 100%;
+  margin: 6px 0 0;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  line-height: 1.2;
+  /* Прежние стили витрины держали имя в одну строку (white-space: nowrap) — в
+     карточке это выносило «Эпический сундук босса» за её пределы. */
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #f0d79b;
+}
+.chest-vault-item--empty .chest-vault-item__name { color: #8d8171; }
+.chest-vault-item__desc {
+  margin: 0;
+  font-size: 9.5px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  color: var(--text-dim, #9b8d7a);
+}
+.chest-vault-item__open-all {
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px;
+  border-radius: 10px;
+  border: 1px solid rgba(184, 140, 66, .7);
+  background: rgba(26, 19, 12, .9);
+  color: #e8d3a4;
+  font-size: 11px;
+  cursor: pointer;
+}
+/* Заголовок полки — как «Сундуки походов» в макете. */
+.chest-vault-screen__section-title {
+  margin: 18px 0 8px;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  color: #cbab72;
+}
