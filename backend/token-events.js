@@ -55,15 +55,50 @@ function defaultMapProgress() {
  *
  * Поэтому отрицательные значения приводим к 0: доступ решает isWorldUnlocked.
  */
+/**
+ * Одноразовый сброс прогресса второй и третьей карт (1.9.71).
+ *
+ * Жалоба владельца на аккаунт #10000172: игрок зашёл на «Пепелище», замков на
+ * этапах не было, и он сразу дрался с десятым, минуя девять предыдущих.
+ * Ворота целы — сервер пускает строго по mapProgress; значит, в профиле уже
+ * стояло «карта пройдена».
+ *
+ * Откуда: до 1.9.38 карты были ОДНОЙ ЦЕПОЧКОЙ, а ключи mapProgress остались
+ * прежними. Аккаунт, прошедший цепочку тогда, сегодня читается как «вторая
+ * карта пройдена», хотя новых её этапов игрок не видел.
+ *
+ * Решение владельца — обнулить вторую и третью карты ВСЕМ и пройти маршруты
+ * заново. Первая карта не трогается: её нумерация не менялась. Флаг ставится
+ * один раз, повторные загрузки профиля прогресс уже не сбрасывают — иначе
+ * игрок не смог бы продвинуться дальше первого этапа.
+ */
+const MAP_PROGRESS_RESET_FLAG = 'mapChainProgressResetV1';
+const MAP_PROGRESS_RESET_WORLDS = ['desert', 'winter'];
+
+function resetChainEraMapProgress(user) {
+  if (!user || user[MAP_PROGRESS_RESET_FLAG]) return false;
+  user[MAP_PROGRESS_RESET_FLAG] = true;
+  let changed = false;
+  for (const worldId of MAP_PROGRESS_RESET_WORLDS) {
+    if (Number(user.mapProgress?.[worldId]) > 0) {
+      user.mapProgress[worldId] = 0;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function ensureMapProgress(user) {
   if (!user.mapProgress) {
     user.mapProgress = defaultMapProgress();
+    user[MAP_PROGRESS_RESET_FLAG] = true; // новому профилю сбрасывать нечего
     return user.mapProgress;
   }
   for (const worldId of WORLD_IDS) {
     const cur = Number(user.mapProgress[worldId]);
     if (!Number.isFinite(cur) || cur < 0) user.mapProgress[worldId] = 0;
   }
+  resetChainEraMapProgress(user);
   return user.mapProgress;
 }
 
@@ -223,6 +258,8 @@ module.exports = {
   isWorldUnlocked,
   defaultMapProgress,
   ensureMapProgress,
+  resetChainEraMapProgress,
+  MAP_PROGRESS_RESET_FLAG,
   updateMapProgressOnWin,
   recordTokenEvent,
   consumeTokenEvent,
