@@ -8760,6 +8760,17 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
 }
 .amulets-soon__text { margin: 0; max-width: 280px; font-size: 12px; line-height: 1.5; color: var(--text-dim); }
 
+/* Институт закрыт до доработки (1.9.71) — та же раскладка «Скоро», что у
+   амулетов: игрок должен видеть один и тот же язык у закрытых разделов. */
+.institute-soon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
 .relics-list { display: flex; flex-direction: column; gap: 8px; }
 .relic-card {
   display: flex; align-items: center; gap: 10px;

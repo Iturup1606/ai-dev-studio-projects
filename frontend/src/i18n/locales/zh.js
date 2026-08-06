@@ -1137,6 +1137,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       started: '✅ 研究已开始！',
       researching: '研究：{name}',
       current: '当前：+{n}%',
+      soon: '研究院正在改版，研究暂时不可用。已完成的研究仍然生效。',
     },
     treasury: {
       title: '🏛️ 联盟金库',

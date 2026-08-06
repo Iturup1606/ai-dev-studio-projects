@@ -1137,6 +1137,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       started: '✅ Research started!',
       researching: 'Research: {name}',
       current: 'Now: +{n}%',
+      soon: 'The Institute is being reworked — research is temporarily unavailable. What you already researched keeps working.',
     },
     treasury: {
       title: '🏛️ Alliance treasury',

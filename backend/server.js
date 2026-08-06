@@ -6093,6 +6093,16 @@ app.post('/api/castle/treasury/claim', (req, res) => {
 // ============================================================
 //  ИССЛЕДОВАТЕЛЬСКИЙ ИНСТИТУТ
 // ============================================================
+/**
+ * 1.9.71 (решение владельца): институт закрыт до доработки.
+ *
+ * Закрыт только ВХОД: новые исследования не начинаются. Уже изученное
+ * продолжает давать бонусы, а начатое до закрытия — доводится и забирается
+ * через /api/research/claim. Открыть обратно — снять этот флаг; список тиров
+ * и цены лежат нетронутыми.
+ */
+const RESEARCH_CLOSED = true;
+
 app.get('/api/research/list/:userId', (req, res) => {
   const user = users[req.params.userId];
   if (!user) return res.status(404).json({ error: 'not found' });
@@ -6108,12 +6118,37 @@ app.get('/api/research/list/:userId', (req, res) => {
       currentEffect: tier * n.effectPerTier,
     };
   });
-  res.json({ nodes, unlocked, unlockCastleLevel: RESEARCH_UNLOCK_CASTLE_LVL, categories: RESEARCH_CATEGORIES });
+  res.json({
+    nodes,
+    unlocked,
+    // Экран уже показывает «Скоро» по своему флагу; поле нужно, чтобы клиент
+    // любой версии понимал, почему покупка отвечает отказом.
+    closed: RESEARCH_CLOSED,
+    unlockCastleLevel: RESEARCH_UNLOCK_CASTLE_LVL,
+    categories: RESEARCH_CATEGORIES,
+  });
 });
 
 app.post('/api/research/upgrade', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
+      // 1.9.71 (решение владельца): институт закрыт до доработки — экран
+      // пишет «Скоро». Роут закрываем вместе с ним: иначе старый клиент или
+      // прямой запрос продолжит списывать ресурсы в раздел, которого для
+      // игрока нет. Уже начатое исследование не теряется — claim работает.
+      //
+      // Отказ стоит ВНУТРИ op, а не перед try: контракт персистентности
+      // (research-territory-persistence.test.js) требует, чтобы сразу за try
+      // шла обёртка retry. До списания дело всё равно не доходит.
+      if (RESEARCH_CLOSED) {
+        return {
+          status: 410,
+          body: {
+            error: 'Институт дорабатываем — исследования временно недоступны',
+            code: 'RESEARCH_CLOSED',
+          },
+        };
+      }
       const { nodeId } = req.body;
       if (!user) return { status: 404, body: { error: 'not found' } };
       if ((user.castleLevel || 1) < RESEARCH_UNLOCK_CASTLE_LVL) {

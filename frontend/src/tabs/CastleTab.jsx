@@ -898,6 +898,16 @@ export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
   );
 }
 
+/**
+ * Институт (1.9.71, решение владельца): раздел закрыт целиком — «убери всё, что
+ * там есть, и напиши скоро».
+ *
+ * Уже купленные исследования НЕ сбрасываются и продолжают давать бонусы: закрыт
+ * только экран покупки, как это было сделано с амулетами в 1.9.67. Открыть
+ * обратно — снять флаг ниже, вся прежняя разметка лежит рядом нетронутой.
+ */
+const INSTITUTE_CLOSED = true;
+
 export function InstituteSection({ userId, resources, onUserUpdate, researchQueue, onSpeedupResearch, onGoCastleUpgrade }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
@@ -912,8 +922,9 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
     } catch (e) { setMsg(e.message); setLoadError(e.message); }
   }, [userId]);
 
-  useEffect(() => { load(); }, [load]);
-  useEffect(() => { if (!researchQueue) load(); }, [researchQueue]); // после завершения — обновить список
+  useEffect(() => { if (!INSTITUTE_CLOSED) load(); }, [load]);
+  // После завершения исследования — обновить список (пока раздел закрыт, не ходим на сервер вовсе).
+  useEffect(() => { if (!INSTITUTE_CLOSED && !researchQueue) load(); }, [researchQueue]);
 
   async function handleUpgrade(nodeId) {
     try {
@@ -923,6 +934,15 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
       setTimeout(() => setMsg(''), 1500);
       load();
     } catch (e) { setMsg(e.message); setTimeout(() => setMsg(''), 2000); }
+  }
+
+  if (INSTITUTE_CLOSED) {
+    return (
+      <div className="institute-wrap institute-soon">
+        <p className="amulets-soon__badge">{t('soon.text')}</p>
+        <p className="amulets-soon__text">{t('castle.institute.soon')}</p>
+      </div>
+    );
   }
 
   if (!data) {
