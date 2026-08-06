@@ -1499,6 +1499,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       bonusSlot: '幸运：装备获得了额外词条！',
       bonusChance: '额外词条概率：{pct}%',
       locksCount: '锁定：{n}',
+      lockOff: '锁定',
+      lockOn: '已锁定',
       noRunes: '重铸符文不足。',
     },
     forging: {

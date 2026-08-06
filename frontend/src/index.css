@@ -12760,15 +12760,27 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .reforge-prop__range { font-size: 10px; color: #7d705c; }
 .reforge-prop__fixed { font-size: 10px; color: #9b8d7a; }
 .reforge-prop__lock {
-  border: none;
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border: 1px solid rgba(120, 150, 190, .35);
+  border-radius: 999px;
+  background: rgba(20, 28, 40, .6);
+  color: #9fb4cc;
   cursor: pointer;
-  font-size: 14px;
-  line-height: 1;
-  opacity: .55;
+  font-size: 11px;
+  line-height: 1.2;
 }
-.reforge-prop__lock.is-on { opacity: 1; }
-.reforge-prop__lock:disabled { opacity: .25; cursor: default; }
+.reforge-prop__lock-icon { font-size: 12px; line-height: 1; }
+/* Закреплённая характеристика читается без разглядывания эмодзи: рамка и
+   заливка золотые, подпись «Закреплено». */
+.reforge-prop__lock.is-on {
+  border-color: var(--border-gold, rgba(232, 185, 77, .8));
+  background: rgba(232, 185, 77, .16);
+  color: var(--gold-bright, #f0d79b);
+}
+.reforge-prop__lock:disabled { opacity: .3; cursor: default; }
 
 .reforge-outcome { margin-top: 8px; display: flex; flex-direction: column; gap: 3px; }
 .reforge-outcome__row { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 12px; color: #9b8d7a; }

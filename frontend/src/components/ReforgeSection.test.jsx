@@ -75,25 +75,27 @@ describe('ReforgeSection', () => {
     fireEvent.click(screen.getByText('Эпический клинок'));
     expect(screen.getByText('не меняется')).toBeTruthy();
     // Замки — у всех характеристик, кроме первой.
-    expect(screen.getAllByRole('button', { name: '🔓' }).length).toBe(3);
+    expect(screen.getAllByRole('button', { name: /Закрепить/ }).length).toBe(3);
+    // Пока ничего не закреплено — ни одного «Закреплено».
+    expect(screen.queryAllByRole('button', { name: /Закреплено/ }).length).toBe(0);
   });
 
   it('цена растёт с замком', () => {
     wrap();
     fireEvent.click(screen.getByText('Эпический клинок'));
     expect(screen.getByText('20')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: '🔓' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Закрепить/ })[0]);
     expect(screen.getByText('50')).toBeTruthy();
   });
 
   it('два замка на эпике доступны, третий — нет', () => {
     wrap();
     fireEvent.click(screen.getByText('Эпический клинок'));
-    fireEvent.click(screen.getAllByRole('button', { name: '🔓' })[0]);
-    fireEvent.click(screen.getAllByRole('button', { name: '🔓' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Закрепить/ })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Закрепить/ })[0]);
     expect(screen.getByText('100')).toBeTruthy();
     // Третий замок закрепить нечем — перекатывать станет нечего.
-    const rest = screen.getAllByRole('button', { name: '🔓' });
+    const rest = screen.getAllByRole('button', { name: /Закрепить/ });
     expect(rest.every((b) => b.disabled)).toBe(true);
   });
 
@@ -101,7 +103,7 @@ describe('ReforgeSection', () => {
     api.mockResolvedValue({ user: {}, roll: ROLL, before: ROLL.props });
     wrap();
     fireEvent.click(screen.getByText('Эпический клинок'));
-    fireEvent.click(screen.getAllByRole('button', { name: '🔓' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: /Закрепить/ })[0]);
     fireEvent.click(screen.getByRole('button', { name: /Перековать/i }));
     await waitFor(() => expect(api).toHaveBeenCalledWith('/api/gear/reforge', {
       userId: 'u1', itemId: 'eq_1', locks: [1],

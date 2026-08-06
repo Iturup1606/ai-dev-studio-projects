@@ -50,14 +50,21 @@ function PropRow({
       {fixed ? (
         <span className="reforge-prop__fixed">{t('forge.reforge.fixed')}</span>
       ) : (
+        // Замок открыт, пока характеристика НЕ закреплена, и закрывается по
+        // нажатию. Одной эмодзи мало: 🔓 и 🔒 на телефоне почти неотличимы,
+        // поэтому рядом идёт подпись, а закреплённая строка ещё и подсвечена.
         <button
           type="button"
           className={`reforge-prop__lock${locked ? ' is-on' : ''}`}
           onClick={() => onToggle(index)}
           disabled={!locked && !lockable}
           aria-pressed={locked}
+          title={locked ? t('forge.reforge.lockOn') : t('forge.reforge.lockOff')}
         >
-          {locked ? '🔒' : '🔓'}
+          <span className="reforge-prop__lock-icon" aria-hidden="true">{locked ? '🔒' : '🔓'}</span>
+          <span className="reforge-prop__lock-text">
+            {locked ? t('forge.reforge.lockOn') : t('forge.reforge.lockOff')}
+          </span>
         </button>
       )}
     </div>

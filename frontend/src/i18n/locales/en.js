@@ -1499,6 +1499,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       bonusSlot: 'Lucky: the item gained an extra slot!',
       bonusChance: 'Extra slot chance: {pct}%',
       locksCount: 'locks: {n}',
+      lockOff: 'Lock',
+      lockOn: 'Locked',
       noRunes: 'Not enough reforge runes.',
     },
     forging: {
