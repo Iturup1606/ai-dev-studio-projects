@@ -5,6 +5,20 @@ const {
 const MAP_STAGE_MIN = 0;
 const MAP_STAGE_MAX = 9;
 
+/**
+ * Алмазы на карте (1.9.70, решение владельца): их даёт ТОЛЬКО босс мира —
+ * десятый этап. Этапы 1–9 алмазов не приносят вовсе.
+ *
+ * Число живёт здесь, а не в карточке этапа на клиенте: до 1.9.71 экран рисовал
+ * свою формулу («5 + мир×3 + этап×2», у босса 30) и после правки наград стал
+ * обещать алмазы там, где их нет. Один источник — и врать больше нечем.
+ */
+const MAP_BOSS_CRYSTALS = 150;
+
+function mapStageCrystals(stageIdx) {
+  return Number(stageIdx) === MAP_STAGE_MAX ? MAP_BOSS_CRYSTALS : 0;
+}
+
 function mapAttemptDayKey(now = Date.now()) {
   return new Date(now).toISOString().slice(0, 10);
 }
@@ -177,6 +191,8 @@ function resolveBattleContextFromSession(session, request = {}) {
 module.exports = {
   MAP_STAGE_MIN,
   MAP_STAGE_MAX,
+  MAP_BOSS_CRYSTALS,
+  mapStageCrystals,
   strictInteger,
   validateMapSelection,
   ensureMapDailyAttempts,

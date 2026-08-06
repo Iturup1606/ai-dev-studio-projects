@@ -13,7 +13,10 @@ const critChanceOf = (h) => Math.max(0.05, Math.min(
 const storage = require('../storage');
 const glory = require('../glory');
 const { battleSimOpts } = require('../battle-utils');
-const { strictInteger, validateMapSelection, markMapStageCompletedToday, resolveBattleContextFromSession } = require('../battle-context');
+const {
+  strictInteger, validateMapSelection, markMapStageCompletedToday,
+  resolveBattleContextFromSession, mapStageCrystals,
+} = require('../battle-context');
 const { TEMPER_MATERIAL } = require('../gear-forging');
 const { REFORGE_MATERIAL, mapReforgeRunes } = require('../gear-reforge');
 // Шанс закалочного ядра на обычном этаже карты: 8% на первом, +3% за этаж
@@ -472,6 +475,14 @@ function registerBattleRoutes(app, deps) {
       enemies: enemyPreviewFromTeam(enemies),
       backgroundTheme: battleBackgroundTheme({ ...ctx, difficulty }),
       floorReward: chestPreviewId ? { id: chestPreviewId, name: CHEST_TYPES[chestPreviewId].name, chance: chestPreviewChance } : null,
+      // 1.9.71: призы этапа карты считает СЕРВЕР теми же функциями, что
+      // начисляют награду. Карточка этапа рисовала свою формулу и после
+      // правки наград 1.9.70 обещала алмазы на этапах, где их давно нет.
+      stageRewards: hasWorld ? {
+        crystals: mapStageCrystals(ctx.stageIdx),
+        reforgeRunes: mapReforgeRunes(ctx.worldIdx, ctx.stageIdx),
+        reforgeRuneMaterial: REFORGE_MATERIAL,
+      } : null,
       crystalDayLeft: require('../economy-limits').crystalDayRemaining(user), // 0 → дневной лимит алмазов исчерпан (подсказка в UI)
     });
   });
@@ -597,7 +608,9 @@ function registerBattleRoutes(app, deps) {
             // десятый этап. Обычные этапы 1–9 алмазов не приносят вовсе, зато
             // босс даёт 150 вместо прежних 45. Смысл: алмазы становятся наградой
             // за веху, а не капают за каждый бой.
-            crystals: stageIdx === 9 ? 150 : 0,
+            // 1.9.71: число переехало в battle-context — тем же значением
+            // отвечает превью этапа, иначе карточка снова начнёт врать.
+            crystals: mapStageCrystals(stageIdx),
           };
         })()
         : (() => {

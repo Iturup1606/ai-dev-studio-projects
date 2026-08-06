@@ -980,6 +980,14 @@ function MapBattleRewardInfo({ battleResult, meta, t }) {
           +{meta.temperCoreDrop}
         </span>
       )}
+      {/* Руны перековки — вторая карта (1.9.71). Игрок должен видеть, за что
+          именно он туда ходит, а не находить прибавку в рюкзаке задним числом. */}
+      {win && meta.reforgeRuneDrop > 0 && (
+        <span className="map-battle-outcome__extra">
+          <img src={materialAsset('reforge_rune')} alt="" className="map-battle-outcome__core" />
+          +{meta.reforgeRuneDrop}
+        </span>
+      )}
       {win && meta.chestDrop && (
         <span className="map-battle-outcome__extra">🎁 {meta.chestDrop.name || ''}</span>
       )}
@@ -1101,9 +1109,26 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
                 : <p className="stage-card-lore">{line}</p>;
             })()}
           </div>
+          {/* 1.9.71: алмазы и руны берём из ответа сервера (stageRewards) — свою
+              формулу экран считать перестал. Раньше карточка обещала алмазы на
+              каждом этапе, хотя с 1.9.70 их даёт только босс. */}
           <div className="stage-card-rewards">
             <span className="stage-card-reward"><ResourceIcon type="gold" size="sm" /> {fmt((80 + worldIdx*80 + selected*40) * ECON_SCALE_UI * 3)}</span>
-            <span className="stage-card-reward"><ResourceIcon type="crystals" size="sm" /> {selected === 9 ? 30 : 5 + worldIdx*3 + selected*2}</span>
+            {stagePreview?.stageRewards?.crystals > 0 && (
+              <span className="stage-card-reward">
+                <ResourceIcon type="crystals" size="sm" /> {stagePreview.stageRewards.crystals}
+              </span>
+            )}
+            {stagePreview?.stageRewards?.reforgeRunes > 0 && (
+              <span className="stage-card-reward">
+                <img
+                  src={materialAsset(stagePreview.stageRewards.reforgeRuneMaterial || 'reforge_rune')}
+                  alt=""
+                  className="stage-card-reward__mat"
+                />
+                {stagePreview.stageRewards.reforgeRunes}
+              </span>
+            )}
             {selected === 9 && <span className="stage-boss-reward">{t('battle.world.legendaryReward')}</span>}
           </div>
           {enemyPreview.length > 0 && (

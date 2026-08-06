@@ -67,15 +67,15 @@ describe('источник — вторая карта', () => {
     assert.equal(r.mapReforgeRunes(1, 9), r.mapReforgeRunes(1, 0));
   });
 
-  it('одна попытка — 25 рун (решение владельца)', () => {
-    assert.equal(r.mapReforgeRunes(1, 0), 25);
-    assert.equal(r.mapReforgeRunes(1, 9), 25);
+  it('одна попытка — 50 рун (решение владельца)', () => {
+    assert.equal(r.mapReforgeRunes(1, 0), 50);
+    assert.equal(r.mapReforgeRunes(1, 9), 50);
   });
 
   it('полный дневной проход считается заранее, а не «сколько выпадет»', () => {
     let day = 0;
     for (let stage = 0; stage <= 9; stage += 1) day += r.mapReforgeRunes(1, stage);
-    assert.equal(day, 250, 'десять попыток по 25');
+    assert.equal(day, 500, 'десять попыток по 50');
     assert.ok(day > r.reforgeCost(2), 'день игры покрывает перековку с двумя замками');
   });
 });
@@ -144,5 +144,29 @@ describe('третья карта закрыта', () => {
   it('вторая карта продолжает пускать', () => {
     const res = validateMapSelection(user, WORLD_IDS.indexOf('desert'), 0);
     assert.equal(res.ok, true);
+  });
+});
+
+describe('призы этапа карты не врут', () => {
+  const { mapStageCrystals, MAP_BOSS_CRYSTALS } = require('../battle-context');
+
+  it('алмазы даёт только босс — этапы 1–9 не дают ничего', () => {
+    for (let stage = 0; stage <= 8; stage += 1) {
+      assert.equal(mapStageCrystals(stage), 0, `этап ${stage + 1} не должен обещать алмазы`);
+    }
+    assert.equal(mapStageCrystals(9), MAP_BOSS_CRYSTALS);
+  });
+
+  it('карточка этапа не считает алмазы и руны сама', () => {
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const ui = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'frontend', 'src', 'tabs', 'BattleTab.jsx'),
+      'utf8',
+    );
+    // Старая формула карточки: «5 + worldIdx*3 + selected*2» — именно она
+    // обещала алмазы там, где их с 1.9.70 нет.
+    assert.ok(!/5 \+ worldIdx\s*\*\s*3/.test(ui), 'клиент снова считает алмазы своей формулой');
+    assert.ok(ui.includes('stageRewards'), 'призы этапа должны приходить с сервера');
   });
 });

@@ -292,6 +292,8 @@ export function useGameActions(ctx) {
         bossChestDrop: data.bossChestDrop || null,
         materialDrop: data.materialDrop || null,
         temperCoreDrop: data.temperCoreDrop || null,
+        // 1.9.71: руны перековки со второй карты — показываем в итоге боя.
+        reforgeRuneDrop: data.reforgeRuneDrop || 0,
         bloodRubiesDrop: data.bloodRubiesDrop || 0,
       });
 

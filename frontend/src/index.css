@@ -5787,6 +5787,9 @@ html, body, #root {
 .stage-card-rewards span { font-size:13px; color:var(--gold-bright); font-weight:700; }
 .stage-card-reward { display:inline-flex; align-items:center; gap:4px; }
 .stage-card-reward .resource-icon-wrap { width:16px; height:16px; }
+/* Материальные призы этапа (руна перековки, 1.9.71) — тот же размер, что у
+   иконок ресурсов, иначе строка призов «прыгает». */
+.stage-card-reward__mat { width:16px; height:16px; object-fit:contain; }
 /* Дневной лимит наградных алмазов исчерпан — приглушаем награду 💎 + подсказка. */
 .stage-card-reward--capped { opacity:0.4; text-decoration:line-through; }
 .stage-card-crystal-cap { font-size:11px !important; color:var(--text-dim) !important; font-weight:600 !important; }

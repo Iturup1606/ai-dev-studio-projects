@@ -8,6 +8,7 @@ const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
 const { loadAdminUsers, loadAdminCards, dataQuality } = require('./admin-users-source');
+const { REWARD_LIMITS } = require('./mail-system');
 
 // Списки админки читают либо карточки (компактный индекс), либо полные профили —
 // эти три хелпера принимают обе формы, чтобы фолбэк на профили не менял ответ.
@@ -77,6 +78,42 @@ const GRANT_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'bloodRubies', 
 
 // Sanity bound for a single admin delta — reject anything larger in magnitude.
 const MAX_DELTA = 10_000_000;
+
+// Сколько писем максимум разрешено породить одной выдачей. Остаток начисляем
+// напрямую: почтовый ящик игрока не резиновый (MAX_MAILBOX_SIZE = 100), и
+// вывалить туда сотню писем ради одной награды — хуже, чем начислить молча.
+const MAX_GRANT_MAILS = 10;
+
+/**
+ * Режет награду на письма по лимитам почты (1.9.71).
+ *
+ * Баг: админка разрешает выдать до 10 млн любого ресурса, а письмо-награда
+ * ограничено REWARD_LIMITS (алмазы 10 000, карты призыва 100, пыль 100 000).
+ * Всё, что больше, роняло normalizeRewards исключением — роут отвечал 500, и
+ * игрок НЕ получал ничего. Именно так «не получалось начислить алмазы».
+ *
+ * Возвращает { mails, leftover }: mails — награды по письмам в пределах
+ * лимитов, leftover — то, что не влезло в MAX_GRANT_MAILS писем.
+ */
+function splitRewardsIntoMails(rewards) {
+  const mails = [];
+  const leftover = {};
+  for (const [key, amount] of Object.entries(rewards || {})) {
+    const limit = REWARD_LIMITS[key];
+    if (!limit) { leftover[key] = (leftover[key] || 0) + amount; continue; }
+    let rest = amount;
+    let index = 0;
+    while (rest > 0 && index < MAX_GRANT_MAILS) {
+      const part = Math.min(rest, limit);
+      if (!mails[index]) mails[index] = {};
+      mails[index][key] = part;
+      rest -= part;
+      index += 1;
+    }
+    if (rest > 0) leftover[key] = (leftover[key] || 0) + rest;
+  }
+  return { mails: mails.filter((m) => Object.keys(m).length), leftover };
+}
 const HERO_CAP = 60;
 
 function resourceSnapshot(user) {
@@ -452,19 +489,50 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       addBloodRubies(user, bloodRubies, `admin_grant:${reason}`);
       user.bloodRubies = Math.max(0, Number(user.bloodRubies) || 0);
     }
-    let mailed = false;
+    // 1.9.71: письмо-награда ограничено REWARD_LIMITS (алмазы 10 000, карты
+    // призыва 100), а выдать админка разрешает до 10 млн. Раньше превышение
+    // роняло deliverRewardMail исключением — роут отвечал 500, и игрок не
+    // получал НИЧЕГО. Теперь крупная награда режется на письма, а остаток и
+    // любой сбой доставки начисляются напрямую: выдача не теряется никогда.
+    let mailed = 0;
+    const fallbackDeltas = {};
     if (Object.keys(mailRewards).length > 0) {
-      mailed = !!deliverRewardMail(user, {
-        title: 'Награда от администрации',
-        body: reason || 'Вам начислена награда.',
-        rewards: mailRewards,
-        source: 'admin',
+      const { mails, leftover } = splitRewardsIntoMails(mailRewards);
+      for (const [k, v] of Object.entries(leftover)) fallbackDeltas[k] = (fallbackDeltas[k] || 0) + v;
+      for (const rewards of mails) {
+        try {
+          if (deliverRewardMail(user, {
+            title: 'Награда от администрации',
+            body: reason || 'Вам начислена награда.',
+            rewards,
+            source: 'admin',
+          })) mailed += 1;
+          else for (const [k, v] of Object.entries(rewards)) fallbackDeltas[k] = (fallbackDeltas[k] || 0) + v;
+        } catch {
+          for (const [k, v] of Object.entries(rewards)) fallbackDeltas[k] = (fallbackDeltas[k] || 0) + v;
+        }
+      }
+    }
+    if (Object.keys(fallbackDeltas).length > 0) {
+      ac.applyResourceChange(user, fallbackDeltas, {
+        actionType: 'admin_grant',
+        requestId: ac.makeRequestId(),
+        meta: { adminReason: reason, viaMailFallback: true },
       });
     }
     saveDataToDisk(user.id);
 
-    audit(req, 'player.grant', user.id, { applied: deltas, reason, mailed });
-    return res.json({ ok: true, resources: resourceSnapshot(user), applied: deltas, mailed });
+    audit(req, 'player.grant', user.id, {
+      applied: deltas, reason, mailed, direct: fallbackDeltas,
+    });
+    return res.json({
+      ok: true,
+      resources: resourceSnapshot(user),
+      applied: deltas,
+      mailed: mailed > 0,
+      mailCount: mailed,
+      grantedDirectly: fallbackDeltas,
+    });
   });
 
   // Правка email игрока (опечатка при регистрации / потерянный доступ).
