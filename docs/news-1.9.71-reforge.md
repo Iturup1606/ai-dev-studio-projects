@@ -10,6 +10,61 @@
 
 ---
 
+# Краткая версия (для рассылки)
+
+Русский и английский — два отдельных письма: рассылка не переводит текст, язык
+письма один для всех получателей. Если аудитория смешанная, отправляйте оба.
+
+## RU — заголовок
+
+```
+Перековка: меняйте характеристики снаряжения
+```
+
+## RU — текст
+
+```
+В Кузнице открылся новый раздел — Перековка.
+
+Не тот стат на предмете больше не приговор: характеристики можно перекатить.
+Первая не меняется никогда, остальные катаются заново. До двух можно закрепить
+замком — 20 рун без замков, 50 с одним, 100 с двумя. Изредка (5%) у предмета
+появляется дополнительный слот.
+
+Перековываются эпические и легендарные предметы. Руны перековки даёт ходка по
+второй карте (100 за пройденную карту), разбор снаряжения и лавка мирового
+босса.
+
+Заглядывайте в Кузницу — Перековка.
+```
+
+## EN — title
+
+```
+Reforging: change your gear's stats
+```
+
+## EN — body
+
+```
+A new section is open in the Forge — Reforging.
+
+A bad stat roll is no longer final: you can reroll an item's stats. The first
+stat never changes, the rest are rerolled. You may lock up to two of them —
+20 runes with no locks, 50 with one, 100 with two. Rarely (5%) an item gains
+an extra stat slot.
+
+Epic and legendary items can be reforged. Reforge runes come from a run through
+the second map (100 per cleared map), from salvaging gear, and from the World
+Boss shop.
+
+See you in the Forge — Reforging.
+```
+
+---
+
+# Полная версия
+
 ## Заголовок
 
 ```
