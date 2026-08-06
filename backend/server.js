@@ -5052,6 +5052,36 @@ const CHEST_TYPES = {
 
 const CLASSIC_CHEST_IDS = new Set(['wood', 'iron', 'gold']);
 
+/**
+ * Что лежит в сундуке — КЛЮЧИ наград, без чисел (1.9.72).
+ *
+ * Экран сундуков показывает состав на карточке, и сочинять его на клиенте
+ * нельзя: карт призыва в сундуках нет с 1.5.8, а алмазы у деревянного падают
+ * лишь в 18% случаев. Источник один — rollChestRewards ниже; при правке таблиц
+ * правится и этот список.
+ */
+const CHEST_LOOT_KEYS = {
+  wood: ['resources', 'heroDust', 'crystalsChance'],
+  iron: ['resources', 'crystals', 'heroDust'],
+  gold: ['resources', 'crystals', 'heroDust'],
+};
+
+/** Боссовые сундуки дают материалы кузницы — редкость зависит от сундука. */
+const BOSS_CHEST_LOOT_RARITY = {
+  boss_common_chest: 'common',
+  boss_rare_chest: 'rare',
+  boss_epic_chest: 'epic',
+};
+
+app.get('/api/chest/config', (_req, res) => {
+  res.json({
+    loot: CHEST_LOOT_KEYS,
+    bossLoot: BOSS_CHEST_LOOT_RARITY,
+    // Откуда падает сундук — та же лестница, что в chestTypeForFloor.
+    sources: { wood: 'floors', iron: 'floor5', gold: 'boss' },
+  });
+});
+
 // Какой ТИП сундука может выпасть на этаже (без учёта шанса).
 function chestTypeForFloor(floor, isBoss) {
   if (isBoss) return 'gold';

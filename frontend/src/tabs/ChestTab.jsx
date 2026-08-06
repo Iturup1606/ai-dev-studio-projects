@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { uiAsset, materialAsset } from '../utils/imageAssets';
 import { useI18n } from '../i18n';
 import { CRAFT_MATERIALS, MATERIAL_RARITY_META, BOSS_CHEST_IDS, CHEST_META } from '../utils/backpackItems';
@@ -195,6 +195,83 @@ function BossChestVaultItem({ id, meta, rarityMeta, count, busy, isOpening, onOp
   );
 }
 
+/**
+ * Герой-блок (1.9.72): один сундук крупно вместо шести равных плиток.
+ *
+ * Разбор экрана (docs/chests-screen-redesign.md): шесть одинаковых карточек не
+ * давали взгляду точки входа, содержимое было спрятано в подсказке «i», а
+ * пустое состояние занимало весь экран. Теперь наверху — ЛУЧШИЙ из имеющихся
+ * сундуков с составом и главной кнопкой; если сундуков нет вовсе, тот же блок
+ * говорит, где взять первый.
+ */
+function HeroChest({
+  chest, lootKeys, busy, isOpening, onOpen, onOpenAll, t,
+}) {
+  if (!chest) {
+    return (
+      <div className="chest-hero chest-hero--empty">
+        <div className="chest-hero__info">
+          <h3 className="chest-hero__name">{t('chest.heroEmptyTitle')}</h3>
+          <p className="chest-hero__desc">{t('chest.heroEmptyText')}</p>
+        </div>
+      </div>
+    );
+  }
+  const { id, meta, count, img } = chest;
+  const name = (meta.nameKey ? t(meta.nameKey) : meta.name) || id;
+  return (
+    <div className={`chest-hero${isOpening ? ' chest-hero--opening' : ''}`}>
+      <button
+        type="button"
+        className="chest-hero__art"
+        onClick={busy || isOpening ? undefined : onOpen}
+        disabled={busy || isOpening}
+        aria-label={t('chest.itemAria', { name, n: count })}
+      >
+        <span className="chest-hero__glow" aria-hidden />
+        <img src={img} alt="" className="chest-hero__img" />
+      </button>
+      <div className="chest-hero__info">
+        <p className="chest-hero__kicker">{t('chest.best')}</p>
+        <h3 className="chest-hero__name">
+          {name}
+          <span className="chest-hero__count">×{count}</span>
+        </h3>
+        {/* Состав приходит с сервера (/api/chest/config) — на клиенте он не
+            сочиняется: карт призыва в сундуках нет с 1.5.8. */}
+        {lootKeys.length > 0 && (
+          <div className="chest-hero__loot">
+            {lootKeys.map((key) => (
+              <span key={key} className="chest-hero__loot-chip">{t(`chest.loot.${key}`)}</span>
+            ))}
+          </div>
+        )}
+        <button
+          type="button"
+          className="btn btn-gold chest-hero__cta"
+          onClick={onOpen}
+          disabled={busy || isOpening}
+        >
+          {t('chest.open')}
+        </button>
+        {count > 1 && (
+          <button
+            type="button"
+            className="chest-hero__cta-all"
+            onClick={onOpenAll}
+            disabled={busy || isOpening}
+          >
+            {t('chest.openAll', { n: count })}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Порядок «кто круче» — по нему выбирается сундук для герой-блока. */
+const CHEST_PRIORITY = ['boss_epic_chest', 'gold', 'boss_rare_chest', 'iron', 'boss_common_chest', 'wood'];
+
 export default function ChestTab({ backpackItems, userId, onUserUpdate, onError }) {
   const { t } = useI18n();
   const [openResult, setOpenResult] = useState(null);
@@ -203,6 +280,15 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
   const [openingId, setOpeningId] = useState(null);
   const [bossResult, setBossResult] = useState(null);
   const [openingBossId, setOpeningBossId] = useState(null);
+  const [chestConfig, setChestConfig] = useState(null);
+
+  useEffect(() => {
+    let ignore = false;
+    api('/api/chest/config', null, { method: 'GET' })
+      .then((d) => { if (!ignore) setChestConfig(d); })
+      .catch(() => { /* состав не показываем — экран работает и без него */ });
+    return () => { ignore = true; };
+  }, []);
 
   const counts = {};
   for (const t of CHEST_TAB_TYPES) counts[t.id] = backpackItems?.[`chest:${t.id}`] || 0;
@@ -210,6 +296,27 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
   for (const id of BOSS_CHEST_IDS) bossCounts[id] = backpackItems?.[`chest:${id}`] || 0;
   const totalChests = Object.values(counts).reduce((s, v) => s + v, 0)
     + Object.values(bossCounts).reduce((s, v) => s + v, 0);
+
+  // Лучший из имеющихся — по порядку CHEST_PRIORITY. Пусто → блок покажет,
+  // где взять первый сундук.
+  const heroChest = (() => {
+    for (const id of CHEST_PRIORITY) {
+      const classic = CHEST_TAB_TYPES.find((c) => c.id === id);
+      if (classic && counts[id] > 0) {
+        return { id, meta: CHEST_META[id] || {}, count: counts[id], img: classic.img, imgOpen: classic.imgOpen, isBoss: false };
+      }
+      if (!classic && bossCounts[id] > 0) {
+        const meta = CHEST_META[id] || {};
+        return { id, meta, count: bossCounts[id], img: meta.img, imgOpen: meta.imgOpen, isBoss: true };
+      }
+    }
+    return null;
+  })();
+  const heroLoot = (() => {
+    if (!heroChest || !chestConfig) return [];
+    if (heroChest.isBoss) return chestConfig.bossLoot?.[heroChest.id] ? ['materials'] : [];
+    return chestConfig.loot?.[heroChest.id] || [];
+  })();
 
   async function openChest(chestId, count, chestImg) {
     if (busy) return;
@@ -251,6 +358,21 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
           </p>
         </header>
 
+        <HeroChest
+          chest={heroChest}
+          lootKeys={heroLoot}
+          busy={busy}
+          isOpening={openingId === heroChest?.id || openingBossId === heroChest?.id}
+          onOpen={() => heroChest && (heroChest.isBoss
+            ? openBossChest(heroChest.id, 1)
+            : openChest(heroChest.id, 1, heroChest.imgOpen || heroChest.img))}
+          onOpenAll={() => heroChest && (heroChest.isBoss
+            ? openBossChest(heroChest.id, heroChest.count)
+            : openChest(heroChest.id, heroChest.count, heroChest.imgOpen || heroChest.img))}
+          t={t}
+        />
+
+        <h3 className="chest-vault-screen__section-title">{t('chest.regularTitle')}</h3>
         <div className="chest-vault-screen__stage">
           {CHEST_TAB_TYPES.map((t) => {
             const meta = CHEST_META[t.id] || {};
@@ -291,12 +413,12 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
           })}
         </div>
 
-        {totalChests === 0 && (
-          <p className="chest-vault-screen__hint">
-            {t('chest.hint1')}<br />
-            {t('chest.hint2')}
-          </p>
-        )}
+        {/* Строка «где взять» постоянная: раньше она появлялась только когда
+            сундуков ноль — то есть ровно тогда, когда уже поздно. */}
+        <div className="chest-where">
+          <p className="chest-where__title">{t('chest.whereTitle')}</p>
+          <p className="chest-where__list">{t('chest.whereList')}</p>
+        </div>
       </div>
 
       {openResult && (
