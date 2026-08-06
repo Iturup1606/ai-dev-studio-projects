@@ -106,20 +106,27 @@ describe('boss DoT cap', () => {
     assert.ok(maxTick > 0 && maxTick <= cap);
   });
 
-  it('PvP-цель без capDotTicks: тик по прежней формуле 1.2% maxHp', () => {
-    // Цель — обычный герой (танк): флага нет, кап не применяется.
+  it('PvP-цель без capDotTicks: тик по общим правилам 1.9.68 (стаки + потолок 4.5% maxHp)', () => {
+    // Цель — обычный герой (танк): флага нет, per-caster кап (3× удар) не применяется.
+    // Базовая линия изменилась с 1.9.68: DoT стакуется (power до 2.5×3), поэтому
+    // прежний коридор [0.5, 2.5] × 1.2% maxHp больше не верхняя граница. Новый
+    // потолок — агрегатный кап DOT_TICK_CAP_PCT (4.5% maxHp за раунд); именно он,
+    // а не наш босс-кап, ограничивает тик по героям.
     const target = buildFighter('sanguine_bulwark');
     let ticks = 0;
     for (let i = 0; i < SEEDS; i++) {
       const r = simulateBattle([buildFighter(CASTER)], [buildFighter('sanguine_bulwark')], null, { seed: 32000 + i });
       for (const t of collectTicks(r)) {
         ticks += 1;
-        // Прежняя формула: max(6, round(maxHp × 1.2% × pow)); pow ∈ [0.5, 2.5].
+        // Добивающий тик логирует лишь остаток HP цели — в коридор не входит.
+        if (t.targetHpLeft === 0) continue;
+        // Низ — одиночное наложение минимальной силы: max(6, maxHp × 1.2% × 0.5).
+        // Верх — агрегатный потолок 1.9.68: 4.5% maxHp.
         const minNatural = Math.max(6, Math.round(target.maxHp * 0.012 * 0.5));
-        const maxNatural = Math.max(6, Math.round(target.maxHp * 0.012 * 2.5));
+        const maxNatural = Math.round(target.maxHp * 0.045);
         assert.ok(
           t.damage >= minNatural && t.damage <= maxNatural,
-          `тик ${t.damage} вне прежнего коридора [${minNatural}, ${maxNatural}] — формула изменилась`,
+          `тик ${t.damage} вне коридора [${minNatural}, ${maxNatural}] — формула изменилась`,
         );
       }
     }
