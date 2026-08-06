@@ -112,27 +112,19 @@ function mythicCount(team) {
   return (team || []).filter(isMythic).length;
 }
 
-/** Применить соперничество корон. Вызывается при сборке команды. */
+/**
+ * Соперничество корон ОТМЕНЕНО (1.9.70, решение владельца: «убери правило, что
+ * мифики не подходят друг другу»).
+ *
+ * Раньше два мифика в отряде резали друг другу здоровье на 26% за каждого сверх
+ * первого и полностью гасили уникальные черты. Игрок, собравший двух мификов,
+ * получал отряд слабее, чем с одним, — и не понимал почему.
+ *
+ * Функция оставлена как no-op: её зовут из сборки команды в нескольких режимах,
+ * и выкорчёвывать вызовы значит трогать боевые пути ради нуля пользы.
+ */
 function applyMythicRivalry(team) {
-  const count = mythicCount(team);
-  if (count < 2) return team || [];
-  const hpMult = Math.max(0.4, 1 - MYTHIC_RIVALRY_HP_PENALTY * (count - 1));
-  return team.map((h) => {
-    if (!isMythic(h)) return h;
-    const out = {
-      ...h,
-      mythicRivalry: count,
-      mythicRivalryHpMult: hpMult,
-      // Уникальная черта гаснет: короны глушат друг друга.
-      mythicTraitKey: null,
-    };
-    if (out.maxHp) {
-      out.maxHp = Math.max(1, Math.round(out.maxHp * hpMult));
-      if (out.curHp != null) out.curHp = Math.min(out.curHp, out.maxHp);
-      if (out.hp != null) out.hp = Math.min(out.hp, out.maxHp);
-    }
-    return out;
-  });
+  return team || [];
 }
 
 const ACC_CRIT_COEF = 0.004 / 3; // 0.004 при старом масштабе точности (HERO_STAT_SCALE)

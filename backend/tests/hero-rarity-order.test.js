@@ -152,25 +152,23 @@ describe('редкость всегда сильнее предыдущей', ()
     }
   });
 
-  it('два мифика в одном отряде ослабляют друг друга', () => {
-    // Мификов ровно трое, и собранные вместе они выигрывали почти всегда.
-    // Штраф идёт по живучести, а не по урону: по урону он не работал вовсе.
+  it('соперничество мификов отменено — два мифика не мешают друг другу', () => {
+    // 1.9.70 (решение владельца: «убери правило, что мифики не подходят друг
+    // другу»). Раньше двое резали друг другу здоровье на 26% за каждого сверх
+    // первого и гасили уникальные черты: игрок собирал двух мификов и получал
+    // отряд слабее, чем с одним, не понимая почему.
     const { applyMythicRivalry, mythicCount } = require('../combat-engine');
     const myth = (n) => ({ name: n, rarity: 'mythic', maxHp: 10000, hp: 10000, curHp: 10000, mythicTraitKey: 'void_clock' });
     const leg = { name: 'лег', rarity: 'legendary', maxHp: 10000, hp: 10000, curHp: 10000 };
 
-    const alone = applyMythicRivalry([myth('a'), leg, leg]);
-    assert.equal(alone[0].maxHp, 10000, 'один мифик в отряде штрафа не получает');
-    assert.equal(alone[0].mythicTraitKey, 'void_clock', 'и черту не теряет');
-
-    const pair = applyMythicRivalry([myth('a'), myth('b'), leg]);
-    assert.ok(pair[0].maxHp < 10000, 'двое — уже штраф');
-    assert.equal(pair[0].mythicTraitKey, null, 'черта гаснет');
-    assert.equal(pair[2].maxHp, 10000, 'легендарку в отряде это не задевает');
-
     const trio = applyMythicRivalry([myth('a'), myth('b'), myth('c')]);
-    assert.ok(trio[0].maxHp < pair[0].maxHp, 'трое — штраф больше, чем двое');
-    assert.equal(mythicCount(trio), 3);
+    for (const h of trio) {
+      assert.equal(h.maxHp, 10000, 'здоровье мифика не режется');
+      assert.equal(h.mythicTraitKey, 'void_clock', 'уникальная черта остаётся');
+    }
+    const mixed = applyMythicRivalry([myth('a'), myth('b'), leg]);
+    assert.equal(mixed[2].maxHp, 10000, 'легендарку это тоже не задевает');
+    assert.equal(mythicCount(trio), 3, 'счётчик мификов по-прежнему считает');
   });
 });
 

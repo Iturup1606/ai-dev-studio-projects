@@ -5011,6 +5011,8 @@ function rollChestRewards(user, chestId) {
   return rewards;
 }
 
+const CHEST_OPEN_MAX = 500;
+
 app.post('/api/chest/open', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
@@ -5065,7 +5067,12 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
       }
 
       const have = backpackCount(user, 'chest', chestId);
-      const parsedCount = count == null ? 1 : parseBoundedInt(count, { min: 1, max: 10 });
+      // 1.9.70 (решение владельца: «открываться должны все»). Потолок пачки был
+      // 10 — при 23 сундуках игрок жал кнопку трижды. Верхняя граница оставлена,
+      // но поднята до CHEST_OPEN_MAX: запрос всё равно надо чем-то ограничивать,
+      // иначе клиент может попросить миллион и подвесить обработчик. Реальное
+      // число всё равно режется тем, сколько сундуков есть на руках (toOpen).
+      const parsedCount = count == null ? 1 : parseBoundedInt(count, { min: 1, max: CHEST_OPEN_MAX });
       if (parsedCount == null) {
         return { status: 400, body: { error: 'Некорректное количество', code: 'INVALID_AMOUNT' } };
       }

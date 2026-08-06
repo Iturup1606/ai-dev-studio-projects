@@ -148,14 +148,14 @@ function ChestVaultItem({ type, meta, count, busy, isOpening, onOpen, onOpenAll 
           disabled={busy || isOpening}
           onClick={onOpenAll}
         >
-          {t('chest.openX', { n: Math.min(count, 10) })}
+          {t('chest.openX', { n: count })}
         </button>
       )}
     </div>
   );
 }
 
-function BossChestVaultItem({ id, meta, rarityMeta, count, busy, isOpening, onOpen }) {
+function BossChestVaultItem({ id, meta, rarityMeta, count, busy, isOpening, onOpen, onOpenAll }) {
   const { t } = useI18n();
   const canOpen = count > 0 && !busy;
   return (
@@ -181,6 +181,16 @@ function BossChestVaultItem({ id, meta, rarityMeta, count, busy, isOpening, onOp
       </button>
       <p className="chest-vault-item__name">{(meta.nameKey ? t(meta.nameKey) : meta.name) || id}</p>
       <p className="chest-vault-item__desc">{t(`chest.bossDesc.${id}`)}</p>
+      {count > 1 && (
+        <button
+          type="button"
+          className="chest-vault-item__open-all"
+          disabled={busy || isOpening}
+          onClick={onOpenAll}
+        >
+          {t('chest.openX', { n: count })}
+        </button>
+      )}
     </div>
   );
 }
@@ -216,12 +226,15 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
     setBusy(false);
   }
 
-  async function openBossChest(chestId) {
+  // 1.9.70: сундуки босса тоже открываются пачкой. Сервер принимает count до 10
+  // за раз (/api/chest/open), просто клиент всегда слал единицу — приходилось
+  // жать по одному разу на каждый сундук.
+  async function openBossChest(chestId, count = 1) {
     if (busy || openingBossId) return;
     setOpeningBossId(chestId);
     await new Promise((r) => setTimeout(r, 680));
     try {
-      const data = await api('/api/chest/open', { userId, chestId, count: 1 });
+      const data = await api('/api/chest/open', { userId, chestId, count });
       onUserUpdate(data.user);
       setBossResult(data);
     } catch (e) { onError(e); }
@@ -251,7 +264,7 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
                 busy={busy}
                 isOpening={openingId === t.id}
                 onOpen={() => openChest(t.id, 1, t.imgOpen || t.img)}
-                onOpenAll={() => openChest(t.id, Math.min(count, 10), t.imgOpen || t.img)}
+                onOpenAll={() => openChest(t.id, count, t.imgOpen || t.img)}
               />
             );
           })}
@@ -271,7 +284,8 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
                 count={bossCounts[chestId]}
                 busy={busy}
                 isOpening={openingBossId === chestId}
-                onOpen={() => openBossChest(chestId)}
+                onOpen={() => openBossChest(chestId, 1)}
+                onOpenAll={() => openBossChest(chestId, bossCounts[chestId])}
               />
             );
           })}

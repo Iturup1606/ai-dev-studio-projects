@@ -592,7 +592,11 @@ function registerBattleRoutes(app, deps) {
           return {
             [r1]: amounts[r1],
             [r2]: amounts[r2],
-            crystals: Math.round((stageIdx === 9 ? 30 : 5 + worldIdx * 3 + stageIdx * 2) * 1.5),
+            // 1.9.70 (решение владельца): на карте алмазы даёт ТОЛЬКО босс мира —
+            // десятый этап. Обычные этапы 1–9 алмазов не приносят вовсе, зато
+            // босс даёт 150 вместо прежних 45. Смысл: алмазы становятся наградой
+            // за веху, а не капают за каждый бой.
+            crystals: stageIdx === 9 ? 150 : 0,
           };
         })()
         : (() => {
@@ -605,11 +609,16 @@ function registerBattleRoutes(app, deps) {
           const base = dungeonGoldForFloor(resolvedFloor);
           const share = Math.round(base * 0.7);
           const bossBonus = ctx.isBoss ? 1.25 : 1;
+          const repeatFactor = isNewFloor ? 1 : 0.5;
           return {
-            wood: Math.round(share * bossBonus),
-            stone: Math.round(share * bossBonus),
-            iron: Math.round(share * bossBonus),
-            crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
+            // 1.9.70: повторное прохождение уже пройденного этажа даёт вдвое
+            // меньше мягких ресурсов и НИ ОДНОГО алмаза (было 2). Первое
+            // прохождение не меняется — фарм пройденного перестаёт быть
+            // равноценным продвижению вперёд.
+            wood: Math.round(share * bossBonus * repeatFactor),
+            stone: Math.round(share * bossBonus * repeatFactor),
+            iron: Math.round(share * bossBonus * repeatFactor),
+            crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 0,
           };
         })();
       ensureAccountExpertise(user);
@@ -1027,8 +1036,9 @@ function registerBattleRoutes(app, deps) {
       // Дерево и железо отсюда убраны и переехали в подземелье; чтобы ценность
       // этажа не упала, золото поднято в 1.4 раза.
       reward = {
-        gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * 1.4 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em),
-        crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 2,
+        // 1.9.70: повтор пройденного этажа — вдвое меньше золота и без алмазов.
+        gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * 1.4 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em * (isNewFloor ? 1 : 0.5)),
+        crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 0,
       };
       ensureAccountExpertise(user);
       // Затухание за гринд: после лимита боёв в день мягкие ресурсы урезаются
