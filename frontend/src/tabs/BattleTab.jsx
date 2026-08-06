@@ -1027,7 +1027,14 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
   // -1 у второй и третьей карты (наследие цепочки «пройди предыдущую») —
   // приводим к 0, иначе открытая по уровню героя карта выглядит запертой.
   const unlocked = Math.max(0, Number(progress[world.id] ?? 0));
-  const completedToday = new Set(mapDailyAttempts?.completed || []);
+  // 1.9.71: этап закрыт, когда ИЗРАСХОДОВАНЫ все попытки, а не когда есть хоть
+  // одна запись. У владельца Elite-пропуска попыток две, и Set съедал вторую —
+  // этап помечался пройденным после первого боя.
+  const attemptsAllowed = Math.max(1, Number(mapDailyAttempts?.allowed) || 1);
+  const attemptsUsed = (mapDailyAttempts?.completed || []).reduce((acc, key) => {
+    acc[key] = (acc[key] || 0) + 1;
+    return acc;
+  }, {});
   // unlocked = индекс последнего ОТКРЫТОГО уровня (0 = только 1й открыт, 9 = все)
 
   const stageLabel = (i) => {
@@ -1065,7 +1072,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
           const isBoss   = i === 9;
           const isActive = i === unlocked;
           const isSel    = selected === i;
-          const isDailyDone = completedToday.has(`${worldIdx}:${i}`);
+          const isDailyDone = (attemptsUsed[`${worldIdx}:${i}`] || 0) >= attemptsAllowed;
 
           return (
             <button

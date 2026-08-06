@@ -58,25 +58,27 @@ describe('цена перековки', () => {
 
 describe('источник — вторая карта', () => {
   it('руны падают только со второй карты', () => {
-    assert.equal(r.mapReforgeRunes(0, 3), 0, 'первая карта рун не даёт');
-    assert.equal(r.mapReforgeRunes(2, 3), 0, 'третья карта рун не даёт');
-    assert.ok(r.mapReforgeRunes(1, 3) > 0);
+    assert.equal(r.mapReforgeRunes(0, 9), 0, 'первая карта рун не даёт');
+    assert.equal(r.mapReforgeRunes(2, 9), 0, 'третья карта рун не даёт');
+    assert.ok(r.mapReforgeRunes(1, 9) > 0, 'вторая карта платит за ходку');
   });
 
-  it('попытка есть попытка: босс и обычный этап платят одинаково', () => {
-    assert.equal(r.mapReforgeRunes(1, 9), r.mapReforgeRunes(1, 0));
+  it('платит завершение ходки, а не каждый бой (решение владельца)', () => {
+    for (let stage = 0; stage <= 8; stage += 1) {
+      assert.equal(r.mapReforgeRunes(1, stage), 0, `этап ${stage + 1} рун давать не должен`);
+    }
+    assert.equal(r.mapReforgeRunes(1, 9), r.MAP_REFORGE_RUN_RUNES);
   });
 
-  it('одна попытка — 50 рун (решение владельца)', () => {
-    assert.equal(r.mapReforgeRunes(1, 0), 50);
-    assert.equal(r.mapReforgeRunes(1, 9), 50);
+  it('одна ходка карты — 100 рун', () => {
+    let run = 0;
+    for (let stage = 0; stage <= 9; stage += 1) run += r.mapReforgeRunes(1, stage);
+    assert.equal(run, 100, 'вся карта целиком даёт ровно сто рун');
   });
 
-  it('полный дневной проход считается заранее, а не «сколько выпадет»', () => {
-    let day = 0;
-    for (let stage = 0; stage <= 9; stage += 1) day += r.mapReforgeRunes(1, stage);
-    assert.equal(day, 500, 'десять попыток по 50');
-    assert.ok(day > r.reforgeCost(2), 'день игры покрывает перековку с двумя замками');
+  it('ходка — это пять перековок без замков или ровно одна с двумя', () => {
+    assert.equal(r.MAP_REFORGE_RUN_RUNES / r.reforgeCost(0), 5);
+    assert.equal(r.MAP_REFORGE_RUN_RUNES, r.reforgeCost(2), 'замки остаются осознанным выбором');
   });
 });
 
@@ -108,12 +110,11 @@ describe('источник — лавка мирового босса', () => {
     assert.ok(lot.limit > 0, 'недельный лимит обязателен — иначе витрина заменяет игру');
   });
 
-  it('недельная закупка не перекрывает недельный приток с карты', () => {
+  it('недельная закупка соразмерна недельному притоку с карты', () => {
     const lot = wbShop.LOTS.find((l) => l.key === r.REFORGE_MATERIAL);
     const shopWeek = lot.amount * lot.limit;
-    let mapDay = 0;
-    for (let stage = 0; stage <= 9; stage += 1) mapDay += r.mapReforgeRunes(1, stage);
-    assert.ok(shopWeek < mapDay * 7, 'лавка — ускорение, а не замена живой игры');
+    const mapWeek = r.MAP_REFORGE_RUN_RUNES * 7;
+    assert.ok(shopWeek <= mapWeek, 'лавка не должна перекрывать живую игру');
   });
 });
 

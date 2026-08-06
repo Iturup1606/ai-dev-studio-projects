@@ -239,7 +239,7 @@ const { registerLeaderboardRoutes } = require('./routes/leaderboard');
 const { registerQuestRoutes } = require('./routes/quests');
 const { registerBuildingRoutes } = require('./routes/buildings');
 const { registerBattleRoutes } = require('./routes/battle');
-const { ensureMapDailyAttempts } = require('./battle-context');
+const { ensureMapDailyAttempts, mapStageAttemptsAllowed } = require('./battle-context');
 const { registerAllianceRoutes } = require('./routes/alliance');
 const { registerAllianceWarRoutes } = require('./routes/alliance-war');
 const { registerDailyBossRoutes } = require('./routes/daily-boss');
@@ -2975,7 +2975,14 @@ function publicState(user, { lite = false } = {}) {
     // Без этого блока фронт показывал все три открытыми и подсказку «пройди
     // предыдущий мир», а сервер отбивал вход ошибкой MAP_WORLD_LOCKED.
     mapWorldUnlock: publicMapWorldUnlock(user),
-    mapDailyAttempts: ensureMapDailyAttempts(user),
+    // 1.9.71: вместе с записями отдаём и СКОЛЬКО попыток положено. Экран
+    // считал пройденные этапы через Set, поэтому у владельца Elite-пропуска
+    // (две попытки на этап) вторая пропадала: этап помечался пройденным после
+    // первой. Клиент теперь сравнивает число записей с allowed.
+    mapDailyAttempts: {
+      ...ensureMapDailyAttempts(user),
+      allowed: mapStageAttemptsAllowed(user),
+    },
     solana: publicSolanaState(user),
     arenaRating: user.arenaRating ?? 1000,
     season: publicSeasonState(user),
