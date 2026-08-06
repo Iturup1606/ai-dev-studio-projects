@@ -417,8 +417,23 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
       purchasedAt: Date.now(),
     };
     if (reward.battlePassElite) {
+      const hadElite = !!user.battlePass[season.seasonId]?.elite;
       user.battlePass[season.seasonId].elite = true;
       granted.battlePassElite = season.seasonId;
+      // 1.9.69 (жалоба игрока: «элитный пропуск не дал плюшки на арене»).
+      //
+      // Elite поднимает дневной кап боёв арены с 10 до 15, но дневной запас
+      // пересчитывается ТОЛЬКО при смене суток (battle-energy makeDailyPool):
+      // купив пропуск днём, игрок до полуночи UTC видел прежние 10 и считал,
+      // что заплатил впустую.
+      //
+      // Добавляем РАЗНИЦУ капов, а не выставляем максимум: иначе игрок,
+      // истративший все бои, покупкой обновлял бы себе энергию целиком.
+      if (!hadElite) {
+        const { ELITE_PVP_MAX, PVP_FREE_MAX } = require('./battle-energy');
+        const bonus = Math.max(0, ELITE_PVP_MAX - PVP_FREE_MAX);
+        if (bonus > 0) user.arenaEnergy = Math.max(0, Number(user.arenaEnergy) || 0) + bonus;
+      }
     }
     if (reward.battlePassPremium) {
       granted.battlePassPremium = season.seasonId;

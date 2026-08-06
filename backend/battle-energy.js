@@ -27,7 +27,8 @@ const BUY_BATTLES_COST = 200; // кристаллы
 
 /** Elite ускоряет восстановление вдвое и поднимает дневной кап арены. */
 const ELITE_REGEN_MULT = 0.5;   // 50% быстрее
-const ELITE_PVP_MAX = 15;       // вместо 10
+const PVP_FREE_MAX = 10;        // бесплатных боёв арены в сутки
+const ELITE_PVP_MAX = 15;       // вместо 10, у владельцев Elite-пропуска
 
 function isElite(user) {
   if (!user) return false;
@@ -148,7 +149,7 @@ function makeDailyPool({ field, dayField, max, eliteMax = null }) {
   return { get, msUntilNext, spend, grant, refill, publicState, max, maxFor, field, dayField };
 }
 
-const pvpEnergy = makeDailyPool({ field: 'arenaEnergy', dayField: 'arenaEnergyDay', max: 10, eliteMax: ELITE_PVP_MAX });
+const pvpEnergy = makeDailyPool({ field: 'arenaEnergy', dayField: 'arenaEnergyDay', max: PVP_FREE_MAX, eliteMax: ELITE_PVP_MAX });
 const dungeonEnergy = makeEnergyPool({ field: 'dungeonEnergy', updatedField: 'dungeonEnergyUpdatedAt', max: 12, regenMs: DUNGEON_REGEN_MS });
 const towerEnergy = makeEnergyPool({ field: 'towerEnergy', updatedField: 'towerEnergyUpdatedAt', max: 12 });
 // Волны (1.5.8): 1 попытка в сутки — раньше режим был безлимитным и позволял
@@ -159,6 +160,7 @@ const ENERGY_POOLS = { pvp: pvpEnergy, dungeon: dungeonEnergy, tower: towerEnerg
 module.exports = {
   ELITE_REGEN_MULT,
   ELITE_PVP_MAX,
+  PVP_FREE_MAX,
   REGEN_MS,
   DUNGEON_REGEN_MS,
   BUY_BATTLES_COUNT,

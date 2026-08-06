@@ -805,7 +805,7 @@ const STAR_POOLS = TIER_POOLS;
 
 // Summon odds live in ./summon-odds — the single source shared by the roll, the
 // /api/summon/odds endpoint and the tests. Per rarity, must sum to 100.
-const { RARITY_ORDER, SUMMON_PITY_MAX, rollRarity, summonOddsConfig } = require('./summon-odds');
+const { RARITY_ORDER, SUMMON_PITY_MAX, rollRarity, resolveSummonOdds, summonOddsConfig } = require('./summon-odds');
 
 /** @deprecated tier view kept only for pickFromTierPool fallbacks. */
 const GACHA_RATES = [
@@ -842,7 +842,12 @@ function pickFromStarPool(stars) {
 function rollHero(forceMin4 = false, forceTier = null, forceRarity = null) {
   if (forceRarity) return pickFromRarityPool(forceRarity);
   if (forceTier) return pickFromTierPool(forceTier);
-  let rarity = rollRarity();
+  // 1.9.69: ролл идёт по ДЕЙСТВУЮЩЕЙ таблице — с учётом админских ручек
+  // summon.mythicChance / summon.legendaryChance. Раньше они не читались вовсе.
+  let rarity = rollRarity(Math.random, resolveSummonOdds({
+    mythicChance: remoteConfig.cfg('summon.mythicChance', undefined),
+    legendaryChance: remoteConfig.cfg('summon.legendaryChance', undefined),
+  }));
   // forceMin4 floors the pull at rare (legacy bonus-summon guarantee).
   if (forceMin4 && RARITY_ORDER.indexOf(rarity) < RARITY_ORDER.indexOf('rare')) rarity = 'rare';
   return pickFromRarityPool(rarity);
@@ -2268,7 +2273,7 @@ app.get('/api/admin/revenue', adminAuth, guardAsync(async (req, res) => {
 // расходится ли таблица шансов с тем, что игроки получают на самом деле.
 app.get('/api/admin/summon-stats', adminAuth, guardAsync(async (_req, res) => {
   const src = await loadAdminUsers(storage, users, 'summon-stats');
-  res.json({ ...buildSummonStats(src.map), declared: summonOddsConfig().odds, dataQuality: dataQuality(src) });
+  res.json({ ...buildSummonStats(src.map), declared: summonOddsConfig({ mythicChance: remoteConfig.cfg('summon.mythicChance', undefined), legendaryChance: remoteConfig.cfg('summon.legendaryChance', undefined) }).odds, dataQuality: dataQuality(src) });
 }));
 
 // Обращения игроков: список для панели и пометка «отвечено».
@@ -3879,7 +3884,7 @@ const GOLD_ALTAR_PICKERS = { pickFromRarityPool, pickFromTierPool };
 
 // Single source of truth for summon odds — the client renders exactly this.
 app.get('/api/summon/odds', (_req, res) => {
-  res.json({ ...summonOddsConfig(), goldOdds: goldOddsDisplay(), goldPityMax: GOLD_SUMMON_PITY_MAX });
+  res.json({ ...summonOddsConfig({ mythicChance: remoteConfig.cfg('summon.mythicChance', undefined), legendaryChance: remoteConfig.cfg('summon.legendaryChance', undefined) }), goldOdds: goldOddsDisplay(), goldPityMax: GOLD_SUMMON_PITY_MAX });
 });
 
 app.post('/api/summon', guardAsync(async (req, res) => {

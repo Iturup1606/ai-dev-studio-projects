@@ -33,11 +33,45 @@ const RARITY_ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic
 // становилась основным источником легендарок) и 100 (до неё было не дойти).
 const SUMMON_PITY_MAX = 50;
 
+/**
+ * Действующая таблица шансов с учётом админских ручек (1.9.69).
+ *
+ * Жалоба владельца: «уменьшаю процент лег и мификов, а статистика показывает
+ * старые цифры». Ручки summon.mythicChance и summon.legendaryChance были
+ * объявлены в remote-config, но их не читал НИКТО — ни ролл, ни таблица. Число
+ * сохранялось и никуда не применялось.
+ *
+ * Разницу добираем ОБЫЧНЫМИ: сумма обязана остаться ровно 100 (инвариант
+ * summon-odds.test.js), а обычные — единственная строка, которую можно двигать
+ * не ломая лестницу редкостей. Если урезать лег и мификов сильнее, чем есть
+ * обычных, — правку отбрасываем целиком и работаем на базовых числах, иначе
+ * получилась бы таблица с отрицательным шансом.
+ */
+function resolveSummonOdds(overrides = {}) {
+  const base = SUMMON_ODDS.map((o) => ({ ...o }));
+  const pick = (k, cur) => {
+    const v = Number(overrides[k]);
+    return Number.isFinite(v) && v >= 0 && v <= 100 ? v : cur;
+  };
+  const myth = base.find((o) => o.rarity === 'mythic');
+  const leg = base.find((o) => o.rarity === 'legendary');
+  const common = base.find((o) => o.rarity === 'common');
+  const newMyth = pick('mythicChance', myth.chance);
+  const newLeg = pick('legendaryChance', leg.chance);
+  const delta = (myth.chance - newMyth) + (leg.chance - newLeg);
+  const newCommon = common.chance + delta;
+  if (newCommon < 0 || newCommon > 100) return SUMMON_ODDS.map((o) => ({ ...o }));
+  myth.chance = newMyth;
+  leg.chance = newLeg;
+  common.chance = Math.round(newCommon * 1000) / 1000;
+  return base;
+}
+
 /** @param {() => number} rng injectable for deterministic tests */
-function rollRarity(rng = Math.random) {
+function rollRarity(rng = Math.random, odds = SUMMON_ODDS) {
   const roll = rng() * 100;
   let acc = 0;
-  for (const o of SUMMON_ODDS) {
+  for (const o of odds) {
     acc += o.chance;
     if (roll <= acc) return o.rarity;
   }
@@ -45,9 +79,9 @@ function rollRarity(rng = Math.random) {
 }
 
 /** Public odds payload the client renders — never a hand-copied string. */
-function summonOddsConfig() {
+function summonOddsConfig(overrides = {}) {
   return {
-    odds: SUMMON_ODDS.map((o) => ({ rarity: o.rarity, chance: o.chance })),
+    odds: resolveSummonOdds(overrides).map((o) => ({ rarity: o.rarity, chance: o.chance })),
     pity: {
       max: SUMMON_PITY_MAX,
       guarantees: 'legendary',
@@ -58,4 +92,4 @@ function summonOddsConfig() {
   };
 }
 
-module.exports = { SUMMON_ODDS, RARITY_ORDER, SUMMON_PITY_MAX, rollRarity, summonOddsConfig };
+module.exports = { SUMMON_ODDS, RARITY_ORDER, SUMMON_PITY_MAX, rollRarity, resolveSummonOdds, summonOddsConfig };
