@@ -1,3 +1,4 @@
+const { publicRatingRewards } = require('../rating-rewards');
 const {
   buildPowerLeaderboard,
   buildFloorLeaderboard,
@@ -89,6 +90,12 @@ function registerLeaderboardRoutes(app, deps) {
   function zsetOpts(limit) {
     return { users, loadAllUsers: allUsersStrict, heroPowerFn: heroPower, storage, limit };
   }
+
+  // 1.9.79: таблица наград сезона — экран рейтинга рисует её в строках, но не
+  // хранит у себя. Доски без наград (альянс, башня) сюда просто не попадают.
+  app.get('/api/leaderboard/rewards', (_req, res) => {
+    res.json(publicRatingRewards());
+  });
 
   app.get('/api/leaderboard', async (req, res) => {
     const limit = Math.min(100, Math.max(10, parseInt(req.query.limit, 10) || 50));
