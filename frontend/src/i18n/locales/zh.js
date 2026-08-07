@@ -287,6 +287,7 @@ export default {
     skillLevelArrow: '{n}级 →',
     skillGain: '强度 +{n}%',
     skillGainTurns: '控制 +{n} 回合',
+      skillGainValue: '{from}% → {to}%',
     notEnough: '不足：{parts}',
     upgradeFailed: '升级失败',
     expertiseIntro: '每点提供 +{flat} 属性（固定）。每项属性最多 {max} 点。',

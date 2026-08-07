@@ -291,6 +291,7 @@ export default {
     skillLevelArrow: 'Ур.{n} →',
     skillGain: '+{n}% к силе',
     skillGainTurns: '+{n} х. к контролю',
+      skillGainValue: '{from}% → {to}%',
     notEnough: 'Не хватает: {parts}',
     upgradeFailed: 'Не удалось улучшить',
     expertiseIntro: 'Каждое очко даёт +{flat} к стату (фикс.). Максимум {max} очков на характеристику.',

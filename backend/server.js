@@ -83,7 +83,12 @@ const {
   publicAccountTalentsState,
   upgradeAccountTalent,
 } = require('./account-talents');
-const { inferRole, simulateBattle, estimateBattlerPower, buildCombatReport } = require('./combat-engine');
+const {
+  inferRole, simulateBattle, estimateBattlerPower, buildCombatReport,
+  // 1.9.73: экран прокачки показывает проценты навыка по уровню — считаем их
+  // теми же функциями, что и бой, а не копией шага в интерфейсе.
+  skillLevelScale, SKILL_STEP_HERO, SKILL_STEP_SOFT,
+} = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
 const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, mapWorldBossId, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
 const {
@@ -609,11 +614,23 @@ function syncHeroSkillCombatStats(hero) {
   return hero.skills.map((s) => {
     const cat = bySlot[s.slot];
     if (!cat) return s;
+    const level = Math.max(0, Number(s.level) || 0);
+    const damagePct = cat.damagePct ?? s.damagePct ?? 0;
+    const healPct = cat.healPct ?? s.healPct ?? 0;
     return {
       ...s,
       desc: s.desc || cat.desc,
-      damagePct: cat.damagePct ?? s.damagePct ?? 0,
-      healPct: cat.healPct ?? s.healPct ?? 0,
+      damagePct,
+      healPct,
+      // 1.9.73 (жалоба игрока: «прокачал навыки за 60К, а разницы не видно»):
+      // экран прокачки показывал только номер уровня. Сервер считает, во что
+      // уровень превращается — сколько навык бьёт сейчас и сколько будет после
+      // следующего улучшения. Клиент эти проценты не выводит сам: шаг роста
+      // живёт в движке боя (skillLevelScale) и уже менялся дважды.
+      effDamagePct: Math.round(damagePct * skillLevelScale({ level }, SKILL_STEP_HERO)),
+      effHealPct: Math.round(healPct * skillLevelScale({ level }, SKILL_STEP_SOFT)),
+      nextDamagePct: Math.round(damagePct * skillLevelScale({ level: level + 1 }, SKILL_STEP_HERO)),
+      nextHealPct: Math.round(healPct * skillLevelScale({ level: level + 1 }, SKILL_STEP_SOFT)),
       durationTurns: cat.durationTurns ?? s.durationTurns ?? 0,
       cooldown: cat.cooldown ?? s.cooldown ?? 0,
       icon: s.icon || cat.icon,

@@ -287,6 +287,7 @@ export default {
     skillLevelArrow: 'Lv.{n} →',
     skillGain: '+{n}% power',
     skillGainTurns: '+{n} t. to control',
+      skillGainValue: '{from}% → {to}%',
     notEnough: 'Not enough: {parts}',
     upgradeFailed: 'Upgrade failed',
     expertiseIntro: 'Each point gives +{flat} to a stat (flat). Maximum {max} points per stat.',
