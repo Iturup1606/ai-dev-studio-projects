@@ -201,7 +201,10 @@ describe('оффлайн-кап пассивного дохода — 12 час�
   it('publicState exposes goldSummonLeft and passiveIncomeCapped', () => {
     const fnStart = SERVER_SRC.indexOf('function publicState(user');
     assert.ok(fnStart > 0);
-    const fn = SERVER_SRC.slice(fnStart, fnStart + 4000);
+    // Окно с запасом: publicState растёт от версии к версии (в 1.9.73 туда
+    // добавилась сводка витрины), и жёсткие 4000 символов уже отрезали
+    // passiveIncomeCapped — тест падал на честной правке.
+    const fn = SERVER_SRC.slice(fnStart, fnStart + 12000);
     assert.ok(fn.includes('goldSummonLeft'), 'altar remaining pulls go to the client');
     assert.ok(fn.includes('passiveIncomeCapped'), 'offline-cap flag goes to the client');
   });

@@ -2877,6 +2877,8 @@ function publicState(user, { lite = false } = {}) {
     activeHeroId: user.activeHeroId || user.heroes[0]?.uid || null,
     battleTeam: user.battleTeam || [],
     displaySlots: user.displaySlots || {},
+    // 1.9.73: витрину считает сервер (редкость, комплект, лимит) — экран рисует.
+    displayInfo: publicDisplayInfo(user),
     // Готовые цена и время следующего улучшения — чтобы интерфейс НЕ считал их
     // своей копией формулы (она разъехалась с сервером после 1.9.38).
     buildingUpgrades: publicBuildingUpgrades(user),
@@ -3696,10 +3698,11 @@ app.post('/api/castle/display', (req, res) => {
     for (const k of Object.keys(user.displaySlots)) {
       if (user.displaySlots[k] === heroUid) delete user.displaySlots[k];
     }
-    // Лимит: одновременно не больше MAX_DISPLAY_HEROES выставленных героев.
+    // Лимит: выставленных героев не больше, чем открытых слотов (1.9.73).
     const filledOther = Object.keys(user.displaySlots).filter((k) => k !== slotId && user.displaySlots[k]).length;
-    if (filledOther >= MAX_DISPLAY_HEROES) {
-      return res.status(400).json({ error: `Можно выставить только ${MAX_DISPLAY_HEROES} героя — сначала снимите одного`, code: 'DISPLAY_LIMIT' });
+    const limit = displayHeroLimit(user);
+    if (filledOther >= limit) {
+      return res.status(400).json({ error: `Можно выставить только ${limit} героев — сначала снимите одного`, code: 'DISPLAY_LIMIT' });
     }
     user.displaySlots[slotId] = heroUid;
   }
@@ -4865,8 +4868,54 @@ const DISPLAY_SLOT_DEFS = [
   { id: 'slot_str', boost: 'str' },  // замок 13 (лучший — последним)
 ];
 // Расписание открытия по уровню замка: 2 слота с 1, 3-й с 4, 4-й с 7, 5-й с 10,
-// 6-й с 13. Одновременно выставить можно не больше MAX_DISPLAY_HEROES (2 из 6).
-const MAX_DISPLAY_HEROES = 2;
+// 6-й с 13.
+//
+// 1.9.73 (решение владельца): выставить можно СТОЛЬКО ЖЕ героев, сколько
+// открыто слотов. Раньше стоял глухой предел в двоих: слоты открывались на 10 и
+// 13 уровнях замка, но ставить туда было некого — открытие вехи не давало
+// ничего. Теперь витрина растёт вместе с замком: 2 → 3 → 4 → 5 → 6.
+function displayHeroLimit(user) {
+  return displaySlotsUnlocked(user);
+}
+
+/**
+ * Множитель бонуса витрины по РЕДКОСТИ выставленного героя (1.9.73, решение
+ * владельца: «чем выше редкость, тем бонус выше»).
+ *
+ * Редкость и так поднимает статы (rarityStatBoost), но это давало лишь плавный
+ * рост. Отдельный множитель делает выбор осмысленным: легендарка на витрине
+ * стоит заметно больше редкого героя с похожим статом.
+ */
+const DISPLAY_RARITY_MULT = {
+  common: 1,
+  uncommon: 1.1,
+  rare: 1.25,
+  epic: 1.45,
+  legendary: 1.7,
+  mythic: 2,
+};
+const DISPLAY_RARITY_MULT_DEFAULT = 1;
+
+function displayRarityMult(hero) {
+  const rarity = String(hero?.rarity || '').toLowerCase();
+  return DISPLAY_RARITY_MULT[rarity] || DISPLAY_RARITY_MULT_DEFAULT;
+}
+
+/**
+ * Комплект витрины: все выставленные герои одной стихии — +15% ко всему бонусу.
+ *
+ * Это не дубль одностихийного ОТРЯДА (SAME_ELEMENT_BONUS в бою): там речь про
+ * трёх бойцов, здесь — про витрину, и наборы почти никогда не совпадают.
+ * Смысл в выборе: собрать сильные статы вразнобой или пожертвовать ими ради
+ * комплекта.
+ */
+const DISPLAY_SAME_ELEMENT_BONUS = 0.15;
+
+function displaySetMultiplier(placedHeroes) {
+  const els = placedHeroes.map((h) => h?.element).filter(Boolean);
+  if (els.length < 2 || els.length !== placedHeroes.length) return 1;
+  return els.every((e) => e === els[0]) ? 1 + DISPLAY_SAME_ELEMENT_BONUS : 1;
+}
 function displaySlotsUnlocked(user) {
   const lvl = user.castleLevel || 1;
   if (lvl >= 13) return 6;
@@ -4885,16 +4934,46 @@ function computeDisplayBonus(user) {
   const slots = user.displaySlots || {};
   const unlocked = displaySlotsUnlocked(user);
   const bonus = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  const placed = [];
   DISPLAY_SLOT_DEFS.forEach((slot, idx) => {
     if (idx >= unlocked) return;
     const uid = slots[slot.id];
     if (!uid) return;
     const hero = (user.heroes || []).find((h) => h.uid === uid);
     if (!hero) return;
+    placed.push(hero);
     const stats = statsAtLevel(hero, user);
-    bonus[slot.boost] += Math.floor((stats[slot.boost] || 0) / DISPLAY_BONUS_DIVISOR);
+    // Редкость множит вклад героя (1.9.73).
+    bonus[slot.boost] += Math.floor(
+      ((stats[slot.boost] || 0) / DISPLAY_BONUS_DIVISOR) * displayRarityMult(hero),
+    );
   });
+  // Комплект считается ПОСЛЕ суммирования: он усиливает всю витрину, а не
+  // отдельный слот.
+  const setMult = displaySetMultiplier(placed);
+  if (setMult > 1) {
+    for (const k of Object.keys(bonus)) bonus[k] = Math.floor(bonus[k] * setMult);
+  }
   return bonus;
+}
+
+/** Сводка витрины для экрана: считает сервер, клиент только рисует. */
+function publicDisplayInfo(user) {
+  const slots = user.displaySlots || {};
+  const unlocked = displaySlotsUnlocked(user);
+  const placed = DISPLAY_SLOT_DEFS.slice(0, unlocked)
+    .map((slot) => (user.heroes || []).find((h) => h.uid === slots[slot.id]))
+    .filter(Boolean);
+  return {
+    unlockedSlots: unlocked,
+    heroLimit: displayHeroLimit(user),
+    placedCount: placed.length,
+    divisor: DISPLAY_BONUS_DIVISOR,
+    rarityMult: DISPLAY_RARITY_MULT,
+    sameElementBonus: DISPLAY_SAME_ELEMENT_BONUS,
+    sameElementActive: displaySetMultiplier(placed) > 1,
+    bonus: computeDisplayBonus(user),
+  };
 }
 function applyDisplayBonus(team, user) {
   const b = computeDisplayBonus(user);

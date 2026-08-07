@@ -1117,7 +1117,10 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       needCastle: 'Castle Lv. {n}',
       activeBonuses: 'Active castle bonuses',
       pickHeroTitle: 'Pick a hero for the display',
-      limit: 'Placed {placed}/{max} — only {max} heroes at once',
+      limit: 'Placed {placed}/{max} — more slots open with Castle level',
+      rarityRule: 'The rarer the hero on display, the bigger the bonus.',
+      setHint: 'All displayed heroes of one element — whole showcase bonus +{pct}%.',
+      setActive: '✦ Set complete: one element, whole showcase bonus +{pct}%.',
       remove: '✕ Remove',
     },
     amulets: {

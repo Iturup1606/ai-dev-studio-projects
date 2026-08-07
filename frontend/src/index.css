@@ -13293,3 +13293,9 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   font-size: 15px;
   color: #cbab72;
 }
+
+/* Правила витрины (1.9.73): редкость и комплект по стихии. */
+.cds-rule { margin: 2px 0 0; font-size: 11px; line-height: 1.4; color: var(--text-dim, #9b8d7a); text-align: center; }
+.cds-rule--on { color: var(--gold-bright, #f0d79b); }
+/* Множитель редкости рядом с числом бонуса — сразу видно, за что он такой. */
+.cds-slot-mult { margin-left: 4px; font-size: 11px; color: var(--gold-bright, #f0d79b); }

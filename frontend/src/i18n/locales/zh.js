@@ -1117,7 +1117,10 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       needCastle: '城堡{n}级',
       activeBonuses: '生效的城堡加成',
       pickHeroTitle: '选择展示英雄',
-      limit: '已放置 {placed}/{max} — 同时最多 {max} 名英雄',
+      limit: '已放置 {placed}/{max} — 更多槽位随城堡等级开启',
+      rarityRule: '展示英雄的稀有度越高，加成越大。',
+      setHint: '展示的英雄同属一种元素——展柜总加成 +{pct}%。',
+      setActive: '✦ 套装完成：同一元素，展柜总加成 +{pct}%。',
       remove: '✕ 移除',
     },
     amulets: {

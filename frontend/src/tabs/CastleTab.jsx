@@ -660,37 +660,57 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
   );
 }
 
-export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLevel }) {
+export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLevel, displayInfo }) {
   const { t } = useI18n();
   const [pickingSlot, setPickingSlot] = useState(null);
-  // Делитель бонуса витрины — синхронно с backend DISPLAY_BONUS_DIVISOR.
-  const DISPLAY_BONUS_DIVISOR = 10;
-  // Расписание: 2 слота с замка 1, 3-й с 4, 4-й с 7, 5-й с 10, 6-й с 13 (синхронно с backend).
-  const unlockedCount = castleLevel >= 13 ? 6 : castleLevel >= 10 ? 5 : castleLevel >= 7 ? 4 : castleLevel >= 4 ? 3 : 2;
+  // 1.9.73: делитель, множители редкости, комплект и лимит считает СЕРВЕР
+  // (publicDisplayInfo). Раньше здесь жили копии этих формул, и после каждой
+  // правки баланса витрина показывала не то, что давала на самом деле.
+  // Значения ниже — фолбэк на случай старого снапшота профиля.
+  const DISPLAY_BONUS_DIVISOR = displayInfo?.divisor ?? 10;
+  const rarityMultTable = displayInfo?.rarityMult || null;
+  const unlockedCount = displayInfo?.unlockedSlots
+    ?? (castleLevel >= 13 ? 6 : castleLevel >= 10 ? 5 : castleLevel >= 7 ? 4 : castleLevel >= 4 ? 3 : 2);
 
   // 1.9.40 (жалоба владельца: «проценты большие»): значение НЕ процент.
   // Витрина даёт ПЛОСКУЮ прибавку floor(стат / 10) к соответствующему стату
   // всего отряда, а интерфейс печатал её со знаком «%» — герой с выносливостью
   // 580 показывался как «+58%», хотя на деле это +58 единиц, то есть около
   // +10% к отряду. Знак процента убран, осталось честное число.
+  function heroRarityMult(hero) {
+    if (!rarityMultTable) return 1;
+    return rarityMultTable[String(hero?.rarity || '').toLowerCase()] ?? 1;
+  }
+
   function getBoostValue(slotDef, heroUid) {
     if (!heroUid) return 0;
     const hero = heroes.find(h => h.uid === heroUid);
     if (!hero) return 0;
     const stat = (hero.stats || {})[slotDef.boost] || 0;
-    // Зеркало backend DISPLAY_BONUS_DIVISOR. 1.9.1: было /3 — выставленный герой
-    // отдавал отряду треть своего стата и решал бой сильнее собственной прокачки.
-    return Math.floor(stat / DISPLAY_BONUS_DIVISOR);
+    // 1.9.73: редкость множит вклад слота — так же, как на сервере.
+    return Math.floor((stat / DISPLAY_BONUS_DIVISOR) * heroRarityMult(hero));
   }
 
-  const DISPLAY_MAX = 2; // 1.5.8: одновременно можно выставить только 2 героев
+  // 1.9.73: выставить можно столько героев, сколько открыто слотов — раньше
+  // предел был жёстко два, и открытие пятого-шестого слота ничего не давало.
+  const DISPLAY_MAX = displayInfo?.heroLimit ?? unlockedCount;
   const placedCount = Object.values(displaySlots).filter(Boolean).length;
   const atLimit = placedCount >= DISPLAY_MAX;
+  const sameElementActive = !!displayInfo?.sameElementActive;
+  const sameElementPct = Math.round((displayInfo?.sameElementBonus || 0) * 100);
 
   return (
     <div className="cds-wrap">
       <p className="cds-hint">{t('castle.display.hint')}</p>
       <p className="cds-limit">{t('castle.display.limit', { placed: placedCount, max: DISPLAY_MAX })}</p>
+      <p className="cds-rule">{t('castle.display.rarityRule')}</p>
+      {sameElementPct > 0 && (
+        <p className={`cds-rule${sameElementActive ? ' cds-rule--on' : ''}`}>
+          {sameElementActive
+            ? t('castle.display.setActive', { pct: sameElementPct })
+            : t('castle.display.setHint', { pct: sameElementPct })}
+        </p>
+      )}
 
       <div className="cds-grid">
         {DISPLAY_SLOTS.map((slot, idx) => {
@@ -742,7 +762,14 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
               </p>
               <p className="cds-slot-desc">
                 {assignedHero
-                  ? <span style={{color: slot.color}}>+{boostVal} {slot.descKey ? t(slot.descKey) : slot.desc}</span>
+                  ? (
+                    <span style={{ color: slot.color }}>
+                      +{boostVal} {slot.descKey ? t(slot.descKey) : slot.desc}
+                      {heroRarityMult(assignedHero) > 1 && (
+                        <b className="cds-slot-mult"> ×{heroRarityMult(assignedHero)}</b>
+                      )}
+                    </span>
+                  )
                   : <span style={{opacity:0.5}}>{slot.descKey ? t(slot.descKey) : slot.desc}</span>
                 }
               </p>
