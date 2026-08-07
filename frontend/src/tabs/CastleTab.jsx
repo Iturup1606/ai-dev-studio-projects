@@ -747,6 +747,10 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
 
               {/* Портрет или пустое */}
               <div className="cds-slot-portrait">
+                {/* Множитель редкости — пилюлей в углу (1.9.75, макет Figma). */}
+                {assignedHero && heroRarityMult(assignedHero) > 1 && (
+                  <b className="cds-slot-mult">×{heroRarityMult(assignedHero)}</b>
+                )}
                 {assignedHero ? (
                   portrait
                     ? <img src={portrait} alt={assignedHero.name} />
@@ -765,9 +769,6 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
                   ? (
                     <span style={{ color: slot.color }}>
                       +{boostVal} {slot.descKey ? t(slot.descKey) : slot.desc}
-                      {heroRarityMult(assignedHero) > 1 && (
-                        <b className="cds-slot-mult"> ×{heroRarityMult(assignedHero)}</b>
-                      )}
                     </span>
                   )
                   : <span style={{opacity:0.5}}>{slot.descKey ? t(slot.descKey) : slot.desc}</span>
