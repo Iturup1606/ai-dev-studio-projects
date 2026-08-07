@@ -3,6 +3,7 @@ import { useI18n } from '../i18n';
 import { useConfirm } from './ConfirmDialog';
 import { api } from '../utils/api.js';
 import ResourceIcon from './ResourceIcon';
+import SoonModal from './SoonModal';
 import './IsoTownMap.css';
 
 // Ручная расстановка хранится ОТДЕЛЬНО для телефона и ПК: комплекты разные,
@@ -90,7 +91,10 @@ function usePcLayout() {
 // enter: куда ведёт «Войти». upgrade: kind 'castle' | { kind:'building', key }
 export const ISO_TOWN_BUILDINGS = [
   { id: 'castle',    name: 'Замок',          nameKey: 'ui.homeNav.castle',        img: '/images/town/bld-castle.webp',    x: 27.5, y: 23.43, w: 38, flip: true, enter: { tab: 'castle', subView: 'display' }, upgrade: { kind: 'castle' } },
-  { id: 'institute', name: 'Институт',       nameKey: 'ui.room.institute',        img: '/images/town/bld-institute.webp', x: 51.52, y: 40.67, w: 17, enter: { tab: 'castle', subView: 'upgrades' }, upgrade: { kind: 'building', key: 'akademiya' } },
+  // 1.9.72 (решение владельца): вход в Институт закрыт — по нажатию «Скоро».
+  // Здание остаётся на карте и улучшается как прежде; закрыт именно ПЕРЕХОД,
+  // который вёл на список улучшений зданий.
+  { id: 'institute', name: 'Институт',       nameKey: 'ui.room.institute',        img: '/images/town/bld-institute.webp', x: 51.52, y: 40.67, w: 17, enter: { tab: 'castle', subView: 'upgrades' }, soon: true, upgrade: { kind: 'building', key: 'akademiya' } },
   { id: 'altar',     name: 'Алтарь',         nameKey: 'ui.room.altar',            img: '/images/town/bld-altar.webp',     x: 81.56, y: 32.15, w: 17, enter: { tab: 'castle', subView: 'altar' } },
   { id: 'forge',     name: 'Кузница',        nameKey: 'ui.room.forge',            img: '/images/town/bld-forge.webp',     x: 82.76, y: 44.9, w: 18, enter: { tab: 'castle', subView: 'forge' }, upgrade: { kind: 'building', key: 'kuznitsa' } },
   { id: 'shop',      name: 'Магазин',        nameKey: 'ui.room.shop',             img: '/images/town/bld-shop.webp',      x: 26.68, y: 51.46, w: 17, enter: { tab: 'shop' }, upgrade: { kind: 'building', key: 'shop' } },
@@ -136,6 +140,7 @@ function popupAnchorStyle(anchor, vp) {
 export default function IsoTownMap({ user, userId, resources, buildingUpgrades, onNavigate, onNavigateTo, onUserUpdate }) {
   const { t } = useI18n();
   const confirm = useConfirm();
+  const [soonTitle, setSoonTitle] = useState(null);
 
   // ── Стройка (1.4.9): тикер раз в секунду, чтобы таймеры над зданиями шли ──
   const [, setBuildTick] = useState(0);
@@ -331,6 +336,9 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
 
   const handleEnter = (b) => {
     closePopup();
+    // Закрытое здание никуда не ведёт — показываем «Скоро» тем же окном, что и
+    // остальные недоступные разделы игры.
+    if (b.soon) { setSoonTitle(b.nameKey ? t(b.nameKey) : b.name); return; }
     if (b.enter?.subView) onNavigateTo(b.enter.tab, b.enter.subView);
     else onNavigate(b.enter.tab);
   };
@@ -583,6 +591,10 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
           </div>
         </div>
       )}
+
+      {/* Закрытые здания (1.9.72): то же окно «Скоро», что и у прочих
+          недоступных разделов — игрок видит один и тот же ответ везде. */}
+      {soonTitle && <SoonModal title={soonTitle} onClose={() => setSoonTitle(null)} />}
     </div>
   );
 }
