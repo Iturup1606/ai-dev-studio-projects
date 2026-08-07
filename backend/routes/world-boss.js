@@ -221,6 +221,10 @@ function registerWorldBossRoutes(app, deps) {
             body: { ...out, shop: wbShop.publicWorldBossShop(user, now), user: publicState(user) },
           };
           markResult(result);
+          // Сохранение обязательно: без него обмен жил только в памяти инстанса,
+          // и запрос, попавший на другой (холодный) инстанс, читал KV без
+          // покупки и записывал откат — «осколки вернулись, товар пропал».
+          await saveDataToDisk(user.id);
           return result;
         },
       );
