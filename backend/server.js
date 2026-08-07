@@ -1371,9 +1371,24 @@ async function findUser(userId, { fresh = false } = {}) {
 
   if (storage.useKv) {
     try {
-      const fresh = await storage.loadUser(userId);
-      if (fresh) {
-        users[userId] = fresh;
+      const loaded = await storage.loadUser(userId);
+      if (loaded) {
+        // Не подменяем in-memory копию, если она НЕ старше KV-версии: в ней могут
+        // быть несохранённые мутации идущего прямо сейчас запроса (призыв, бой,
+        // покупка). Безусловная подмена посреди чужого запроса молча откатывала
+        // его прогресс — runSaveDataToDisk сериализует users[id] на момент
+        // вызова, а не объект, который мутировал обработчик (прод, 1.9.69: откат
+        // goldSummonPity 32→22 после параллельного /api/init). _storageVersion
+        // бампится saveUserCas на самом объекте после каждой успешной записи,
+        // поэтому «версия KV не выше нашей» означает: в KV нет ничего, чего бы
+        // мы уже не видели. Устаревшая копия (KV новее) по-прежнему подменяется —
+        // ради этого fresh:true и добавляли в /api/init.
+        const current = users[userId];
+        if (current && current._storageVersion != null &&
+            loaded._storageVersion != null && loaded._storageVersion <= current._storageVersion) {
+          return current;
+        }
+        users[userId] = loaded;
         migratePlayerProfile(users[userId]);
         return users[userId];
       }
