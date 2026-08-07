@@ -1373,20 +1373,37 @@ async function findUser(userId, { fresh = false } = {}) {
     try {
       const loaded = await storage.loadUser(userId);
       if (loaded) {
-        // Не подменяем in-memory копию, если она НЕ старше KV-версии: в ней могут
-        // быть несохранённые мутации идущего прямо сейчас запроса (призыв, бой,
-        // покупка). Безусловная подмена посреди чужого запроса молча откатывала
-        // его прогресс — runSaveDataToDisk сериализует users[id] на момент
-        // вызова, а не объект, который мутировал обработчик (прод, 1.9.69: откат
-        // goldSummonPity 32→22 после параллельного /api/init). _storageVersion
-        // бампится saveUserCas на самом объекте после каждой успешной записи,
-        // поэтому «версия KV не выше нашей» означает: в KV нет ничего, чего бы
-        // мы уже не видели. Устаревшая копия (KV новее) по-прежнему подменяется —
-        // ради этого fresh:true и добавляли в /api/init.
+        // Не подменяем in-memory копию, если её версия РАВНА KV-версии: в ней
+        // могут быть несохранённые мутации идущего прямо сейчас запроса
+        // (призыв, бой, покупка). Безусловная подмена посреди чужого запроса
+        // молча откатывала его прогресс — runSaveDataToDisk сериализует
+        // users[id] на момент вызова, а не объект, который мутировал обработчик
+        // (прод, 1.9.69: откат goldSummonPity 32→22 после параллельного
+        // /api/init). _storageVersion бампится saveUserCas на самом объекте
+        // после каждой успешной записи, а запись профиля всегда идёт одним
+        // Lua (data + :ver атомарно), поэтому равенство версий означает: в KV
+        // нет ничего, чего бы мы уже не видели.
+        //
+        // Границы гейта:
+        //  - KV НОВЕЕ → подмена (устаревшая копия; ради этого fresh:true и
+        //    добавляли в /api/init).
+        //  - KV СТАРШЕ in-memory → версия пошла НАЗАД: такое бывает только
+        //    после wipe/delete с пересозданием профиля. Это не «свежая копия»,
+        //    а чужое будущее — подменяем и логируем, иначе тёплый инстанс
+        //    вечно отдавал бы призрачный профиль до вайпа.
+        //  - версии нет у in-memory объекта (новый, ещё не сохранённый) →
+        //    гейт не срабатывает, поведение прежнее (подмена).
         const current = users[userId];
         if (current && current._storageVersion != null &&
-            loaded._storageVersion != null && loaded._storageVersion <= current._storageVersion) {
-          return current;
+            loaded._storageVersion != null) {
+          if (loaded._storageVersion === current._storageVersion) {
+            return current;
+          }
+          if (loaded._storageVersion < current._storageVersion) {
+            console.warn('⚠️  [findUser][version-regression]', JSON.stringify({
+              userId, kvVersion: loaded._storageVersion, memVersion: current._storageVersion,
+            }));
+          }
         }
         users[userId] = loaded;
         migratePlayerProfile(users[userId]);

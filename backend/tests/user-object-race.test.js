@@ -36,14 +36,19 @@ function findUserSrc() {
 describe('source-контракт: findUser не подменяет актуальную in-memory копию', () => {
   const src = findUserSrc();
 
-  it('есть версионный гейт: KV не новее in-memory → возвращаем in-memory объект', () => {
+  it('есть версионный гейт: версия KV РАВНА in-memory → возвращаем in-memory объект', () => {
     assert.match(src, /current\._storageVersion != null/);
-    assert.match(src, /loaded\._storageVersion <= current\._storageVersion/);
+    assert.match(src, /loaded\._storageVersion === current\._storageVersion/);
     assert.match(src, /return current;/, 'при равной версии отдаём объект, который мутирует идущий запрос');
   });
 
   it('устаревшая копия по-прежнему подменяется (KV строго новее)', () => {
     assert.match(src, /users\[userId\] = loaded;/, 'подмена осталась для устаревших копий');
+  });
+
+  it('регрессия версии (KV СТАРШЕ in-memory: wipe/recreate) подменяет и логируется', () => {
+    assert.match(src, /loaded\._storageVersion < current\._storageVersion/);
+    assert.match(src, /\[findUser\]\[version-regression\]/, 'регрессия версии оставляет след в логах');
   });
 });
 
@@ -99,7 +104,8 @@ function makeFindUserFixed(users, storage) {
     if (loaded) {
       const current = users[userId];
       if (current && current._storageVersion != null &&
-          loaded._storageVersion != null && loaded._storageVersion <= current._storageVersion) {
+          loaded._storageVersion != null &&
+          loaded._storageVersion === current._storageVersion) {
         return current;
       }
       users[userId] = loaded;
@@ -231,5 +237,19 @@ describe('гонка подмены объекта: с фиксом мутаци
     const got = await findUser(UID, { fresh: true });
     assert.equal(got.goldSummonPity, 22);
     assert.equal(users[UID], got);
+  });
+
+  it('регрессия версии (wipe + пересоздание профиля): призрак в памяти подменяется свежим', async () => {
+    const storage = fakeKvStorage();
+    // Тёплый инстанс держит профиль v950, а базу вайпнули и игрок начал заново —
+    // его новый профиль в KV только v3.
+    storage.seed(UID, { id: UID, goldSummonPity: 1, heroes: [], freshStart: true }, 3);
+    const users = { [UID]: { id: UID, goldSummonPity: 950, heroes: ['ghost'], _storageVersion: 950 } };
+    const findUser = makeFindUserFixed(users, storage);
+
+    const got = await findUser(UID, { fresh: true });
+    assert.equal(got.freshStart, true, 'после вайпа отдаём новый профиль, а не призрак до вайпа');
+    assert.equal(got.goldSummonPity, 1);
+    assert.equal(users[UID], got, 'users[id] указывает на свежую копию');
   });
 });
