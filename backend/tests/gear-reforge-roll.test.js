@@ -63,15 +63,24 @@ describe('проверка запроса на перековку', () => {
     assert.equal(res.code, 'REFORGE_LOCKS_LIMIT');
   });
 
-  it('у эпика четыре характеристики — оба замка имеют смысл', () => {
-    // 1.9.71 (решение владельца): эпик уравняли с легендаркой по числу слотов.
-    // До этого второй замок закреплять было нечего, и вариант за 100 рун
-    // существовал только на легендарках.
+  it('у эпика три характеристики — второй замок отклоняется до списаний', () => {
+    // Откат 1.9.71 (решение владельца): у эпика снова ТРИ свойства — четыре
+    // были экономической дырой. На 3-свойственном предмете второй замок
+    // закреплял бы всё перековываемое, поэтому запрос отклоняется. Уже
+    // выкованные 4-свойственные эпики этим не тронуты: у них total = 4,
+    // оба замка остаются доступны.
     const roll = freshRoll(EPIC_RECIPE);
-    assert.equal(roll.props.length, 4);
-    const res = r.validateReforgeRequest(roll, EPIC_RECIPE, [1, 2]);
-    assert.equal(res.ok, true);
-    assert.equal(res.cost, 100);
+    assert.equal(roll.props.length, 3);
+    const one = r.validateReforgeRequest(roll, EPIC_RECIPE, [1]);
+    assert.equal(one.ok, true);
+    assert.equal(one.cost, 50);
+    const two = r.validateReforgeRequest(roll, EPIC_RECIPE, [1, 2]);
+    assert.equal(two.ok, false);
+    assert.equal(two.code, 'REFORGE_NOTHING_TO_ROLL');
+    // На легендарке (4 свойства) оба замка по-прежнему доступны.
+    const leg = r.validateReforgeRequest(freshRoll(LEGENDARY_RECIPE), LEGENDARY_RECIPE, [1, 2]);
+    assert.equal(leg.ok, true);
+    assert.equal(leg.cost, 100);
   });
 
   it('нельзя платить за перековку, которой не будет', () => {
