@@ -194,3 +194,65 @@ describe('потолок текущих суток поднимается, ес�
     assert.equal(world.current.maxHp, 200_000_000);
   });
 });
+
+describe('наблюдаемость капа DoT: агрегат суток', () => {
+  // «Кап применился N раз» — одним GET статуса босса, без симуляций.
+  it('addDotTickCounters накапливает и инициализирует поля', () => {
+    const s = state();
+    wb.addDotTickCounters(s, { capped: 7, total: 9 });
+    wb.addDotTickCounters(s, { capped: 5, total: 11 });
+    assert.equal(s.dotTicksCapped, 12);
+    assert.equal(s.dotTicksTotal, 20);
+    // Мусор и старое состояние без полей не ломают счёт.
+    const legacy = state();
+    delete legacy.dotTicksCapped;
+    delete legacy.dotTicksTotal;
+    wb.addDotTickCounters(legacy, { capped: 'нет', total: undefined });
+    wb.addDotTickCounters(legacy, { capped: 3, total: 4 });
+    assert.equal(legacy.dotTicksCapped, 3);
+    assert.equal(legacy.dotTicksTotal, 4);
+  });
+
+  it('publicWorldBoss отдаёт счётчики, у старого состояния — нули', () => {
+    const withCounters = wb.publicWorldBoss(
+      { current: state({ dotTicksCapped: 42, dotTicksTotal: 60 }) }, 'p1', Date.now(), { teamPower: 1000 });
+    assert.equal(withCounters.dotTicksCapped, 42);
+    assert.equal(withCounters.dotTicksTotal, 60);
+    const legacy = state();
+    delete legacy.dotTicksCapped;
+    delete legacy.dotTicksTotal;
+    const without = wb.publicWorldBoss({ current: legacy }, 'p1', Date.now(), { teamPower: 1000 });
+    assert.equal(without.dotTicksCapped, 0);
+    assert.equal(without.dotTicksTotal, 0);
+  });
+
+  it('Lua-скрипт атомарно копит оба счётчика', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'storage.js'), 'utf8');
+    const whole = src.slice(src.indexOf('const WORLD_BOSS_ATTACK_LUA'), src.indexOf('/**', src.indexOf('const WORLD_BOSS_ATTACK_LUA')));
+    const lua = whole.split('\n').filter((l) => !l.trim().startsWith('--')).join('\n');
+    assert.match(lua, /cur\.dotTicksCapped = \(tonumber\(cur\.dotTicksCapped\) or 0\) \+ dotCapped/);
+    assert.match(lua, /cur\.dotTicksTotal = \(tonumber\(cur\.dotTicksTotal\) or 0\) \+ dotTotal/);
+  });
+
+  it('роут передаёт счётчики боя и в Lua-путь, и в CAS-откат', () => {
+    const src = fs.readFileSync(path.join(__dirname, '..', 'routes', 'world-boss.js'), 'utf8');
+    assert.match(src, /applyAttack\(\{[\s\S]{0,400}dotTicksCapped: result\.dotTicksCapped/, 'Lua-путь получает счётчики боя');
+    assert.match(src, /addDotTickCounters\(state, \{\s*capped: result\.dotTicksCapped/, 'CAS-откат тоже копит счётчики');
+  });
+
+  it('mergeWorldBoss: локальная незаписанная порция счётчиков не теряется', () => {
+    const { mergeWorldBoss } = require('../storage');
+    const day = (capped, total) => ({
+      date: '2026-08-02', bossId: 'x', maxHp: 1_000_000, hp: 1_000_000,
+      damage: {}, best: {}, attacks: {}, claimed: {}, rankClaimed: {},
+      closed: false, ranking: null, dotTicksCapped: capped, dotTicksTotal: total,
+    });
+    const synced = { current: day(10, 100), previous: null, championId: null };
+    // Другой инстанс дописал +2/+20, наш — +5/+50 поверх той же базы.
+    const remote = { current: day(12, 120), previous: null, championId: null };
+    const local = { current: day(15, 150), previous: null, championId: null };
+    const merged = mergeWorldBoss(local, remote, synced);
+    assert.equal(merged.current.dotTicksCapped, 17, '12 + (15 − 10)');
+    assert.equal(merged.current.dotTicksTotal, 170, '120 + (150 − 100)');
+  });
+});

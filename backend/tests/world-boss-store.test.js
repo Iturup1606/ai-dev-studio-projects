@@ -49,7 +49,7 @@ function fakeRedis({ latency = 1, luaSupported = true } = {}) {
         return 1;
       }
       if (!luaSupported) throw new Error('ERR unknown command EVAL');
-      const [userId, dealtRaw, date, win, limit] = args;
+      const [userId, dealtRaw, date, win, limit, dotCapped, dotTotal] = args;
       const raw = data.get(dataKey);
       if (!raw) throw new Error('WB_NO_STATE');
       const st = JSON.parse(raw);
@@ -66,6 +66,9 @@ function fakeRedis({ latency = 1, luaSupported = true } = {}) {
       cur.hp -= dealt;
       cur.damage[userId] = (Number(cur.damage[userId]) || 0) + dealt;
       if ((Number(cur.best[userId]) || 0) < dealt) cur.best[userId] = dealt;
+      // Зеркало строк Lua: агрегат наблюдаемости капа DoT за сутки.
+      cur.dotTicksCapped = (Number(cur.dotTicksCapped) || 0) + (Number(dotCapped) || 0);
+      cur.dotTicksTotal = (Number(cur.dotTicksTotal) || 0) + (Number(dotTotal) || 0);
       const out = JSON.stringify(st);
       data.set(dataKey, out);
       const ver = (parseInt(data.get(verKey) ?? '0', 10) || 0) + 1;
@@ -109,6 +112,26 @@ test('репро: двенадцать одновременных атак — �
   assert.equal(stored(redis).hp, 1_000_000 - total, 'запас HP сходится с суммой урона');
 });
 
+test('атомарная атака копит счётчики капа DoT за сутки', async () => {
+  const redis = fakeRedis();
+  await newStore(redis).save(freshState());
+  const store = newStore(redis);
+  const r1 = await store.applyAttack({ userId: 'p1', damage: 100, date: DAY, windowIndex: 0, attacksPerWindow: 3, dotTicksCapped: 7, dotTicksTotal: 9 });
+  const r2 = await store.applyAttack({ userId: 'p2', damage: 100, date: DAY, windowIndex: 0, attacksPerWindow: 3, dotTicksCapped: 5, dotTicksTotal: 11 });
+  assert.equal(r1.ok && r2.ok, true);
+  assert.equal(stored(redis).dotTicksCapped, 12, 'срабатывания капа суммируются атомарно');
+  assert.equal(stored(redis).dotTicksTotal, 20);
+});
+
+test('атака без счётчиков (старый вызывающий) не ломает агрегат', async () => {
+  const redis = fakeRedis();
+  await newStore(redis).save(freshState());
+  const store = newStore(redis);
+  const r = await store.applyAttack({ userId: 'p1', damage: 100, date: DAY, windowIndex: 0, attacksPerWindow: 3 });
+  assert.equal(r.ok, true);
+  assert.equal(stored(redis).dotTicksCapped, 0);
+  assert.equal(stored(redis).dotTicksTotal, 0);
+});
 test('атомарная атака списывает попытку и не даёт превысить лимит окна', async () => {
   const redis = fakeRedis();
   await newStore(redis).save(freshState());

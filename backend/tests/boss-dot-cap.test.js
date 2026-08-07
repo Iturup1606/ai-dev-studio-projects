@@ -198,3 +198,46 @@ describe('boss DoT cap', () => {
     assert.equal(dotTickCapForCaster(buffed), dotTickCapForCaster(plain));
   });
 });
+
+describe('наблюдаемость капа: счётчики тиков в результате боя', () => {
+  // Ответ на вопрос «кап применился N раз?» без реконструкции из симуляций:
+  // simulateBattle возвращает dotTicksTotal/dotTicksCapped, агрегат суток
+  // копит роут мирового босса (Lua/CAS) и отдаёт в publicWorldBoss.
+  it('против босса (capDotTicks): счётчики есть, capped > 0 и ≤ total', () => {
+    let total = 0;
+    let capped = 0;
+    for (let i = 0; i < SEEDS; i++) {
+      const r = simulateBattle([buildFighter(CASTER)], [buildWorldBoss()], null, { maxRounds: BOSS_BATTLE_ROUNDS, seed: 35000 + i });
+      assert.ok(Number.isInteger(r.dotTicksTotal) && Number.isInteger(r.dotTicksCapped),
+        'счётчики обязаны быть в результате боя');
+      assert.ok(r.dotTicksCapped <= r.dotTicksTotal,
+        `capped ${r.dotTicksCapped} > total ${r.dotTicksTotal}`);
+      total += r.dotTicksTotal;
+      capped += r.dotTicksCapped;
+    }
+    assert.ok(total > 0, 'за 60 боёв ни одного DoT-тика — проверь харнесс');
+    assert.ok(capped > 0, 'кап ни разу не засчитан против capDotTicks-цели');
+    // Против 30M HP каждый тик режется: сырая формула ≥ 180K, кап < 50K.
+    assert.equal(capped, total, 'против боевой копии босса капируется каждый тик');
+  });
+
+  it('цель без capDotTicks: тики идут, урезанных капом — 0', () => {
+    let total = 0;
+    for (let i = 0; i < SEEDS; i++) {
+      const r = simulateBattle([buildFighter(CASTER)], [buildFighter('sanguine_bulwark')], null, { seed: 36000 + i });
+      assert.equal(r.dotTicksCapped, 0, 'без флага кап не должен срабатывать');
+      total += r.dotTicksTotal;
+    }
+    assert.ok(total > 0, 'за 60 боёв ни одного DoT-тика — проверь харнесс');
+  });
+
+  it('isBoss БЕЗ capDotTicks (данж/гильд/дейли): счётчик остаётся 0', () => {
+    let total = 0;
+    for (let i = 0; i < SEEDS; i++) {
+      const r = simulateBattle([buildFighter(CASTER)], [buildWorldBoss({ capDotTicks: false })], null, { maxRounds: BOSS_BATTLE_ROUNDS, seed: 37000 + i });
+      assert.equal(r.dotTicksCapped, 0, 'прочие боссы кап не получают');
+      total += r.dotTicksTotal;
+    }
+    assert.ok(total > 0, 'за 60 боёв ни одного DoT-тика — проверь харнесс');
+  });
+});

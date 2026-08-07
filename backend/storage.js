@@ -761,6 +761,11 @@ function mergeWorldBossDay(l, r, s) {
   }
   out.championId = out.closed ? (r.championId || l.championId || null) : null;
 
+  // Монотонные счётчики капа DoT — та же трёхсторонняя дельта, что у damage:
+  // локальная ещё не записанная порция не теряется при слиянии.
+  out.dotTicksCapped = deltaCounter(l.dotTicksCapped, r.dotTicksCapped, sb.dotTicksCapped);
+  out.dotTicksTotal = deltaCounter(l.dotTicksTotal, r.dotTicksTotal, sb.dotTicksTotal);
+
   const maxHp = Math.max(Number(l.maxHp) || 0, Number(r.maxHp) || 0);
   const totalDamage = Object.values(out.damage || {}).reduce((sum, v) => sum + (Number(v) || 0), 0);
   out.maxHp = maxHp;
@@ -1045,7 +1050,8 @@ const WORLD_BOSS_VER_KEY = 'aob:world_boss:ver';
 /**
  * Атомарная атака по мировому боссу.
  * KEYS: [состояние, версия]
- * ARGV: [userId, урон, дата суток, индекс окна, лимит атак на окно]
+ * ARGV: [userId, урон, дата суток, индекс окна, лимит атак на окно,
+ *        DoT-тиков урезано капом, DoT-тиков всего]
  * Возвращает JSON нового состояния либо ошибку (её обрабатывает вызывающий).
  */
 const WORLD_BOSS_ATTACK_LUA = `local dataKey = KEYS[1]
@@ -1055,6 +1061,8 @@ local dealt = tonumber(ARGV[2])
 local date = ARGV[3]
 local win = ARGV[4]
 local limit = tonumber(ARGV[5])
+local dotCapped = tonumber(ARGV[6]) or 0
+local dotTotal = tonumber(ARGV[7]) or 0
 local raw = redis.call('GET', dataKey)
 if not raw then return redis.error_reply('WB_NO_STATE') end
 local ok, st = pcall(cjson.decode, raw)
@@ -1083,6 +1091,10 @@ if applied > hp then applied = hp end
 cur.hp = hp - applied
 cur.damage[userId] = (tonumber(cur.damage[userId]) or 0) + dealt
 if (tonumber(cur.best[userId]) or 0) < dealt then cur.best[userId] = dealt end
+-- Агрегат наблюдаемости капа DoT за сутки: «кап применился N раз» читается
+-- одним GET статуса босса, без реконструкции из симуляций.
+cur.dotTicksCapped = (tonumber(cur.dotTicksCapped) or 0) + dotCapped
+cur.dotTicksTotal = (tonumber(cur.dotTicksTotal) or 0) + dotTotal
 cur.dealt = nil
 st.current = cur
 local out = cjson.encode(st)
@@ -1206,7 +1218,7 @@ function createWorldBossStore(redis, {
    * (`reason === 'unsupported'`) или отвечать игроку отказом.
    */
   let luaUnsupported = false;
-  async function applyAttack({ userId, damage, date, windowIndex, attacksPerWindow }) {
+  async function applyAttack({ userId, damage, date, windowIndex, attacksPerWindow, dotTicksCapped = 0, dotTicksTotal = 0 }) {
     // Скрипт не поддержан этим Redis — второй раз не пробуем: каждая атака
     // платила бы лишним неудачным round-trip'ом.
     if (luaUnsupported) return { ok: false, reason: 'unsupported' };
@@ -1216,7 +1228,9 @@ function createWorldBossStore(redis, {
         WORLD_BOSS_ATTACK_LUA,
         [dataKey, verKey],
         [String(userId), String(Math.max(0, Math.round(Number(damage) || 0))),
-          String(date), String(windowIndex), String(attacksPerWindow)],
+          String(date), String(windowIndex), String(attacksPerWindow),
+          String(Math.max(0, Math.round(Number(dotTicksCapped) || 0))),
+          String(Math.max(0, Math.round(Number(dotTicksTotal) || 0)))],
       );
     } catch (e) {
       const msg = String(e?.message || e);
