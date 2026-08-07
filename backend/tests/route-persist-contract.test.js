@@ -1,0 +1,164 @@
+// Контракт персистентности мутирующих роутов (chore/route-persist-contract-test).
+//
+// Прод-баг 07.08: op обменника осколков мутировал профиль, но не вызывал
+// saveDataToDisk — обмен жил в памяти инстанса и откатывался на холодном
+// инстансе. Контракт «каждая мутация сохраняется до ответа» держался на
+// дисциплине. Этот тест превращает его в проверяемое правило:
+//
+//   КАЖДЫЙ мутирующий роут (POST/PUT/DELETE/PATCH) обязан либо содержать
+//   вызов сохранения из основного семейства (SAVE_RE) — в теле обработчика
+//   или в делегированном op'е того же файла, — либо стоять в WHITELIST с
+//   маркером альтернативной персистентности/причины.
+//
+// Новый роут без сохранения УПАДЁТ здесь — добавь сейв или осознанный
+// whitelist с комментарием. Статический уровень: тест не доказывает, что
+// сохраняется именно нужная мутация; структурный ответ (автосейв обёртки) —
+// docs/ROUTE-PERSIST-AUTOSAVE-DESIGN.md.
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const BACKEND = path.join(__dirname, '..');
+const FILES = [
+  'server.js',
+  'shop-routes.js',
+  ...fs.readdirSync(path.join(BACKEND, 'routes'))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => path.join('routes', f)),
+];
+
+// Основное семейство сохранений: сейв профиля(ей) игрока до ответа.
+const SAVE_RE = /saveDataToDisk|saveRequestUserWithRetry|saveSecondaryUser|storage\.saveUser|saveUsersDirect|enqueueSave|applyAttack\(/;
+
+/**
+ * Осознанные исключения. marker — регексп, который ОБЯЗАН найтись в теле
+ * роута: так whitelist не протухает (убрали альтернативную персистентность —
+ * тест упадёт) и документирует, ЧТЕМ роут сохраняется вместо основного пути.
+ */
+const WHITELIST = [
+  { route: "POST /api/admin/config", marker: /remoteConfig\.writeAll/,
+    why: 'remote-config пишется своим ключом KV (writeAll), профиль игрока не мутируется' },
+  { route: "POST /api/client-error", marker: /clientErrorLog\.push/,
+    why: 'телеметрия клиентских ошибок — свой KV-лист, игрового состояния нет' },
+  { route: "POST /api/lord/add-xp", marker: /LORD_XP_SERVER_ONLY/,
+    why: 'заглушка 403: опыт лорда начисляется боями, мутации нет' },
+  { route: "POST /api/equipment/equip", marker: /LORD_GEAR_REMOVED/,
+    why: 'депрекейт-шим: только normalizeEquipment (идемпотентная форма), ценной мутации нет' },
+  { route: "POST /api/equipment/unequip", marker: /LORD_GEAR_REMOVED/,
+    why: 'депрекейт-шим: то же, что equip' },
+  { route: "POST /api/debug/give-resources", marker: /IS_DEV_SERVER/,
+    why: 'debug-роут под IS_DEV_SERVER: на проде 404, мутация без сейва возможна только локально' },
+  { route: "POST /api/shop/buy-crystals", marker: /CRYSTALS_GOLD_DISABLED/,
+    why: 'заглушка 403: покупка за золото отключена, мутации нет' },
+  { route: "POST /api/season-pass/buy", marker: /SEASON_PASS_USE_SHOP/,
+    why: 'покупка за алмазы отключена (отправляет в Real Shop); живая ветка сохраняет' },
+  { route: "POST /api/craft/convert-resource", marker: /RESOURCE_CONVERT_DISABLED/,
+    why: 'заглушка 410: обмен ресурсов на материалы отключён, мутации нет' },
+  { route: "POST /api/world-chat/send", marker: /pushWorldChatMessage/,
+    why: 'сообщение персистится в ленту чата (свой Redis-лист), профиль не мутируется' },
+  { route: "POST /api/real-shop/rpc", marker: /createRpcProxyHandler/,
+    why: 'RPC-прокси к Solana, игрового состояния нет' },
+  { route: "POST /api/real-shop/simulate", marker: /simulate/,
+    why: 'симуляция заказа без выдачи и без мутации состояния' },
+  { route: "POST /api/real-shop/orders", marker: /createOrder\(/,
+    why: 'заказ персистится в aob:shop:order:* внутри createOrder; профиль не мутируется' },
+  { route: "POST /api/real-shop/orders/:orderId/confirm", marker: /grantPersistVerify/,
+    why: 'выдача идёт grantPersistVerify: grant → await сохранения → read-back доказательство' },
+  { route: "POST /api/admin/real-shop/test-grant", marker: /grantPersistVerify/,
+    why: 'админ-выдача через grantPersistVerify (save + read-back)' },
+  { route: "POST /api/admin/real-shop/force-grant", marker: /grantPersistVerify/,
+    why: 'админ-выдача через grantPersistVerify (save + read-back)' },
+  { route: "POST /api/admin/real-shop/reconcile-order", marker: /grantPersistVerify/,
+    why: 'доздача заказа через grantPersistVerify (save + read-back)' },
+  { route: "POST /api/battle/combat-report/simulate", marker: /Манекен/,
+    why: 'симуляция боя на манекенах, состояние не мутируется' },
+  { route: "POST /api/battle/pve-preview", marker: /createPveBattleSession/,
+    why: 'превью пишет короткоживущую боевую сессию в KV через createPveBattleSession' },
+  { route: "POST /api/preregister", marker: /processPreregister/,
+    why: 'заявки лендинга пишет модуль preregister (своё хранилище), игроков нет' },
+];
+
+const ROUTE_START = /^\s*app\.(post|put|delete|patch)\(\s*'([^']+)'/;
+
+/** Тело регистрации роута: до строки «});» на ТОМ же отступе, что и начало.
+ *  Вложенные блоки закрываются глубже, литералы — «};» без скобки, поэтому
+ *  первая такая строка и есть конец обработчика. */
+function extractCall(lines, startIdx) {
+  const indent = lines[startIdx].match(/^\s*/)[0];
+  const endRe = new RegExp(`^${indent}\\}\\)+;?\\s*$`);
+  for (let j = startIdx + 1; j < Math.min(startIdx + 700, lines.length); j++) {
+    if (endRe.test(lines[j])) return lines.slice(startIdx, j + 1).join('\n');
+  }
+  // Не нашли конец (нестандартное форматирование) — щедрое окно.
+  return lines.slice(startIdx, startIdx + 150).join('\n');
+}
+
+/** Тело функции `name` из того же файла (для делегированных op'ов):
+ *  до строки «}» на отступе объявления (без «;» — отсекает литералы). */
+function extractFunction(lines, name) {
+  const re = new RegExp(`function ${name}\\s*\\(`);
+  const idx = lines.findIndex((l) => re.test(l));
+  if (idx < 0) return '';
+  const indent = lines[idx].match(/^\s*/)[0];
+  const endRe = new RegExp(`^${indent}\\}\\s*$`);
+  for (let j = idx + 1; j < Math.min(idx + 500, lines.length); j++) {
+    if (endRe.test(lines[j])) return lines.slice(idx, j + 1).join('\n');
+  }
+  return lines.slice(idx, idx + 150).join('\n');
+}
+
+function collectRoutes() {
+  const routes = [];
+  for (const f of FILES) {
+    const lines = fs.readFileSync(path.join(BACKEND, f), 'utf8').split('\n');
+    for (let i = 0; i < lines.length; i++) {
+      const m = lines[i].match(ROUTE_START);
+      if (!m) continue;
+      const body = extractCall(lines, i);
+      // Делегированный op (attackOp и т.п.): сейв живёт в его теле.
+      const delegate = body.match(/=>\s*(\w+Op)\(/);
+      const opBody = delegate ? extractFunction(lines, delegate[1]) : '';
+      routes.push({
+        file: f, line: i + 1, method: m[1].toUpperCase(), path: m[2],
+        body: `${body}\n${opBody}`,
+      });
+    }
+  }
+  return routes;
+}
+
+const routes = collectRoutes();
+
+describe('контракт: каждый мутирующий роут сохраняется до ответа', () => {
+  it('сканер видит всю таблицу роутов (защита от тихой деградации)', () => {
+    // На 07.08.2026 их 147; порог — страховка от «регексп сломался, роутов 0».
+    assert.ok(routes.length >= 140, `найдено ${routes.length} роутов — сканер деградировал?`);
+  });
+
+  it('у каждого роута есть сохранение или осознанный whitelist', () => {
+    const usedWhitelist = new Set();
+    const offenders = [];
+    for (const r of routes) {
+      if (SAVE_RE.test(r.body)) continue;
+      const key = `${r.method} ${r.path}`;
+      const wl = WHITELIST.find((w) => w.route === key);
+      if (wl && wl.marker.test(r.body)) { usedWhitelist.add(key); continue; }
+      offenders.push(`${key} (${r.file}:${r.line})`);
+    }
+    assert.deepEqual(offenders, [],
+      'роуты без сохранения и без whitelist:\n' + offenders.join('\n'));
+
+    // Whitelist не должен протухать: каждая запись обязана быть использована.
+    const stale = WHITELIST.filter((w) => !usedWhitelist.has(w.route)).map((w) => w.route);
+    assert.deepEqual(stale, [],
+      'протухшие записи whitelist (роут удалён или уже сохраняет сам — убери запись):\n' + stale.join('\n'));
+  });
+
+  it('регрессионный якорь: обменник осколков сохраняет (баг 07.08)', () => {
+    const buy = routes.find((r) => r.path === '/api/world-boss/shop/buy');
+    assert.ok(buy, 'роут обменника на месте');
+    assert.match(buy.body, /markResult\(result\);\s*\/\/[^)]*?\n[\s\S]{0,300}await saveDataToDisk\(user\.id\)/,
+      'markResult → await saveDataToDisk → return (образец buy-energy)');
+  });
+});
