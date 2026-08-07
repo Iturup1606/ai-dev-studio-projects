@@ -208,8 +208,18 @@ function emptyState(now = Date.now(), maxHpOrLegacy = null) {
     ranking: null,     // финальный список после закрытия
     rankClaimed: {},   // userId → true
     championId: null,
+    // Наблюдаемость капа DoT за сутки: «кап применился N раз» одним запросом.
+    dotTicksCapped: 0,
+    dotTicksTotal: 0,
     updatedAt: now,
   };
+}
+
+/** Накопить счётчики капа DoT за бой (CAS-путь; Lua-путь делает это атомарно). */
+function addDotTickCounters(state, { capped = 0, total = 0 } = {}) {
+  if (!state || typeof state !== 'object') return;
+  state.dotTicksCapped = (Number(state.dotTicksCapped) || 0) + Math.max(0, Math.round(Number(capped) || 0));
+  state.dotTicksTotal = (Number(state.dotTicksTotal) || 0) + Math.max(0, Math.round(Number(total) || 0));
 }
 
 /**
@@ -384,6 +394,10 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
     // это баннер-достижение, а не конец события (раньше атаки отбивались 409,
     // и опоздавшие теряли попытки, рейтинг и прогресс к порогам).
     defeated: Number(state.hp) <= 0,
+    // Наблюдаемость капа DoT: срабатываний тик-капа за сутки / всего DoT-тиков.
+    // Ноль целый день при живых burn-отрядах = кап на бое не доезжает.
+    dotTicksCapped: Number(state.dotTicksCapped) || 0,
+    dotTicksTotal: Number(state.dotTicksTotal) || 0,
     window: {
       active: !!win.active,
       index: win.activeIndex,
@@ -499,6 +513,7 @@ module.exports = {
   damageDealtOf,
   totalDealtOf,
   plannedMaxHp,
+  addDotTickCounters,
   HP_PER_PARTICIPANT,
   HP_MIN,
   HP_MAX,

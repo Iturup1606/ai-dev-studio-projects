@@ -283,12 +283,15 @@ function registerWorldBossRoutes(app, deps) {
     // Read-modify-write здесь не годится: в окне атаки по состоянию пишут все
     // одновременно, и при двенадцати параллельных ударах CAS-путь терял
     // половину — игрок видел урон в ответе, а в общем запасе его не было.
+    // Заодно атомарно копятся счётчики капа DoT (наблюдаемость фикса §10).
     const applied = await applyAttack({
       userId: user.id,
       damage: rawDamage,
       date: state.date,
       windowIndex: win.activeIndex,
       attacksPerWindow: wb.ATTACKS_PER_WINDOW,
+      dotTicksCapped: result.dotTicksCapped || 0,
+      dotTicksTotal: result.dotTicksTotal || 0,
     });
     let dealt;
     if (applied.ok) {
@@ -303,6 +306,10 @@ function registerWorldBossRoutes(app, deps) {
       // (первая атака после переезда ключа) или недоступный скрипт.
       wb.spendAttack(state, user.id, now);
       dealt = wb.applyDamage(state, user.id, rawDamage, now);
+      wb.addDotTickCounters(state, {
+        capped: result.dotTicksCapped || 0,
+        total: result.dotTicksTotal || 0,
+      });
       // Запись ДО ответа: не прошла — честный 503 и повтор, а не урон,
       // которого нет в общем запасе.
       await saveWorld();

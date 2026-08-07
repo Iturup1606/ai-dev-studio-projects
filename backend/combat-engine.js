@@ -1465,6 +1465,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     return true;
   }
 
+  // Наблюдаемость капа DoT (мировой босс): total — DoT-тиков за бой,
+  // capped — из них урезанных per-caster капом (срабатывает только у целей
+  // с capDotTicks). Возвращаются в результате боя; агрегат суток копит
+  // роут мирового босса — ответ «кап применился N раз» одним запросом.
+  let dotTicksTotal = 0;
+  let dotTicksCapped = 0;
+
   function applyRoundStatusEffects(fighters) {
     fighters.forEach((f) => {
       if (f.curHp <= 0) return;
@@ -1488,18 +1495,30 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       let dotType = null;
       let dotTop = 0;
       if (burnPow > 0) {
-        const d = Math.min(dotTickCapOf('burn'), Math.max(6, Math.round(f.maxHp * 0.012 * burnPow)));
+        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * burnPow));
+        const cap = dotTickCapOf('burn');
+        const d = Math.min(cap, raw);
+        dotTicksTotal += 1;
+        if (cap < raw) dotTicksCapped += 1;
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'burn'; }
       }
       if (poisonPow > 0) {
-        const d = Math.min(dotTickCapOf('poison'), Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow)));
+        const raw = Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow));
+        const cap = dotTickCapOf('poison');
+        const d = Math.min(cap, raw);
+        dotTicksTotal += 1;
+        if (cap < raw) dotTicksCapped += 1;
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'poison'; }
       }
       // Generic DoT (FX status "dot") ticks like a light burn
       if (dotPow > 0) {
-        const d = Math.min(dotTickCapOf('dot'), Math.max(6, Math.round(f.maxHp * 0.012 * dotPow)));
+        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * dotPow));
+        const cap = dotTickCapOf('dot');
+        const d = Math.min(cap, raw);
+        dotTicksTotal += 1;
+        if (cap < raw) dotTicksCapped += 1;
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'dot'; }
       }
@@ -2049,6 +2068,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     teamBResult: serializeSide(b),
     powerA: a.reduce((s, h) => s + battlerPower(h), 0),
     powerB: b.reduce((s, h) => s + battlerPower(h), 0),
+    // Наблюдаемость капа DoT: тиков за бой и сколько из них урезал кап
+    // (ненулевое только против целей с capDotTicks — боевой копии мирового босса).
+    dotTicksTotal,
+    dotTicksCapped,
   };
 }
 
