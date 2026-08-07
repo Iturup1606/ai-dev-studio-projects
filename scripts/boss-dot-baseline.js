@@ -153,6 +153,7 @@ const pct = (arr, p) => {
 
   let carriers = 0;
   const carrierRows = [];
+  const nonCarrierVals = [];
   const normRatios = [];
   let normSkipped = 0;
   for (const row of damage) {
@@ -167,6 +168,8 @@ const pct = (arr, p) => {
     if (dots.length) {
       carriers += 1;
       carrierRows.push({ userId: row.userId, dmg: row.dmg, dots });
+    } else {
+      nonCarrierVals.push(row.dmg);
     }
     const tp = approxTeamPower(u);
     if (tp > 0) normRatios.push(row.dmg / (tp * 15));
@@ -194,6 +197,15 @@ const pct = (arr, p) => {
       shareOfParticipants: damage.length ? Number((carriers / damage.length).toFixed(3)) : 0,
       shareOfTotalDamage: total ? Number((carrierDmg / total).toFixed(3)) : 0,
       topCarriers: carrierRows.slice(0, 10),
+    },
+    // Контрольная группа: участники БЕЗ DoT-носителя в отряде — кап DoT их
+    // урон менять не должен; медиана сравнивается с докаповой базовой линией.
+    nonDotCarriers: {
+      count: nonCarrierVals.length,
+      mean: Math.round(nonCarrierVals.reduce((a, b) => a + b, 0) / Math.max(1, nonCarrierVals.length)),
+      median: pct(nonCarrierVals, 0.5),
+      p25: pct(nonCarrierVals, 0.25), p75: pct(nonCarrierVals, 0.75),
+      max: nonCarrierVals.length ? Math.max(...nonCarrierVals) : 0,
     },
     // Базовая линия для триггеров отката (docs/BOSS-DOT-CAP-RELEASE.md):
     // доля не добравших личную норму и число участников. teamPower —
