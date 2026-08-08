@@ -136,7 +136,10 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
   ), [squadsProp, battleTeam]);
   // Копающий отряд определяем по freeSquads (индексы свободных отрядов с сервера).
   const squadMining = (i) => Array.isArray(freeSquads) && !freeSquads.includes(i);
-  const squadUids = squads[squadIdx] || [];
+  // Слоты (1.9.88): показываем СТРОЙ как есть (дырка остаётся дыркой), а в бой
+  // уходит только состав.
+  const squadSlots = squads[squadIdx] || [];
+  const squadUids = squadSlots.filter(Boolean);
   const squadBusy = squadMining(squadIdx);
 
   async function handleAttack() {
@@ -261,7 +264,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
         </div>
         <div className="boss-squad-picker__cards">
           {[0, 1, 2].map((slot) => {
-            const uid = squadUids[slot];
+            const uid = squadSlots[slot];
             const h = uid ? heroes.find((x) => x.uid === uid) : null;
             if (!h) {
               return (

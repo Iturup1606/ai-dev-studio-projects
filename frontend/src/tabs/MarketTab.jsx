@@ -9,8 +9,9 @@ import { fmt } from '../utils/gameFormat';
 // призов рейтинга).
 const money = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
 import { heroCardInsertSrc } from '../data/heroesCatalog';
-import { equipAsset, materialAsset } from '../utils/imageAssets';
+import { equipAsset, materialAsset, uiAsset } from '../utils/imageAssets';
 import SkillIcon from '../components/SkillIcon';
+import { COMBAT_STAT_META } from '../utils/heroDisplay';
 import EquipSprite from '../components/EquipSprite';
 // Подписи статов вещи — существующий словарь рюкзака, а не свой набор:
 // иначе рынок назовёт «ATK» иначе, чем карточка предмета в рюкзаке.
@@ -51,6 +52,8 @@ const statName = (t, dict, key) => {
 /** Слоты — те же, что в игре (hero-gear GEAR_SLOTS). Тира у нас нет: на рынок
  *  попадает только легендарка, поэтому вместо него фильтруем по ковке. */
 const GEAR_SLOTS = ['weapon', 'armor', 'helm', 'boots', 'ring'];
+/** Порядок боевых статов — как в карточке героя, чтобы взгляд не переучивался. */
+const COMBAT_ORDER = ['atk', 'def', 'hp', 'spd', 'crit', 'int'];
 const HERO_STARS = [1, 2, 3, 4, 5];
 const SORTS = ['new', 'priceAsc', 'priceDesc'];
 
@@ -80,14 +83,38 @@ const EMPTY_FILTERS = {
  * профиля продавца: профиль мог измениться после выставления.
  */
 function LotDetails({ t, snapshot }) {
-  const skills = (snapshot?.skills || []).filter((sk) => sk.level > 0);
+  // Все навыки, а не только прокачанные: герои на витрине без прокачки, и
+  // набор умений — единственное, чем один мифик отличается от другого.
+  const skills = (snapshot?.skills || []).filter(Boolean);
+  const combat = COMBAT_ORDER
+    .map((key) => [key, Number(snapshot?.combat?.[key])])
+    .filter(([, v]) => Number.isFinite(v) && v > 0);
   const expertise = Object.entries(snapshot?.expertise || {}).filter(([, v]) => Number(v) > 0);
   const stats = Object.entries(snapshot?.statLevels || {}).filter(([, v]) => Number(v) > 1);
-  if (!skills.length && !expertise.length && !stats.length) {
+  if (!skills.length && !combat.length && !expertise.length && !stats.length) {
     return <p className="market-details__none">{t('market.noUpgrades')}</p>;
   }
   return (
     <div className="market-details">
+      {combat.length > 0 && (
+        <div className="market-details__block">
+          <span className="market-details__label">{t('market.combat')}</span>
+          {/* Иконки те же, что в карточке героя (COMBAT_STAT_META): покупатель
+              читает цифры привычным взглядом, а не разгадывает подписи. */}
+          <div className="market-details__stats">
+            {combat.map(([key, value]) => {
+              const meta = COMBAT_STAT_META[key];
+              return (
+                <span key={key} className="market-stat" title={meta?.label || key}>
+                  <img src={uiAsset(meta?.icon)} alt="" aria-hidden className="market-stat__icon" />
+                  <b>{key === 'crit' ? `${value}%` : fmt(value)}</b>
+                  <small>{meta?.label || key.toUpperCase()}</small>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
       {skills.length > 0 && (
         <div className="market-details__block">
           <span className="market-details__label">{t('market.skills')}</span>
@@ -96,7 +123,7 @@ function LotDetails({ t, snapshot }) {
               иначе рынок и карточка разойдутся в виде одного и того же навыка. */}
           <div className="market-details__skills">
             {skills.map((sk) => (
-              <SkillIcon key={sk.slot} skill={sk} size="sm" showLevel={sk.level} />
+              <SkillIcon key={sk.slot} skill={sk} size="sm" showLevel={sk.level || 0} />
             ))}
           </div>
         </div>

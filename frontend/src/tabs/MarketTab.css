@@ -330,3 +330,40 @@
 }
 .market-chip--forge { border-color: rgba(255, 179, 92, 0.6); color: #ffb35c; }
 .market-chip--forge b { color: #ffd28a; }
+
+/* Боевые характеристики в раскрытом лоте (1.9.88).
+   Покупатель сравнивает лоты по цифрам, поэтому набор и иконки — те же, что в
+   карточке героя: переучиваться при переходе на рынок не нужно. */
+.market-details__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.market-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border: 1px solid rgba(120, 140, 190, 0.28);
+  border-radius: 8px;
+  background: rgba(18, 22, 34, 0.7);
+  font-size: 12px;
+  line-height: 1;
+}
+
+.market-stat__icon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+}
+
+.market-stat b {
+  color: #f2e6cc;
+}
+
+.market-stat small {
+  color: #8e9ab5;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+}

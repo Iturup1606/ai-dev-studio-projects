@@ -157,28 +157,43 @@ function createListing(state, user, {
   return { ok: true, lot };
 }
 
+/** Боевые характеристики героя для витрины. Считает их сервер (mapHeroForPublic),
+ *  сюда приходит готовый combatProfile — своей формулы у рынка нет и не будет. */
+const COMBAT_KEYS = ['atk', 'def', 'hp', 'spd', 'crit', 'int'];
+
 /** Что показываем в витрине. Хранится в лоте, а не тянется из профиля. */
 function snapshotOf(category, subject) {
   if (!subject) return null;
   if (category === 'heroes') {
+    const cp = subject.combatProfile || {};
+    const combat = {};
+    for (const key of COMBAT_KEYS) {
+      const v = Number(cp[key]);
+      if (Number.isFinite(v)) combat[key] = Math.round(v);
+    }
     return {
       templateId: subject.templateId || null,
       name: subject.name || null,
       rarity: String(subject.rarity || '').toLowerCase(),
       stars: Math.floor(Number(subject.stars) || 0),
       level: Math.floor(Number(subject.level) || 1),
-      // Прокачка едет в снимке: покупатель платит именно за неё, а не за
-      // «легендарку 45 уровня» вообще. Берём только уровни — описания навыков
-      // клиент и так знает по шаблону, а снимок должен оставаться лёгким.
+      role: subject.role || null,
+      elementKey: subject.elementKey || null,
+      // Боевые характеристики: покупатель должен видеть, ЧТО берёт, а не только
+      // редкость и звёзды. Герои на витрине не прокачаны, поэтому цифры —
+      // базовые для этой редкости и звёзд, и сравнивать лоты можно напрямую.
+      combat,
+      // ВСЕ навыки, а не только прокачанные: набор умений — это и есть герой.
+      // name нужен для картинки (skillIconSrc ищет по имени), icon — запасной
+      // эмодзи. Ровно то, что берёт SkillIcon в карточке героя.
       skills: (subject.skills || [])
-        .filter((sk) => sk && Number(sk.level) > 0)
-        // name нужен для картинки навыка (skillIconSrc ищет по имени), icon —
-        // запасной эмодзи, если картинки нет. Ровно то, что берёт SkillIcon.
+        .filter(Boolean)
         .map((sk) => ({
           slot: sk.slot,
           name: sk.name || null,
           icon: sk.icon || null,
           level: Math.floor(Number(sk.level) || 0),
+          unlockLevel: Number(sk.unlockLevel) || 0,
         })),
       expertise: { ...(subject.expertise || {}) },
       statLevels: { ...(subject.statLevels || {}) },

@@ -1751,6 +1751,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     seasonGateHint: 'For now you can only see what will be on sale.',
     castleReady: 'Your castle already qualifies (level {n} reached).',
     castleNotReady: 'Castle level {need} required — you are at {cur}.',
+    combat: 'Stats',
     skills: 'Skills',
     expertise: 'Expertise',
     statLevels: 'Stat levels',

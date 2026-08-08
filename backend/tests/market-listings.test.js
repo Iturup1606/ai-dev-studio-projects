@@ -67,6 +67,46 @@ describe('выставление лота', () => {
     assert.equal(s.listings.length, 0);
   });
 
+  it('снимок несёт БОЕВЫЕ характеристики — по ним покупатель и выбирает', () => {
+    // Прокачки у героев на витрине нет по правилам, поэтому без цифр лот
+    // выглядит как «мифик 5★» и не отличается от соседнего вдвое дешевле.
+    // Считает их сервер (mapHeroForPublic) — здесь только перекладываем.
+    const s = L.emptyMarket();
+    const r = put(s, seller(), {
+      subject: legendaryHero({
+        combatProfile: { atk: 412.4, def: 168, hp: 9400, spd: 121, crit: 18, int: 96 },
+      }),
+    });
+    assert.deepEqual(r.lot.snapshot.combat, {
+      atk: 412, def: 168, hp: 9400, spd: 121, crit: 18, int: 96,
+    });
+  });
+
+  it('в снимок едут ВСЕ навыки, а не только прокачанные', () => {
+    // Набор умений — это и есть герой; у чистого героя все уровни нулевые,
+    // и фильтр по level>0 оставил бы витрину пустой.
+    const s = L.emptyMarket();
+    const r = put(s, seller(), {
+      subject: legendaryHero({
+        skills: [
+          { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 0, unlockLevel: 1 },
+          { slot: 2, name: 'Molten', icon: '🔥', level: 0, unlockLevel: 5 },
+        ],
+      }),
+    });
+    assert.equal(r.lot.snapshot.skills.length, 2);
+    assert.deepEqual(r.lot.snapshot.skills[1], {
+      slot: 2, name: 'Molten', icon: '🔥', level: 0, unlockLevel: 5,
+    });
+  });
+
+  it('герой без боевого профиля не роняет выставление', () => {
+    const s = L.emptyMarket();
+    const r = put(s, seller(), { subject: legendaryHero({ combatProfile: undefined }) });
+    assert.equal(r.ok, true);
+    assert.deepEqual(r.lot.snapshot.combat, {});
+  });
+
   it('снимок держит срок и звёзды — по ним и выбирают', () => {
     // Прокачки у героя на витрине теперь нет по правилам, поэтому отличают лоты
     // редкость и звёзды: снимок обязан нести их точно.

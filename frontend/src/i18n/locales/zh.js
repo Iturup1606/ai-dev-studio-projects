@@ -1750,6 +1750,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     seasonGateHint: '目前只能查看将要出售的内容。',
     castleReady: '你的城堡已达标（{n} 级）。',
     castleNotReady: '需要城堡 {need} 级——当前 {cur} 级。',
+    combat: '属性',
     skills: '技能',
     expertise: '专精',
     statLevels: '属性等级',

@@ -43,7 +43,24 @@ const HERO_LOTS = [
   // Герои на витрине ЧИСТЫЕ: с 1.9.87 прокачанного не выставить, отличают лот
   // редкость и звёзды. Стенд повторяет боевое правило, а не старые фикстуры.
   snapshot: {
-    templateId, name, rarity, stars, level, skills: [], expertise: {}, statLevels: {},
+    templateId,
+    name,
+    rarity,
+    stars,
+    level,
+    // Боевые характеристики и полный набор навыков — то, по чему покупатель
+    // и выбирает: прокачки у героев на витрине нет по правилам рынка.
+    combat: {
+      atk: 412, def: 168, hp: 9400, spd: 121, crit: 18, int: 96,
+    },
+    skills: [
+      { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 0 },
+      { slot: 2, name: 'Molten Awakening', icon: '🔥', level: 0 },
+      { slot: 3, name: 'Ashen Ward', icon: '🛡', level: 0 },
+      { slot: 4, name: 'Cinder Rite', icon: '✨', level: 0 },
+    ],
+    expertise: {},
+    statLevels: {},
   },
 }));
 

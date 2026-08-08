@@ -2973,7 +2973,14 @@ function publicState(user, { lite = false } = {}) {
     buildings: user.buildings,
     heroes: user.heroes.map((h) => mapHeroForPublic(h, user, { lite })),
     activeHeroId: user.activeHeroId || user.heroes[0]?.uid || null,
-    battleTeam: user.battleTeam || [],
+    // ensureSquads зовётся ниже (squads/squadPowers) и как раз чинит battleTeam,
+    // но свойства объекта считаются СВЕРХУ ВНИЗ: до 1.9.88 первый ответ после
+    // загрузки профиля отдавал пустой боевой отряд, потому что чинилось оно
+    // строкой позже. Чиним заранее, до чтения.
+    battleTeam: resolveBattleTeamUids(user),
+    // Пустой отряд — это ВЫБОР игрока, а не «данных нет». Без явного признака
+    // клиент восстанавливал прошлый состав, и снятые герои возвращались сами.
+    battleTeamCleared: !!user.battleTeamCleared,
     displaySlots: user.displaySlots || {},
     // 1.9.73: витрину считает сервер (редкость, комплект, лимит) — экран рисует.
     displayInfo: publicDisplayInfo(user),
@@ -6918,7 +6925,11 @@ app.post('/api/market/listing/create', guardAsync(async (req, res) => {
         // подсунуть мифика, которого у продавца нет.
         let subject = null;
         if (category === 'heroes') {
-          subject = (user.heroes || []).find((h) => h && h.uid === itemId) || null;
+          const owned = (user.heroes || []).find((h) => h && h.uid === itemId) || null;
+          // Витрине нужны боевые характеристики и навыки — берём их у ТОЙ ЖЕ
+          // функции, что рисует карточку героя. Считать их в market-listings
+          // значило бы завести вторую формулу силы, которая разъедется.
+          subject = owned ? mapHeroForPublic(owned, user, { lite: true }) : null;
         } else if (category === 'equipment') {
           const recipe = recipeOf(user, itemId);
           if (recipe && (user.equipmentInventory || []).includes(itemId)) {
