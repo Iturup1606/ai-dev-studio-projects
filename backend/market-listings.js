@@ -167,6 +167,21 @@ function snapshotOf(category, subject) {
       rarity: String(subject.rarity || '').toLowerCase(),
       stars: Math.floor(Number(subject.stars) || 0),
       level: Math.floor(Number(subject.level) || 1),
+      // Прокачка едет в снимке: покупатель платит именно за неё, а не за
+      // «легендарку 45 уровня» вообще. Берём только уровни — описания навыков
+      // клиент и так знает по шаблону, а снимок должен оставаться лёгким.
+      skills: (subject.skills || [])
+        .filter((sk) => sk && Number(sk.level) > 0)
+        // name нужен для картинки навыка (skillIconSrc ищет по имени), icon —
+        // запасной эмодзи, если картинки нет. Ровно то, что берёт SkillIcon.
+        .map((sk) => ({
+          slot: sk.slot,
+          name: sk.name || null,
+          icon: sk.icon || null,
+          level: Math.floor(Number(sk.level) || 0),
+        })),
+      expertise: { ...(subject.expertise || {}) },
+      statLevels: { ...(subject.statLevels || {}) },
     };
   }
   return {

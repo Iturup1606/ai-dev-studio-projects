@@ -184,3 +184,136 @@
   width: 14px; height: 14px; object-fit: contain; vertical-align: -2px; margin-right: 4px;
 }
 .market-fee__value { display: flex; align-items: center; }
+
+/* Раскрытая карточка лота: прокачка, за которую платят. */
+.market-lot { flex-direction: column; align-items: stretch; padding: 0; }
+.market-lot__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 11px;
+  border: none;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.market-lot--open { border-color: var(--lot-rarity, #8c8c8c); }
+.market-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 11px 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+  margin-top: 2px;
+  padding-top: 9px;
+}
+.market-details__block { display: flex; flex-direction: column; gap: 4px; }
+.market-details__label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #8c8377;
+}
+.market-details__chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.market-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--lot-rarity, #8c8c8c) 45%, transparent);
+  background: rgba(36, 28, 46, 0.9);
+  font-size: 10.5px;
+  color: #c9b489;
+}
+.market-chip b { color: #f2deab; }
+.market-details__none { margin: 0; padding: 0 11px 10px; font-size: 11px; color: #8c8377; }
+
+/* Фильтры витрины (по образцу присланного референса). */
+.market-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin: 0 0 10px;
+  padding: 9px 10px;
+  border-radius: 14px;
+  border: 1px solid rgba(115, 107, 97, 0.35);
+  background: rgba(22, 19, 32, 0.9);
+}
+.market-filters__row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.market-filters__label {
+  flex: 0 0 58px;
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8c8377;
+}
+.market-filters__chips { display: flex; flex-wrap: wrap; gap: 5px; flex: 1 1 auto; }
+.market-filters__dash { color: #736b61; font-size: 12px; }
+.market-fchip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(115, 107, 97, 0.45);
+  background: rgba(30, 26, 40, 0.95);
+  color: #a6967d;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.market-fchip.is-on { border-color: #f5c95c; background: rgba(59, 42, 20, 0.98); color: #fade94; }
+.market-fchip--legendary.is-on { border-color: #f0a32b; }
+.market-fchip--mythic.is-on { border-color: #e0504f; color: #ffb3b1; }
+.market-finput {
+  flex: 1 1 60px;
+  min-width: 0;
+  max-width: 88px;
+  min-height: 30px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1px solid rgba(115, 107, 97, 0.45);
+  background: rgba(16, 13, 22, 0.95);
+  color: #f2deab;
+  font-size: 12px;
+}
+.market-fselect {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(115, 107, 97, 0.45);
+  background: rgba(16, 13, 22, 0.95);
+  color: #a6967d;
+  font-size: 11px;
+}
+.market-fclear {
+  flex: 0 0 auto;
+  width: 30px; height: 30px;
+  border-radius: 9px;
+  border: 1px solid rgba(115, 107, 97, 0.45);
+  background: rgba(16, 13, 22, 0.95);
+  color: #8c8377;
+  cursor: pointer;
+}
+
+/* Кнопка покупки — по одной на лот, как в референсе. */
+.market-lot__actions { display: flex; justify-content: flex-end; padding: 0 11px 10px; }
+.market-lot__buy {
+  min-height: 34px;
+  padding: 0 22px;
+  border-radius: 10px;
+  border: none;
+  background: linear-gradient(180deg, #3d7de0 0%, #2b5fb8 100%);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.market-lot__buy:disabled { opacity: 0.4; cursor: default; }
+.market-buymsg {
+  margin: 0 2px 8px;
+  font-size: 11.5px;
+  color: #db9452;
+}
+
+/* Навыки в лоте — рядком, как в карточке героя. */
+.market-details__skills { display: flex; flex-wrap: wrap; gap: 8px; }

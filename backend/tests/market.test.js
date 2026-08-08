@@ -8,6 +8,9 @@
 // константы модуля, и проверяется поведение на краях.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+// Правила проверяем при ВКЛЮЧЁННОЙ торговле: закрытие до 1 сезона — отдельное
+// условие, оно проверяется в market-closed.test.js.
+process.env.MARKET_TRADING_ENABLED = '1';
 const m = require('../market');
 
 const user = (castleLevel, extra = {}) => ({ id: 'u1', castleLevel, ...extra });

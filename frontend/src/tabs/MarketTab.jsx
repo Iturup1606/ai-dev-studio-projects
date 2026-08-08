@@ -10,6 +10,7 @@ import { fmt } from '../utils/gameFormat';
 const money = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
 import { heroCardInsertSrc } from '../data/heroesCatalog';
 import { equipAsset, materialAsset } from '../utils/imageAssets';
+import SkillIcon from '../components/SkillIcon';
 import './MarketTab.css';
 
 /**
@@ -37,15 +38,99 @@ function lotIcon(lot) {
   return materialAsset(s.materialId || s.recipeId);
 }
 
+// Подписи статов — из словарей игры (expertiseStat / statUpgrade), чтобы
+// рынок и карточка героя называли одно и то же одинаково.
+const statName = (t, dict, key) => {
+  const full = `${dict}.${key}`;
+  return t(full) === full ? key : t(full);
+};
+/** Слоты — те же, что в игре (hero-gear GEAR_SLOTS). Тира у нас нет: на рынок
+ *  попадает только легендарка, поэтому вместо него фильтруем по ковке. */
+const GEAR_SLOTS = ['weapon', 'armor', 'helm', 'boots', 'ring'];
+const HERO_STARS = [1, 2, 3, 4, 5];
+const SORTS = ['new', 'priceAsc', 'priceDesc'];
+
+/** Применяет фильтры к списку лотов. Считается на клиенте: лотов десятки. */
+function applyFilters(lots, f) {
+  let out = lots;
+  if (f.slots.length) out = out.filter((l) => f.slots.includes(l.snapshot?.slot));
+  if (f.rarities.length) out = out.filter((l) => f.rarities.includes(l.snapshot?.rarity));
+  if (f.stars.length) out = out.filter((l) => f.stars.includes(l.snapshot?.stars));
+  if (f.forgeMin) out = out.filter((l) => (l.snapshot?.forgeLevel || 0) >= Number(f.forgeMin));
+  if (f.priceMin) out = out.filter((l) => l.price >= Number(f.priceMin));
+  if (f.priceMax) out = out.filter((l) => l.price <= Number(f.priceMax));
+  if (f.sort === 'priceAsc') out = [...out].sort((a, b) => a.price - b.price);
+  if (f.sort === 'priceDesc') out = [...out].sort((a, b) => b.price - a.price);
+  return out;
+}
+
+const EMPTY_FILTERS = {
+  slots: [], rarities: [], stars: [], forgeMin: '', priceMin: '', priceMax: '', sort: 'new',
+};
+
+/**
+ * Раскрытая карточка лота: ПРОКАЧКА, за которую платят.
+ *
+ * Без неё покупатель видит «легендарка 45 уровня» и не понимает, чем этот лот
+ * отличается от соседнего вдвое дешевле. Данные — из снимка лота, а не из
+ * профиля продавца: профиль мог измениться после выставления.
+ */
+function LotDetails({ t, snapshot }) {
+  const skills = (snapshot?.skills || []).filter((sk) => sk.level > 0);
+  const expertise = Object.entries(snapshot?.expertise || {}).filter(([, v]) => Number(v) > 0);
+  const stats = Object.entries(snapshot?.statLevels || {}).filter(([, v]) => Number(v) > 1);
+  if (!skills.length && !expertise.length && !stats.length) {
+    return <p className="market-details__none">{t('market.noUpgrades')}</p>;
+  }
+  return (
+    <div className="market-details">
+      {skills.length > 0 && (
+        <div className="market-details__block">
+          <span className="market-details__label">{t('market.skills')}</span>
+          {/* Тот же компонент, что в карточке героя: картинка навыка с
+              запасным эмодзи и бейдж уровня. Своей отрисовки быть не должно —
+              иначе рынок и карточка разойдутся в виде одного и того же навыка. */}
+          <div className="market-details__skills">
+            {skills.map((sk) => (
+              <SkillIcon key={sk.slot} skill={sk} size="sm" showLevel={sk.level} />
+            ))}
+          </div>
+        </div>
+      )}
+      {expertise.length > 0 && (
+        <div className="market-details__block">
+          <span className="market-details__label">{t('market.expertise')}</span>
+          <div className="market-details__chips">
+            {expertise.map(([k, v]) => (
+              <span key={k} className="market-chip">{statName(t, 'expertiseStat', k)} <b>+{v}</b></span>
+            ))}
+          </div>
+        </div>
+      )}
+      {stats.length > 0 && (
+        <div className="market-details__block">
+          <span className="market-details__label">{t('market.statLevels')}</span>
+          <div className="market-details__chips">
+            {stats.map(([k, v]) => (
+              <span key={k} className="market-chip">{statName(t, 'statUpgrade', k)} <b>{v}</b></span>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Строка витрины. Анатомия разная по категориям — см. макет market-v1. */
-function LotRow({ t, lot }) {
+function LotRow({ t, lot, open, onToggle, canBuy, buyHint, onBuy }) {
   const s = lot.snapshot || {};
   const color = RARITY_COLOR[s.rarity] || RARITY_COLOR.common;
   const stats = s.bonus
     ? Object.entries(s.bonus).filter(([, v]) => Number(v) > 0).map(([k, v]) => `+${v} ${k.toUpperCase()}`).join(' · ')
     : null;
   return (
-    <div className="market-lot" style={{ '--lot-rarity': color }}>
+    <div className={`market-lot ${open ? 'market-lot--open' : ''}`} style={{ '--lot-rarity': color }}>
+      <button type="button" className="market-lot__head" onClick={onToggle} aria-expanded={open}>
       <span className="market-lot__art">
         <img src={lotIcon(lot)} alt="" loading="lazy" decoding="async" />
       </span>
@@ -65,6 +150,32 @@ function LotRow({ t, lot }) {
         <span className="market-lot__seller">{t('market.lotSeller', { name: lot.sellerName || '—' })}</span>
       </span>
       <span className="market-lot__price">${lot.price}</span>
+      </button>
+      <div className="market-lot__actions">
+        <button
+          type="button"
+          className="market-lot__buy"
+          disabled={!canBuy}
+          onClick={(e) => { e.stopPropagation(); onBuy?.(lot); }}
+          title={canBuy ? undefined : buyHint}
+        >
+          {t('market.buy')}
+        </button>
+      </div>
+      {open && lot.category === 'heroes' && <LotDetails t={t} snapshot={s} />}
+      {open && lot.category === 'equipment' && (
+        <div className="market-details">
+          <div className="market-details__block">
+            <span className="market-details__label">{t('market.itemStats')}</span>
+            <div className="market-details__chips">
+              {Object.entries(s.bonus || {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => (
+                <span key={k} className="market-chip">{k.toUpperCase()} <b>+{v}</b></span>
+              ))}
+              {s.forgeLevel > 0 && <span className="market-chip">{t('market.forge')} <b>+{s.forgeLevel}</b></span>}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -75,6 +186,9 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState(false);
   const [lots, setLots] = useState([]);
+  const [openLot, setOpenLot] = useState(null);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [buyMsg, setBuyMsg] = useState('');
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -96,6 +210,25 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
     return () => { alive = false; };
   }, [tab]);
 
+  // Сброс фильтров при смене вкладки: слоты вещей бессмысленны для героев.
+  useEffect(() => { setFilters(EMPTY_FILTERS); setOpenLot(null); }, [tab]);
+
+  const toggle = (key, value) => setFilters((f) => ({
+    ...f,
+    [key]: f[key].includes(value) ? f[key].filter((x) => x !== value) : [...f[key], value],
+  }));
+
+  async function buyLot(lot) {
+    setBuyMsg('');
+    try {
+      await api('/api/market/listing/buy', { userId, lotId: lot.id });
+    } catch (e) {
+      // Пока расчёты не подключены, сервер честно отвечает отказом — показываем
+      // его текст, а не молчим и не делаем вид, что покупка прошла.
+      setBuyMsg(e?.message || t('market.buyFailed'));
+    }
+  }
+
   async function buySlot() {
     if (busy || !cfg?.access?.allowed) return;
     setBusy(true);
@@ -109,6 +242,7 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
   const gold = user?.resources?.gold || 0;
   const locked = cfg && !cfg.access.allowed;
   const slotPrice = cfg?.slot?.priceGold || 0;
+  const shown = applyFilters(lots, filters);
 
   return (
     <div className="tab-content market-tab">
@@ -116,13 +250,29 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
 
       {/* Порог доступа. Показываем ТЕКУЩИЙ уровень замка — иначе «откроется на
           10-м» не говорит игроку, сколько ему осталось. */}
-      {locked && (
+      {/* Пока торговля закрыта, показываем ИМЕННО это, а не порог по замку:
+          «качай замок» для того, чего ещё нет, только сбивает с толку. Условие
+          по замку идёт второй строкой, чтобы игрок знал оба сразу. */}
+      {cfg && !cfg.tradingEnabled && (
         <div className="market-gate">
           <span className="market-gate__lock" aria-hidden>🔒</span>
           <div className="market-gate__body">
-            <p className="market-gate__title">
-              {t('market.gateTitle', { n: cfg.minCastleLevel })}
+            <p className="market-gate__title">{t('market.seasonGateTitle', { n: cfg.opensInSeason })}</p>
+            <p className="market-gate__hint">
+              {t('market.seasonGateHint')}
+              {' '}
+              {cfg.castleReady
+                ? t('market.castleReady', { n: cfg.minCastleLevel })
+                : t('market.castleNotReady', { cur: cfg.castleLevel, need: cfg.minCastleLevel })}
             </p>
+          </div>
+        </div>
+      )}
+      {cfg && cfg.tradingEnabled && locked && (
+        <div className="market-gate">
+          <span className="market-gate__lock" aria-hidden>🔒</span>
+          <div className="market-gate__body">
+            <p className="market-gate__title">{t('market.gateTitle', { n: cfg.minCastleLevel })}</p>
             <p className="market-gate__hint">
               {t('market.gateHint', { cur: cfg.castleLevel, need: cfg.minCastleLevel })}
             </p>
@@ -159,10 +309,121 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
         </p>
       )}
 
+      {/* Фильтры. Набор зависит от вкладки: у вещей слот и ковка, у героев
+          редкость и звёзды. Тира у нас нет — на рынок идёт только легендарка. */}
+      {tab !== 'materials' && (
+        <div className="market-filters">
+          {tab === 'equipment' && (
+            <div className="market-filters__row">
+              <span className="market-filters__label">{t('market.fSlot')}</span>
+              <div className="market-filters__chips">
+                {GEAR_SLOTS.map((sl) => (
+                  <button
+                    key={sl}
+                    type="button"
+                    className={`market-fchip ${filters.slots.includes(sl) ? 'is-on' : ''}`}
+                    onClick={() => toggle('slots', sl)}
+                  >
+                    {t(`market.slot.${sl}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {tab === 'equipment' && (
+            <div className="market-filters__row">
+              <span className="market-filters__label">{t('market.fForge')}</span>
+              <input
+                className="market-finput"
+                type="number"
+                min="0"
+                max="10"
+                placeholder="0"
+                value={filters.forgeMin}
+                onChange={(e) => setFilters((f) => ({ ...f, forgeMin: e.target.value }))}
+              />
+            </div>
+          )}
+          {tab === 'heroes' && (
+            <div className="market-filters__row">
+              <span className="market-filters__label">{t('market.fRarity')}</span>
+              <div className="market-filters__chips">
+                {(cfg?.heroRarities || []).map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    className={`market-fchip market-fchip--${r} ${filters.rarities.includes(r) ? 'is-on' : ''}`}
+                    onClick={() => toggle('rarities', r)}
+                  >
+                    {t(`market.rarity.${r}`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {tab === 'heroes' && (
+            <div className="market-filters__row">
+              <span className="market-filters__label">{t('market.fStars')}</span>
+              <div className="market-filters__chips">
+                {HERO_STARS.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    className={`market-fchip ${filters.stars.includes(n) ? 'is-on' : ''}`}
+                    onClick={() => toggle('stars', n)}
+                  >
+                    {n}★
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="market-filters__row">
+            <span className="market-filters__label">{t('market.fPrice')}</span>
+            <input
+              className="market-finput"
+              type="number"
+              placeholder={t('market.fMin')}
+              value={filters.priceMin}
+              onChange={(e) => setFilters((f) => ({ ...f, priceMin: e.target.value }))}
+            />
+            <span className="market-filters__dash">—</span>
+            <input
+              className="market-finput"
+              type="number"
+              placeholder={t('market.fMax')}
+              value={filters.priceMax}
+              onChange={(e) => setFilters((f) => ({ ...f, priceMax: e.target.value }))}
+            />
+            <select
+              className="market-fselect"
+              value={filters.sort}
+              onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value }))}
+            >
+              {SORTS.map((k) => <option key={k} value={k}>{t(`market.sort.${k}`)}</option>)}
+            </select>
+            <button type="button" className="market-fclear" onClick={() => setFilters(EMPTY_FILTERS)}>✕</button>
+          </div>
+        </div>
+      )}
+
+      {buyMsg && <p className="market-buymsg">{buyMsg}</p>}
+
       <div className="market-board">
-        {lots.length > 0 ? (
+        {shown.length > 0 ? (
           <div className="market-lots">
-            {lots.map((lot) => <LotRow key={lot.id} t={t} lot={lot} />)}
+            {shown.map((lot) => (
+              <LotRow
+                key={lot.id}
+                t={t}
+                lot={lot}
+                open={openLot === lot.id}
+                onToggle={() => setOpenLot(openLot === lot.id ? null : lot.id)}
+                canBuy={!!cfg?.access?.allowed}
+                buyHint={cfg?.access?.error || ''}
+                onBuy={buyLot}
+              />
+            ))}
           </div>
         ) : (
         <div className="market-board__empty">
@@ -215,6 +476,7 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
               disabled={busy || !cfg.access.allowed || gold < slotPrice || cfg.slots.total >= cfg.slot.max}
               onClick={buySlot}
             >
+              <img className="market-coin" src={GOLD_ICON} alt="" aria-hidden />
               {t('market.slotBuy', { n: money(slotPrice), days: cfg.slot.days })}
             </button>
           </div>

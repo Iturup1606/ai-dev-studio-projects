@@ -21,6 +21,20 @@
  * завышенной цене и ждать. 10% с продажи — плата за саму сделку.
  */
 
+/**
+ * ТОРГОВЛЯ ЗАКРЫТА ДО 1 СЕЗОНА (решение владельца).
+ *
+ * Витрину и правила игрок видит уже сейчас — он должен понимать, что копить и
+ * что беречь. А выставлять пока нельзя: рынок открывается вместе с сезоном.
+ *
+ * Флаг живёт НА СЕРВЕРЕ и проверяется в правилах, а не только в интерфейсе:
+ * иначе выставить лот можно было бы прямым запросом мимо экрана.
+ */
+// Переключается переменной окружения: так же включают торговлю на QA до
+// сезона и так её проверяют тесты правил. По умолчанию — закрыто.
+const TRADING_ENABLED = process.env.MARKET_TRADING_ENABLED === '1';
+const OPENS_IN_SEASON = 1;
+
 /** Минимальный уровень замка для доступа к торговле. */
 const MIN_CASTLE_LEVEL = 10;
 /** Золото за выставление лота. Списывается сразу, при отмене НЕ возвращается. */
@@ -48,6 +62,10 @@ const allow = () => ({ ok: true });
 
 /** Доступ к торговле: порог по замку. */
 function canUseMarket(user) {
+  if (!TRADING_ENABLED) {
+    return deny('MARKET_CLOSED_UNTIL_SEASON',
+      `Торговля откроется в ${OPENS_IN_SEASON} сезоне`);
+  }
   const lvl = Math.floor(Number(user?.castleLevel) || 1);
   if (lvl < MIN_CASTLE_LEVEL) {
     return deny('MARKET_CASTLE_TOO_LOW', `Рынок откроется на ${MIN_CASTLE_LEVEL} уровне замка`);
@@ -176,7 +194,13 @@ function payoutFor(price) {
 /** Всё, что нужно экрану, чтобы нарисовать правила и не считать их у себя. */
 function publicMarketConfig(user, now = Date.now()) {
   const access = canUseMarket(user);
+  const lvl = Math.floor(Number(user?.castleLevel) || 1);
   return {
+    tradingEnabled: TRADING_ENABLED,
+    opensInSeason: OPENS_IN_SEASON,
+    // Порог по замку показываем ОТДЕЛЬНО от закрытия сезона: игрок должен
+    // видеть оба условия сразу, а не узнавать про второе после снятия первого.
+    castleReady: lvl >= MIN_CASTLE_LEVEL,
     minCastleLevel: MIN_CASTLE_LEVEL,
     listingFeeGold: LISTING_FEE_GOLD,
     saleCommissionPct: SALE_COMMISSION_PCT,
@@ -196,6 +220,8 @@ function publicMarketConfig(user, now = Date.now()) {
 }
 
 module.exports = {
+  TRADING_ENABLED,
+  OPENS_IN_SEASON,
   MIN_CASTLE_LEVEL,
   LISTING_FEE_GOLD,
   SALE_COMMISSION_PCT,

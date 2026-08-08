@@ -22,7 +22,11 @@ const CONFIG = {
   equipmentRarities: ['legendary'],
   materialsEnabled: false,
   lockWhileListed: true,
-  access: { allowed: true, code: null, error: null },
+  // Торговля закрыта до 1 сезона — стенд повторяет боевое состояние.
+  tradingEnabled: false,
+  opensInSeason: 1,
+  castleReady: true,
+  access: { allowed: false, code: 'MARKET_CLOSED_UNTIL_SEASON', error: 'Торговля откроется в 1 сезоне' },
   castleLevel: 12,
   slots: { total: 2, purchased: 1 },
 };
@@ -33,7 +37,15 @@ const HERO_LOTS = [
   ['lot_3', 'widow_matriarch', 'Widow Matriarch', 'legendary', 3, 40, 'Морвелла', 12],
 ].map(([id, templateId, name, rarity, stars, level, sellerName, price]) => ({
   id, category: 'heroes', itemId: id, sellerName, price,
-  snapshot: { templateId, name, rarity, stars, level },
+  snapshot: {
+    templateId, name, rarity, stars, level,
+    skills: [
+      { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 5 },
+      { slot: 2, name: 'Molten Awakening', icon: '🔥', level: 3 },
+    ],
+    expertise: { str: 14, int: 6, acc: 3, sta: 0, agi: 0 },
+    statLevels: { attack: 7, critChance: 4, health: 1 },
+  },
 }));
 
 const EQUIP_LOTS = [

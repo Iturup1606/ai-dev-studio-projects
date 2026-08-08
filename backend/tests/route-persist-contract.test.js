@@ -37,6 +37,8 @@ const SAVE_RE = /saveDataToDisk|saveRequestUserWithRetry|saveSecondaryUser|stora
  * тест упадёт) и документирует, ЧТЕМ роут сохраняется вместо основного пути.
  */
 const WHITELIST = [
+  { route: "POST /api/market/listing/buy", marker: /MARKET_SETTLEMENT_NOT_WIRED/,
+    why: 'заглушка 501: расчёты покупателя с продавцом ведёт линия shop-*, до неё лот закрывать нельзя — иначе товар уйдёт бесплатно' },
   { route: "POST /api/admin/config", marker: /remoteConfig\.writeAll/,
     why: 'remote-config пишется своим ключом KV (writeAll), профиль игрока не мутируется' },
   { route: "POST /api/client-error", marker: /clientErrorLog\.push/,

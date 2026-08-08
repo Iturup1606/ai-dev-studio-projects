@@ -29,6 +29,11 @@ const CONFIG = {
   heroMinStars: 1,
   equipmentRarities: ['legendary'],
   materialsEnabled: false,
+  // По умолчанию в тестах торговля ВКЛЮЧЕНА: так проверяются пороги и покупка.
+  // Закрытие до сезона — отдельный блок ниже.
+  tradingEnabled: true,
+  opensInSeason: 1,
+  castleReady: true,
   access: { allowed: true, code: null, error: null },
   castleLevel: 12,
   slots: { total: 1, purchased: 0 },
@@ -73,14 +78,14 @@ describe('рынок: порог по замку', () => {
 
   it('до 10 уровня показывает замок и ТЕКУЩИЙ уровень игрока', async () => {
     // Без текущего уровня «откроется на 10-м» не говорит, сколько осталось.
-    setup({ cfg: { ...CONFIG, castleLevel: 4, access: { allowed: false, code: 'MARKET_CASTLE_TOO_LOW', error: 'x' } } });
+    setup({ cfg: { ...CONFIG, castleLevel: 4, castleReady: false, access: { allowed: false, code: 'MARKET_CASTLE_TOO_LOW', error: 'x' } } });
     await waitFor(() => expect(screen.getByText(/откроется на 10/i)).toBeTruthy());
     expect(screen.getByText(/у вас 4 уровень/i)).toBeTruthy();
   });
 
   it('запертому игроку кнопка покупки места недоступна', async () => {
     const { container } = setup({
-      cfg: { ...CONFIG, castleLevel: 4, access: { allowed: false, code: 'MARKET_CASTLE_TOO_LOW', error: 'x' } },
+      cfg: { ...CONFIG, castleLevel: 4, castleReady: false, access: { allowed: false, code: 'MARKET_CASTLE_TOO_LOW', error: 'x' } },
     });
     await waitFor(() => expect(container.querySelector('.market-slots__buy')).toBeTruthy());
     expect(container.querySelector('.market-slots__buy').disabled).toBe(true);
@@ -156,5 +161,44 @@ describe('рынок: покупка торгового места', () => {
     const { container } = wrap(<MarketTab userId="u1" user={{ resources: { gold: 0 } }} />);
     await waitFor(() => expect(container.querySelector('.market-tabs')).toBeTruthy());
     expect(container.querySelector('.market-fees')).toBeNull();
+  });
+});
+
+describe('рынок закрыт до 1 сезона', () => {
+  beforeEach(() => { api.mockReset(); });
+
+  const CLOSED = {
+    ...CONFIG,
+    tradingEnabled: false,
+    access: { allowed: false, code: 'MARKET_CLOSED_UNTIL_SEASON', error: 'Торговля откроется в 1 сезоне' },
+  };
+
+  it('показывает сезон, а не порог по замку', async () => {
+    // «Качай замок» для того, чего ещё нет, только сбивает с толку.
+    setup({ cfg: CLOSED });
+    await waitFor(() => expect(screen.getByText(/откроется в 1 сезоне/i)).toBeTruthy());
+    expect(screen.queryByText(/откроется на 10 уровне/i)).toBeNull();
+  });
+
+  it('но условие по замку всё равно названо', async () => {
+    // Игрок должен знать оба условия сразу, а не узнавать про второе потом.
+    setup({ cfg: CLOSED });
+    await waitFor(() => expect(screen.getByText(/замок уже подходит/i)).toBeTruthy());
+  });
+
+  it('кнопки покупки лотов заблокированы', async () => {
+    api.mockImplementation((path) => {
+      if (String(path).startsWith('/api/market/config')) return Promise.resolve(CLOSED);
+      if (String(path).startsWith('/api/market/listings')) {
+        return Promise.resolve({ listings: [{
+          id: 'l1', category: 'heroes', itemId: 'h1', price: 10, sellerName: 'Zevs',
+          snapshot: { templateId: 't', name: 'Герой', rarity: 'legendary', stars: 3, level: 40 },
+        }] });
+      }
+      return Promise.resolve({});
+    });
+    const { container } = wrap(<MarketTab userId="u1" user={{ resources: { gold: 0 } }} />);
+    await waitFor(() => expect(container.querySelector('.market-lot__buy')).toBeTruthy());
+    expect(container.querySelector('.market-lot__buy').disabled).toBe(true);
   });
 });

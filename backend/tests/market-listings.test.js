@@ -5,6 +5,9 @@
 // уделено местам, где легко потерять деньги игрока или продать одно дважды.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
+// Правила проверяем при ВКЛЮЧЁННОЙ торговле: закрытие до 1 сезона — отдельное
+// условие, оно проверяется в market-closed.test.js.
+process.env.MARKET_TRADING_ENABLED = '1';
 const L = require('../market-listings');
 const market = require('../market');
 
@@ -33,9 +36,32 @@ describe('выставление лота', () => {
     assert.equal(r.lot.price, 18.5);
     // Снимок нужен, чтобы витрина не лезла в профиль продавца, а после продажи
     // осталось свидетельство, что именно покупали.
-    assert.deepEqual(r.lot.snapshot, {
-      templateId: 't1', name: 'Хронарх', rarity: 'legendary', stars: 4, level: 45,
+    assert.equal(r.lot.snapshot.templateId, 't1');
+    assert.equal(r.lot.snapshot.rarity, 'legendary');
+    assert.equal(r.lot.snapshot.stars, 4);
+    assert.equal(r.lot.snapshot.level, 45);
+  });
+
+  it('снимок несёт ПРОКАЧКУ — за неё и платят', () => {
+    // Без навыков и экспертизы покупатель видит «легендарка 45 уровня» и не
+    // понимает, чем лот отличается от соседнего вдвое дешевле.
+    const s = L.emptyMarket();
+    const r = put(s, seller(), {
+      subject: legendaryHero({
+        skills: [
+          { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 5 },
+          { slot: 2, name: 'Molten', icon: '🔥', level: 0 },
+        ],
+        expertise: { str: 14, int: 6, sta: 0, agi: 0, acc: 3 },
+        statLevels: { attack: 7, health: 1 },
+      }),
     });
+    // Неprokачанные навыки в снимок не едут — показывать «Ур.0» незачем.
+    assert.deepEqual(r.lot.snapshot.skills, [
+      { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 5 },
+    ]);
+    assert.equal(r.lot.snapshot.expertise.str, 14);
+    assert.equal(r.lot.snapshot.statLevels.attack, 7);
     const days = (r.lot.expiresAt - r.lot.createdAt) / 86_400_000;
     assert.equal(days, L.LISTING_DAYS);
   });

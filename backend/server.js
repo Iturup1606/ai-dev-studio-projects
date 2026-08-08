@@ -6945,6 +6945,39 @@ app.post('/api/market/listing/create', guardAsync(async (req, res) => {
   }
 }));
 
+/**
+ * Купить лот.
+ *
+ * Деньги покупателя продавцу переводит линия shop-* — здесь только проверки и
+ * закрытие лота. Пока торговля закрыта до сезона, роут честно отказывает: без
+ * него кнопка «Купить» была бы кнопкой в никуда.
+ */
+app.post('/api/market/listing/buy', guardAsync(async (req, res) => {
+  try {
+    const buyer = await findUser(req.body?.userId);
+    if (!buyer) return res.status(404).json({ error: 'not found' });
+    const access = market.canUseMarket(buyer);
+    if (!access.ok) return res.status(403).json({ error: access.error, code: access.code });
+
+    await refreshMarket();
+    const lotId = String(req.body?.lotId || '');
+    const lot = marketListings.browse(marketState, { limit: 200 }).find((l) => l.id === lotId);
+    if (!lot) return res.status(404).json({ error: 'Лот не найден', code: 'MARKET_LOT_NOT_FOUND' });
+    if (lot.sellerId === buyer.id) {
+      return res.status(400).json({ error: 'Свой лот купить нельзя', code: 'MARKET_OWN_LOT' });
+    }
+    // Сюда встраивается расчёт shop-*: списание с покупателя и зачисление
+    // продавцу. До него закрывать лот нельзя — иначе товар уйдёт бесплатно.
+    return res.status(501).json({
+      error: 'Расчёты подключаются отдельно',
+      code: 'MARKET_SETTLEMENT_NOT_WIRED',
+      payout: lot.payout,
+    });
+  } catch (e) {
+    return respondPersistError(res, e);
+  }
+}));
+
 app.post('/api/market/listing/cancel', guardAsync(async (req, res) => {
   try {
     const user = await findUser(req.body?.userId);
