@@ -36,7 +36,6 @@ import {
 } from '../utils/heroDisplay';
 import { skillStatChips, formatSkillStatsLine, skillNextLevelHint } from '../utils/skillStats';
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
-import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import WalletConnectChip from '../components/WalletConnectChip';
 import BackpackModal from '../components/BackpackModal';
 import {
