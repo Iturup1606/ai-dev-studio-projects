@@ -20,9 +20,23 @@ describe('награды застройки', () => {
   });
 
   it('места 4–10 получают по легендарке', () => {
-    for (const p of [4, 7, 10]) {
+    for (const p of [4, 5, 6, 7, 10]) {
       assert.deepEqual(r.rewardForPlace('prosperity', p).cards, { legendary: 1 }, `место ${p}`);
     }
+  });
+
+  it('внутри топ-10 у 4 и 5 места своя цена (1.9.84)', () => {
+    assert.equal(r.rewardForPlace('prosperity', 4).crystals, 4000);
+    assert.equal(r.rewardForPlace('prosperity', 5).crystals, 3000);
+    for (const p of [6, 8, 10]) {
+      assert.equal(r.rewardForPlace('prosperity', p).crystals, 2000, `место ${p}`);
+    }
+    // 3 и 4 место сравнялись по алмазам и различаются только картой — так
+    // задал владелец. Тест фиксирует это осознанно, а не как случайность.
+    assert.equal(
+      r.rewardForPlace('prosperity', 3).crystals,
+      r.rewardForPlace('prosperity', 4).crystals,
+    );
   });
 
   it('места 11–20 получают пять карт призыва, а не карту по редкости', () => {
@@ -44,8 +58,11 @@ describe('награды застройки', () => {
     }
   });
 
-  it('за подиумом обрыв — иначе борьба за тройку теряет смысл', () => {
-    assert.ok(r.rewardForPlace('prosperity', 4).crystals <= r.rewardForPlace('prosperity', 3).crystals / 2);
+  it('подиум отличается КАРТОЙ, а не только алмазами', () => {
+    // Прежний тест требовал обрыва вдвое за третьим местом. С 1.9.84 алмазы у
+    // 3 и 4 места равны — тройку теперь выделяет мифик против легендарки.
+    assert.deepEqual(r.rewardForPlace('prosperity', 3).cards, { mythic: 1 });
+    assert.deepEqual(r.rewardForPlace('prosperity', 4).cards, { legendary: 1 });
   });
 
   it('награды не растут вниз по таблице', () => {

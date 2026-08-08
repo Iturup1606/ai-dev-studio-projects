@@ -116,6 +116,45 @@ function buySlot(user, { now = Date.now(), chargeGold } = {}) {
 }
 
 /**
+ * Выставленное — ЗАБЛОКИРОВАНО (решение по итогам обсуждения витрины).
+ *
+ * Пока лот висит, предмет нельзя надеть, слить, продать торговцу и выставить
+ * второй раз. Иначе открывается дыра: выставил героя, слил его в звезду — и
+ * продаёшь покупателю то, чего уже нет. Блокировка снимается сразу при отмене
+ * лота или при продаже.
+ *
+ * Замок хранится списком id прямо в профиле: он должен переживать перезапуск и
+ * читаться теми же местами, что уже проверяют «можно ли трогать предмет».
+ */
+function lockedIds(user) {
+  return Array.isArray(user?.marketLocked) ? user.marketLocked : [];
+}
+
+/** Заблокирован ли предмет/герой активным лотом. */
+function isLockedByMarket(user, id) {
+  return !!id && lockedIds(user).includes(id);
+}
+
+/** Поставить замок при выставлении лота. Повторное выставление отклоняется. */
+function lockForListing(user, id) {
+  if (!id) return deny('MARKET_NO_ITEM', 'Нечего выставлять');
+  if (isLockedByMarket(user, id)) {
+    return deny('MARKET_ALREADY_LISTED', 'Этот предмет уже выставлен');
+  }
+  if (!Array.isArray(user.marketLocked)) user.marketLocked = [];
+  user.marketLocked.push(id);
+  return { ok: true };
+}
+
+/** Снять замок — при отмене лота или после продажи. */
+function unlockListing(user, id) {
+  if (!Array.isArray(user?.marketLocked)) return { ok: true, removed: false };
+  const before = user.marketLocked.length;
+  user.marketLocked = user.marketLocked.filter((x) => x !== id);
+  return { ok: true, removed: user.marketLocked.length !== before };
+}
+
+/**
  * Разбор цены на комиссию и выплату продавцу.
  *
  * Считается ЗДЕСЬ, а не в интерфейсе: цифра «сколько я получу» обязана быть
@@ -148,6 +187,8 @@ function publicMarketConfig(user, now = Date.now()) {
     // Материалы пока не торгуются: на всей базе их 31 единица на 229 игроков —
     // витрина была бы пустой. Вкладка есть, торговля выключена.
     materialsEnabled: false,
+    // Экран обязан предупредить о блокировке ДО выставления, а не после.
+    lockWhileListed: true,
     access: { allowed: access.ok, code: access.code || null, error: access.error || null },
     castleLevel: Math.floor(Number(user?.castleLevel) || 1),
     slots: { total: totalSlots(user, now), purchased: activeSlots(user, now) },
@@ -170,6 +211,9 @@ module.exports = {
   canSellEquipment,
   activeSlots,
   totalSlots,
+  isLockedByMarket,
+  lockForListing,
+  unlockListing,
   buySlot,
   payoutFor,
   publicMarketConfig,

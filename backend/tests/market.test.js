@@ -184,3 +184,49 @@ describe('конфиг для экрана', () => {
     assert.equal(c.castleLevel, 4);
   });
 });
+
+// Выставленное блокируется: иначе героя можно слить в звезду и продать
+// покупателю то, чего уже нет.
+describe('блокировка выставленного', () => {
+  it('после выставления предмет заблокирован', () => {
+    const u = user(10);
+    assert.equal(m.isLockedByMarket(u, 'h1'), false);
+    assert.equal(m.lockForListing(u, 'h1').ok, true);
+    assert.equal(m.isLockedByMarket(u, 'h1'), true);
+  });
+
+  it('второй раз тот же предмет не выставить', () => {
+    const u = user(10);
+    m.lockForListing(u, 'h1');
+    const r = m.lockForListing(u, 'h1');
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'MARKET_ALREADY_LISTED');
+    assert.equal(u.marketLocked.length, 1, 'дубля в замке нет');
+  });
+
+  it('отмена лота снимает замок сразу', () => {
+    const u = user(10);
+    m.lockForListing(u, 'h1');
+    assert.equal(m.unlockListing(u, 'h1').removed, true);
+    assert.equal(m.isLockedByMarket(u, 'h1'), false);
+  });
+
+  it('замок точечный — соседние предметы свободны', () => {
+    const u = user(10);
+    m.lockForListing(u, 'h1');
+    assert.equal(m.isLockedByMarket(u, 'h2'), false);
+    m.unlockListing(u, 'h2');
+    assert.equal(m.isLockedByMarket(u, 'h1'), true, 'чужая отмена чужой замок не трогает');
+  });
+
+  it('битый профиль не роняет проверку', () => {
+    assert.equal(m.isLockedByMarket(null, 'h1'), false);
+    assert.equal(m.isLockedByMarket({}, 'h1'), false);
+    assert.equal(m.lockForListing(user(10), null).ok, false);
+    assert.equal(m.unlockListing({}, 'h1').ok, true);
+  });
+
+  it('экран узнаёт о блокировке из конфига, а не из догадок', () => {
+    assert.equal(m.publicMarketConfig(user(12)).lockWhileListed, true);
+  });
+});
