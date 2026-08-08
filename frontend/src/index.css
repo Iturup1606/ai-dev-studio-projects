@@ -1881,6 +1881,255 @@ html, body, #root {
   background: rgba(12, 8, 4, 0.55);
   border-radius: 3px;
 }
+/* ============================================================
+   Рюкзак по макету backpack-v2 (1.9.80)
+   Макет свёрстан на 941px, экран мобильный (~380px): размеры
+   пересчитаны примерно ×0.4, цвета перенесены один в один.
+   ============================================================ */
+
+/* Свечение хранилища за сеткой. Абсолют внутри .backpack-tab__vault, поэтому
+   ему нужен свой контекст позиционирования. */
+.backpack-tab__vault { position: relative; }
+.backpack-tab__glow {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  transform: translateX(-50%);
+  width: 124%;
+  height: 300px;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(50% 50% at 50% 50%,
+      rgba(240, 169, 46, 0.42) 0%,
+      rgba(138, 79, 28, 0.16) 50%,
+      rgba(18, 14, 11, 0) 100%);
+}
+.backpack-tab__header,
+.backpack-tab__content,
+.backpack-inner-tabs { position: relative; z-index: 1; }
+
+/* Шапка: надзаголовок + название по центру — как «ЗАМОК / Витрина». */
+.backpack-tab__eyebrow {
+  display: block;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #a6967d;
+}
+.backpack-tab__title {
+  margin: 2px 0 8px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 22px;
+  font-weight: 800;
+  color: #f7dea1;
+  text-shadow: 0 2px 12px rgba(240, 169, 46, 0.35);
+}
+/* Ёмкость: число — слева, полоса тянется, кнопка не растягивается. Без
+   ограничения кнопка съедала строку и от полосы оставалась щепка. */
+.backpack-tab__title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.backpack-tab__capacity-bar {
+  flex: 1 1 auto;
+  min-width: 60px;
+  height: 7px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(36, 28, 18, 0.95);
+  border: 1px solid rgba(219, 148, 82, 0.4);
+}
+.backpack-tab__capacity-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f7c959 0%, #db9452 100%);
+}
+.backpack-tab__capacity {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f2b880;
+  font-variant-numeric: tabular-nums;
+}
+.backpack-tab__expand {
+  /* Даём кнопке сжиматься: с flex:0 0 auto длинная подпись «Расширить +10 ·
+     500 💎» съедала строку и от полосы ёмкости оставалась щепка. */
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 52%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-height: 28px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(217, 115, 64, 0.7);
+  background: rgba(41, 26, 15, 0.95);
+  color: #f2b880;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.backpack-tab__expand:disabled { opacity: 0.5; }
+
+/* Полоса хлама — заполняет зону между сеткой и карточкой. */
+.backpack-junk {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(115, 107, 97, 0.45);
+  background: linear-gradient(90deg, rgba(42, 33, 26, 0.98) 0%, rgba(24, 19, 16, 0.98) 100%);
+}
+.backpack-junk__icon { font-size: 20px; }
+.backpack-junk__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.backpack-junk__title { font-size: 12px; font-weight: 800; color: #c9b489; }
+.backpack-junk__hint { font-size: 10px; line-height: 1.3; color: #8c8377; }
+
+/* ============================================================
+   Рюкзак: владелец предмета и «Апгрейд»
+   ============================================================ */
+
+.backpack-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px 0 8px;
+}
+.backpack-filters::-webkit-scrollbar { display: none; }
+
+.backpack-filter {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(115, 107, 97, 0.35);
+  background: rgba(26, 22, 18, 0.94);
+  color: var(--text-dim);
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.backpack-filter--active {
+  border: 1.5px solid rgba(245, 201, 92, 0.95);
+  background: rgba(59, 42, 20, 0.98);
+  color: #fade94;
+}
+.backpack-filter__count {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f7c959;
+  color: #1a120a;
+  font-size: 10.5px;
+}
+
+/* Ячейка тянет цвет своей редкости кверху: редкость читается ДО того, как
+   игрок разглядит рамку. --slot-rarity-color проставляется в JSX. */
+.backpack-slot--filled {
+  background:
+    linear-gradient(180deg,
+      color-mix(in srgb, var(--slot-rarity-color, #2a2622) 26%, transparent) 0%,
+      rgba(20, 16, 12, 0.96) 55%,
+      rgba(16, 13, 10, 0.98) 100%);
+}
+.backpack-slot__gloss {
+  position: absolute;
+  left: 5%;
+  right: 5%;
+  top: 2px;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg,
+    rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.3) 50%, rgba(255, 255, 255, 0) 100%);
+}
+/* Круглая подложка под предметом вместо плоского квадрата. */
+.backpack-slot--filled .backpack-slot__icon::before {
+  content: '';
+  position: absolute;
+  inset: 14%;
+  border-radius: 50%;
+  background: radial-gradient(50% 50% at 50% 50%,
+    color-mix(in srgb, var(--slot-rarity-color, #8c8c8c) 40%, transparent) 0%,
+    color-mix(in srgb, var(--slot-rarity-color, #8c8c8c) 4%, transparent) 100%);
+  z-index: 0;
+}
+.backpack-slot__icon { position: relative; }
+.backpack-slot__icon > * { position: relative; z-index: 1; }
+
+/* Надетый предмет: рамка ярче, чтобы он не терялся среди запасных. */
+.backpack-slot--worn {
+  border-width: 2px;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--slot-rarity-color, #f5c95c) 45%, transparent);
+}
+
+.backpack-slot__owner {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 34%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1.5px solid rgba(245, 201, 92, 0.95);
+  background: #241c12;
+  z-index: 3;
+}
+.backpack-slot__owner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+/* Лента с именем — внутри ячейки: плавающий бейдж налезал на соседний ряд. */
+.backpack-slot__owner-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  padding: 1px 2px;
+  background: rgba(59, 42, 20, 0.98);
+  color: #fade94;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.3;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Стрелка апгрейда. Число — прирост мощи, посчитанный сервером. */
+.backpack-slot--upgrade { border-color: rgba(106, 214, 122, 0.85) !important; }
+.backpack-slot__upgrade {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 3;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(24, 62, 32, 0.95);
+  border: 1px solid rgba(106, 214, 122, 0.8);
+  color: #8ff0a2;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.4;
+}
+
 .backpack-detail {
   position: fixed;
   inset: 0;
