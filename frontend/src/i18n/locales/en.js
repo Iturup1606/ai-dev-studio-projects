@@ -2568,6 +2568,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       special_offer_starter: { name: 'Starter Offer', desc: 'Starter Offer, 130% value' },
       starter_epic_bundle: { name: 'Epic Start', desc: '1 epic hero + 1 epic item' },
       starter_summon_10: { name: '10 Summon Cards', desc: 'A pack for the Altar' },
+      diamonds_100: { name: '130 Diamonds', desc: '' },
       diamonds_1000: { name: '1,000 Diamonds', desc: '' },
       diamonds_2000: { name: '2,200 Diamonds', desc: '' },
       diamonds_5000: { name: '7,500 Diamonds', desc: '' },

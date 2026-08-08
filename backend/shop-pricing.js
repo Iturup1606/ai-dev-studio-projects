@@ -143,6 +143,19 @@ function buildQuote(product, currency, {
   return { ok: false, error: `Валюта ${currency} не поддерживается` };
 }
 
+/**
+ * Telegram Stars price for a product, or null when the product is not
+ * sellable for Stars. Catalog-only for now — no Stars payment flow yet.
+ *
+ * Conversion rule for future products (≈$0.013 per Star):
+ *   starsPrice = Math.round(priceUsd * 77)
+ * Explicit `starsPrice` in the catalog always wins over any formula.
+ */
+function getStarsPrice(product) {
+  const n = Number(product?.starsPrice);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null;
+}
+
 module.exports = {
   USDC_DECIMALS_DEFAULT,
   LAMPORTS_PER_SOL,
@@ -151,4 +164,5 @@ module.exports = {
   usdcRawFromUsd,
   lamportsFromUsd,
   buildQuote,
+  getStarsPrice,
 };

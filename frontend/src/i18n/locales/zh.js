@@ -2568,6 +2568,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       special_offer_starter: { name: '新手特惠', desc: '新手特惠，价值 130%' },
       starter_epic_bundle: { name: '史诗开局', desc: '1 名史诗英雄 + 1 件史诗装备' },
       starter_summon_10: { name: '10 张召唤卡', desc: '祭坛专用礼包' },
+      diamonds_100: { name: '130 钻石', desc: '' },
       diamonds_1000: { name: '1,000 钻石', desc: '' },
       diamonds_2000: { name: '2,200 钻石', desc: '' },
       diamonds_5000: { name: '7,500 钻石', desc: '' },

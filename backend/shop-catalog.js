@@ -15,7 +15,7 @@ const { computeFinalPriceUsd } = require('./shop-pricing');
  * so an order created under an older catalog is always fulfilled with the reward
  * it was sold with — new values are never applied retroactively.
  */
-const CATALOG_VERSION = '2026-07-28-pass-vip-v7';
+const CATALOG_VERSION = '2026-08-08-stars-v1';
 
 /**
  * Season points granted per "bonus pass level" — the season has no level mechanic,
@@ -68,11 +68,21 @@ const REAL_SHOP_CATALOG = {
     tag: 'discount',
     desc: 'Набор для Алтаря',
   },
+  diamonds_100: {
+    productId: 'diamonds_100',
+    name: '130 Алмазов',
+    nameEn: '130 Diamonds',
+    category: 'diamonds',
+    priceUsd: 1.3,
+    starsPrice: 100,
+    reward: { crystals: 130 },
+  },
   diamonds_1000: {
     productId: 'diamonds_1000',
     name: '1000 Алмазов',
     category: 'diamonds',
     priceUsd: 10,
+    starsPrice: 770,
     reward: { crystals: 1000 },
     tag: 'popular',
   },
@@ -82,6 +92,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: '2,200 Diamonds',
     category: 'diamonds',
     priceUsd: 20,
+    starsPrice: 1540,
     discountPercent: 10,
     reward: { crystals: 2200 },
     tag: 'discount',
@@ -93,6 +104,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: '7,500 Diamonds',
     category: 'diamonds',
     priceUsd: 50,
+    starsPrice: 3850,
     discountPercent: 15,
     reward: { crystals: 7500 },
     tag: 'best',

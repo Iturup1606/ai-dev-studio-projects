@@ -2572,6 +2572,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       special_offer_starter: { name: 'Стартовое предложение', desc: 'Стартовое предложение, выгода 130%' },
       starter_epic_bundle: { name: 'Эпический старт', desc: '1 эпик герой + 1 эпик предмет' },
       starter_summon_10: { name: '10 карт призыва', desc: 'Набор для Алтаря' },
+      diamonds_100: { name: '130 Алмазов', desc: '' },
       diamonds_1000: { name: '1000 Алмазов', desc: '' },
       diamonds_2000: { name: '2200 Алмазов', desc: '' },
       diamonds_5000: { name: '7 500 алмазов', desc: '' },
