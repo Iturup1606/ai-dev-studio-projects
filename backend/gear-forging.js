@@ -108,9 +108,32 @@ function attemptForge(currentLevel, rng = Math.random) {
   };
 }
 
+/**
+ * Применяет ковку к боевому бонусу предмета.
+ *
+ * Живёт здесь, а не в server.js, по двум причинам: рядом с самой лестницей
+ * ковки, и потому что иначе это не проверить числами — множитель уже однажды
+ * пролежал без вызова, а интерфейс всё это время обещал игроку проценты.
+ *
+ * Масштабируются ТОЛЬКО числовые поля: в бонусе есть и служебные (текст,
+ * флаги), их трогать нельзя.
+ */
+function applyForgeToBonus(bonus, forgeLevel) {
+  const mult = forgeStatMultiplier(forgeLevel);
+  if (!bonus || typeof bonus !== 'object' || mult === 1) return bonus;
+  const out = {};
+  for (const [key, value] of Object.entries(bonus)) {
+    out[key] = typeof value === 'number' && Number.isFinite(value)
+      ? Math.round(value * mult)
+      : value;
+  }
+  return out;
+}
+
 module.exports = {
   MAX_FORGE_LEVEL,
   FORGE_STAT_BONUS_PER_LEVEL,
+  applyForgeToBonus,
   GUARANTEED_UNTIL,
   SUCCESS_CHANCE,
   TEMPER_MATERIAL,

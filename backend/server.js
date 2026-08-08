@@ -59,7 +59,12 @@ const {
   insufficientCostError,
   canPayCost,
 } = require('./resources');
-const { computeUserPower, heroPower: calcHeroPower, weightedStatsPower, statLevelsPower, heroRoleForPower } = require('./hero-power');
+const {
+  computeUserPower, heroPower: calcHeroPower, weightedStatsPower, statLevelsPower, heroRoleForPower,
+  // 1.9.80: вклад предмета в мощь — им же считается «Апгрейд» в рюкзаке.
+  equipmentStatPower, equipmentSpecialPower,
+} = require('./hero-power');
+const { backpackUpgrades, wearerOfItem } = require('./backpack-upgrades');
 const {
   EXPERTISE_STATS,
   EXPERTISE_MAX_PER_STAT,
@@ -365,6 +370,10 @@ const {
   insufficientMaterialsError,
 } = require('./materials');
 const { REFORGE_MATERIAL, salvageRunes } = require('./gear-reforge');
+// 1.9.81: множитель ковки. Он был написан и экспортирован, но не вызывался
+// НИОТКУДА — уровень +N стоил ядер и рисовался в интерфейсе, а на статы не
+// влиял вовсе. Отсюда жалоба «в ковке не засчитывается процент».
+const { applyForgeToBonus } = require('./gear-forging');
 const {
   newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
 } = require('./equipment-items');
@@ -2380,7 +2389,62 @@ app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPO
 // Игрок отправляет обращение (из игры).
 
 
-registerAdminEconomyRoutes(app, { users, adminAuth, storage });
+/**
+ * Топ-N ЖИВЫХ профилей доски, отсортированных по месту (первый в массиве —
+ * первое место). Именно профили, а не строки борта: письмо с наградой кладётся
+ * в user.mailbox, а строки борта — это карточки без почтового ящика.
+ *
+ * KV-only игроки регистрируются в `users`, иначе saveDataToDisk их не увидит и
+ * письмо потеряется вместе с инстансом.
+ */
+async function topPlayersForBoard(board, limit) {
+  const zsetOpts = {
+    users,
+    loadAllUsers: async () => {
+      try { return (await storage.loadAllUsers()) || null; } catch { return null; }
+    },
+    heroPowerFn: heroPower,
+    storage,
+    limit,
+  };
+  let rows = await getZsetLeaderboard(board, zsetOpts);
+  let pool = users;
+  if (!rows) {
+    try {
+      const all = await storage.loadAllUsers();
+      if (all) pool = { ...all, ...users };
+    } catch (e) {
+      console.error('⚠️  loadAllUsers rating rewards:', e.message);
+    }
+    if (board === 'prosperity') rows = buildProsperityLeaderboard(pool, limit);
+    else if (board === 'pvp') rows = buildPvpLeaderboard(pool, heroPower, limit);
+    else rows = [];
+  }
+  const winners = [];
+  for (const entry of rows) {
+    let user = users[entry.id];
+    if (!user) {
+      user = pool[entry.id] || await findUser(entry.id).catch(() => null);
+      if (user) users[entry.id] = user;
+    }
+    // Профиль не нашёлся — кладём дыру, а не пропускаем: место считается по
+    // индексу, и сжатие массива подняло бы всех, кто ниже, на чужой приз.
+    winners.push(user || null);
+  }
+  return winners;
+}
+
+registerAdminEconomyRoutes(app, {
+  users, adminAuth, storage,
+  // 1.9.79: раздача призов рейтингов кнопкой из админки.
+  topPlayersForBoard,
+  deliverRewardMail,
+  saveDataToDisk,
+  currentSeasonId: () => currentSeasonInfo().seasonId,
+  adminAudit,
+  requireRole,
+  ROLES,
+});
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
 // Аудит экипировки после конвертации v2→v3 (1.9.1, 219dd27): масштаб и сравнение
@@ -2843,6 +2907,25 @@ function publicBuildingUpgrades(user) {
   return out;
 }
 
+/**
+ * Длительность следующего улучшения ЗАМКА для окна подтверждения (1.9.82).
+ *
+ * Замка не было в publicBuildingUpgrades, поэтому клиент не получал его
+ * durationSec и падал на запасную формулу `300 × 1.35^(ур−1)`. На 11 уровне
+ * она даёт 1ч 40м, а стройка идёт 11ч 36м — окно врало игроку в семь раз.
+ * Ровно та же болезнь, что уже ловили на лесопилке; там её вылечили, а замок
+ * остался, потому что живёт отдельной веткой.
+ *
+ * Скидка стройки здесь НЕ применяется — так же, как в роуте
+ * (routes/buildings.js, castleUpgradeDuration(lvl) без множителя). Окно обязано
+ * повторять роут, а не «как правильнее»: иначе вместо одного расхождения
+ * получим другое.
+ */
+function publicCastleUpgrade(user) {
+  const lvl = user.castleLevel || 1;
+  return { level: lvl, durationSec: castleUpgradeDuration(lvl) };
+}
+
 function publicState(user, { lite = false } = {}) {
   applyPassiveIncome(user);
   ensureAccountExpertise(user);
@@ -2882,6 +2965,9 @@ function publicState(user, { lite = false } = {}) {
     // Готовые цена и время следующего улучшения — чтобы интерфейс НЕ считал их
     // своей копией формулы (она разъехалась с сервером после 1.9.38).
     buildingUpgrades: publicBuildingUpgrades(user),
+    // 1.9.82: без этого поля окно подтверждения считало время замка своей
+    // устаревшей формулой и врало в семь раз (см. publicCastleUpgrade).
+    castleUpgrade: publicCastleUpgrade(user),
     squads: ensureSquads(user).map((sq) => [...sq]),
     squadPowers: ensureSquads(user).map((sq) => squadPowerFor(user, sq)),
     activeSquad: user.activeSquad || [null, null, null],
@@ -4402,6 +4488,49 @@ app.post('/api/hero/gear/unequip', guardAsync(async (req, res) => {
   }
 }));
 
+/**
+ * «Апгрейд»: кому из героев предмет из рюкзака улучшит его слот (1.9.80).
+ *
+ * Отдельной ручкой, а не полем publicState: расчёт — это герои × предметы
+ * (до 30 × 100), и вешать его на каждое чтение состояния незачем — экран
+ * рюкзака спрашивает сам, когда открывается.
+ *
+ * Формула мощи остаётся здесь. Клиент рисует стрелку и число, но не считает
+ * их: своя копия формулы разошлась бы с игрой и снова начала врать.
+ */
+app.get('/api/backpack/upgrades/:userId', guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  normalizeEquipment(user);
+
+  // Мощь предмета ИМЕННО на этом герое: проценты снаряжения считаются от его
+  // статов, поэтому один и тот же меч на разных героях стоит по-разному.
+  const powerCache = new Map();
+  const itemPowerFor = (itemUid, hero) => {
+    const key = `${itemUid}|${hero.uid}`;
+    if (powerCache.has(key)) return powerCache.get(key);
+    const recipe = recipeOf(user, itemUid);
+    if (!recipe) { powerCache.set(key, null); return null; }
+    const roll = getRollData(user, itemUid);
+    const bonus = roll
+      ? gearBonusForWearer(roll, heroCombatBase(user, hero) || {})
+      : enrichRecipe(recipe).bonus;
+    const one = { [recipe.slot]: { ...enrichRecipe(recipe), bonus, roll, meta: roll?.meta || {} } };
+    const value = equipmentStatPower(calcEquipStatBonus(one))
+      + equipmentSpecialPower(aggregateEquipSpecials(one));
+    powerCache.set(key, value);
+    return value;
+  };
+
+  const result = backpackUpgrades({
+    heroes: user.heroes || [],
+    items: user.equipmentInventory || [],
+    slotOf: (uid) => recipeOf(user, uid)?.slot || null,
+    itemPowerFor,
+  });
+  return res.json(result);
+}));
+
 app.post('/api/equipment/sell', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
@@ -4416,11 +4545,24 @@ app.post('/api/equipment/sell', guardAsync(async (req, res) => {
       if (!user.equipmentInventory.includes(itemId)) {
         return { status: 400, body: { error: 'Предмет не найден' } };
       }
+      // 1.9.80: надетое не продаём. Раньше вещь молча снималась с героя прямо
+      // в продаже — игрок терял экипировку, не заметив этого, а отряд слабел
+      // без единого сообщения. Снять предмет — отдельное осознанное действие.
+      ensureHeroGear(user);
+      const wearer = wearerOfItem(user, itemId);
+      if (wearer) {
+        return {
+          status: 400,
+          body: {
+            error: `Предмет надет на героя ${wearer.name || wearer.templateId || ''} — сначала снимите его`.trim(),
+            code: 'EQUIP_SELL_WORN',
+            heroUid: wearer.uid,
+          },
+        };
+      }
       user.equipmentInventory = user.equipmentInventory.filter((id) => id !== itemId);
       delete user.equipmentRolls[itemId];
       delete user.forgeLevels?.[itemId];
-      // 1.7.0: если предмет был надет на героя — снимаем (ensure вычищает битую ссылку).
-      ensureHeroGear(user);
       backpackRemoveItem(user, 'equip', itemId, 1);
       const gold = sellGoldForRecipe(recipe);
       user.resources.gold = (user.resources.gold || 0) + gold;
@@ -4667,9 +4809,15 @@ function getHeroGearItems(user, hero) {
     if (!recipe) return;
     const base = enrichRecipe(recipe);
     const roll = getRollData(user, id);
-    const bonus = roll ? gearBonusForWearer(roll, wearer || {}) : base.bonus;
+    const rawBonus = roll ? gearBonusForWearer(roll, wearer || {}) : base.bonus;
+    // Ковка +N: множитель применяется ЗДЕСЬ, в единственном месте, где
+    // собирается боевой бонус надетой вещи. Так его видит и бой, и разбор
+    // мощи, и подпись в карточке — трёх расхождений быть не может.
+    const forgeLevel = Math.floor(user.forgeLevels?.[id] || 0);
+    const bonus = applyForgeToBonus(rawBonus, forgeLevel);
     out[slot] = {
       ...base,
+      forgeLevel,
       bonus,
       meta: roll?.meta || {},
       roll,
@@ -5666,6 +5814,7 @@ registerWorldBossRoutes(app, {
   buildPlayerBattleTeam,
   simulateBattle,
   applyBattleDmg,
+  consumeCraftBuffBattle,
   applyPassiveIncome,
   addMaterial,
   teamPowerSum,

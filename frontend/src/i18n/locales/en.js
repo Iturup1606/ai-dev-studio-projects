@@ -175,6 +175,7 @@ export default {
     buildUpgradeMsg: 'Cost: {cost} {res}\nBuild time: {time}\nInstant finish: {speedup} 💎',
     buildUpgradeOk: 'Upgrade',
     buildUpgradeMapMsg: '{name}\nBuild time: {time}\nInstant finish: {speedup} 💎',
+    buildUpgradeMapMsgNoTime: '{name}\nBuild time unavailable — the server did not respond',
   },
   onboarding: {
     step: 'Step {current} of {total}',
@@ -1202,6 +1203,24 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     loading: 'Loading rating…',
     empty: 'No entries yet — play and get on the board!',
     youTag: ' (you)',
+    you: 'You',
+    gapToPlace: '· {n} short of place {place}',
+    myPrizeLabel: '🎯 Your reward:',
+    prizeAtPlaceLabel: '🎯 Reward for place {place}:',
+    // Season rewards come from the server (/api/leaderboard/rewards) — labels
+    // only here, never numbers.
+    prize: {
+      none: 'no reward',
+      crystals: '💎 {n}',
+      cardLine: '🎴 {name}',
+      cardLineN: '🎴 {name} ×{n}',
+      cardName: {
+        mythic: 'Mythic',
+        legendary: 'Legendary',
+        epic: 'Epic',
+        rare: 'Rare',
+      },
+    },
     err: { load: 'Failed to load the rating' },
     mode: {
       prosperity: 'City',
@@ -1656,6 +1675,16 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     expand: '➕ Expand +10 · {n} 💎',
     expandMax: 'Max',
     gridAria: 'Gear slots',
+    eyebrow: 'VAULT',
+    junkTitle: 'Improves nobody: {n}',
+    junkHint: 'Not worn and lifts no one\u2019s slot',
+    filterAria: 'Backpack filter',
+    // 1.9.80: the power gain is computed server-side — labels only here.
+    filter: {
+      all: 'All', upgrade: '▲ Upgrade', equipped: '🛡 Equipped', free: 'Spare',
+    },
+    upgradeFor: 'Upgrade for {hero} · +{n} power',
+    wornBy: 'Worn by {hero}',
     emptySlot: 'Empty slot {n}',
     specialMaterials: 'Special materials',
     dustDesc: 'For raising hero stars',

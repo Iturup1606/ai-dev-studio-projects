@@ -179,6 +179,7 @@ export default {
     buildUpgradeMsg: 'Цена: {cost} {res}\nВремя стройки: {time}\nМгновенно достроить: {speedup} 💎',
     buildUpgradeOk: 'Улучшить',
     buildUpgradeMapMsg: '{name}\nВремя стройки: {time}\nМгновенно достроить: {speedup} 💎',
+    buildUpgradeMapMsgNoTime: '{name}\nВремя постройки уточняется — сервер не ответил',
   },
   onboarding: {
     step: 'Шаг {current} из {total}',
@@ -1206,6 +1207,24 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     loading: 'Загрузка рейтинга…',
     empty: 'Пока нет записей — сыграй и попади в таблицу!',
     youTag: ' (ты)',
+    you: 'Вы',
+    gapToPlace: '· до {place} места не хватает {n}',
+    myPrizeLabel: '🎯 Ваша награда:',
+    prizeAtPlaceLabel: '🎯 Награда за {place} место:',
+    // Награды сезона приходят с сервера (/api/leaderboard/rewards) — здесь
+    // только подписи, никаких чисел.
+    prize: {
+      none: 'без награды',
+      crystals: '💎 {n}',
+      cardLine: '🎴 {name}',
+      cardLineN: '🎴 {name} ×{n}',
+      cardName: {
+        mythic: 'Мифик',
+        legendary: 'Легендарка',
+        epic: 'Эпик',
+        rare: 'Редкая',
+      },
+    },
     err: { load: 'Не удалось загрузить рейтинг' },
     mode: {
       prosperity: 'Застройка',
@@ -1660,6 +1679,16 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     expand: '➕ Расширить +10 · {n} 💎',
     expandMax: 'Максимум',
     gridAria: 'Слоты снаряжения',
+    eyebrow: 'ХРАНИЛИЩЕ',
+    junkTitle: 'Ничего не улучшит: {n}',
+    junkHint: 'Не надето и никому не поднимет слот',
+    filterAria: 'Фильтр рюкзака',
+    // 1.9.80: прирост мощи считает сервер, здесь только подписи.
+    filter: {
+      all: 'Все', upgrade: '▲ Апгрейд', equipped: '🛡 Надето', free: 'Свободно',
+    },
+    upgradeFor: 'Усилит: {hero} · +{n} мощи',
+    wornBy: 'Надето на {hero}',
     emptySlot: 'Пустой слот {n}',
     specialMaterials: 'Особые материалы',
     dustDesc: 'Для повышения звёзд героев',

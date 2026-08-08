@@ -1924,7 +1924,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <span className="profile-ambient__ash profile-ambient__ash--6" />
       </div>
       <div className="profile-headwrap">
-        <TabTitleRow titleImg={TAB_ICONS.profile} title={t('profile.title')} helpId="tabs.profile" />
+        {/* Круглая иконка у заголовка убрана (просьба владельца): в шапке и так
+            две круглые кнопки — «?» и шестерёнка, третий круг рядом лишний. */}
+        <TabTitleRow title={t('profile.title')} helpId="tabs.profile" />
         {/* Настройки уехали с полотна профиля под шестерёнку: профиль — витрина,
             а не форма. Почта, пароль, звук и язык теперь живут здесь. */}
         <button

@@ -175,6 +175,7 @@ export default {
     buildUpgradeMsg: '花费：{cost} {res}\n建造时间：{time}\n立即完成：{speedup} 💎',
     buildUpgradeOk: '升级',
     buildUpgradeMapMsg: '{name}\n建造时间：{time}\n立即完成：{speedup} 💎',
+    buildUpgradeMapMsgNoTime: '{name}\n建造时间暂不可用——服务器未响应',
   },
   onboarding: {
     step: '第{current}/{total}步',
@@ -1202,6 +1203,23 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     loading: '正在加载排行榜…',
     empty: '暂无记录——快去游戏登上榜单吧！',
     youTag: '（你）',
+    you: '你',
+    gapToPlace: '· 距第 {place} 名还差 {n}',
+    myPrizeLabel: '🎯 你的奖励：',
+    prizeAtPlaceLabel: '🎯 第 {place} 名奖励：',
+    // 赛季奖励来自服务器（/api/leaderboard/rewards）——此处只有文案，没有数值。
+    prize: {
+      none: '无奖励',
+      crystals: '💎 {n}',
+      cardLine: '🎴 {name}',
+      cardLineN: '🎴 {name} ×{n}',
+      cardName: {
+        mythic: '神话',
+        legendary: '传说',
+        epic: '史诗',
+        rare: '稀有',
+      },
+    },
     err: { load: '加载排行榜失败' },
     mode: {
       prosperity: '建设',
@@ -1656,6 +1674,16 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     expand: '➕ 扩容 +10 · {n} 💎',
     expandMax: '已达上限',
     gridAria: '装备栏位',
+    eyebrow: '仓库',
+    junkTitle: '无法提升任何人：{n}',
+    junkHint: '未装备，也不会提升任何槽位',
+    filterAria: '背包筛选',
+    // 1.9.80: 战力提升由服务器计算，此处只有文案。
+    filter: {
+      all: '全部', upgrade: '▲ 可升级', equipped: '🛡 已装备', free: '空闲',
+    },
+    upgradeFor: '可提升 {hero} · +{n} 战力',
+    wornBy: '{hero} 已装备',
     emptySlot: '空栏位 {n}',
     specialMaterials: '特殊材料',
     dustDesc: '用于提升英雄星级',
