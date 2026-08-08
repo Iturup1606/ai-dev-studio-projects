@@ -170,6 +170,7 @@ const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
 // NB: only the LIGHT reconcile is imported here — the heavy on-chain recovery
 // must never run on the /api/init path.
 const { registerRealShopRoutes, reconcileUserOrders } = require('./shop-routes');
+const { registerTelegramWebhook } = require('./telegram-webhook');
 const {
   ensurePvpSeasonUser,
   publicSeasonState,
@@ -2562,7 +2563,7 @@ app.post('/api/support/ticket', guardAsync(async (req, res) => {
 }));
 
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
-registerRealShopRoutes(app, {
+const realShopDeps = {
   users,
   saveDataToDisk,
   publicState,
@@ -2579,6 +2580,13 @@ registerRealShopRoutes(app, {
     addHeroToUser,
     normalizeEquipment,
   },
+};
+registerRealShopRoutes(app, realShopDeps);
+// Telegram Stars webhook: тот же контур выдачи (grantPersistVerify), findUser
+// для загрузки профиля вне запроса игрока (fresh — фикс race 1.9.69).
+registerTelegramWebhook(app, {
+  ...realShopDeps,
+  findUser: (id, opts) => findUser(id, opts),
 });
 registerAnalyticsRoutes(app, { adminAuth });
 

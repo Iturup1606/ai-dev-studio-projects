@@ -60,4 +60,45 @@ async function createStarsInvoiceLink({
   }
 }
 
-module.exports = { createStarsInvoiceLink };
+/**
+ * answerPreCheckoutQuery — Telegram requires the answer within 10 seconds of
+ * the pre_checkout_query or the payment is cancelled; our timeout stays well
+ * below that. Token discipline: same as createStarsInvoiceLink.
+ *
+ * @param {object} args
+ * @param {string} args.botToken
+ * @param {string} args.queryId      pre_checkout_query.id
+ * @param {boolean} args.ok
+ * @param {string} [args.errorMessage] required by Telegram when ok=false
+ */
+async function answerPreCheckoutQuery({
+  botToken, queryId, ok, errorMessage,
+  fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS,
+}) {
+  if (!botToken) return { ok: false, error: 'TELEGRAM_BOT_TOKEN не задан', code: 'STARS_NOT_CONFIGURED' };
+  const body = ok
+    ? { pre_checkout_query_id: String(queryId), ok: true }
+    : { pre_checkout_query_id: String(queryId), ok: false, error_message: String(errorMessage || 'Платёж отклонён') };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetchImpl(`https://api.telegram.org/bot${botToken}/answerPreCheckoutQuery`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data?.ok) {
+      return { ok: false, error: data?.description || `HTTP ${resp.status}`, code: 'STARS_PRECHECKOUT_FAILED' };
+    }
+    return { ok: true };
+  } catch (e) {
+    const isTimeout = e?.name === 'AbortError';
+    return { ok: false, error: isTimeout ? 'timeout' : String(e.message), code: 'STARS_PRECHECKOUT_FAILED' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+module.exports = { createStarsInvoiceLink, answerPreCheckoutQuery };

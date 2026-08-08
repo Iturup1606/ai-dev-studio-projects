@@ -36,6 +36,9 @@ const PUBLIC_API_PATHS = new Set([
   '/api/pvp/leaderboard',
   '/api/rewards/beta',
   '/api/preregister',
+  // Telegram Bot API webhook — no player session; verified by the
+  // X-Telegram-Bot-Api-Secret-Token header instead (see telegram-webhook.js).
+  '/api/telegram/webhook',
 ]);
 
 function isGuestUserId(userId) {

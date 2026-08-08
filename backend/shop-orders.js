@@ -453,6 +453,42 @@ async function markOrderFulfilled(orderId) {
   await saveShopOrder(order);
 }
 
+/**
+ * Stars-аналог markOrderConfirmed: без on-chain верификации платёж доказан
+ * Telegram (successful_payment), charge id лежит в telegramPaymentChargeId,
+ * анти-реплей — claimPaymentRef('tgcharge', …) в вебхуке, а не bindTxSignature.
+ */
+async function markStarsOrderConfirmed(orderId, { chargeId, receivedAmount }) {
+  const order = await getOrder(orderId);
+  if (!order) return { ok: false, error: 'Заказ не найден' };
+  if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
+  if (order.status !== 'pending') return { ok: false, error: `Заказ в статусе ${order.status}` };
+  order.status = 'confirmed';
+  order.telegramPaymentChargeId = chargeId || null;
+  order.receivedAmount = receivedAmount != null ? String(receivedAmount) : order.expectedAmount;
+  order.recoveryStatus = 'confirmed';
+  order.confirmedAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+  return { ok: true, order };
+}
+
+/**
+ * Платёж подтверждён, но выдача не удалась — как recoveryStatus в крипто-контуре:
+ * заказ НЕ failed (деньги получены), а помечен для ручного разбора/добивки.
+ */
+async function markOrderNeedsReview(orderId, code) {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  order.recoveryStatus = 'needs_review';
+  order.lastReconcileErrorCode = code || null;
+  order.needsReviewAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
 async function markOrderFailed(orderId, reason) {
   const order = await getOrder(orderId);
   if (!order) return;
@@ -538,6 +574,8 @@ module.exports = {
   markOrderConfirmed,
   markOrderFulfilled,
   markOrderFailed,
+  markStarsOrderConfirmed,
+  markOrderNeedsReview,
   listUserOrders,
   publicOrderPayload,
 };
