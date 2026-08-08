@@ -162,7 +162,15 @@ function metricFor(mode, entry) {
 function prizeForPlace(tiers, place) {
   if (!Array.isArray(tiers)) return null;
   const tier = tiers.find((t) => place >= t.from && place <= t.to);
-  return tier ? { crystals: tier.crystals, cards: tier.cards || {} } : null;
+  if (!tier) return null;
+  // summonCards — пачка обычных карт призыва (места 11–20 у застройки), в
+  // отличие от cards, где ключ это редкость. Поле обязано пройти насквозь:
+  // без него строка показывала только алмазы, а карты молча пропадали.
+  return {
+    crystals: tier.crystals,
+    cards: tier.cards || {},
+    summonCards: tier.summonCards || 0,
+  };
 }
 
 // Арты призов. Отдельного изображения под редкость карты в проекте нет,
@@ -197,6 +205,14 @@ function prizeParts(t, prize) {
       key: `card_${rarity}`,
       icon: cardArtFor(rarity),
       text: count > 1 ? `${name} ×${count}` : name,
+    });
+  }
+  // Обычные карты призыва пачкой — без редкости (места 11–20 у застройки).
+  if (prize.summonCards > 0) {
+    parts.push({
+      key: 'summonCards',
+      icon: PRIZE_ART.card,
+      text: t('rating.prize.summonCards', { n: prize.summonCards }),
     });
   }
   return parts;

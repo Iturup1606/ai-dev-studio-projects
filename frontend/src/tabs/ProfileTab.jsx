@@ -12,7 +12,7 @@ import DisabledCtaHint from '../components/DisabledCtaHint';
 import { MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
 import { talentName } from '../utils/equipText';
 import {
-  heroCodexPortraitSrc, resolveLordAvatar, resolveLordAvatarTemplateId,
+  heroCodexPortraitSrc, heroCardInsertSrc, resolveLordAvatar, resolveLordAvatarTemplateId,
 } from '../data/heroesCatalog';
 import TabTitleRow from '../components/TabTitleRow';
 import AccountUpgrade from '../components/AccountUpgrade';
@@ -1493,7 +1493,7 @@ function SquadShowcase({ heroes, battleTeam, onOpenHeroes }) {
           <article key={h.uid} className={`profile-squad__card profile-squad__card--${h.rarity || 'common'}`}>
             <div className="profile-squad__port">
               <img
-                src={heroCodexPortraitSrc(h.templateId)}
+                src={heroCardInsertSrc(h.templateId)}
                 alt=""
                 loading="lazy"
                 onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
@@ -1727,7 +1727,12 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const equippedTitle = user?.equippedTitle || 'novice';
   const unlockedTitleSet = new Set(user?.unlockedTitles || ['novice']);
   const [titleBusy, setTitleBusy] = useState(false);
-  const resolvedAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
+  // 1.9.83 (просьба владельца): аватарка — тот же арт, что ВНУТРИ карточки
+  // героя (card-insert), а не кодексный портрет. Портрет — поясной кроп, из-за
+  // него профиль и карточка героя выглядели двумя разными картинками.
+  const resolvedAvatarSrc = heroCardInsertSrc(
+    resolveLordAvatarTemplateId({ lordAvatarTemplateId }, heroes),
+  );
   // A player-uploaded avatar image takes precedence over the hero-portrait avatar.
   const uploadedAvatarImage = user?.avatarImage || null;
   const profileAvatarSrc = uploadedAvatarImage || resolvedAvatarSrc;
@@ -2104,7 +2109,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               onClick={() => pickAvatar(h.templateId)}
               title={h.name}
             >
-              <img className="hero-bust-crop" src={heroCodexPortraitSrc(h.templateId)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+              <img className="hero-bust-crop" src={heroCardInsertSrc(h.templateId)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
               </button>
             ))}
           </div>

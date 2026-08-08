@@ -22,12 +22,16 @@
  * их считают, обязаны быть одной и той же.
  */
 const RATING_REWARDS = Object.freeze({
+  // Застройка, раскладка карт по постановке владельца (1.9.83):
+  // первая тройка — мифик, места 4–10 — по легендарке, 11–20 — 5 карт призыва.
+  // Алмазная лестница оставлена прежней: её владелец не менял.
   prosperity: [
     { from: 1, to: 1, crystals: 10000, cards: { mythic: 1 } },
-    { from: 2, to: 2, crystals: 6000, cards: { legendary: 1 } },
-    { from: 3, to: 3, crystals: 4000, cards: { legendary: 1 } },
-    { from: 4, to: 10, crystals: 2000, cards: {} },
-    { from: 11, to: 25, crystals: 1000, cards: {} },
+    { from: 2, to: 2, crystals: 6000, cards: { mythic: 1 } },
+    { from: 3, to: 3, crystals: 4000, cards: { mythic: 1 } },
+    { from: 4, to: 10, crystals: 2000, cards: { legendary: 1 } },
+    { from: 11, to: 20, crystals: 1000, summonCards: 5, cards: {} },
+    { from: 21, to: 25, crystals: 1000, cards: {} },
     { from: 26, to: 50, crystals: 500, cards: {} },
   ],
   pvp: [
@@ -56,7 +60,13 @@ function rewardForPlace(board, place) {
   if (!tiers || p < 1) return null;
   const tier = tiers.find((t) => p >= t.from && p <= t.to);
   if (!tier) return null;
-  return { crystals: tier.crystals, cards: { ...tier.cards } };
+  // summonCards — ОБЫЧНЫЕ карты призыва пачкой (места 11–20 у застройки), в
+  // отличие от cards, где ключ это редкость конкретной карты.
+  return {
+    crystals: tier.crystals,
+    cards: { ...tier.cards },
+    summonCards: tier.summonCards || 0,
+  };
 }
 
 /** Вся таблица для экрана: клиент рисует её, но не считает. */
@@ -120,7 +130,25 @@ function grantRatingRewards(board, orderedUsers, deliverRewardMail, opts = {}) {
         now,
       });
     }
-    out.push({ userId: user.id, board, place, crystals: reward.crystals, cards: reward.cards });
+    // Пачка обычных карт призыва — отдельным письмом: у наград письма свои
+    // лимиты, мешать их с алмазами нельзя (см. REWARD_LIMITS).
+    if (reward.summonCards > 0) {
+      deliverRewardMail(user, {
+        title,
+        body: `${body} Карты призыва: ${reward.summonCards}.`,
+        rewards: { summonCards: reward.summonCards },
+        source: 'rating_summon_cards',
+        now,
+      });
+    }
+    out.push({
+      userId: user.id,
+      board,
+      place,
+      crystals: reward.crystals,
+      cards: reward.cards,
+      summonCards: reward.summonCards || 0,
+    });
   });
   return out;
 }

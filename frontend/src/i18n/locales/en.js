@@ -1212,6 +1212,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     prize: {
       none: 'no reward',
       crystals: '💎 {n}',
+      summonCards: '{n} summon cards',
       cardLine: '🎴 {name}',
       cardLineN: '🎴 {name} ×{n}',
       cardName: {

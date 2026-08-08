@@ -19,10 +19,11 @@ const REWARDS = {
   boards: {
     prosperity: [
       { from: 1, to: 1, crystals: 10000, cards: { mythic: 1 } },
-      { from: 2, to: 2, crystals: 6000, cards: { legendary: 1 } },
-      { from: 3, to: 3, crystals: 4000, cards: { legendary: 1 } },
-      { from: 4, to: 10, crystals: 2000, cards: {} },
-      { from: 11, to: 25, crystals: 1000, cards: {} },
+      { from: 2, to: 2, crystals: 6000, cards: { mythic: 1 } },
+      { from: 3, to: 3, crystals: 4000, cards: { mythic: 1 } },
+      { from: 4, to: 10, crystals: 2000, cards: { legendary: 1 } },
+      { from: 11, to: 20, crystals: 1000, summonCards: 5, cards: {} },
+      { from: 21, to: 25, crystals: 1000, cards: {} },
       { from: 26, to: 50, crystals: 500, cards: {} },
     ],
     pvp: [

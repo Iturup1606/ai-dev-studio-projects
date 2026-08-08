@@ -1216,6 +1216,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     prize: {
       none: 'без награды',
       crystals: '💎 {n}',
+      summonCards: '{n} карт призыва',
       cardLine: '🎴 {name}',
       cardLineN: '🎴 {name} ×{n}',
       cardName: {

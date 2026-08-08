@@ -1211,6 +1211,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     prize: {
       none: '无奖励',
       crystals: '💎 {n}',
+      summonCards: '{n} 张召唤卡',
       cardLine: '🎴 {name}',
       cardLineN: '🎴 {name} ×{n}',
       cardName: {

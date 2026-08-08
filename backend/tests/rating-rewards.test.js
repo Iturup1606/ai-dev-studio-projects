@@ -8,15 +8,39 @@ const assert = require('node:assert/strict');
 const r = require('../rating-rewards');
 
 describe('награды застройки', () => {
-  it('подиум — ровно как решил владелец', () => {
-    assert.deepEqual(r.rewardForPlace('prosperity', 1), { crystals: 10000, cards: { mythic: 1 } });
-    assert.deepEqual(r.rewardForPlace('prosperity', 2), { crystals: 6000, cards: { legendary: 1 } });
-    assert.deepEqual(r.rewardForPlace('prosperity', 3), { crystals: 4000, cards: { legendary: 1 } });
+  // Раскладка карт 1.9.83: тройка — мифик, 4–10 — легендарка, 11–20 — пять
+  // обычных карт призыва. Алмазную лестницу владелец не менял.
+  it('первая тройка получает мифик', () => {
+    for (const p of [1, 2, 3]) {
+      assert.deepEqual(r.rewardForPlace('prosperity', p).cards, { mythic: 1 }, `место ${p}`);
+    }
+    assert.equal(r.rewardForPlace('prosperity', 1).crystals, 10000);
+    assert.equal(r.rewardForPlace('prosperity', 2).crystals, 6000);
+    assert.equal(r.rewardForPlace('prosperity', 3).crystals, 4000);
   });
 
-  it('карты дают только первой тройке', () => {
-    for (const p of [4, 10, 25, 50]) {
-      assert.deepEqual(r.rewardForPlace('prosperity', p).cards, {}, `место ${p} не должно давать карту`);
+  it('места 4–10 получают по легендарке', () => {
+    for (const p of [4, 7, 10]) {
+      assert.deepEqual(r.rewardForPlace('prosperity', p).cards, { legendary: 1 }, `место ${p}`);
+    }
+  });
+
+  it('места 11–20 получают пять карт призыва, а не карту по редкости', () => {
+    for (const p of [11, 15, 20]) {
+      const x = r.rewardForPlace('prosperity', p);
+      assert.equal(x.summonCards, 5, `место ${p}`);
+      assert.deepEqual(x.cards, {}, `место ${p} не даёт карту по редкости`);
+    }
+    // Сразу за границей пачки уже ничего.
+    assert.equal(r.rewardForPlace('prosperity', 21).summonCards, 0);
+    assert.equal(r.rewardForPlace('prosperity', 10).summonCards, 0);
+  });
+
+  it('ниже двадцатого карт нет вовсе', () => {
+    for (const p of [21, 25, 30, 50]) {
+      const x = r.rewardForPlace('prosperity', p);
+      assert.deepEqual(x.cards, {}, `место ${p}`);
+      assert.equal(x.summonCards, 0, `место ${p}`);
     }
   });
 
@@ -36,9 +60,10 @@ describe('награды застройки', () => {
 
 describe('награды арены', () => {
   it('подиум — как решил владелец', () => {
-    assert.deepEqual(r.rewardForPlace('pvp', 1), { crystals: 7000, cards: { mythic: 1 } });
-    assert.deepEqual(r.rewardForPlace('pvp', 2), { crystals: 4000, cards: { legendary: 1 } });
-    assert.deepEqual(r.rewardForPlace('pvp', 3), { crystals: 3000, cards: { legendary: 1 } });
+    // Арену владелец не переигрывал — раскладка прежняя.
+    assert.deepEqual(r.rewardForPlace('pvp', 1), { crystals: 7000, cards: { mythic: 1 }, summonCards: 0 });
+    assert.deepEqual(r.rewardForPlace('pvp', 2), { crystals: 4000, cards: { legendary: 1 }, summonCards: 0 });
+    assert.deepEqual(r.rewardForPlace('pvp', 3), { crystals: 3000, cards: { legendary: 1 }, summonCards: 0 });
   });
 
   it('арена платит меньше застройки на каждом месте', () => {
