@@ -171,6 +171,7 @@ const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
 // must never run on the /api/init path.
 const { registerRealShopRoutes, reconcileUserOrders } = require('./shop-routes');
 const { registerTelegramWebhook } = require('./telegram-webhook');
+const { registerAdminShopRefundRoute } = require('./admin-shop-refund');
 const {
   ensurePvpSeasonUser,
   publicSeasonState,
@@ -2586,6 +2587,14 @@ registerRealShopRoutes(app, realShopDeps);
 // для загрузки профиля вне запроса игрока (fresh — фикс race 1.9.69).
 registerTelegramWebhook(app, {
   ...realShopDeps,
+  findUser: (id, opts) => findUser(id, opts),
+});
+// Возвраты Stars (только админ): алмазы списываются ДО вызова Bot API.
+registerAdminShopRefundRoute(app, {
+  users,
+  saveDataToDisk,
+  adminAuth,
+  respondPersistError,
   findUser: (id, opts) => findUser(id, opts),
 });
 registerAnalyticsRoutes(app, { adminAuth });

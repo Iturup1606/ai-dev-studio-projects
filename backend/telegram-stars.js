@@ -101,4 +101,40 @@ async function answerPreCheckoutQuery({
   }
 }
 
-module.exports = { createStarsInvoiceLink, answerPreCheckoutQuery };
+/**
+ * refundStarPayment — seller-initiated Stars refund (Bot API has NO incoming
+ * refund update; the seller calls this). user_id is the TELEGRAM id of the
+ * buyer (message.from.id at payment time), not our internal userId.
+ * Token discipline: same as the other Bot API calls here.
+ */
+async function refundStarPayment({
+  botToken, userId, chargeId,
+  fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS,
+}) {
+  if (!botToken) return { ok: false, error: 'TELEGRAM_BOT_TOKEN не задан', code: 'STARS_NOT_CONFIGURED' };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetchImpl(`https://api.telegram.org/bot${botToken}/refundStarPayment`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        user_id: Number(userId),
+        telegram_payment_charge_id: String(chargeId),
+      }),
+    });
+    const data = await resp.json().catch(() => null);
+    if (!resp.ok || !data?.ok) {
+      return { ok: false, error: data?.description || `HTTP ${resp.status}`, code: 'STARS_REFUND_FAILED' };
+    }
+    return { ok: true };
+  } catch (e) {
+    const isTimeout = e?.name === 'AbortError';
+    return { ok: false, error: isTimeout ? 'timeout' : String(e.message), code: 'STARS_REFUND_FAILED' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+module.exports = { createStarsInvoiceLink, answerPreCheckoutQuery, refundStarPayment };

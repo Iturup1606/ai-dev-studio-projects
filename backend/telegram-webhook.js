@@ -52,7 +52,8 @@ function registerTelegramWebhook(app, deps) {
     if (!r.ok) console.error('[telegram-webhook] answerPreCheckoutQuery failed:', r.error);
   }
 
-  async function handleSuccessfulPayment(sp) {
+  async function handleSuccessfulPayment(message) {
+    const sp = message.successful_payment;
     const order = await getOrder(sp.invoice_payload);
     if (!order) return; // чужой/просроченный payload — 200 и забыли
 
@@ -74,7 +75,7 @@ function registerTelegramWebhook(app, deps) {
     }
 
     const conf = await markStarsOrderConfirmed(order.orderId, {
-      chargeId, receivedAmount: sp.total_amount,
+      chargeId, receivedAmount: sp.total_amount, buyerTgUserId: message.from?.id,
     });
     if (!conf.ok) return; // например заказ уже confirmed параллельной доставкой
 
@@ -119,7 +120,7 @@ function registerTelegramWebhook(app, deps) {
       if (update.pre_checkout_query) {
         await handlePreCheckout(update.pre_checkout_query);
       } else if (update.message && update.message.successful_payment) {
-        await handleSuccessfulPayment(update.message.successful_payment);
+        await handleSuccessfulPayment(update.message);
       }
       // Прочие типы апдейтов игнорируем — боту нужны только платёжные.
     } catch (e) {

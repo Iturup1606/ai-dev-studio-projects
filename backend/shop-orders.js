@@ -458,13 +458,16 @@ async function markOrderFulfilled(orderId) {
  * Telegram (successful_payment), charge id лежит в telegramPaymentChargeId,
  * анти-реплей — claimPaymentRef('tgcharge', …) в вебхуке, а не bindTxSignature.
  */
-async function markStarsOrderConfirmed(orderId, { chargeId, receivedAmount }) {
+async function markStarsOrderConfirmed(orderId, { chargeId, receivedAmount, buyerTgUserId }) {
   const order = await getOrder(orderId);
   if (!order) return { ok: false, error: 'Заказ не найден' };
   if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
   if (order.status !== 'pending') return { ok: false, error: `Заказ в статусе ${order.status}` };
   order.status = 'confirmed';
   order.telegramPaymentChargeId = chargeId || null;
+  // Telegram user id плательщика (message.from.id) — нужен для refundStarPayment:
+  // внутренний userId совпадает с tg id только у telegram-аккаунтов, не у гостей.
+  if (buyerTgUserId) order.buyerTgUserId = String(buyerTgUserId);
   order.receivedAmount = receivedAmount != null ? String(receivedAmount) : order.expectedAmount;
   order.recoveryStatus = 'confirmed';
   order.confirmedAt = Date.now();
@@ -484,6 +487,32 @@ async function markOrderNeedsReview(orderId, code) {
   order.recoveryStatus = 'needs_review';
   order.lastReconcileErrorCode = code || null;
   order.needsReviewAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
+/** Возврат завершён: алмазы списаны, Bot API принял refundStarPayment. */
+async function markOrderRefunded(orderId) {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  order.status = 'refunded';
+  order.refundedAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
+/**
+ * Алмазы уже списаны, но Bot API возврат не принял (или нет tg user id) —
+ * деньги возвращаются вручную. Заказ НЕ refunded: саппорт должен его видеть.
+ */
+async function markOrderRefundPending(orderId, reason) {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  order.status = 'refund_pending';
+  order.refundPendingAt = Date.now();
+  order.lastReconcileErrorCode = reason || null;
   ordersById.set(orderId, order);
   persistOrdersToDisk();
   await saveShopOrder(order);
@@ -576,6 +605,8 @@ module.exports = {
   markOrderFailed,
   markStarsOrderConfirmed,
   markOrderNeedsReview,
+  markOrderRefunded,
+  markOrderRefundPending,
   listUserOrders,
   publicOrderPayload,
 };
