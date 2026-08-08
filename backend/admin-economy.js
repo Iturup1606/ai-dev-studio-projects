@@ -1,5 +1,8 @@
 /** Admin-only economy aggregation and copy-only season reset rehearsal. */
 
+const {
+  grantRatingRewards, REWARDED_BOARDS, rewardForPlace, alreadyGranted, prizeDepth,
+} = require('./rating-rewards');
 const { currentGameSeason, resetUserForGameSeason, restoreSeasonArchive } = require('./game-season');
 const { simulateSeasonEconomy } = require('./season-economy-simulator');
 const { RECIPE_BY_ID } = require('./equipment-data');
@@ -175,13 +178,77 @@ function runSeasonResetDrill(users, { sampleSize = 20, now = Date.now() } = {}) 
   };
 }
 
-function registerAdminEconomyRoutes(app, { users, adminAuth, storage = null }) {
+function registerAdminEconomyRoutes(app, {
+  users, adminAuth, storage = null,
+  // 1.9.79: выдача наград рейтингов. Хелперы приходят из server.js — там же,
+  // где считаются доски и лежит почта.
+  topPlayersForBoard = null, deliverRewardMail = null, saveDataToDisk = null,
+  currentSeasonId = null, adminAudit = null, requireRole = null, ROLES = null,
+}) {
+  // Раздача призов — денежное действие: одного adminAuth мало, нужна роль
+  // владельца (тот же контракт, что у вайпа и роспуска альянса —
+  // tests/admin-routes-guarded.test.js).
+  const ownerOnly = requireRole && ROLES ? requireRole(ROLES.OWNER) : (_req, _res, next) => next();
   app.get('/api/admin/economy/report', adminAuth, async (_req, res) => {
     // 1.5.8: на serverless in-memory users неполный — грузим всех из KV, чтобы
     // статистика (в т.ч. регистрации) была по всей базе.
     const src = await loadAdminUsers(storage, users, 'economy.report');
     res.json({ report: buildEconomyAdminReport(src.map), dataQuality: dataQuality(src) });
   });
+  /**
+   * Раздать награды сезонных рейтингов (постановка владельца: кнопка в
+   * админке, жмём после окончания сезона). Повторное нажатие не должно
+   * начислять призы дважды — защита живёт в профилях игроков
+   * (grantRatingRewards), а не в памяти инстанса: на serverless второе нажатие
+   * почти наверняка уедет на другой процесс с чистым флагом.
+   *
+   * `dryRun` показывает будущую выдачу, ничего не начисляя, — владелец видит
+   * список победителей до того, как призы уйдут.
+   */
+  app.post('/api/admin/rating/grant-rewards', adminAuth, ownerOnly, async (req, res) => {
+    const board = String(req.body?.board || '');
+    const dryRun = !!req.body?.dryRun;
+    if (!REWARDED_BOARDS.includes(board)) {
+      return res.status(400).json({
+        error: `Награды есть только у досок: ${REWARDED_BOARDS.join(', ')}`,
+        code: 'RATING_BOARD_NO_REWARDS',
+      });
+    }
+    if (typeof topPlayersForBoard !== 'function' || typeof deliverRewardMail !== 'function') {
+      return res.status(501).json({ error: 'Выдача наград не подключена на сервере', code: 'RATING_GRANT_NOT_WIRED' });
+    }
+    const seasonId = typeof currentSeasonId === 'function' ? currentSeasonId() : 'current';
+    // Призовая зона кончается на 50-м месте — глубже читать профили незачем.
+    const winners = await topPlayersForBoard(board, prizeDepth(board));
+    if (dryRun) {
+      const preview = winners.map((user, idx) => {
+        const reward = rewardForPlace(board, idx + 1);
+        if (!reward) return null;
+        // «Дыра» в топе (профиль не загрузился) — показываем как есть: пустое
+        // призовое место лучше видеть заранее, чем недосчитаться выдачи потом.
+        let skipped;
+        if (!user) skipped = 'no_profile';
+        else if (alreadyGranted(user, board, seasonId)) skipped = 'already_granted';
+        return { userId: user?.id || null, place: idx + 1, ...reward, skipped };
+      }).filter(Boolean);
+      return res.json({ ok: true, board, seasonId, dryRun: true, granted: preview });
+    }
+    const granted = grantRatingRewards(board, winners, deliverRewardMail, { seasonId });
+    const paid = granted.filter((g) => !g.skipped);
+    // Один вызов на всех: saveDataToDisk принимает список id (…explicitUserIds),
+    // а поштучные вызовы — это столько же CAS-записей в KV.
+    const touched = paid.map((g) => g.userId).filter(Boolean);
+    if (touched.length) await saveDataToDisk?.(...touched);
+    adminAudit?.record(req, {
+      action: 'rating.grant-rewards',
+      target: board,
+      meta: { seasonId, paid: paid.length, skipped: granted.length - paid.length },
+    });
+    return res.json({
+      ok: true, board, seasonId, dryRun: false, granted, paid: paid.length,
+    });
+  });
+
   app.post('/api/admin/economy/season-drill', adminAuth, (req, res) => {
     const sampleSize = Math.max(1, Math.min(50, Number(req.body?.sampleSize) || 20));
     const result = runSeasonResetDrill(users, { sampleSize });

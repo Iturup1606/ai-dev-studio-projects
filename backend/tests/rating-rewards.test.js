@@ -9,25 +9,25 @@ const r = require('../rating-rewards');
 
 describe('награды застройки', () => {
   it('подиум — ровно как решил владелец', () => {
-    assert.deepEqual(r.rewardForPlace('power', 1), { crystals: 10000, cards: { mythic: 1 } });
-    assert.deepEqual(r.rewardForPlace('power', 2), { crystals: 6000, cards: { legendary: 1 } });
-    assert.deepEqual(r.rewardForPlace('power', 3), { crystals: 4000, cards: { legendary: 1 } });
+    assert.deepEqual(r.rewardForPlace('prosperity', 1), { crystals: 10000, cards: { mythic: 1 } });
+    assert.deepEqual(r.rewardForPlace('prosperity', 2), { crystals: 6000, cards: { legendary: 1 } });
+    assert.deepEqual(r.rewardForPlace('prosperity', 3), { crystals: 4000, cards: { legendary: 1 } });
   });
 
   it('карты дают только первой тройке', () => {
     for (const p of [4, 10, 25, 50]) {
-      assert.deepEqual(r.rewardForPlace('power', p).cards, {}, `место ${p} не должно давать карту`);
+      assert.deepEqual(r.rewardForPlace('prosperity', p).cards, {}, `место ${p} не должно давать карту`);
     }
   });
 
   it('за подиумом обрыв — иначе борьба за тройку теряет смысл', () => {
-    assert.ok(r.rewardForPlace('power', 4).crystals <= r.rewardForPlace('power', 3).crystals / 2);
+    assert.ok(r.rewardForPlace('prosperity', 4).crystals <= r.rewardForPlace('prosperity', 3).crystals / 2);
   });
 
   it('награды не растут вниз по таблице', () => {
     let prev = Infinity;
     for (let p = 1; p <= 50; p += 1) {
-      const cur = r.rewardForPlace('power', p).crystals;
+      const cur = r.rewardForPlace('prosperity', p).crystals;
       assert.ok(cur <= prev, `место ${p} даёт больше предыдущего`);
       prev = cur;
     }
@@ -36,21 +36,21 @@ describe('награды застройки', () => {
 
 describe('награды арены', () => {
   it('подиум — как решил владелец', () => {
-    assert.deepEqual(r.rewardForPlace('arena', 1), { crystals: 7000, cards: { mythic: 1 } });
-    assert.deepEqual(r.rewardForPlace('arena', 2), { crystals: 4000, cards: { legendary: 1 } });
-    assert.deepEqual(r.rewardForPlace('arena', 3), { crystals: 3000, cards: { legendary: 1 } });
+    assert.deepEqual(r.rewardForPlace('pvp', 1), { crystals: 7000, cards: { mythic: 1 } });
+    assert.deepEqual(r.rewardForPlace('pvp', 2), { crystals: 4000, cards: { legendary: 1 } });
+    assert.deepEqual(r.rewardForPlace('pvp', 3), { crystals: 3000, cards: { legendary: 1 } });
   });
 
   it('арена платит меньше застройки на каждом месте', () => {
     for (const p of [1, 2, 3, 5, 20, 40]) {
-      assert.ok(r.rewardForPlace('arena', p).crystals < r.rewardForPlace('power', p).crystals);
+      assert.ok(r.rewardForPlace('pvp', p).crystals < r.rewardForPlace('prosperity', p).crystals);
     }
   });
 });
 
 describe('границы призовой зоны', () => {
   it('пятидесятое место ещё платит, пятьдесят первое — нет', () => {
-    for (const b of ['power', 'arena']) {
+    for (const b of ['prosperity', 'pvp']) {
       assert.ok(r.rewardForPlace(b, 50).crystals > 0);
       assert.equal(r.rewardForPlace(b, 51), null);
     }
@@ -58,19 +58,19 @@ describe('границы призовой зоны', () => {
 
   it('остальные доски без наград — решение владельца', () => {
     for (const b of ['guild', 'tower', 'alliance']) assert.equal(r.rewardForPlace(b, 1), null);
-    assert.deepEqual(r.REWARDED_BOARDS, ['power', 'arena']);
+    assert.deepEqual(r.REWARDED_BOARDS, ['prosperity', 'pvp']);
   });
 
   it('мусорное место не роняет расчёт', () => {
-    assert.equal(r.rewardForPlace('power', 0), null);
-    assert.equal(r.rewardForPlace('power', -3), null);
-    assert.equal(r.rewardForPlace('power', 'первое'), null);
+    assert.equal(r.rewardForPlace('prosperity', 0), null);
+    assert.equal(r.rewardForPlace('prosperity', -3), null);
+    assert.equal(r.rewardForPlace('prosperity', 'первое'), null);
   });
 
   it('таблица отдаётся клиенту целиком', () => {
     const pub = r.publicRatingRewards();
-    assert.ok(pub.boards.power && pub.boards.arena);
-    assert.deepEqual(pub.rewardedBoards, ['power', 'arena']);
+    assert.ok(pub.boards.prosperity && pub.boards.pvp);
+    assert.deepEqual(pub.rewardedBoards, ['prosperity', 'pvp']);
   });
 });
 
@@ -79,7 +79,7 @@ describe('выдача наград по итогам сезона', () => {
 
   it('первый получает алмазы и карту разными письмами', () => {
     const sent = [];
-    const granted = r.grantRatingRewards('power', mkUsers(1), (u, m) => sent.push({ u: u.id, ...m }));
+    const granted = r.grantRatingRewards('prosperity', mkUsers(1), (u, m) => sent.push({ u: u.id, ...m }));
     assert.equal(sent.length, 2, 'алмазы и карта идут разными письмами');
     assert.deepEqual(sent[0].rewards, { crystals: 10000 });
     assert.deepEqual(sent[1].rewards, { summonCards: 1 });
@@ -87,7 +87,7 @@ describe('выдача наград по итогам сезона', () => {
   });
 
   it('платят ровно первым пятидесяти', () => {
-    assert.equal(r.grantRatingRewards('arena', mkUsers(60), () => {}).length, 50);
+    assert.equal(r.grantRatingRewards('pvp', mkUsers(60), () => {}).length, 50);
   });
 
   it('доска без наград не выдаёт ничего', () => {
@@ -97,6 +97,52 @@ describe('выдача наград по итогам сезона', () => {
   });
 
   it('без функции доставки выдача не падает', () => {
-    assert.deepEqual(r.grantRatingRewards('power', mkUsers(3), null), []);
+    assert.deepEqual(r.grantRatingRewards('prosperity', mkUsers(3), null), []);
+  });
+
+  it('дыра в топе не поднимает нижних на чужой приз', () => {
+    const users = mkUsers(3);
+    users[1] = null; // профиль второго места не загрузился
+    const granted = r.grantRatingRewards('prosperity', users, () => {});
+    assert.deepEqual(granted.map((g) => g.place), [1, 3]);
+    assert.equal(granted[1].crystals, 4000, 'третий получает приз третьего, а не второго');
+  });
+});
+
+// Кнопку в админке жмут вручную, и жмут повторно — «а точно отправилось?».
+// Флаг в памяти процесса тут не работает: на serverless инстансов несколько,
+// второе нажатие уедет на соседний с чистой памятью и выдаст призы заново.
+describe('повторная выдача', () => {
+  const mkUsers = (n) => Array.from({ length: n }, (_, i) => ({ id: `u${i + 1}` }));
+
+  it('второе нажатие не начисляет призы дважды', () => {
+    const users = mkUsers(5);
+    const sent = [];
+    const deliver = (u, m) => sent.push({ u: u.id, ...m });
+    r.grantRatingRewards('prosperity', users, deliver, { seasonId: 's1' });
+    const before = sent.length;
+    const again = r.grantRatingRewards('prosperity', users, deliver, { seasonId: 's1' });
+    assert.equal(sent.length, before, 'повтор не отправил ни одного письма');
+    assert.deepEqual(again.map((g) => g.skipped), Array(5).fill('already_granted'));
+  });
+
+  it('отметка живёт в профиле — переживает перезапуск и соседний инстанс', () => {
+    const users = mkUsers(1);
+    r.grantRatingRewards('prosperity', users, () => {}, { seasonId: 's1' });
+    assert.ok(r.alreadyGranted(users[0], 'prosperity', 's1'));
+    assert.deepEqual(users[0].ratingRewardClaims, ['s1:prosperity']);
+  });
+
+  it('новый сезон и другая доска выдаются заново', () => {
+    const users = mkUsers(1);
+    r.grantRatingRewards('prosperity', users, () => {}, { seasonId: 's1' });
+    assert.equal(r.grantRatingRewards('prosperity', users, () => {}, { seasonId: 's2' })[0].skipped, undefined);
+    assert.equal(r.grantRatingRewards('pvp', users, () => {}, { seasonId: 's1' })[0].skipped, undefined);
+  });
+
+  it('глубина призовой зоны — из самой таблицы, а не из числа в коде', () => {
+    assert.equal(r.prizeDepth('prosperity'), 50);
+    assert.equal(r.prizeDepth('pvp'), 50);
+    assert.equal(r.prizeDepth('guild'), 0);
   });
 });
