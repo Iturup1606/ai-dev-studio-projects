@@ -11,6 +11,10 @@ const money = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
 import { heroCardInsertSrc } from '../data/heroesCatalog';
 import { equipAsset, materialAsset } from '../utils/imageAssets';
 import SkillIcon from '../components/SkillIcon';
+import EquipSprite from '../components/EquipSprite';
+// Подписи статов вещи — существующий словарь рюкзака, а не свой набор:
+// иначе рынок назовёт «ATK» иначе, чем карточка предмета в рюкзаке.
+import { EQUIP_STAT_LABELS } from '../utils/backpackItems';
 import './MarketTab.css';
 
 /**
@@ -122,7 +126,7 @@ function LotDetails({ t, snapshot }) {
 }
 
 /** Строка витрины. Анатомия разная по категориям — см. макет market-v1. */
-function LotRow({ t, lot, open, onToggle, canBuy, buyHint, onBuy }) {
+function LotRow({ t, lot, open, onToggle, canBuy, buyHint, onBuy, forgePct }) {
   const s = lot.snapshot || {};
   const color = RARITY_COLOR[s.rarity] || RARITY_COLOR.common;
   const stats = s.bonus
@@ -132,7 +136,9 @@ function LotRow({ t, lot, open, onToggle, canBuy, buyHint, onBuy }) {
     <div className={`market-lot ${open ? 'market-lot--open' : ''}`} style={{ '--lot-rarity': color }}>
       <button type="button" className="market-lot__head" onClick={onToggle} aria-expanded={open}>
       <span className="market-lot__art">
-        <img src={lotIcon(lot)} alt="" loading="lazy" decoding="async" />
+        {lot.category === 'equipment'
+          ? <EquipSprite src={lotIcon(lot)} variant="cell" />
+          : <img src={lotIcon(lot)} alt="" loading="lazy" decoding="async" />}
       </span>
       <span className="market-lot__body">
         <b className="market-lot__name">{s.name || lot.itemId}</b>
@@ -144,7 +150,8 @@ function LotRow({ t, lot, open, onToggle, canBuy, buyHint, onBuy }) {
         )}
         {lot.category === 'equipment' && (
           <span className="market-lot__sub">
-            {stats || '—'}{s.forgeLevel > 0 ? ` · +${s.forgeLevel}` : ''}
+            {s.forgeLevel > 0 && <b className="market-forge">+{s.forgeLevel}</b>}
+            {stats || '—'}
           </span>
         )}
         <span className="market-lot__seller">{t('market.lotSeller', { name: lot.sellerName || '—' })}</span>
@@ -165,13 +172,27 @@ function LotRow({ t, lot, open, onToggle, canBuy, buyHint, onBuy }) {
       {open && lot.category === 'heroes' && <LotDetails t={t} snapshot={s} />}
       {open && lot.category === 'equipment' && (
         <div className="market-details">
+          {/* Ковка отдельным блоком, как навыки у героя: за неё платят так же,
+              и её вклад надо назвать числом, а не спрятать в подпись. */}
+          {s.forgeLevel > 0 && (
+            <div className="market-details__block">
+              <span className="market-details__label">{t('market.forge')}</span>
+              <div className="market-details__chips">
+                <span className="market-chip market-chip--forge">
+                  +{s.forgeLevel}
+                  {forgePct != null && <b> +{Math.round(s.forgeLevel * forgePct * 100)}%</b>}
+                </span>
+              </div>
+            </div>
+          )}
           <div className="market-details__block">
             <span className="market-details__label">{t('market.itemStats')}</span>
             <div className="market-details__chips">
               {Object.entries(s.bonus || {}).filter(([, v]) => Number(v) > 0).map(([k, v]) => (
-                <span key={k} className="market-chip">{k.toUpperCase()} <b>+{v}</b></span>
+                <span key={k} className="market-chip">
+                  {EQUIP_STAT_LABELS[k] || k.toUpperCase()} <b>+{v}</b>
+                </span>
               ))}
-              {s.forgeLevel > 0 && <span className="market-chip">{t('market.forge')} <b>+{s.forgeLevel}</b></span>}
             </div>
           </div>
         </div>
@@ -419,6 +440,7 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
                 lot={lot}
                 open={openLot === lot.id}
                 onToggle={() => setOpenLot(openLot === lot.id ? null : lot.id)}
+                forgePct={cfg?.forgeBonusPerLevel ?? null}
                 canBuy={!!cfg?.access?.allowed}
                 buyHint={cfg?.access?.error || ''}
                 onBuy={buyLot}

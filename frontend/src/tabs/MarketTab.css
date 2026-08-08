@@ -317,3 +317,16 @@
 
 /* Навыки в лоте — рядком, как в карточке героя. */
 .market-details__skills { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Уровень ковки — тем же цветом, что в кузнице (.forging-row__lvl). */
+.market-forge {
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  background: rgba(74, 52, 16, 0.9);
+  color: #ffb35c;
+  font-weight: 800;
+  font-size: 10.5px;
+}
+.market-chip--forge { border-color: rgba(255, 179, 92, 0.6); color: #ffb35c; }
+.market-chip--forge b { color: #ffd28a; }

@@ -20,6 +20,7 @@ const CONFIG = {
   heroRarities: ['legendary', 'mythic'],
   heroMinStars: 1,
   equipmentRarities: ['legendary'],
+  forgeBonusPerLevel: 0.04,
   materialsEnabled: false,
   lockWhileListed: true,
   // Торговля закрыта до 1 сезона — стенд повторяет боевое состояние.

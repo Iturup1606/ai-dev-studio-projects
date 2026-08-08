@@ -57,6 +57,8 @@ const HERO_MIN_STARS = 1;
 
 const DAY_MS = 86_400_000;
 
+const { FORGE_STAT_BONUS_PER_LEVEL } = require('./gear-forging');
+
 const deny = (code, error) => ({ ok: false, code, error });
 const allow = () => ({ ok: true });
 
@@ -208,6 +210,9 @@ function publicMarketConfig(user, now = Date.now()) {
     heroRarities: [...HERO_RARITIES],
     heroMinStars: HERO_MIN_STARS,
     equipmentRarities: [...EQUIPMENT_RARITIES],
+    // Прибавка за уровень ковки — из константы игры, чтобы витрина не считала
+    // её у себя третьим местом.
+    forgeBonusPerLevel: FORGE_STAT_BONUS_PER_LEVEL,
     // Материалы пока не торгуются: на всей базе их 31 единица на 229 игроков —
     // витрина была бы пустой. Вкладка есть, торговля выключена.
     materialsEnabled: false,
