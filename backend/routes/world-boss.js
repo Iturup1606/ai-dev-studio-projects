@@ -386,6 +386,24 @@ function registerWorldBossRoutes(app, deps) {
       await saveWorld();
     }
 
+    // 1.9.83 (вариант C): грейд за ЭТУ атаку. Вся обратная связь события была
+    // отложена на конец суток — игрок бил девять раз и не понимал, дала ли
+    // что-то вчерашняя прокачка. Грейд отвечает сразу после боя.
+    //
+    // Выдаём ЗДЕСЬ, внутри attackOp: попытка уже списана атомарно, а весь
+    // обработчик обёрнут в withIdempotentResult — повтор запроса вернёт
+    // сохранённый ответ и второй раз ничего не начислит.
+    const grade = wb.attackGradeFor(dealt);
+    const gradeMaterials = pickMaterials(grade.materials, `${state.date}_${user.id}_grade_${win.activeIndex}_${dealt}`);
+    for (const id of gradeMaterials) addMaterial(user, id, 1);
+    if (grade.gold) {
+      ac.applyResourceChange(user, { gold: grade.gold }, {
+        actionType: 'world_boss_attack_grade',
+        requestId,
+        meta: { date: state.date, grade: grade.grade, damage: dealt },
+      });
+    }
+
     // Имена для рейтинга резолвим один раз на ответ: карточки игроков читаются
     // из KV, дёргать их на каждую строку было бы дорого.
     const names = await nameResolver();
@@ -395,6 +413,14 @@ function registerWorldBossRoutes(app, deps) {
         result,
         battleLogHash,
         damage: dealt,
+        // Грейд этой атаки + сколько не хватает до следующего: цель на вырост
+        // видна сразу, а не после закрытия суток.
+        attackGrade: {
+          grade: grade.grade,
+          gold: grade.gold || 0,
+          materials: gradeMaterials,
+          next: wb.nextAttackGrade(dealt),
+        },
         battleMeta: {
           mode: 'world_boss',
           backgroundTheme: 'siege-throne',

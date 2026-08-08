@@ -725,6 +725,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       assistDefenders: 'For defenders',
       assistFull: 'Ally slots are full (max 3)',
       damageDealt: 'War damage: {n}',
+      gradeNext: 'to {grade}: {n} more',
       groupBonusApplied: 'Group bonus ×{mult}',
       targetBeatenMsg: 'Target beaten!',
       backToWar: 'Back to war',

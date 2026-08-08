@@ -34,10 +34,24 @@ function clock(ms) {
 
 function BattleOverlay({ battle, bossName, onClose, t }) {
   if (!battle?.result) return null;
+  // 1.9.83: грейд за эту атаку. Обратная связь события была отложена на конец
+  // суток — игрок бил девять раз и не видел, дала ли что-то прокачка.
+  // Букву и «сколько до следующей» считает СЕРВЕР, экран только рисует.
+  const g = battle.attackGrade;
   const info = (
     <div className="wb-outcome" data-testid="world-boss-outcome">
       <span className="wb-outcome__kicker">{bossName}</span>
       <strong>{t('worldBoss.damageDealt', { n: fmt(battle.damage || 0) })}</strong>
+      {g && (
+        <span className={`wb-grade wb-grade--${g.grade.toLowerCase()}`}>
+          <b className="wb-grade__letter">{g.grade}</b>
+          {g.next && (
+            <small className="wb-grade__next">
+              {t('worldBoss.gradeNext', { grade: g.next.grade, n: fmt(g.next.need) })}
+            </small>
+          )}
+        </span>
+      )}
     </div>
   );
   return (
@@ -116,7 +130,10 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     setMsg('');
     try {
       const data = await api('/api/world-boss/attack', { userId });
-      setBattle({ result: data.result, battleMeta: data.battleMeta, damage: data.damage });
+      setBattle({
+        result: data.result, battleMeta: data.battleMeta,
+        damage: data.damage, attackGrade: data.attackGrade || null,
+      });
       applyState(data.worldBoss);
       if (data.user) onUserUpdate?.(data.user);
     } catch (e) {
