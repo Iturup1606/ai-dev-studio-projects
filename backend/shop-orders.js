@@ -188,6 +188,11 @@ async function createOrder({ userId, productId, currency, lordLevel, isUpgrade =
   if (!isCryptoProduct(product)) {
     return { ok: false, error: 'Товар покупается за алмазы' };
   }
+  // starsOnly-товары резолвятся (для Stars-контура и истории), но крипто-заказ
+  // на них создавать нельзя — иначе прямой POST обошёл бы скрытие из витрины.
+  if (product.starsOnly) {
+    return { ok: false, error: 'Товар доступен только за Telegram Stars', code: 'STARS_ONLY' };
+  }
   if (!cfg.usdcEnabled && currency === 'USDC') return { ok: false, error: 'USDC отключён' };
   if (!cfg.solEnabled && currency === 'SOL') return { ok: false, error: 'SOL отключён' };
 

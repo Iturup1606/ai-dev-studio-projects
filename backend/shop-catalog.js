@@ -75,6 +75,9 @@ const REAL_SHOP_CATALOG = {
     category: 'diamonds',
     priceUsd: 1.3,
     starsPrice: 100,
+    // Продаётся только за Telegram Stars: скрыт из крипто-витрины
+    // (listPublicCatalog) и отклоняется крипто-контуром (createOrder, STARS_ONLY).
+    starsOnly: true,
     reward: { crystals: 130 },
   },
   diamonds_1000: {
@@ -347,6 +350,11 @@ function supportsCrystals(product) {
   return !!(product?.crystalPrice && product.crystalPrice > 0);
 }
 
+/** Sellable for Telegram Stars (has a positive starsPrice). */
+function supportsStars(product) {
+  return Number.isFinite(Number(product?.starsPrice)) && Number(product.starsPrice) > 0;
+}
+
 function getPaymentType(product) {
   return supportsCrypto(product) ? 'crypto' : 'crystals';
 }
@@ -444,6 +452,9 @@ function listPublicCatalog() {
   return listRealShopProducts()
     // Retired products stay resolvable for old orders/history but are not sellable.
     .filter((p) => !p.retired)
+    // starsOnly products are sold via the Telegram Stars flow only — hidden from
+    // the crypto storefront (and rejected by createOrder with STARS_ONLY).
+    .filter((p) => !p.starsOnly)
     .map((p) => publicProduct(p))
     .filter((p) => {
       const hasCrypto = p.paymentType === 'crypto' && p.finalPriceUsd > 0;
@@ -469,6 +480,7 @@ module.exports = {
   isCryptoProduct,
   supportsCrypto,
   supportsCrystals,
+  supportsStars,
   listRealShopProducts,
   getRealShopProduct,
   publicProduct,
