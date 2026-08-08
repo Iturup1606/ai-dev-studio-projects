@@ -38,7 +38,6 @@ import {
   EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
 } from '../utils/expertiseConfig';
-import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import WalletConnectChip from '../components/WalletConnectChip';
 import TabTitleRow from '../components/TabTitleRow';
 import SeasonFinalePanel from '../components/SeasonFinalePanel';

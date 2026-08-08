@@ -39,7 +39,6 @@ import {
   EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
   expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
 } from '../utils/expertiseConfig';
-import { getTelegramProfile, openTelegramGroupInviteLink, TELEGRAM_FRIENDS_INVITE_LINK } from '../platform';
 import { useConfirm } from '../components/ConfirmDialog';
 import HubSquadCard from '../components/HubSquadCard';
 import IsoTownMap from '../components/IsoTownMap';
