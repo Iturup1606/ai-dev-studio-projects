@@ -184,6 +184,8 @@ function registerAdminEconomyRoutes(app, {
   // где считаются доски и лежит почта.
   topPlayersForBoard = null, deliverRewardMail = null, saveDataToDisk = null,
   currentSeasonId = null, adminAudit = null, requireRole = null, ROLES = null,
+  // 1.9.83: мифик/легендарка выдаются НАСТОЯЩИМ героем, а не картой призыва.
+  grantHero = null,
 }) {
   // Раздача призов — денежное действие: одного adminAuth мало, нужна роль
   // владельца (тот же контракт, что у вайпа и роспуска альянса —
@@ -233,7 +235,7 @@ function registerAdminEconomyRoutes(app, {
       }).filter(Boolean);
       return res.json({ ok: true, board, seasonId, dryRun: true, granted: preview });
     }
-    const granted = grantRatingRewards(board, winners, deliverRewardMail, { seasonId });
+    const granted = grantRatingRewards(board, winners, deliverRewardMail, { seasonId, grantHero });
     const paid = granted.filter((g) => !g.skipped);
     // Один вызов на всех: saveDataToDisk принимает список id (…explicitUserIds),
     // а поштучные вызовы — это столько же CAS-записей в KV.

@@ -1493,7 +1493,7 @@ function SquadShowcase({ heroes, battleTeam, onOpenHeroes }) {
           <article key={h.uid} className={`profile-squad__card profile-squad__card--${h.rarity || 'common'}`}>
             <div className="profile-squad__port">
               <img
-                src={heroCardInsertSrc(h.templateId)}
+                src={heroCodexPortraitSrc(h.templateId)}
                 alt=""
                 loading="lazy"
                 onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}

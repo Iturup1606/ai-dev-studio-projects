@@ -100,7 +100,7 @@ function alreadyGranted(user, board, seasonId) {
  * несколько инстансов, и перезапуск.
  */
 function grantRatingRewards(board, orderedUsers, deliverRewardMail, opts = {}) {
-  const { now = Date.now(), seasonId = 'current' } = opts;
+  const { now = Date.now(), seasonId = 'current', grantHero = null } = opts;
   const out = [];
   if (!RATING_REWARDS[board] || typeof deliverRewardMail !== 'function') return out;
   (orderedUsers || []).forEach((user, idx) => {
@@ -117,19 +117,51 @@ function grantRatingRewards(board, orderedUsers, deliverRewardMail, opts = {}) {
     user.ratingRewardClaims.push(claimKey(board, seasonId));
     const title = `Награда рейтинга · ${place} место`;
     const body = `Сезон закрыт. Ваше место в рейтинге: ${place}.`;
-    if (reward.crystals > 0) {
-      deliverRewardMail(user, { title, body, rewards: { crystals: reward.crystals }, source: 'rating', now });
-    }
+    const grantedHeroes = [];
+
+    // «Мифик ×1» / «Легендарка ×1» — это ГЕРОЙ такой редкости, а не карта
+    // призыва. Раньше и то и другое уезжало как `summonCards: 1`, и первое
+    // место получало ОДНУ обычную карту — меньше, чем одиннадцатое с пятью.
+    // При шансах призыва 0,4% на мифика и 2,6% на легендарку «одна карта» не
+    // эквивалент даже близко: в среднем на мифика уходит 250 призывов.
+    //
+    // Героя выдаём ПЕРВЫМ делом — до писем: строка о нём должна попасть в
+    // письмо с алмазами. Отдельным письмом её не отправить, потому что
+    // deliverRewardMail без наград молча возвращает null (hasRewards), и
+    // игрок получил бы героя вообще без уведомления.
     for (const [rarity, count] of Object.entries(reward.cards || {})) {
       if (!(count > 0)) continue;
+      if (typeof grantHero !== 'function') {
+        // Зависимость не передали (старый вызов, тест) — прежнее поведение.
+        deliverRewardMail(user, {
+          title,
+          body: `${body} Карта призыва: ${rarity}.`,
+          rewards: { summonCards: count },
+          source: `rating_card_${rarity}`,
+          now,
+        });
+        continue;
+      }
+      for (let i = 0; i < count; i += 1) {
+        const got = grantHero(user, rarity);
+        if (got) grantedHeroes.push({ ...got, rarity });
+      }
+    }
+
+    const heroLine = grantedHeroes.length
+      ? ` Герои: ${grantedHeroes.map((h) => `${h.name || h.templateId} (${h.rarity})`).join(', ')}.`
+      : '';
+
+    if (reward.crystals > 0) {
       deliverRewardMail(user, {
         title,
-        body: `${body} Карта призыва: ${rarity}.`,
-        rewards: { summonCards: count },
-        source: `rating_card_${rarity}`,
+        body: `${body}${heroLine}`,
+        rewards: { crystals: reward.crystals },
+        source: 'rating',
         now,
       });
     }
+
     // Пачка обычных карт призыва — отдельным письмом: у наград письма свои
     // лимиты, мешать их с алмазами нельзя (см. REWARD_LIMITS).
     if (reward.summonCards > 0) {
@@ -148,6 +180,7 @@ function grantRatingRewards(board, orderedUsers, deliverRewardMail, opts = {}) {
       crystals: reward.crystals,
       cards: reward.cards,
       summonCards: reward.summonCards || 0,
+      heroes: grantedHeroes,
     });
   });
   return out;

@@ -2441,6 +2441,13 @@ registerAdminEconomyRoutes(app, {
   deliverRewardMail,
   saveDataToDisk,
   currentSeasonId: () => currentSeasonInfo().seasonId,
+  // Герой нужной редкости — тем же путём, что у сезонного пропуска.
+  grantHero: (user, rarity) => {
+    const tpl = pickFromRarityPool(rarity);
+    if (!tpl) return null;
+    addHeroToUser(user, tpl);
+    return { templateId: tpl.id, name: tpl.name };
+  },
   adminAudit,
   requireRole,
   ROLES,

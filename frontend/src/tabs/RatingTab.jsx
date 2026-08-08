@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../utils/api';
-import { heroLordCircleSrc, resolveLordAvatarTemplateId } from '../data/heroesCatalog';
+import { heroCardInsertSrc, resolveLordAvatarTemplateId } from '../data/heroesCatalog';
 import TabTitleRow from '../components/TabTitleRow';
 import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
@@ -90,9 +90,12 @@ function rankBadgeClass(rank) {
 
 function LordAvatar({ templateId, className = 'rt-row__avatar' }) {
   const tid = resolveLordAvatarTemplateId({ lordAvatarTemplateId: templateId });
+  // 1.9.83: тот же арт, что в профиле и внутри карточки героя (card-insert).
+  // Кодексный портрет — поясной кроп, и аватарка в рейтинге не совпадала с той,
+  // что игрок видит у себя в профиле.
   return (
     <div className={className}>
-      <img key={tid} src={heroLordCircleSrc(tid)} alt="" loading="lazy" decoding="async" />
+      <img key={tid} src={heroCardInsertSrc(tid)} alt="" loading="lazy" decoding="async" />
     </div>
   );
 }

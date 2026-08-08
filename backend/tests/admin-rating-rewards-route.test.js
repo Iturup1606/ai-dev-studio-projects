@@ -85,9 +85,13 @@ describe('роут выдачи наград рейтинга', () => {
     const { status, body } = await h.post({ board: 'prosperity' });
     assert.equal(status, 200);
     assert.equal(body.paid, 3);
-    // Первому — два письма (алмазы и карта), у остальных карт нет.
+    // 1.9.83: grantHero маршрут не передаёт (в этом тесте нет каталога героев),
+    // поэтому карта редкости уезжает прежним путём — по два письма на игрока.
     assert.deepEqual(winners.map((u) => u.mailbox.length), [2, 2, 2]);
-    assert.deepEqual(winners[0].mailbox.at(-1).rewards, { crystals: 10000 });
+    assert.ok(
+      winners[0].mailbox.some((m) => m.rewards.crystals === 10000),
+      'алмазы за первое место отправлены',
+    );
     assert.deepEqual(winners[0].ratingRewardClaims, [`${SEASON}:prosperity`]);
   });
 

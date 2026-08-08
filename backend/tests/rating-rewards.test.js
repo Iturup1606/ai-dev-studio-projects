@@ -102,13 +102,51 @@ describe('границы призовой зоны', () => {
 describe('выдача наград по итогам сезона', () => {
   const mkUsers = (n) => Array.from({ length: n }, (_, i) => ({ id: `u${i + 1}` }));
 
-  it('первый получает алмазы и карту разными письмами', () => {
+  it('без grantHero карта уезжает по-старому — отдельным письмом', () => {
+    // Обратная совместимость: зависимость не передали, поведение прежнее.
     const sent = [];
     const granted = r.grantRatingRewards('prosperity', mkUsers(1), (u, m) => sent.push({ u: u.id, ...m }));
     assert.equal(sent.length, 2, 'алмазы и карта идут разными письмами');
-    assert.deepEqual(sent[0].rewards, { crystals: 10000 });
-    assert.deepEqual(sent[1].rewards, { summonCards: 1 });
+    assert.ok(sent.some((m) => m.rewards.summonCards === 1), 'карта призыва отправлена');
+    assert.ok(sent.some((m) => m.rewards.crystals === 10000), 'алмазы отправлены');
     assert.equal(granted[0].place, 1);
+  });
+
+  // Мифик и легендарка — это ГЕРОЙ такой редкости, а не карта призыва. Раньше
+  // и то и другое уезжало как `summonCards: 1`, и первое место получало одну
+  // обычную карту — меньше, чем одиннадцатое с пятью.
+  it('первая тройка получает настоящего героя, а не карту призыва', () => {
+    const sent = [];
+    const users = mkUsers(1);
+    const granted = r.grantRatingRewards('prosperity', users, (u, m) => sent.push(m), {
+      grantHero: (u, rarity) => ({ templateId: `t_${rarity}`, name: `Герой ${rarity}` }),
+    });
+    assert.deepEqual(granted[0].heroes, [{ templateId: 't_mythic', name: 'Герой mythic', rarity: 'mythic' }]);
+    assert.ok(!sent.some((m) => m.rewards.summonCards), 'карта призыва вместо героя НЕ выдаётся');
+  });
+
+  it('о герое сказано в письме — иначе игрок его не заметит', () => {
+    // deliverRewardMail без наград молча возвращает null (hasRewards), поэтому
+    // отдельным «информационным» письмом о герое сообщить нельзя: строка
+    // обязана попасть в письмо с алмазами.
+    const sent = [];
+    r.grantRatingRewards('prosperity', mkUsers(1), (u, m) => sent.push(m), {
+      grantHero: () => ({ templateId: 't_mythic', name: 'Вархан' }),
+    });
+    const crystalMail = sent.find((m) => m.rewards.crystals === 10000);
+    assert.ok(crystalMail, 'письмо с алмазами есть');
+    assert.match(crystalMail.body, /Вархан/, 'в письме назван полученный герой');
+  });
+
+  it('места 11–20 героя не получают — только пачку карт', () => {
+    const users = mkUsers(11);
+    const sent = [];
+    const granted = r.grantRatingRewards('prosperity', users, (u, m) => sent.push({ u: u.id, ...m }), {
+      grantHero: () => ({ templateId: 't', name: 'H' }),
+    });
+    assert.deepEqual(granted[10].heroes, []);
+    assert.equal(granted[10].summonCards, 5);
+    assert.ok(sent.some((m) => m.u === 'u11' && m.rewards.summonCards === 5));
   });
 
   it('платят ровно первым пятидесяти', () => {
