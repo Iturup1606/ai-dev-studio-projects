@@ -9,6 +9,7 @@ const { getRealShopProduct, isCryptoProduct, CATALOG_VERSION } = require('./shop
 const { currentSeasonInfo } = require('./pvp-season');
 const {
   loadShopOrder, saveShopOrder, claimTxSignature, loadOrderIdByTxSignature,
+  claimPaymentRef, loadOrderIdByPaymentRef,
 } = require('./storage');
 const { buildQuote } = require('./shop-pricing');
 const { getSolUsdPrice } = require('./sol-price-service');
@@ -102,6 +103,28 @@ async function findOrderIdByTxSignature(signature) {
  */
 async function bindTxSignature(signature, orderId) {
   return claimTxSignature(signature, orderId);
+}
+
+/**
+ * Generic payment-reference binding, namespaced by prefix ('txsig' for crypto,
+ * 'tgcharge' for Telegram Stars telegram_payment_charge_id). Same SET NX
+ * semantics as bindTxSignature — one payment reference, one order, ever.
+ */
+async function bindPaymentRef(prefix, ref, orderId) {
+  return claimPaymentRef(prefix, ref, orderId);
+}
+
+/** Which order owns a payment reference (KV first, local fallback). */
+async function findOrderIdByPaymentRef(prefix, ref) {
+  if (!ref) return null;
+  const fromKv = await loadOrderIdByPaymentRef(prefix, ref);
+  if (fromKv) return fromKv;
+  loadOrdersFromDisk();
+  for (const o of ordersById.values()) {
+    if (prefix === 'txsig' && o.txSignature === ref) return o.orderId;
+    if (prefix === 'tgcharge' && o.telegramPaymentChargeId === ref) return o.orderId;
+  }
+  return null;
 }
 
 /** Backoff schedule for automatic heavy recovery attempts. */
@@ -428,6 +451,8 @@ module.exports = {
   getOrder,
   findOrderIdByTxSignature,
   bindTxSignature,
+  findOrderIdByPaymentRef,
+  bindPaymentRef,
   noteRecoveryAttempt,
   markPlayerClaimed,
   isRecoveryDue,

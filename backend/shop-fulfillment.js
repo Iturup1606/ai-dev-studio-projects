@@ -297,10 +297,12 @@ function fulfillRealShopOrder(user, order, product, ac, requestId, rewardDeps = 
     if (reward[k]) resourceGive[k] = reward[k];
   });
 
-  // «Реальные деньги» — только on-chain оплата SOL/USDC. Покупки за
-  // внутриигровые алмазы (pseudo-order из /api/real-shop/buy-crystals) не
-  // должны двигать VIP-лестницу и баланс покупных алмазов.
-  const isRealMoney = order?.provider === 'solana' && ['SOL', 'USDC'].includes(order?.currency);
+  // «Реальные деньги» — on-chain оплата SOL/USDC или Telegram Stars (XTR).
+  // Покупки за внутриигровые алмазы (pseudo-order из /api/real-shop/buy-crystals)
+  // не должны двигать VIP-лестницу и баланс покупных алмазов.
+  const isRealMoney =
+    (order?.provider === 'solana' && ['SOL', 'USDC'].includes(order?.currency)) ||
+    (order?.provider === 'telegram_stars' && order?.currency === 'XTR');
 
   // Пред-проверка вместимости рюкзака ДО любой выдачи: считаем НОВЫЕ gear-слоты,
   // которые добавит награда (сундуки + эпик-снаряжение), против свободных слотов.
