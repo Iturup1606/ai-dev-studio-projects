@@ -73,9 +73,11 @@ describe('QA-аккаунты не влияют на запас HP босса', 
       ranking: [...real, 'guest_qa_probe'].map((userId, i) => ({ userId, damage: 1000, rank: i + 1 })),
     };
     assert.equal(wb.participantsOf(yesterday, m.isQaUser), 6, 'QA-профиль из участников исключён');
-    assert.equal(wb.plannedMaxHp(yesterday, m.isQaUser), 6 * wb.HP_PER_PARTICIPANT);
+    assert.equal(wb.plannedMaxHp(yesterday, m.isQaUser),
+      Math.max(wb.HP_MIN, 6 * wb.HP_PER_PARTICIPANT));
     // Без фильтра потолок был бы выше ровно на одного «игрока».
-    assert.equal(wb.plannedMaxHp(yesterday), 7 * wb.HP_PER_PARTICIPANT);
+    assert.equal(wb.plannedMaxHp(yesterday),
+      Math.max(wb.HP_MIN, 7 * wb.HP_PER_PARTICIPANT));
     m.__restore();
   });
 

@@ -170,7 +170,10 @@ function registerBattleRoutes(app, deps) {
   };
 
   function finalizeBattleConsumables(user, { won = false, isBoss = false, bossTier = 'normal' } = {}) {
-    if (won && consumeCraftBuffBattle) consumeCraftBuffBattle(user);
+    // 1.9.81: заряд баффа сгорает за ЛЮБОЙ бой, а не только за победу. Раньше
+    // проигранный бой был бесплатным: бафф «на 5 боёв» держался сколько угодно,
+    // пока игрок проигрывал, и подписи «осталось N боёв» врали.
+    if (consumeCraftBuffBattle) consumeCraftBuffBattle(user);
     if (!won || !isBoss || !addMaterial || !rollBeastLeatherFromBoss) return null;
     ensureUserMaterials(user);
     const qty = rollBeastLeatherFromBoss(bossTier);
@@ -829,6 +832,9 @@ function registerBattleRoutes(app, deps) {
 
     const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session, {
       seasonModifier: currentSeasonCombatModifier(),
+      // 1.9.81: на арене защитный процент выключен (решение владельца) — см.
+      // combat-engine, noDefensePct. В PvE он работает как прежде.
+      noDefensePct: true,
     }));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';
