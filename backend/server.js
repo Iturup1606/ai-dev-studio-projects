@@ -377,6 +377,7 @@ const { applyForgeToBonus } = require('./gear-forging');
 // Рынок игроков: правила доступа, что продаётся, комиссия и торговые места.
 const market = require('./market');
 const marketListings = require('./market-listings');
+const heroReset = require('./hero-reset');
 const {
   newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
 } = require('./equipment-items');
@@ -2848,6 +2849,10 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     combatProfile,
     statLevels: { ...h.statLevels },
     progression: heroProgressionCosts(h, user),
+    // Сколько вернёт каждый сброс — СЧИТАЕТ СЕРВЕР. Клиент когда-то дублировал
+    // такие формулы, и обещанная цена расходилась со списанием; здесь экран
+    // просто печатает присланные числа.
+    reset: heroReset.resetSummary(h, user),
     // Цены прокачки характеристик нужны и в lite-ответах (/api/init, /api/user) —
     // вкладка «Мастерство» рендерится сразу из них, без полного снапшота.
     statUpgrades: publicStatLevels(h),
@@ -4658,10 +4663,19 @@ app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
       // Тот же потолок 25%, что у кузницы: 60% скидки обесценивали алмазную
       // цену прокачки навыка ровно так же, как скидка кузницы — цену крафта.
       const labDiscount = buildingDiscount(labLevel);
-      const payCurrency = currency === 'gold' ? 'gold' : 'crystals';
-      if (payCurrency === 'gold' && skill.level >= SKILL_GOLD_ALT_MAX_LEVEL) {
-        return { status: 400, body: { error: 'Золотом можно улучшать только навыки до 3 уровня' } };
+      // 1.9.87: навыки качаются ТОЛЬКО за алмазы (решение владельца). Золотая
+      // альтернатива для уровней 0–2 оставалась в бэкенде, хотя интерфейс её
+      // никогда не слал. С появлением сброса прокачки (hero-reset, возврат
+      // 75%) она превратилась бы в обменник: навык 0 стоит 60 000🪙 или 500💎 —
+      // купил за золото, сбросил и получил алмазы. Таблица цен не тронута
+      // (на неё опираются тесты economy-balance), закрыт именно путь оплаты.
+      if (currency === 'gold') {
+        return {
+          status: 400,
+          body: { error: 'Навыки улучшаются только за алмазы', code: 'SKILL_CRYSTALS_ONLY' },
+        };
       }
+      const payCurrency = 'crystals';
       const baseCost = skillUpgradeCost(skill.level, payCurrency);
       const cost = Math.round(baseCost * (1 - labDiscount));
       const charge = ac.chargeResources(user, { [payCurrency]: cost }, {
@@ -7025,6 +7039,68 @@ app.post('/api/market/slot/buy', guardAsync(async (req, res) => {
             market: market.publicMarketConfig(user),
             user: publicState(user),
           },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/**
+ * Сброс прокачки героя (1.9.87): уровни, навыки, улучшения характеристик.
+ *
+ * Нужен рынку: продать можно только чистого героя, а без отката прокачанный
+ * становился бы непродаваемым навсегда. Возврат — 75%, четверть остаётся
+ * платой за передумал.
+ *
+ * Заблокированного лотом героя сбрасывать нельзя: покупатель смотрит на снимок,
+ * снятый при выставлении, и получил бы не то, за что платил.
+ */
+app.post('/api/hero/reset/:what', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const what = String(req.params.what || '');
+        const hero = (user.heroes || []).find((h) => h && h.uid === req.body?.heroUid);
+        if (!hero) return { status: 404, body: { error: 'Герой не найден', code: 'HERO_NOT_FOUND' } };
+        if (market.isLockedByMarket(user, hero.uid)) {
+          return {
+            status: 400,
+            body: { error: 'Герой выставлен на рынке — снимите лот', code: 'MARKET_ALREADY_LISTED' },
+          };
+        }
+        const apply = {
+          level: heroReset.resetLevel,
+          skills: heroReset.resetSkills,
+          stats: heroReset.resetStatLevels,
+        }[what];
+        if (!apply) return { status: 400, body: { error: 'Неизвестный сброс', code: 'RESET_UNKNOWN' } };
+
+        // user нужен возврату: уровни и навыки списывались со скидками
+        // (обучение, лаборатория), и вернуть надо ровно уплаченное.
+        const refund = apply(hero, user);
+        const delta = {};
+        for (const [res, amount] of Object.entries(refund)) {
+          if (amount > 0) delta[res] = amount;
+        }
+        if (Object.keys(delta).length) {
+          ac.applyResourceChange(user, delta, {
+            actionType: `hero_reset_${what}`,
+            requestId: req.securityContext?.requestId,
+            meta: { heroUid: hero.uid },
+          });
+        }
+        const result = {
+          status: 200,
+          body: { refund, reset: heroReset.resetSummary(hero, user), user: publicState(user) },
         };
         markResult(result);
         await saveDataToDisk(user.id);

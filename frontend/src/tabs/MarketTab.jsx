@@ -319,9 +319,12 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
       {/* Что продаётся в этой вкладке — правило с сервера, не подпись из головы. */}
       {cfg && (
         <p className="market-rule">
+          {/* Пороги по звёздам РАЗНЫЕ по редкости (защита от мультов), и
+              прокачанного героя рынок не берёт: продавец сначала делает сброс.
+              Оба числа приходят с сервера. */}
           {tab === 'heroes' && t('market.ruleHeroes', {
-            rarities: cfg.heroRarities.map((r) => t(`market.rarity.${r}`)).join(', ').toLowerCase(),
-            stars: cfg.heroMinStars,
+            legendary: cfg.heroMinStarsByRarity?.legendary ?? cfg.heroMinStars,
+            mythic: cfg.heroMinStarsByRarity?.mythic ?? cfg.heroMinStars,
           })}
           {tab === 'equipment' && t('market.ruleEquipment', {
             rarities: cfg.equipmentRarities.map((r) => t(`market.rarity.${r}`)).join(', ').toLowerCase(),

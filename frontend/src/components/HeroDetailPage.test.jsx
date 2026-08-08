@@ -322,6 +322,22 @@ describe('HeroesTab · детальная страница (интеграция
     await screen.findByTestId('hero-power-banner');
   }
 
+  it('сброс уровней доступен из карточки героя и уходит на сервер', async () => {
+    // Требование владельца: продать можно только чистого героя, поэтому откат
+    // должен быть там же, где прокачка, — иначе прокачал и продать нельзя.
+    const onHeroReset = vi.fn().mockResolvedValue({});
+    renderTab(
+      [makeOwnedHero({
+        reset: { level: { refund: { gold: 7500, wood: 3700 } } },
+      })],
+      { onHeroReset },
+    );
+    await openDetail(new RegExp(catalogHero.name, 'i'));
+    fireEvent.click(screen.getByTestId('hero-reset-level'));
+    fireEvent.click(screen.getByTestId('hero-reset-yes-level'));
+    await waitFor(() => expect(onHeroReset).toHaveBeenCalledWith('h1', 'level'));
+  });
+
   it('стрелки prev/next переключают героя по порядку списка', async () => {
     const h1 = makeOwnedHero();
     const h2 = { ...makeOwnedHero(), ...catalogHero2, uid: 'h2', templateId: catalogHero2.templateId };

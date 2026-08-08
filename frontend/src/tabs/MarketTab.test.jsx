@@ -27,6 +27,8 @@ const CONFIG = {
   slot: { priceGold: 1000000, days: 7, max: 10, free: 1 },
   heroRarities: ['legendary', 'mythic'],
   heroMinStars: 1,
+  heroMinStarsByRarity: { legendary: 2, mythic: 1 },
+  requiresUntouchedHero: true,
   equipmentRarities: ['legendary'],
   materialsEnabled: false,
   // По умолчанию в тестах торговля ВКЛЮЧЕНА: так проверяются пороги и покупка.
@@ -111,7 +113,12 @@ describe('рынок: три категории', () => {
   it('у каждой вкладки своё правило, что продаётся', async () => {
     const { container } = setup();
     await waitFor(() => expect(container.querySelector('.market-rule')).toBeTruthy());
-    expect(container.querySelector('.market-rule').textContent).toMatch(/легендарные, мифические/i);
+    // Пороги по звёздам РАЗНЫЕ (легендарки от 2★, мифики от 1★) — это защита
+    // от мультов, и подпись обязана называть оба числа, а не одно на всех.
+    const heroesRule = container.querySelector('.market-rule').textContent;
+    expect(heroesRule).toMatch(/легендарные от 2/i);
+    expect(heroesRule).toMatch(/мифические от 1/i);
+    expect(heroesRule).toMatch(/без прокачки/i);
 
     fireEvent.click(screen.getByText('Экипировка'));
     expect(container.querySelector('.market-rule').textContent).toMatch(/легендарные/i);

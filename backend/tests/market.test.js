@@ -1,8 +1,12 @@
 // Рынок игроков — правила (1.9.84, постановка владельца).
 //
-// Пороги задал владелец: замок 10, герои от одной звезды и только легендарные
-// с мифическими, экипировка только легендарная, 500K за выставление и 10% с
-// продажи, торговое место 1M золота на 7 дней.
+// Пороги задал владелец: замок 10, экипировка только легендарная, 500K за
+// выставление и 10% с продажи, торговое место 1M золота на 7 дней.
+//
+// Герои (1.9.87): только легендарные и мифические, легендарные от ДВУХ звёзд,
+// мифические от одной, и обязательно без прокачки. Разные пороги по звёздам —
+// защита от мультов: легендарки падают в шесть раз чаще мификов, и ферма на
+// новорегах шла бы именно ими.
 //
 // Тесты держат ДОГОВОРЁННОСТЬ и границы, а не мою реализацию: числа вынесены в
 // константы модуля, и проверяется поведение на краях.
@@ -12,9 +16,13 @@ const assert = require('node:assert/strict');
 // условие, оно проверяется в market-closed.test.js.
 process.env.MARKET_TRADING_ENABLED = '1';
 const m = require('../market');
+const reset = require('../hero-reset');
 
 const user = (castleLevel, extra = {}) => ({ id: 'u1', castleLevel, ...extra });
-const hero = (rarity, stars) => ({ rarity, stars });
+// Чистый герой — базовое состояние: только такого пускают на рынок.
+const hero = (rarity, stars, over = {}) => ({
+  rarity, stars, level: 1, skills: [], expertise: {}, statLevels: {}, ...over,
+});
 
 describe('доступ к торговле', () => {
   it('до 10 уровня замка рынок закрыт', () => {
@@ -37,18 +45,34 @@ describe('доступ к торговле', () => {
 });
 
 describe('что можно выставить: герои', () => {
-  it('легендарные и мифические от одной звезды — можно', () => {
-    for (const rarity of ['legendary', 'mythic']) {
-      for (const stars of [1, 3, 5]) {
-        assert.equal(m.canSellHero(hero(rarity, stars)).ok, true, `${rarity} ${stars}★`);
-      }
+  it('мифик с одной звезды, легендарка с двух', () => {
+    assert.equal(m.canSellHero(hero('mythic', 1)).ok, true);
+    assert.equal(m.canSellHero(hero('legendary', 2)).ok, true);
+    for (const stars of [2, 3, 5]) {
+      assert.equal(m.canSellHero(hero('mythic', stars)).ok, true, `мифик ${stars}★`);
+      assert.equal(m.canSellHero(hero('legendary', stars)).ok, true, `легендарка ${stars}★`);
     }
+  });
+
+  it('легендарка одной звезды НЕ продаётся, хотя мифик такой же — да', () => {
+    // Ровно то, ради чего пороги разные. Одним числом это не выражается.
+    const r = m.canSellHero(hero('legendary', 1));
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'MARKET_HERO_STARS');
+    assert.equal(m.canSellHero(hero('mythic', 1)).ok, true);
   });
 
   it('без звёзд нельзя даже мифика', () => {
     const r = m.canSellHero(hero('mythic', 0));
     assert.equal(r.ok, false);
     assert.equal(r.code, 'MARKET_HERO_STARS');
+  });
+
+  it('порог по звёздам виден в конфиге по каждой редкости', () => {
+    // Экран обязан объяснить оба числа заранее, а не отказом после нажатия.
+    const c = m.publicMarketConfig({ castleLevel: 12 });
+    assert.deepEqual(c.heroMinStarsByRarity, { legendary: 2, mythic: 1 });
+    assert.equal(c.requiresUntouchedHero, true);
   });
 
   it('эпик и ниже не продаются ни на каких звёздах', () => {
@@ -60,7 +84,7 @@ describe('что можно выставить: герои', () => {
   });
 
   it('редкость не зависит от регистра и мусора', () => {
-    assert.equal(m.canSellHero(hero('Legendary', 1)).ok, true);
+    assert.equal(m.canSellHero(hero('Legendary', 2)).ok, true);
     assert.equal(m.canSellHero(hero(null, 1)).ok, false);
     assert.equal(m.canSellHero(null).ok, false);
   });
@@ -80,6 +104,41 @@ describe('что можно выставить: экипировка', () => {
     // Отдельный тест: у героев мифик продаётся, у вещей нет. Легко перепутать.
     assert.equal(m.canSellHero(hero('mythic', 1)).ok, true);
     assert.equal(m.canSellEquipment({ rarity: 'mythic' }).ok, false);
+  });
+});
+
+describe('на рынок только чистого героя', () => {
+  // Иначе на витрину уходит чужая прокачка: покупатель платит за неё, продавец
+  // возвращает 75% сбросом и продаёт того же героя ещё раз.
+  const dirty = (over) => m.canSellHero(hero('mythic', 3, over));
+
+  it('уровень выше первого закрывает продажу', () => {
+    const r = dirty({ level: 40 });
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'MARKET_HERO_UPGRADED');
+  });
+
+  it('прокачанный навык закрывает продажу', () => {
+    assert.equal(dirty({ skills: [{ slot: 1, level: 1 }] }).code, 'MARKET_HERO_UPGRADED');
+  });
+
+  it('улучшение характеристик закрывает продажу', () => {
+    assert.equal(dirty({ statLevels: { attack: 3 } }).code, 'MARKET_HERO_UPGRADED');
+  });
+
+  it('легаси-экспертиза тоже считается прокачкой', () => {
+    // Старое поле вливается в statLevels при загрузке профиля: не проверить
+    // его — значит пустить прокачанного героя мимо правила.
+    assert.equal(dirty({ expertise: { str: 5 } }).code, 'MARKET_HERO_UPGRADED');
+  });
+
+  it('после сброса тот же герой продаётся', () => {
+    const h = hero('mythic', 3, {
+      level: 40, skills: [{ slot: 1, level: 4 }], statLevels: { attack: 3 }, expertise: { str: 5 },
+    });
+    assert.equal(m.canSellHero(h).ok, false);
+    reset.resetLevel(h); reset.resetSkills(h); reset.resetStatLevels(h);
+    assert.equal(m.canSellHero(h).ok, true, 'сброс снимает запрет');
   });
 });
 

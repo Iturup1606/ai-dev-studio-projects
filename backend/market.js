@@ -52,12 +52,21 @@ const MAX_SLOTS = 10;
 /** Редкости, которые вообще допущены к торговле. */
 const HERO_RARITIES = Object.freeze(['legendary', 'mythic']);
 const EQUIPMENT_RARITIES = Object.freeze(['legendary']);
-/** Герой без звёзд — ещё не герой. */
-const HERO_MIN_STARS = 1;
+/**
+ * Минимум звёзд ПО РЕДКОСТИ (защита от мультов, решение владельца).
+ *
+ * Легендарки выпадают заметно чаще мификов (2,6% против 0,4%), поэтому ферма
+ * на новорегах окупалась бы именно ими. Два звёздных уровня — это уже слияние
+ * дублей, то есть время и призывы, а не «зарегался и продал».
+ */
+const HERO_MIN_STARS_BY_RARITY = Object.freeze({ legendary: 2, mythic: 1 });
+/** Совместимость: минимум по всей таблице. */
+const HERO_MIN_STARS = Math.min(...Object.values(HERO_MIN_STARS_BY_RARITY));
 
 const DAY_MS = 86_400_000;
 
 const { FORGE_STAT_BONUS_PER_LEVEL } = require('./gear-forging');
+const { isUntouched } = require('./hero-reset');
 
 const deny = (code, error) => ({ ok: false, code, error });
 const allow = () => ({ ok: true });
@@ -75,15 +84,27 @@ function canUseMarket(user) {
   return allow();
 }
 
-/** Можно ли выставить этого героя. */
+/**
+ * Можно ли выставить этого героя.
+ *
+ * Кроме редкости и звёзд герой обязан быть ЧИСТЫМ — без уровней, навыков и
+ * улучшений. Иначе на рынок уходит чужая прокачка: покупатель платит за неё,
+ * а продавец возвращает 75% сбросом и продаёт ещё раз. Сброс для этого и
+ * сделан (hero-reset): откатить вложенное и продать голого героя.
+ */
 function canSellHero(hero) {
   if (!hero) return deny('MARKET_NO_HERO', 'Герой не найден');
   const rarity = String(hero.rarity || '').toLowerCase();
   if (!HERO_RARITIES.includes(rarity)) {
     return deny('MARKET_HERO_RARITY', 'Продаются только легендарные и мифические герои');
   }
-  if ((Math.floor(Number(hero.stars) || 0)) < HERO_MIN_STARS) {
-    return deny('MARKET_HERO_STARS', `Нужна минимум ${HERO_MIN_STARS} звезда`);
+  const need = HERO_MIN_STARS_BY_RARITY[rarity];
+  if ((Math.floor(Number(hero.stars) || 0)) < need) {
+    return deny('MARKET_HERO_STARS', `Для ${rarity} нужно минимум ${need} звезды`);
+  }
+  if (!isUntouched(hero)) {
+    return deny('MARKET_HERO_UPGRADED',
+      'Продать можно только героя без прокачки — сбросьте уровни, навыки и улучшения');
   }
   return allow();
 }
@@ -209,6 +230,10 @@ function publicMarketConfig(user, now = Date.now()) {
     slot: { priceGold: SLOT_PRICE_GOLD, days: SLOT_DAYS, max: MAX_SLOTS, free: FREE_SLOTS },
     heroRarities: [...HERO_RARITIES],
     heroMinStars: HERO_MIN_STARS,
+    // Порог по звёздам зависит от редкости, и экран обязан показать оба числа.
+    heroMinStarsByRarity: { ...HERO_MIN_STARS_BY_RARITY },
+    // Продавать можно только героя без прокачки — экран объясняет это заранее.
+    requiresUntouchedHero: true,
     equipmentRarities: [...EQUIPMENT_RARITIES],
     // Прибавка за уровень ковки — из константы игры, чтобы витрина не считала
     // её у себя третьим местом.
@@ -236,6 +261,7 @@ module.exports = {
   MAX_SLOTS,
   HERO_RARITIES,
   HERO_MIN_STARS,
+  HERO_MIN_STARS_BY_RARITY,
   EQUIPMENT_RARITIES,
   canUseMarket,
   canSellHero,

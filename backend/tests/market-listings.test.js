@@ -13,7 +13,17 @@ const market = require('../market');
 
 const seller = (over = {}) => ({ id: 'u1', firstName: 'Лорд', castleLevel: 12, ...over });
 const legendaryHero = (over = {}) => ({
-  uid: 'h1', templateId: 't1', name: 'Хронарх', rarity: 'legendary', stars: 4, level: 45, ...over,
+  // Герой чистый: с 1.9.87 продать можно только такого, а прокачка едет в
+  // снимке только через ЗВЁЗДЫ и редкость.
+  uid: 'h1',
+  templateId: 't1',
+  name: 'Хронарх',
+  rarity: 'legendary',
+  stars: 4,
+  level: 1,
+  skills: [],
+  statLevels: {},
+  ...over,
 });
 const legendaryItem = (over = {}) => ({
   id: 'crimson_blade', name: 'Клинок', rarity: 'legendary', slot: 'weapon', ...over,
@@ -39,29 +49,31 @@ describe('выставление лота', () => {
     assert.equal(r.lot.snapshot.templateId, 't1');
     assert.equal(r.lot.snapshot.rarity, 'legendary');
     assert.equal(r.lot.snapshot.stars, 4);
-    assert.equal(r.lot.snapshot.level, 45);
+    assert.equal(r.lot.snapshot.level, 1);
   });
 
-  it('снимок несёт ПРОКАЧКУ — за неё и платят', () => {
-    // Без навыков и экспертизы покупатель видит «легендарка 45 уровня» и не
-    // понимает, чем лот отличается от соседнего вдвое дешевле.
+  it('прокачанного героя не выставить — и золото за это не списывается', () => {
+    // С 1.9.87 продаётся только чистый герой (market.canSellHero). Проверяем
+    // здесь ещё раз, потому что важен ПОРЯДОК: отказ должен случиться до платы.
     const s = L.emptyMarket();
+    let charged = false;
     const r = put(s, seller(), {
-      subject: legendaryHero({
-        skills: [
-          { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 5 },
-          { slot: 2, name: 'Molten', icon: '🔥', level: 0 },
-        ],
-        expertise: { str: 14, int: 6, sta: 0, agi: 0, acc: 3 },
-        statLevels: { attack: 7, health: 1 },
-      }),
+      subject: legendaryHero({ level: 45, skills: [{ slot: 1, level: 5 }] }),
+      chargeGold: () => { charged = true; return { ok: true }; },
     });
-    // Неprokачанные навыки в снимок не едут — показывать «Ур.0» незачем.
-    assert.deepEqual(r.lot.snapshot.skills, [
-      { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 5 },
-    ]);
-    assert.equal(r.lot.snapshot.expertise.str, 14);
-    assert.equal(r.lot.snapshot.statLevels.attack, 7);
+    assert.equal(r.ok, false);
+    assert.equal(r.code, 'MARKET_HERO_UPGRADED');
+    assert.equal(charged, false, '500K за отказ не берём');
+    assert.equal(s.listings.length, 0);
+  });
+
+  it('снимок держит срок и звёзды — по ним и выбирают', () => {
+    // Прокачки у героя на витрине теперь нет по правилам, поэтому отличают лоты
+    // редкость и звёзды: снимок обязан нести их точно.
+    const s = L.emptyMarket();
+    const r = put(s, seller(), { subject: legendaryHero({ stars: 5 }) });
+    assert.equal(r.lot.snapshot.stars, 5);
+    assert.deepEqual(r.lot.snapshot.skills, []);
     const days = (r.lot.expiresAt - r.lot.createdAt) / 86_400_000;
     assert.equal(days, L.LISTING_DAYS);
   });

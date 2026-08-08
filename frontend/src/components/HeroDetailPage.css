@@ -611,6 +611,75 @@
   flex: 0 0 auto;
 }
 
+/* ── Сброс прокачки (1.9.87) ────────────────────────────────────────────────
+   Действие необратимое и стоит четверть вложенного, поэтому кнопка намеренно
+   тусклая: она не должна соперничать взглядом с «Обновлением». */
+.hero-reset-btn {
+  flex: 0 0 auto;
+  opacity: 0.78;
+  border-color: rgba(220, 120, 90, 0.5);
+  color: #e7b7a4;
+}
+
+.hero-reset-btn:disabled {
+  opacity: 0.35;
+}
+
+/* В списках навыков и характеристик кнопка идёт отдельной строкой внизу.
+   display:block обязателен: у inline-элемента `margin: auto` не центрует. */
+.skills-list > .hero-reset-btn,
+.skills-list > .hero-reset-confirm,
+.hero-stat-upgrades > .hero-reset-btn,
+.hero-stat-upgrades > .hero-reset-confirm {
+  display: block;
+  align-self: center;
+  margin: 10px auto 4px;
+}
+
+.hero-reset-confirm {
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+  padding: 8px 10px;
+  border: 1px solid rgba(220, 120, 90, 0.45);
+  border-radius: 10px;
+  background: rgba(30, 16, 14, 0.85);
+  text-align: center;
+}
+
+.hero-reset-confirm__text {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: #e8dcc8;
+}
+
+.hero-reset-confirm__gain {
+  display: inline-flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.hero-reset-confirm__res {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 700;
+  color: #ffd98a;
+}
+
+.hero-reset-confirm__error {
+  margin: 0 0 6px;
+  font-size: 11px;
+  color: #ff9c8a;
+}
+
+.hero-reset-confirm__actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+}
+
 /* ── 6. Нижняя навигация ── */
 .hdp-nav {
   position: sticky;

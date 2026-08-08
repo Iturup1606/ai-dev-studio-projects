@@ -38,6 +38,7 @@ import { skillStatChips, formatSkillStatsLine, skillNextLevelHint } from '../uti
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
 import WalletConnectChip from '../components/WalletConnectChip';
 import BackpackModal from '../components/BackpackModal';
+import HeroResetButton from '../components/HeroResetButton';
 import {
   fmt,
   fmtIncPerSec,
@@ -546,7 +547,7 @@ export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpack
   );
 }
 
-export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
+export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroReset }) {
   const { t } = useI18n();
   const [expandedSlot, setExpandedSlot] = useState(null);
   const skillCosts = hero.progression?.skillCosts || {};
@@ -652,6 +653,15 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
           </div>
         );
       })}
+      {onHeroReset && (
+        // Сброс навыков: возвращает 75% алмазов. Нужен, чтобы прокачанного
+        // героя можно было привести к «чистому» виду и выставить на рынок.
+        <HeroResetButton
+          what="skills"
+          refund={hero.reset?.skills?.refund}
+          onReset={(what) => onHeroReset(hero.uid, what)}
+        />
+      )}
     </div>
   );
 }
@@ -682,7 +692,7 @@ const STAT_UPGRADE_META = {
  * обеих. Осталась одна; очки экспертизы перенесены сервером (одно очко = два
  * уровня), поэтому ничего не потеряно.
  */
-export function ExpertiseSection({ hero, resources, onStatUpgrade }) {
+export function ExpertiseSection({ hero, resources, onStatUpgrade, onHeroReset }) {
   const { t } = useI18n();
   const [statMsg, setStatMsg] = useState('');
   const [statBusy, setStatBusy] = useState(null);
@@ -765,6 +775,15 @@ export function ExpertiseSection({ hero, resources, onStatUpgrade }) {
             );
           })}
         </div>
+        {onHeroReset && (
+          // Сброс улучшений: 75% алмазов обратно. Легаси-экспертиза обнуляется
+          // вместе с ними — иначе сервер влил бы её обратно при чтении профиля.
+          <HeroResetButton
+            what="stats"
+            refund={hero.reset?.statLevels?.refund}
+            onReset={(what) => onHeroReset(hero.uid, what)}
+          />
+        )}
       </div>
     </div>
   );
@@ -835,7 +854,7 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
 }
 
 export default function HeroesTab({
-  heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade,
+  heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade, onHeroReset,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
   battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers, research,
   userId, equipmentCatalog, equipmentRolls, onUserUpdate,
@@ -1146,6 +1165,10 @@ export default function HeroesTab({
                   have: { gold: resources?.gold ?? 0, wood: resources?.wood ?? 0 },
                   onLevelUp: () => onLevelUp(hero.uid),
                 }}
+                heroReset={onHeroReset ? {
+                  refund: hero.reset?.level?.refund,
+                  onReset: (what) => onHeroReset(hero.uid, what),
+                } : null}
                 unequipAll={{
                   visible: !!userId && !!onUserUpdate && HERO_GEAR_SLOTS.some((s) => !!hero.gear?.[s]),
                   busy: unequipAllBusy,
@@ -1162,13 +1185,15 @@ export default function HeroesTab({
                       backpackCount={dupCards} onFuse={onFuse} />
                   ),
                   skills: (
-                    <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources} />
+                    <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources}
+                      onHeroReset={onHeroReset} />
                   ),
                   expertise: (
                     <ExpertiseSection
                       hero={hero}
                       resources={resources}
                       onStatUpgrade={onStatUpgrade}
+                      onHeroReset={onHeroReset}
                     />
                   ),
                 }}

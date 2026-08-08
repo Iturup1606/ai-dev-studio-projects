@@ -19,6 +19,8 @@ const CONFIG = {
   slot: { priceGold: 1_000_000, days: 7, max: 10, free: 1 },
   heroRarities: ['legendary', 'mythic'],
   heroMinStars: 1,
+  heroMinStarsByRarity: { legendary: 2, mythic: 1 },
+  requiresUntouchedHero: true,
   equipmentRarities: ['legendary'],
   forgeBonusPerLevel: 0.04,
   materialsEnabled: false,
@@ -33,19 +35,15 @@ const CONFIG = {
 };
 
 const HERO_LOTS = [
-  ['lot_1', 'abyssal_crown_leviathan', 'Abyssal Crown Leviathan', 'mythic', 5, 50, 'Zevs19', 42],
-  ['lot_2', 'chronarch_of_the_void', 'Chronarch of the Void', 'legendary', 4, 45, 'Иврит', 18.5],
-  ['lot_3', 'widow_matriarch', 'Widow Matriarch', 'legendary', 3, 40, 'Морвелла', 12],
+  ['lot_1', 'abyssal_crown_leviathan', 'Abyssal Crown Leviathan', 'mythic', 5, 1, 'Zevs19', 42],
+  ['lot_2', 'chronarch_of_the_void', 'Chronarch of the Void', 'legendary', 4, 1, 'Иврит', 18.5],
+  ['lot_3', 'widow_matriarch', 'Widow Matriarch', 'legendary', 2, 1, 'Морвелла', 12],
 ].map(([id, templateId, name, rarity, stars, level, sellerName, price]) => ({
   id, category: 'heroes', itemId: id, sellerName, price,
+  // Герои на витрине ЧИСТЫЕ: с 1.9.87 прокачанного не выставить, отличают лот
+  // редкость и звёзды. Стенд повторяет боевое правило, а не старые фикстуры.
   snapshot: {
-    templateId, name, rarity, stars, level,
-    skills: [
-      { slot: 1, name: 'Hellsplitter', icon: '🪓', level: 5 },
-      { slot: 2, name: 'Molten Awakening', icon: '🔥', level: 3 },
-    ],
-    expertise: { str: 14, int: 6, acc: 3, sta: 0, agi: 0 },
-    statLevels: { attack: 7, critChance: 4, health: 1 },
+    templateId, name, rarity, stars, level, skills: [], expertise: {}, statLevels: {},
   },
 }));
 

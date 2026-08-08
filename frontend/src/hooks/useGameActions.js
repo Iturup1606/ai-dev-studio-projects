@@ -154,6 +154,21 @@ export function useGameActions(ctx) {
     setUser(data.user);
   }
 
+  /**
+   * Сброс прокачки героя: 'level' | 'skills' | 'stats'.
+   *
+   * Нужен рынку: продать можно только чистого героя. Возврат — 75%, и считает
+   * его СЕРВЕР; экран печатает hero.reset, а не пересчитывает цены сам.
+   *
+   * Ошибку пробрасываем: кнопка сброса показывает её на месте, а не молча
+   * оставляет игрока гадать, почему ничего не изменилось.
+   */
+  async function handleHeroReset(heroUid, what) {
+    const data = await api(`/api/hero/reset/${what}`, { userId, heroUid });
+    setUser(data.user);
+    return data;
+  }
+
   async function handleStarUp(heroUid) {
     try {
       const data = await api('/api/hero/star-up', { userId, heroUid });
@@ -504,5 +519,5 @@ export function useGameActions(ctx) {
       throw e;
     }
   }
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleHeroReset, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
 }

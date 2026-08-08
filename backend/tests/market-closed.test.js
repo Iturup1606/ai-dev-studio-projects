@@ -52,7 +52,9 @@ describe('рынок закрыт до 1 сезона', () => {
   });
 
   it('что можно выставить — правила работают и при закрытой торговле', () => {
-    assert.equal(m.canSellHero({ rarity: 'legendary', stars: 1 }).ok, true);
+    assert.equal(m.canSellHero({
+      rarity: 'legendary', stars: 2, level: 1, skills: [], statLevels: {},
+    }).ok, true);
     assert.equal(m.canSellEquipment({ rarity: 'legendary' }).ok, true);
   });
 });

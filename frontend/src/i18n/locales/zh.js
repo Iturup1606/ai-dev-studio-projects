@@ -1458,6 +1458,19 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     power: '战力',
     error: '无法更换装备',
   },
+  // 英雄重置（1.9.87）：市场只接受未强化的英雄。
+  heroReset: {
+    action: {
+      level: '重置等级',
+      skills: '重置技能',
+      stats: '重置强化',
+    },
+    confirm: '确定重置？返还 75%：',
+    nothing: '没有可重置的内容',
+    yes: '重置',
+    no: '取消',
+    failed: '重置失败',
+  },
   heroDetail: {
     nav: { hero: '英雄', skills: '技能', stars: '星级', expertise: '属性' },
     upgrade: '升级',
@@ -1724,7 +1737,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     tab: { heroes: '英雄', equipment: '装备', materials: '材料' },
     gateTitle: '市场将在城堡 {n} 级开放',
     gateHint: '你当前 {cur} 级。门槛用于阻止新号刷子。',
-    ruleHeroes: '仅出售 {rarities} 英雄，{stars} 星起。',
+    ruleHeroes: '传说 {legendary}★ 起、神话 {mythic}★ 起，且必须未强化：等级、技能、强化均为零。',
     ruleEquipment: '仅出售 {rarities} 装备——它带有词条与强化等级。',
     ruleMaterials: '材料暂不交易。',
     emptyTitle: '暂无挂单',

@@ -1459,6 +1459,19 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     power: 'Power',
     error: 'Failed to change gear',
   },
+  // Hero reset (1.9.87): the market only accepts heroes with no upgrades.
+  heroReset: {
+    action: {
+      level: 'Reset levels',
+      skills: 'Reset skills',
+      stats: 'Reset upgrades',
+    },
+    confirm: 'Reset? You get 75% back:',
+    nothing: 'Nothing to reset',
+    yes: 'Reset',
+    no: 'Cancel',
+    failed: 'Reset failed',
+  },
   heroDetail: {
     nav: { hero: 'Hero', skills: 'Skills', stars: 'Stars', expertise: 'Stats' },
     upgrade: 'Upgrade',
@@ -1725,7 +1738,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     tab: { heroes: 'Heroes', equipment: 'Equipment', materials: 'Materials' },
     gateTitle: 'The market opens at castle level {n}',
     gateHint: 'You are level {cur}. The gate keeps farms on fresh accounts out.',
-    ruleHeroes: 'Only {rarities} heroes from {stars} star and up.',
+    ruleHeroes: 'Legendary from {legendary}★, mythic from {mythic}★ — and only with no upgrades: level, skills and stats at zero.',
     ruleEquipment: 'Only {rarities} equipment — it carries rolls and a forge level.',
     ruleMaterials: 'Materials are not traded yet.',
     emptyTitle: 'No listings yet',
