@@ -141,6 +141,9 @@ export function getTelegramInitData() {
   }
 }
 
+/** True when running inside Telegram WebApp (initData present). */
+export const isTG = () => Boolean(WebApp.initData);
+
 /** Profile from Telegram WebApp or empty in guest mode. */
 export function getTelegramProfile() {
   try {
