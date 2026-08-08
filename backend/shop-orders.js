@@ -5,13 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { getRealShopConfig } = require('./shop-config');
-const { getRealShopProduct, isCryptoProduct, CATALOG_VERSION } = require('./shop-catalog');
+const { getRealShopProduct, isCryptoProduct, supportsStars, CATALOG_VERSION } = require('./shop-catalog');
 const { currentSeasonInfo } = require('./pvp-season');
 const {
   loadShopOrder, saveShopOrder, claimTxSignature, loadOrderIdByTxSignature,
   claimPaymentRef, loadOrderIdByPaymentRef,
 } = require('./storage');
-const { buildQuote } = require('./shop-pricing');
+const { buildQuote, computeFinalPriceUsd, getStarsPrice } = require('./shop-pricing');
 const { getSolUsdPrice } = require('./sol-price-service');
 
 const ORDERS_FILE = path.join(__dirname, 'shop-orders-data.json');
@@ -330,6 +330,82 @@ async function createOrder({ userId, productId, currency, lordLevel, isUpgrade =
   return { ok: true, order };
 }
 
+/**
+ * Telegram Stars order — same persistence and audit discipline as createOrder,
+ * but no chain/memo: the payment↔order link is invoicePayload (= orderId),
+ * which goes into createInvoiceLink and comes back in
+ * successful_payment.invoice_payload. The Stars amount is taken from the
+ * catalog (starsPrice), never from the client. XTR has no decimals.
+ */
+async function createStarsOrder({ userId, productId, now = Date.now() }) {
+  loadOrdersFromDisk();
+  const cfg = getRealShopConfig();
+  const product = getRealShopProduct(productId);
+  if (!product) return { ok: false, error: 'Товар не найден' };
+  const starsPrice = getStarsPrice(product);
+  if (!supportsStars(product) || !starsPrice) {
+    return { ok: false, error: 'Товар не продаётся за Telegram Stars', code: 'NOT_STARS_PRODUCT' };
+  }
+  const { priceUsd, finalPriceUsd, discountPercent } = computeFinalPriceUsd(product);
+  const orderId = createOrderId();
+  const order = {
+    orderId,
+    userId,
+    productId,
+    productName: product.name,
+    category: product.category,
+    provider: 'telegram_stars',
+    currency: 'XTR',
+    network: null,
+    // Human-readable charge in Stars (whole units).
+    amount: starsPrice,
+    // USD fields kept for the revenue audit trail only — not charged.
+    priceUsd,
+    finalPriceUsd,
+    discountPercent,
+    solUsdPrice: null,
+    solAmount: null,
+    amountLamports: null,
+    quotedAt: now,
+    quoteExpiresAt: null,
+    expectedAmount: String(starsPrice),
+    amountRaw: String(starsPrice),
+    receivedAmount: null,
+    treasuryAddress: null,
+    recipientAddress: null,
+    transactionSignature: null,
+    txSignature: null,
+    telegramPaymentChargeId: null,
+    buyerWallet: null,
+    seasonId: currentSeasonInfo().seasonId,
+    usdcMint: null,
+    memo: null,
+    invoicePayload: orderId,
+    status: 'pending',
+    walletAddress: null,
+    createdAt: now,
+    expiresAt: now + cfg.orderTtlMs,
+    confirmedAt: null,
+    fulfilledAt: null,
+    // Immutable snapshot of what was SOLD (same contract as crypto orders).
+    catalogVersion: CATALOG_VERSION,
+    rewardSnapshot: JSON.parse(JSON.stringify(product.reward || {})),
+    isUpgrade: false,
+    reward: product.reward,
+    oneTime: !!product.oneTime,
+  };
+
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+  console.log('[shop-createStarsOrder]', JSON.stringify({
+    orderId,
+    userIdShort: `${String(userId).slice(0, 5)}…${String(userId).slice(-3)}`,
+    productId, starsPrice,
+  }));
+  return { ok: true, order };
+}
+
 async function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount, force = false }) {
   const order = await getOrder(orderId);
   if (!order) return { ok: false, error: 'Заказ не найден' };
@@ -448,6 +524,7 @@ module.exports = {
   usdcToRaw,
   solToLamports,
   createOrder,
+  createStarsOrder,
   getOrder,
   findOrderIdByTxSignature,
   bindTxSignature,
