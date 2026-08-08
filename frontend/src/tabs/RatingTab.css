@@ -488,6 +488,261 @@
   color: var(--text-dim, #9aa8c4);
 }
 
+/* ============================================================
+   Подиум и призы в строках — макет rating-v2 (1.9.79)
+   Макет свёрстан на 941px, экран мобильный (~380px): все размеры
+   пересчитаны примерно ×0.4, цвета взяты из макета один в один.
+   ============================================================ */
+
+.rt-podium {
+  display: flex;
+  align-items: stretch;
+  gap: 7px;
+  margin: 4px 0 10px;
+}
+
+.rt-podium__card {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  /* Место-медальон свисает за верхний край — оставляем ему воздух. */
+  padding: 16px 6px 9px;
+  border-radius: 9px;
+  border: 1px solid rgba(115, 107, 97, 0.35);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06) 0%, rgba(26, 20, 15, 0.96) 55%, rgba(18, 15, 13, 0.96) 100%);
+}
+
+/* Победитель по центру — выше, ярче и с золотым свечением. */
+.rt-podium__card--1 {
+  border: 1px solid rgba(255, 209, 82, 0.9);
+  background:
+    linear-gradient(180deg, rgba(255, 209, 82, 0.22) 0%, rgba(26, 20, 15, 0.96) 55%, rgba(18, 15, 13, 0.96) 100%);
+  box-shadow: 0 3px 14px 1px rgba(255, 209, 82, 0.45);
+}
+.rt-podium__card--2 {
+  border: 1px solid rgba(217, 222, 235, 0.9);
+  background:
+    linear-gradient(180deg, rgba(217, 222, 235, 0.22) 0%, rgba(26, 20, 15, 0.96) 55%, rgba(18, 15, 13, 0.96) 100%);
+  box-shadow: 0 3px 10px rgba(217, 222, 235, 0.28);
+}
+.rt-podium__card--3 {
+  border: 1px solid rgba(219, 148, 82, 0.9);
+  background:
+    linear-gradient(180deg, rgba(219, 148, 82, 0.22) 0%, rgba(26, 20, 15, 0.96) 55%, rgba(18, 15, 13, 0.96) 100%);
+  box-shadow: 0 3px 10px rgba(219, 148, 82, 0.28);
+}
+.rt-podium__card--me { outline: 1px solid rgba(212, 60, 48, 0.55); }
+
+.rt-podium__place {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: #14100c;
+  font-family: 'Cinzel', serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+}
+.rt-podium__card--1 .rt-podium__place { color: #ffd152; }
+.rt-podium__card--2 .rt-podium__place { color: #d9deeb; }
+.rt-podium__card--3 .rt-podium__place { color: #db9452; }
+
+.rt-podium__avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid rgba(232, 185, 77, 0.35);
+  background: rgba(0, 0, 0, 0.4);
+}
+.rt-podium__card--1 .rt-podium__avatar { width: 62px; height: 62px; }
+.rt-podium__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+
+.rt-podium__name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 700;
+  color: #f7e3b2;
+}
+.rt-podium__metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #ad9c80;
+  white-space: nowrap;
+}
+.rt-podium__metric .rt-row__metric-icon { width: 15px; height: 15px; }
+
+.rt-podium__prizes {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 3px;
+}
+.rt-podium__prize {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 209, 82, 0.55);
+  background: rgba(36, 28, 18, 0.95);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+  color: #f5e0ad;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rt-podium__card--2 .rt-podium__prize { border-color: rgba(217, 222, 235, 0.55); }
+.rt-podium__card--3 .rt-podium__prize { border-color: rgba(219, 148, 82, 0.55); }
+
+/* --- Приз: иконка картинкой, а не эмодзи --- */
+.rt-prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.rt-prize__part {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.rt-prize__icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: 0 0 auto;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.5));
+}
+
+/* --- Приз в обычной строке --- */
+.rt-row__prize {
+  flex: 0 0 auto;
+  max-width: 46%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: right;
+  color: #db9452;
+}
+.rt-prize--none { color: #736b61; font-weight: 600; }
+
+/* Строка вне призовой зоны — приглушённая рамка (в макете отдельный стиль). */
+/* Рамку строк НЕ трогаем: раньше я перекрасил её всем подряд в оранжевый, и
+   список стал выглядеть иначе на всех досках, включая те, где призов нет.
+   Приглушаем только строку вне призовой зоны — этого достаточно, чтобы её
+   отличить, а фон и рамка остальных остаются прежними. */
+.rt-list .rt-row--noprize { border-color: rgba(115, 107, 97, 0.18); }
+
+/* Метрика уехала под имя — иконку уменьшаем, чтобы строка не разъезжалась. */
+.rt-row__name-sub .rt-row__metric-icon { width: 15px; height: 15px; }
+.rt-row__name-sub { display: inline-flex; align-items: center; gap: 2px; }
+
+/* Под закреплённой строкой нужен воздух, иначе последние места списка
+   навсегда остаются под ней и до них нельзя доскроллить. */
+.rt-list--sticky-me { padding-bottom: 84px; }
+
+/* --- Своя строка, закреплена снизу --- */
+.rt-myrow {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 2px solid rgba(245, 201, 92, 0.95);
+  background: linear-gradient(90deg, rgba(71, 48, 20, 0.98) 0%, rgba(31, 23, 15, 0.98) 100%);
+  box-shadow: 0 -4px 18px rgba(229, 153, 51, 0.35);
+}
+.rt-myrow__rank {
+  flex: 0 0 auto;
+  min-width: 26px;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: #f7d98c;
+}
+.rt-myrow__avatar {
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid rgba(245, 201, 92, 0.5);
+  background: rgba(0, 0, 0, 0.4);
+}
+.rt-myrow__avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.rt-myrow__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rt-myrow__name { font-size: 12.5px; font-weight: 700; color: #fce8b8; }
+.rt-myrow__metric {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  color: #d1bd94;
+}
+.rt-myrow__metric .rt-row__metric-icon { width: 15px; height: 15px; }
+.rt-myrow__gap { font-style: normal; color: #a6967d; }
+.rt-myrow__prize {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #f7d480;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Аватар альянса переиспользуется и в подиуме, и в строке. */
+.rt-avatar--guild { display: grid; place-items: center; }
+.rt-avatar--guild .rt-art-icon { width: 70%; height: 70%; }
+
 /* Строка альянса в рейтинге (1.9.32): слава крупно, мощь второй строкой. */
 .rt-row__metric-main { display: inline-flex; align-items: center; gap: 4px; }
 .rt-row__metric-sub {

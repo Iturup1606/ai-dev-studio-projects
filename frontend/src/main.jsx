@@ -51,6 +51,14 @@ if (devStand === 'alliance') {
   import('./dev/SeasonPassStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
   });
+} else if (devStand === 'rating') {
+  import('./dev/RatingStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
+} else if (devStand === 'backpack') {
+  import('./dev/BackpackStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
 } else {
 
 ReactDOM.createRoot(document.getElementById('root')).render(
