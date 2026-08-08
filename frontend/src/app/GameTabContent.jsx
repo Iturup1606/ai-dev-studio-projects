@@ -155,7 +155,7 @@ export default function GameTabContent(props) {
     } else if (castleSubView === 'display') {
       content = (
         <CastleRoomShell titleImg={TAB_ICONS.display} title={t('castle.roomDisplay')} bg={castleRoomBg('display')} roomKey="display" onBack={backToHub} helpId="tabs.display">
-          <CastleDisplaySection heroes={user.heroes} displaySlots={user.displaySlots || {}} onAssign={(slotId, heroUid) => handleDisplayAssign(slotId, heroUid)} castleLevel={user.castleLevel} />
+          <CastleDisplaySection heroes={user.heroes} displaySlots={user.displaySlots || {}} onAssign={(slotId, heroUid) => handleDisplayAssign(slotId, heroUid)} castleLevel={user.castleLevel} displayInfo={user.displayInfo} />
         </CastleRoomShell>
       );
     } else if (castleSubView === 'institute') {

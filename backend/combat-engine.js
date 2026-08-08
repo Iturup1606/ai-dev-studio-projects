@@ -517,6 +517,12 @@ function skillsPowerFactor(f) {
   let heal = 0;
   let behaviors = 0;
   for (const sk of list) {
+    // 1.9.73 (решение владельца): уровень навыка в мощь НЕ входит намеренно —
+    // это скрытая сила. Прокачавший навыки бьёт на четверть больнее (замер:
+    // 105 224 → 131 210 урона за десять раундов), а число мощи остаётся
+    // прежним, и соперник по арене подбирается по старому. Взамен окно
+    // прокачки показывает конкретные проценты навыка (effDamagePct), чтобы
+    // игрок видел, за что платит.
     dmg += Math.min(SKILL_POWER_HIT_CAP, Number(sk.damagePct) || 0);
     heal += Math.min(SKILL_POWER_HEAL_CAP, Number(sk.healPct) || 0);
     for (const v of Object.values(sk.behavior || {})) {

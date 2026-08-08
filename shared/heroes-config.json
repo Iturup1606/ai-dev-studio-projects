@@ -2458,7 +2458,7 @@
           "damagePct": 0,
           "healPct": 70,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 4,
           "behavior": {
             "teamHeal": true,
             "buffAtk": true
@@ -2473,7 +2473,7 @@
           "damagePct": 0,
           "healPct": 70,
           "durationTurns": 2,
-          "cooldown": 2,
+          "cooldown": 4,
           "behavior": {}
         },
         {
@@ -3378,18 +3378,18 @@
       "rarity": "legendary",
       "stats": {
         "str": 1251,
-        "int": 575,
+        "int": 1000,
         "sta": 924,
         "agi": 427,
         "acc": 272
       },
       "combatProfile": {
         "hp": 37560,
-        "atk": 2411,
+        "atk": 3176,
         "def": 533,
         "spd": 427,
         "crit": 12,
-        "int": 575
+        "int": 1000
       },
       "element": "🌙",
       "elementLabel": "Light",
@@ -5078,14 +5078,14 @@
       "stats": {
         "str": 1250,
         "int": 472,
-        "sta": 1568,
+        "sta": 1900,
         "agi": 315,
         "acc": 346
       },
       "combatProfile": {
-        "hp": 63320,
+        "hp": 76727,
         "atk": 2769,
-        "def": 835,
+        "def": 968,
         "spd": 315,
         "crit": 8,
         "int": 472

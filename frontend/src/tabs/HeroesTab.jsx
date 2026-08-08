@@ -617,6 +617,20 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
                       длительности (стан/молчание) — прирост в ходах, а не
                       процент силы, которого у такого навыка нет (1.9.60). */}
                   {!maxed && (() => {
+                    // 1.9.73 (жалоба игрока: «прокачал навыки за 60К, разницы
+                    // не видно»): сначала показываем КОНКРЕТНЫЕ числа урона
+                    // или лечения — их считает сервер (effDamagePct /
+                    // nextDamagePct). Абстрактное «+8%» остаётся фолбэком для
+                    // навыков без урона и хила — контроля.
+                    const from = Number(s.effDamagePct) || Number(s.effHealPct) || 0;
+                    const to = Number(s.nextDamagePct) || Number(s.nextHealPct) || 0;
+                    if (from > 0 && to > from) {
+                      return (
+                        <span className="skill-card__upgrade-gain">
+                          {t('heroes.skillGainValue', { from, to })}
+                        </span>
+                      );
+                    }
                     const hint = skillNextLevelHint(s);
                     if (!hint) return null;
                     return (
