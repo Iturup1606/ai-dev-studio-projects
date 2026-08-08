@@ -4,6 +4,12 @@ import { TAB_ICONS } from '../constants/tabIcons';
 import TabTitleRow from '../components/TabTitleRow';
 import { api } from '../utils/api';
 import { fmt } from '../utils/gameFormat';
+// Суммы, которые игрок ПЛАТИТ, пишем полностью: fmt() сократил бы 500 000 до
+// «500.0К», а точная цифра тут важнее компактности (та же причина, что у
+// призов рейтинга).
+const money = (n) => Math.round(Number(n) || 0).toLocaleString('ru-RU');
+import { heroCardInsertSrc } from '../data/heroesCatalog';
+import { equipAsset, materialAsset } from '../utils/imageAssets';
 import './MarketTab.css';
 
 /**
@@ -13,17 +19,62 @@ import './MarketTab.css';
  * сервера (`/api/market/config`). Своей копии у экрана нет: пороги и проценты
  * уже дважды расходились в этом проекте, когда интерфейс считал их сам.
  *
- * Сами лоты сюда ещё не приходят: расчёты в долларах и Solana ведёт линия
- * shop-* (напарник). Поэтому витрина показывает пустое состояние, а не
- * выдуманные карточки — обещать товар, которого нет, хуже честной пустоты.
+ * Лоты приходят из `/api/market/listings` — витрина, выставление и отмена
+ * работают на золоте. Перевод денег покупателя продавцу ведёт линия shop-*
+ * (напарник): модуль лотов закрывает сделку по факту оплаты (settleSale).
  */
 const TABS = ['heroes', 'equipment', 'materials'];
+
+/** Валюты и редкости рисуем НАСТОЯЩИМ артом игры, а не эмодзи. */
+const GOLD_ICON = '/images/ui/res/res-gold.webp';
+const RARITY_COLOR = { mythic: '#e0504f', legendary: '#f0a32b', epic: '#a45cd9', rare: '#4d8fd9', common: '#8c8c8c' };
+
+/** Иконка лота: у героя — арт карточки, у вещи — её спрайт, у материала — его иконка. */
+function lotIcon(lot) {
+  const s = lot?.snapshot || {};
+  if (lot?.category === 'heroes') return heroCardInsertSrc(s.templateId);
+  if (lot?.category === 'equipment') return equipAsset(s.recipeId);
+  return materialAsset(s.materialId || s.recipeId);
+}
+
+/** Строка витрины. Анатомия разная по категориям — см. макет market-v1. */
+function LotRow({ t, lot }) {
+  const s = lot.snapshot || {};
+  const color = RARITY_COLOR[s.rarity] || RARITY_COLOR.common;
+  const stats = s.bonus
+    ? Object.entries(s.bonus).filter(([, v]) => Number(v) > 0).map(([k, v]) => `+${v} ${k.toUpperCase()}`).join(' · ')
+    : null;
+  return (
+    <div className="market-lot" style={{ '--lot-rarity': color }}>
+      <span className="market-lot__art">
+        <img src={lotIcon(lot)} alt="" loading="lazy" decoding="async" />
+      </span>
+      <span className="market-lot__body">
+        <b className="market-lot__name">{s.name || lot.itemId}</b>
+        {lot.category === 'heroes' && (
+          <span className="market-lot__sub">
+            {'★'.repeat(Math.max(0, s.stars || 0))}{'☆'.repeat(Math.max(0, 5 - (s.stars || 0)))}
+            {s.level ? ` · ${t('market.lotLevel', { n: s.level })}` : ''}
+          </span>
+        )}
+        {lot.category === 'equipment' && (
+          <span className="market-lot__sub">
+            {stats || '—'}{s.forgeLevel > 0 ? ` · +${s.forgeLevel}` : ''}
+          </span>
+        )}
+        <span className="market-lot__seller">{t('market.lotSeller', { name: lot.sellerName || '—' })}</span>
+      </span>
+      <span className="market-lot__price">${lot.price}</span>
+    </div>
+  );
+}
 
 export default function MarketTab({ userId, user, onUserUpdate, onError }) {
   const { t } = useI18n();
   const [tab, setTab] = useState('heroes');
   const [cfg, setCfg] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [lots, setLots] = useState([]);
 
   useEffect(() => {
     if (!userId) return undefined;
@@ -33,6 +84,17 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
       .catch(() => {});
     return () => { alive = false; };
   }, [userId]);
+
+  // Витрина перезапрашивается при смене вкладки: фильтр по категории делает
+  // сервер, чтобы экран не тянул все лоты и не резал их у себя.
+  useEffect(() => {
+    if (tab === 'materials') { setLots([]); return undefined; }
+    let alive = true;
+    api(`/api/market/listings?category=${tab}`)
+      .then((d) => { if (alive && Array.isArray(d?.listings)) setLots(d.listings); })
+      .catch(() => { if (alive) setLots([]); });
+    return () => { alive = false; };
+  }, [tab]);
 
   async function buySlot() {
     if (busy || !cfg?.access?.allowed) return;
@@ -98,6 +160,11 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
       )}
 
       <div className="market-board">
+        {lots.length > 0 ? (
+          <div className="market-lots">
+            {lots.map((lot) => <LotRow key={lot.id} t={t} lot={lot} />)}
+          </div>
+        ) : (
         <div className="market-board__empty">
           <span className="market-board__icon" aria-hidden>{tab === 'materials' ? '🧪' : '📜'}</span>
           <p className="market-board__title">
@@ -111,6 +178,7 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
               : t('market.emptyHint')}
           </p>
         </div>
+        )}
       </div>
 
       {cfg && (
@@ -119,7 +187,10 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
           <div className="market-fees">
             <div className="market-fee">
               <span className="market-fee__label">{t('market.feeListing')}</span>
-              <b className="market-fee__value">🪙 {fmt(cfg.listingFeeGold)}</b>
+              <b className="market-fee__value">
+                <img className="market-coin" src={GOLD_ICON} alt="" aria-hidden />
+                {money(cfg.listingFeeGold)}
+              </b>
               <small className="market-fee__note">{t('market.feeListingNote')}</small>
             </div>
             <div className="market-fee">
@@ -144,11 +215,11 @@ export default function MarketTab({ userId, user, onUserUpdate, onError }) {
               disabled={busy || !cfg.access.allowed || gold < slotPrice || cfg.slots.total >= cfg.slot.max}
               onClick={buySlot}
             >
-              {t('market.slotBuy', { n: fmt(slotPrice), days: cfg.slot.days })}
+              {t('market.slotBuy', { n: money(slotPrice), days: cfg.slot.days })}
             </button>
           </div>
           {gold < slotPrice && cfg.access.allowed && (
-            <p className="market-slots__warn">{t('market.slotNoGold', { n: fmt(slotPrice - gold) })}</p>
+            <p className="market-slots__warn">{t('market.slotNoGold', { n: money(slotPrice - gold) })}</p>
           )}
         </>
       )}

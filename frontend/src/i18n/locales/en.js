@@ -1732,6 +1732,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     emptyHint: 'Offers from other players will appear here. Trading opens together with USD and Solana settlement.',
     materialsOff: 'Material trading is off',
     materialsOffHint: 'There are too few materials in the game — the shelves would be empty. We will switch it on once supply exists.',
+    lotLevel: 'Lv.{n}',
+    lotSeller: 'seller · {name}',
     feesTitle: 'Fees',
     feeListing: 'Listing fee',
     feeListingNote: 'Charged immediately, not refunded on cancel.',

@@ -1731,6 +1731,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     emptyHint: '其他玩家的挂单将显示在这里。交易将与美元和 Solana 结算一同开放。',
     materialsOff: '材料交易已关闭',
     materialsOffHint: '游戏内材料太少，货架会是空的。有流通量后再开放。',
+    lotLevel: '{n} 级',
+    lotSeller: '卖家 · {name}',
     feesTitle: '手续费',
     feeListing: '挂单费',
     feeListingNote: '立即扣除，取消不退。',

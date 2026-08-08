@@ -376,6 +376,7 @@ const { REFORGE_MATERIAL, salvageRunes } = require('./gear-reforge');
 const { applyForgeToBonus } = require('./gear-forging');
 // Рынок игроков: правила доступа, что продаётся, комиссия и торговые места.
 const market = require('./market');
+const marketListings = require('./market-listings');
 const {
   newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
 } = require('./equipment-items');
@@ -6823,6 +6824,143 @@ app.get('/api/backpack/status/:userId', (req, res) => {
  * места. Расчёты в долларах и Solana идут линией shop-* (напарник) — правила
  * специально отделены, чтобы их можно было проверять без платёжного провайдера.
  */
+/**
+ * Состояние рынка: общее на всех, живёт своим блобом в KV.
+ *
+ * Читаем сквозняком на каждом обращении — витрину видят все, и инстанс со
+ * своей копией показывал бы разные лоты с телефона и с ПК (та же болезнь уже
+ * ловилась на мировом боссе). В файловом режиме держим в памяти процесса.
+ */
+let marketState = marketListings.emptyMarket();
+let marketVersion = 0;
+
+async function refreshMarket() {
+  const loaded = await storage.loadMarketBlob();
+  if (loaded) {
+    marketState = marketListings.ensureMarketState(loaded.state || marketListings.emptyMarket());
+    marketVersion = loaded.version;
+  }
+  return marketState;
+}
+
+/**
+ * Записать рынок. При конфликте версий НЕ теряем изменение молча: перечитываем
+ * и отдаём конфликт наверх — за выставление лота списаны 500K золота, и потеря
+ * записи означала бы деньги в никуда.
+ */
+async function persistMarket() {
+  const saved = await storage.saveMarketBlob(marketState, marketVersion);
+  if (saved.ok) { marketVersion = saved.version; return { ok: true }; }
+  if (saved.conflict) { await refreshMarket(); return { ok: false, conflict: true }; }
+  return { ok: saved.reason === 'no-kv' }; // файловый режим — состояние в памяти
+}
+
+/** Истёкшие лоты снимают замок с товара — профиль продавца берём здесь. */
+async function releaseExpired(now = Date.now()) {
+  const expired = marketListings.expireListings(marketState, now);
+  const touched = [];
+  for (const lot of expired) {
+    const seller = users[lot.sellerId] || await findUser(lot.sellerId).catch(() => null);
+    if (!seller) continue;
+    users[seller.id] = seller;
+    market.unlockListing(seller, lot.itemId);
+    touched.push(seller.id);
+  }
+  if (touched.length) await saveDataToDisk(...touched);
+  return expired.length;
+}
+
+app.get('/api/market/listings', guardAsync(async (req, res) => {
+  await refreshMarket();
+  if (await releaseExpired()) await persistMarket();
+  const category = ['heroes', 'equipment'].includes(req.query.category) ? req.query.category : null;
+  return res.json({
+    listings: marketListings.browse(marketState, { category }),
+    updatedAt: marketState.updatedAt,
+  });
+}));
+
+app.get('/api/market/my/:userId', guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  await refreshMarket();
+  return res.json({
+    listings: marketListings.myListings(marketState, user.id),
+    market: market.publicMarketConfig(user),
+  });
+}));
+
+app.post('/api/market/listing/create', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        await refreshMarket();
+        const category = String(req.body?.category || '');
+        const itemId = String(req.body?.itemId || '');
+        // Товар берём ИЗ ПРОФИЛЯ, а не из тела запроса: иначе покупателю можно
+        // подсунуть мифика, которого у продавца нет.
+        let subject = null;
+        if (category === 'heroes') {
+          subject = (user.heroes || []).find((h) => h && h.uid === itemId) || null;
+        } else if (category === 'equipment') {
+          const recipe = recipeOf(user, itemId);
+          if (recipe && (user.equipmentInventory || []).includes(itemId)) {
+            subject = { ...enrichRecipe(recipe), forgeLevel: Math.floor(user.forgeLevels?.[itemId] || 0) };
+          }
+        }
+        if (!subject) return { status: 400, body: { error: 'Товар не найден в профиле', code: 'MARKET_NOT_OWNED' } };
+
+        const created = marketListings.createListing(marketState, user, {
+          category,
+          itemId,
+          price: req.body?.price,
+          subject,
+          chargeGold: (amount) => ac.chargeResources(user, { gold: amount }, {
+            actionType: 'market_listing_fee',
+            requestId: req.securityContext?.requestId,
+            meta: { category, itemId },
+          }),
+        });
+        if (!created.ok) return { status: 400, body: { error: created.error, code: created.code } };
+
+        const written = await persistMarket();
+        if (!written.ok) {
+          return { status: 503, body: { error: 'Рынок занят, повторите', code: 'MARKET_BUSY' } };
+        }
+        const result = {
+          status: 200,
+          body: { lot: created.lot, market: market.publicMarketConfig(user), user: publicState(user) },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+app.post('/api/market/listing/cancel', guardAsync(async (req, res) => {
+  try {
+    const user = await findUser(req.body?.userId);
+    if (!user) return res.status(404).json({ error: 'not found' });
+    await refreshMarket();
+    const cancelled = marketListings.cancelListing(marketState, user, String(req.body?.lotId || ''));
+    if (!cancelled.ok) return res.status(400).json({ error: cancelled.error, code: cancelled.code });
+    const written = await persistMarket();
+    if (!written.ok) return res.status(503).json({ error: 'Рынок занят, повторите', code: 'MARKET_BUSY' });
+    await saveDataToDisk(user.id);
+    return res.json({ lot: cancelled.lot, feeRefunded: false, user: publicState(user) });
+  } catch (e) {
+    return respondPersistError(res, e);
+  }
+}));
+
 app.get('/api/market/config/:userId', guardAsync(async (req, res) => {
   const user = await findUser(req.params.userId);
   if (!user) return res.status(404).json({ error: 'not found' });

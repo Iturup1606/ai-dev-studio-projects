@@ -142,3 +142,45 @@
   font-size: 11px;
   color: #8892a6;
 }
+
+/* Строка лота. Цвет рамки — редкость товара (--lot-rarity из JSX). */
+.market-lots { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.market-lot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 11px;
+  border-radius: 14px;
+  border: 1.5px solid color-mix(in srgb, var(--lot-rarity, #8c8c8c) 65%, transparent);
+  background:
+    linear-gradient(90deg,
+      color-mix(in srgb, var(--lot-rarity, #8c8c8c) 16%, transparent) 0%,
+      rgba(26, 22, 34, 0.97) 45%,
+      rgba(22, 19, 32, 0.98) 100%);
+}
+.market-lot__art {
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--lot-rarity, #8c8c8c) 18%, transparent);
+}
+.market-lot__art img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.market-lot__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.market-lot__name {
+  font-size: 13px; font-weight: 800; color: #f7e3b2;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.market-lot__sub {
+  font-size: 11px; color: var(--lot-rarity, #a6967d);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.market-lot__seller { font-size: 10px; color: #8c8377; }
+.market-lot__price { flex: 0 0 auto; font-size: 15px; font-weight: 800; color: #7fd48a; }
+
+/* Монета в подписи комиссии — настоящий арт вместо эмодзи. */
+.market-coin {
+  width: 14px; height: 14px; object-fit: contain; vertical-align: -2px; margin-right: 4px;
+}
+.market-fee__value { display: flex; align-items: center; }

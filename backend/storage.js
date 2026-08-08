@@ -15,6 +15,8 @@ const GUILDS_KEY = 'aob:guilds';
 const GUILDS_VER_KEY = 'aob:guilds:ver';
 const GUILD_CHEST_SPAWN_PREFIX = 'aob:guild:chestspawn:';
 const SECURITY_KEY = 'aob:security';
+const MARKET_KEY = 'aob:market';
+const MARKET_VER_KEY = 'aob:market:ver';
 const SHOP_ORDER_KEY_PREFIX = 'aob:shop:order:';
 const HEALTH_PING_KEY = 'age-of-blood:health-ping';
 // AOB_LOCAL_DATA_FILE — override пути локального сейва (тесты/временные инстансы),
@@ -1440,6 +1442,43 @@ async function saveMaintenanceBlob(state) {
 const SECURITY_BLOB_WARN_BYTES = 2 * 1024 * 1024; // 2 МБ — заранее, а не «когда поздно»
 let lastSecurityJson = null; // снимок последней записи (на инстанс, как у гильд-блоба)
 
+/**
+ * Рынок игроков — общий блоб (1.9.85).
+ *
+ * Витрину видят все, поэтому состояние общее, как у мира альянсов. Пишем через
+ * CAS: два игрока могут выставить лот одновременно, и простой set затёр бы
+ * чужой лот молча. При конфликте версий вызывающий перечитывает и повторяет —
+ * потеря лота, за который списали 500K золота, недопустима.
+ */
+async function loadMarketBlob() {
+  if (!useKv) return null;
+  try {
+    const redis = getRedis();
+    const [data, ver] = await Promise.all([redis.get(MARKET_KEY), redis.get(MARKET_VER_KEY)]);
+    if (!data) return { state: null, version: parseStorageVersion(ver) };
+    const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+    return { state: parsed, version: parseStorageVersion(ver) };
+  } catch (e) {
+    console.error('⚠️  loadMarketBlob:', e.message);
+    return null;
+  }
+}
+
+/**
+ * Записать состояние рынка, если версия в KV не изменилась.
+ * @returns {{ok:boolean, version?:number, conflict?:boolean}}
+ */
+async function saveMarketBlob(state, expectedVersion = 0) {
+  if (!useKv) return { ok: false, reason: 'no-kv' };
+  const redis = getRedis();
+  const current = parseStorageVersion(await redis.get(MARKET_VER_KEY));
+  if (current !== expectedVersion) return { ok: false, conflict: true, version: current };
+  const next = current + 1;
+  await redis.set(MARKET_KEY, { ...state, _savedAt: Date.now() });
+  await redis.set(MARKET_VER_KEY, next);
+  return { ok: true, version: next };
+}
+
 async function loadSecurityBlob() {
   if (!useKv) return null;
   try {
@@ -2478,6 +2517,8 @@ module.exports = {
   loadResourceLog,
   saveSecurityBlob,
   loadSecurityBlob,
+  loadMarketBlob,
+  saveMarketBlob,
   SECURITY_BLOB_WARN_BYTES,
   loadMaintenanceBlob,
   saveMaintenanceBlob,
