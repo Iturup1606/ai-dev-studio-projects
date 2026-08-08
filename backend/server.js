@@ -374,6 +374,8 @@ const { REFORGE_MATERIAL, salvageRunes } = require('./gear-reforge');
 // НИОТКУДА — уровень +N стоил ядер и рисовался в интерфейсе, а на статы не
 // влиял вовсе. Отсюда жалоба «в ковке не засчитывается процент».
 const { applyForgeToBonus } = require('./gear-forging');
+// Рынок игроков: правила доступа, что продаётся, комиссия и торговые места.
+const market = require('./market');
 const {
   newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
 } = require('./equipment-items');
@@ -6813,6 +6815,56 @@ app.get('/api/backpack/status/:userId', (req, res) => {
     expandCost: backpackExpandCost(user.backpackSlots || 40),
   });
 });
+
+/**
+ * Рынок игроков — правила и торговые места (1.9.84).
+ *
+ * Здесь ТОЛЬКО золотая часть: порог доступа, что продаётся, комиссия и покупка
+ * места. Расчёты в долларах и Solana идут линией shop-* (напарник) — правила
+ * специально отделены, чтобы их можно было проверять без платёжного провайдера.
+ */
+app.get('/api/market/config/:userId', guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  return res.json(market.publicMarketConfig(user));
+}));
+
+app.post('/api/market/slot/buy', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        // Золото списывается тем же путём, что и остальные траты, — через
+        // анти-чит: у модуля правил своей кассы нет и быть не должно.
+        const bought = market.buySlot(user, {
+          chargeGold: (amount) => ac.chargeResources(user, { gold: amount }, {
+            actionType: 'market_slot_buy',
+            requestId: req.securityContext?.requestId,
+          }),
+        });
+        if (!bought.ok) {
+          return { status: 400, body: { error: bought.error, code: bought.code } };
+        }
+        const result = {
+          status: 200,
+          body: {
+            expiresAt: bought.expiresAt,
+            market: market.publicMarketConfig(user),
+            user: publicState(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
 
 app.post('/api/backpack/expand', guardAsync(async (req, res) => {
   try {

@@ -401,7 +401,7 @@ export default function GameTabContent(props) {
   } else if (activeTab === 'market') {
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyMarketTab />
+        <LazyMarketTab userId={userId} user={user} onUserUpdate={setUser} onError={reportError} />
       </Suspense>
     );
   } else if (activeTab === 'offer') {
