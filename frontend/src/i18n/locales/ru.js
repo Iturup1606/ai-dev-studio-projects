@@ -729,7 +729,6 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       assistDefenders: 'За защитников',
       assistFull: 'Слоты союзников заняты (макс 3)',
       damageDealt: 'Урон войны: {n}',
-      gradeNext: 'до {grade}: ещё {n}',
       groupBonusApplied: 'Групповой бонус ×{mult}',
       targetBeatenMsg: 'Цель побита!',
       backToWar: 'К войне',

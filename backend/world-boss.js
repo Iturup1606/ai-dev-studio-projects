@@ -138,47 +138,6 @@ const RANK_REWARDS = [
   { max: Infinity, shards: 3 },
 ];
 
-/**
- * ГРЕЙД ЗА ОТДЕЛЬНУЮ АТАКУ (1.9.83, вариант C).
- *
- * Зачем. Вся обратная связь события была отложена на конец суток: пороги и
- * место считаются по сумме. Игрок бил девять раз и не понимал, стало ли лучше
- * от вчерашней прокачки — отсюда «не вижу эффекта от баффов замка». Грейд даёт
- * ответ сразу после боя: поднял отряд — увидел букву выше.
- *
- * Пороги АБСОЛЮТНЫЕ, а не от личной нормы. Это принципиально: от нормы они
- * росли бы вместе с игроком и стояли бы на месте всю дорогу, то есть ровно не
- * показывали бы прогресс — а он и есть смысл механики. Так же сделано в
- * Summoners War (грейд сундука за попытку от F до SSS по абсолютному урону).
- *
- * Числа посажены на замер урона за атаку при текущем боссе: слабый отряд ~24K,
- * середняк ~90–170K, развитый ~360–600K. Поэтому D берётся с первого удара
- * любым отрядом, а S остаётся целью на вырост.
- *
- * Награда мелкая осознанно: атак девять в сутки, и грейд — это про сигнал,
- * а не про источник ресурсов. Основное по-прежнему в порогах и рейтинге.
- */
-const ATTACK_GRADES = [
-  { grade: 'S', minDamage: 500_000, gold: 12_000, materials: { epic: 1 } },
-  { grade: 'A', minDamage: 250_000, gold: 8_000, materials: { rare: 2 } },
-  { grade: 'B', minDamage: 100_000, gold: 5_000, materials: { rare: 1 } },
-  { grade: 'C', minDamage: 40_000, gold: 3_000, materials: { common: 2 } },
-  { grade: 'D', minDamage: 0, gold: 1_500, materials: { common: 1 } },
-];
-
-/** Грейд одной атаки по её урону. Всегда возвращает ступень — минимум D. */
-function attackGradeFor(damage) {
-  const d = Math.max(0, Number(damage) || 0);
-  return ATTACK_GRADES.find((g) => d >= g.minDamage) || ATTACK_GRADES[ATTACK_GRADES.length - 1];
-}
-
-/** Следующая ступень и сколько до неё не хватает — «есть к чему стремиться». */
-function nextAttackGrade(damage) {
-  const d = Math.max(0, Number(damage) || 0);
-  const higher = ATTACK_GRADES.filter((g) => g.minDamage > d).sort((a, b) => a.minDamage - b.minDamage)[0];
-  return higher ? { grade: higher.grade, need: higher.minDamage - d } : null;
-}
-
 const CHAMPION_FRAME = 'world_boss_champion_frame';
 
 function utcDateKey(now = Date.now()) {
@@ -319,46 +278,14 @@ function ensureWorldBossState(world, now = Date.now(), { isQa = () => false } = 
 /** Фиксация суточного рейтинга — ровно один раз (идемпотентно по closed). */
 function closeRanking(state, now = Date.now()) {
   if (!state || state.closed) return state;
-  // Порядок по СЖАТЫМ очкам. Он совпадает с порядком по урону (степень строго
-  // возрастает), но score уходит наружу — игрок должен видеть, по чему его
-  // ранжируют, а не гадать, почему у соседа урона больше, а место такое же.
   state.ranking = Object.entries(state.damage || {})
     .filter(([, dmg]) => Number(dmg) > 0)
-    .sort((a, b) => Number(b[1]) - Number(a[1]))
-    .map(([userId, damage], i) => ({
-      userId, damage: Number(damage) || 0, score: rankScoreOf(damage), rank: i + 1,
-    }));
+    .sort((a, b) => b[1] - a[1])
+    .map(([userId, damage], i) => ({ userId, damage, rank: i + 1 }));
   state.closed = true;
   state.closedAt = now;
   state.championId = state.ranking[0]?.userId || null;
   return state;
-}
-
-/**
- * ЗАЧЁТНЫЕ ОЧКИ рейтинга — сжатый урон (1.9.83, вариант B).
- *
- * Замер показал: урон растёт как мощь^1.52. То есть отрыв кита от середняка
- * КВАДРАТИЧЕН по мощи, и в таблице лидеров середняку не за что бороться —
- * разрыв не сокращается никакой игрой, только кошельком.
- *
- * Сжимаем степенью 0.7: порядок мест сохраняется полностью (функция строго
- * возрастает — кто набил больше, тот и выше), но отрыв перестаёт расти
- * квадратично. Эффективная кривая места становится мощь^(1.52 × 0.7) ≈
- * мощь^1.06, то есть почти линейной по силе отряда.
- *
- * Сжимаем ТОЛЬКО зачёт. Сам урон по общему запасу HP идёт полным: событие
- * коллективное, и вклад в добивание урезать нельзя — иначе босс перестанет
- * убиваться по причине, которой игрок не видит.
- *
- * Тот же приём в жанре делают потолком вклада (BabyStone: атака выше 5000 CP
- * не считается) или коэффициентами на редкость (Dinoland). Степень мягче: она
- * не создаёт «стены», за которой прокачка вообще перестаёт что-то давать.
- */
-const RANK_SCORE_EXPONENT = 0.7;
-
-function rankScoreOf(damage) {
-  const d = Math.max(0, Number(damage) || 0);
-  return d > 0 ? Math.round(d ** RANK_SCORE_EXPONENT) : 0;
 }
 
 function rankRewardFor(rank) {
@@ -566,18 +493,11 @@ function rankingPreview(state) {
   return Object.entries(state?.damage || {})
     .filter(([, dmg]) => Number(dmg) > 0)
     .sort((a, b) => Number(b[1]) - Number(a[1]))
-    .map(([userId, damage], i) => ({
-      userId, damage: Number(damage) || 0, score: rankScoreOf(damage), rank: i + 1,
-    }));
+    .map(([userId, damage], i) => ({ userId, damage: Number(damage) || 0, rank: i + 1 }));
 }
 
 module.exports = {
   WORLD_BOSSES,
-  RANK_SCORE_EXPONENT,
-  rankScoreOf,
-  ATTACK_GRADES,
-  attackGradeFor,
-  nextAttackGrade,
   // Из чего складывается запас HP события: база + вклад каждого активного
   // игрока. Экспортируем, чтобы роуты и тесты не дублировали эти числа.
   BASE_BOSS_HP,

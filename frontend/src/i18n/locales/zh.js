@@ -725,7 +725,6 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       assistDefenders: '支持防守方',
       assistFull: '盟友位已满（最多 3 个）',
       damageDealt: '战争伤害：{n}',
-      gradeNext: '距 {grade}：还差 {n}',
       groupBonusApplied: '团队加成 ×{mult}',
       targetBeatenMsg: '目标已击败！',
       backToWar: '返回战争',
