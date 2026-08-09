@@ -390,3 +390,321 @@
     transform: none;
   }
 }
+
+/* ── Базар: три вкладки (1.9.89) ───────────────────────────────────────────
+   Обмен, магазин и кошелёк — один экран. Раньше это были три разных места:
+   магазин во вкладке, обменник и кошелёк отдельными кнопками у крепости. */
+.shop-tabs {
+  display: flex;
+  gap: 0;
+  margin: 4px 0 14px;
+  border-bottom: 1px solid rgba(120, 100, 70, 0.28);
+}
+
+.shop-tabs__btn {
+  flex: 1;
+  padding: 10px 4px 12px;
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  color: #8c8377;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.shop-tabs__btn--active {
+  color: #f7dea1;
+  border-bottom-color: #f7dea1;
+  font-weight: 800;
+}
+
+/* ── Обменник ── */
+.xchg {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 0 4px;
+}
+
+.xchg-loading {
+  padding: 24px 8px;
+  color: #8c8377;
+  text-align: center;
+}
+
+.xchg-card {
+  padding: 14px;
+  border: 1px solid rgba(120, 100, 70, 0.32);
+  border-radius: 16px;
+  background: rgba(18, 14, 24, 0.86);
+}
+
+.xchg-card__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.xchg-card__title {
+  margin: 0;
+  font-size: 17px;
+  color: #f7dea1;
+}
+
+.xchg-rate {
+  font-size: 12px;
+  font-weight: 700;
+  color: #e09849;
+}
+
+/* Отдаю → получаю: результат виден ДО нажатия, обмен необратим. */
+.xchg-swap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.xchg-side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid rgba(120, 100, 70, 0.28);
+  border-radius: 12px;
+  background: rgba(12, 10, 18, 0.9);
+}
+
+.xchg-side--get {
+  border-color: rgba(200, 170, 110, 0.5);
+}
+
+.xchg-side__cap {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: #8c8377;
+}
+
+.xchg-side__val {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 20px;
+  color: #efe5cf;
+}
+
+.xchg-side--get .xchg-side__val b {
+  color: #7fd48a;
+}
+
+.xchg-arrow {
+  flex: 0 0 auto;
+  font-size: 20px;
+  color: #a6967d;
+}
+
+.xchg-row {
+  margin-top: 10px;
+}
+
+.xchg-row__label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #8c8377;
+}
+
+.xchg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.xchg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid rgba(120, 100, 70, 0.3);
+  border-radius: 999px;
+  background: rgba(12, 10, 18, 0.9);
+  color: #8c8377;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xchg-chip--on {
+  border-color: #f7dea1;
+  color: #f7dea1;
+  font-weight: 800;
+}
+
+.xchg-quick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.xchg-quick__btn {
+  padding: 6px 10px;
+  border: 1px solid rgba(120, 100, 70, 0.3);
+  border-radius: 8px;
+  background: rgba(12, 10, 18, 0.9);
+  color: #d8c9a8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xchg-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: #e09849;
+}
+
+/* Подпись лимита и кнопка — в столбик: на телефоне кнопка забирала ширину,
+   и «Сегодня можно обменять ещё …» рассыпалось по одному слову в строку. */
+.xchg-card__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.xchg-limit {
+  width: 100%;
+}
+
+.xchg-limit__text {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 11px;
+  color: #8c8377;
+}
+
+.xchg-limit__bar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(12, 10, 18, 0.9);
+  overflow: hidden;
+}
+
+.xchg-limit__bar i {
+  display: block;
+  height: 100%;
+  background: #e09849;
+}
+
+.xchg-go {
+  width: 100%;
+}
+
+.xchg-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #8c8377;
+}
+
+.xchg-note--warn {
+  color: #e0a06a;
+}
+
+/* Рецепты карт призыва */
+.xchg-recipe {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(120, 100, 70, 0.28);
+  border-radius: 12px;
+  background: rgba(12, 10, 18, 0.9);
+}
+
+.xchg-recipe__img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+}
+
+.xchg-recipe__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.xchg-recipe__name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #efe5cf;
+}
+
+.xchg-recipe__gain {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(127, 212, 138, 0.14);
+  color: #7fd48a;
+  font-size: 12px;
+}
+
+.xchg-recipe__cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #d8c9a8;
+}
+
+.xchg-recipe__cost span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.xchg-recipe__cost .xchg-lack {
+  color: #e07a6a;
+}
+
+.xchg-recipe__note {
+  font-size: 11px;
+  color: #8c8377;
+}
+
+.xchg-error {
+  margin: 0;
+  font-size: 13px;
+  color: #ff9c8a;
+  text-align: center;
+}
+
+.xchg-done {
+  margin: 0;
+  font-size: 13px;
+  color: #7fd48a;
+  text-align: center;
+}
+
+/* Кошелёк внутри Базара: свои поля и заголовок он не рисует. */
+.wallet-embedded {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 0 4px;
+}

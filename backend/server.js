@@ -378,6 +378,7 @@ const { applyForgeToBonus } = require('./gear-forging');
 const market = require('./market');
 const marketListings = require('./market-listings');
 const heroReset = require('./hero-reset');
+const exchange = require('./exchange');
 const {
   newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
 } = require('./equipment-items');
@@ -7112,6 +7113,123 @@ app.post('/api/hero/reset/:what', guardAsync(async (req, res) => {
         const result = {
           status: 200,
           body: { refund, reset: heroReset.resetSummary(hero, user), user: publicState(user) },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/**
+ * Обменник (1.9.89): курс, дневные лимиты и рецепты карт призыва.
+ *
+ * Всё считает сервер и отдаёт готовым — экран печатает присланное.
+ */
+app.get('/api/exchange/config', guardAsync(async (req, res) => {
+  const user = req.gameUser || users[req.params.userId] || users[req.query.userId];
+  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  applyPassiveIncome(user);
+  res.json(exchange.publicExchangeConfig(user));
+}));
+
+/** Обмен ресурса на ресурс по курсу 2:1 в пределах суточного лимита. */
+app.post('/api/exchange/swap', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        applyPassiveIncome(user);
+        const plan = exchange.planResourceSwap(user, {
+          from: String(req.body?.from || ''),
+          to: String(req.body?.to || ''),
+          amount: req.body?.amount,
+        });
+        if (!plan.ok) return { status: 400, body: { error: plan.error, code: plan.code } };
+
+        // Списание и начисление одним движением: между ними не должно быть
+        // ни одной ветки, иначе отказ на полпути съест ресурс без возврата.
+        const charge = ac.chargeResources(user, { [plan.from]: plan.give }, {
+          actionType: 'exchange_swap',
+          requestId: req.securityContext?.requestId,
+          meta: { from: plan.from, to: plan.to },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'EXCHANGE_NOT_ENOUGH' } };
+        ac.applyResourceChange(user, { [plan.to]: plan.get }, {
+          actionType: 'exchange_swap',
+          requestId: req.securityContext?.requestId,
+          meta: { from: plan.from, to: plan.to },
+        });
+        exchange.commitResourceSwap(user, plan.give);
+
+        const result = {
+          status: 200,
+          body: {
+            ok: true,
+            gave: { [plan.from]: plan.give },
+            got: { [plan.to]: plan.get },
+            exchange: exchange.publicExchangeConfig(user),
+            user: publicState(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/** Собрать карту призыва из ресурсов. Суточный потолок — DAILY_CARD_LIMIT. */
+app.post('/api/exchange/card', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        applyPassiveIncome(user);
+        const plan = exchange.planCardCraft(user, { recipeId: req.body?.recipeId });
+        if (!plan.ok) return { status: 400, body: { error: plan.error, code: plan.code } };
+
+        const charge = ac.chargeResources(user, plan.cost, {
+          actionType: 'exchange_card',
+          requestId: req.securityContext?.requestId,
+          meta: { recipeId: plan.recipe.id },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'EXCHANGE_NOT_ENOUGH' } };
+
+        // Рубины живут отдельным полем со своим дневным потолком, остальное —
+        // обычные ресурсы профиля. Потолок проверен до списания (planCardCraft).
+        const { bloodRubies: rubies, ...plainGain } = plan.gain;
+        if (Object.keys(plainGain).length) {
+          ac.applyResourceChange(user, plainGain, {
+            actionType: 'exchange_card',
+            requestId: req.securityContext?.requestId,
+            meta: { recipeId: plan.recipe.id },
+          });
+        }
+        if (rubies > 0) addBloodRubies(user, rubies, 'exchange');
+        exchange.commitCardCraft(user, plan.recipe.id);
+
+        const result = {
+          status: 200,
+          body: {
+            ok: true,
+            gain: plan.gain,
+            spent: plan.cost,
+            exchange: exchange.publicExchangeConfig(user),
+            user: publicState(user),
+          },
         };
         markResult(result);
         await saveDataToDisk(user.id);

@@ -9,7 +9,7 @@ import { api } from '../utils/api.js';
 import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
-import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab, LazyBossShopTab } from './lazyTabs';
+import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab, LazyBossShopTab } from './lazyTabs';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
@@ -300,13 +300,20 @@ export default function GameTabContent(props) {
       </Suspense>
     );
   } else if (activeTab === 'wallet') {
+    // 1.9.89: отдельного экрана кошелька больше нет — он вкладка Базара.
+    // Старый маршрут оставлен рабочим и ведёт туда же: по нему приходят
+    // ссылки из покупок и из прошлых версий клиента.
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyWalletTab
+        <LazyShopTab
           userId={userId}
-          user={user}
-          solana={user.solana}
+          resources={user.resources}
+          localBonus={localBonus}
           onUserUpdate={setUser}
+          vip={user.vip}
+          user={user}
+          onNavigate={handleShopNavigate}
+          initialTab="wallet"
         />
       </Suspense>
     );

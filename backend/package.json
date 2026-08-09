@@ -1,6 +1,6 @@
 {
   "name": "age-of-blood-backend",
-  "version": "1.9.88",
+  "version": "1.9.89",
   "private": true,
   "main": "server.js",
   "scripts": {
