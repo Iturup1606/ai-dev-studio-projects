@@ -30,9 +30,23 @@ const HAS_ROUTE_RE = /^\s*app\.(post|put|delete|patch)\(/m;
 // невидимы сканеру. Теперь backend/*.js (без рекурсии — как и раньше,
 // подпапки кроме routes/ не сканируются) проверяется на наличие регистраций
 // автоматически, новый файл с роутом в корне подхватится сам.
+//
+// solana-loader.js — единственное осознанное исключение из автоскана: это не
+// роуты, а лениво грузящийся рантайм-обвес (см. его шапку). Когда Solana SDK
+// не поднялся (ESM-only зависимость / битый env на деплое), он регистрирует
+// 6 заглушек-503 с ТЕМИ ЖЕ путями, что и настоящие роуты в solana-routes.js
+// (которые сканер видит и проверяет отдельно) — просто res.status(503), без
+// чтения req.body и без мутации, whitelist им не нужен по сути. Но раз
+// Express не поднимает оба набора одновременно, а сканер статический и не
+// знает про рантайм-ветвление, эти заглушки текстово всплывают как
+// самостоятельные (мнимые) офендеры с тем же method+path — что маскирует
+// реальный контракт настоящих роутов под тем же именем. Поэтому файл целиком
+// исключён здесь, а не заведён под whitelist по каждому из 6 путей.
+const EXCLUDED_FILES = new Set(['solana-loader.js']);
 const FILES = [
   ...fs.readdirSync(BACKEND)
     .filter((f) => f.endsWith('.js'))
+    .filter((f) => !EXCLUDED_FILES.has(f))
     .filter((f) => HAS_ROUTE_RE.test(fs.readFileSync(path.join(BACKEND, f), 'utf8')))
     .sort(),
   ...fs.readdirSync(path.join(BACKEND, 'routes'))
@@ -77,6 +91,8 @@ const WHITELIST = [
     why: 'заказ персистится в aob:shop:order:* внутри createOrder; профиль не мутируется' },
   { route: "POST /api/real-shop/orders/stars", marker: /createStarsOrder\(/,
     why: 'заказ персистится в aob:shop:order:* внутри createStarsOrder; профиль не мутируется' },
+  { route: "POST /api/telegram/webhook", marker: /handleSuccessfulPayment\(/,
+    why: 'персист через grantPersistVerify → await saveDataToDisk внутри handleSuccessfulPayment (telegram-webhook.js:101)' },
   { route: "POST /api/real-shop/orders/:orderId/confirm", marker: /grantPersistVerify/,
     why: 'выдача идёт grantPersistVerify: grant → await сохранения → read-back доказательство' },
   { route: "POST /api/admin/real-shop/test-grant", marker: /grantPersistVerify/,
