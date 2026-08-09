@@ -450,6 +450,14 @@ app.use(persistMiddleware);
 
 // Загрузка сохранения перед обработкой запросов (важно для Vercel cold start)
 app.use((req, res, next) => {
+  // /api/telegram/webhook — исключение: Telegram даёт 10с на pre_checkout_query
+  // (BOT_PRECHECKOUT_TIMEOUT), а loadAllUsersForStartup() на холодном инстансе
+  // может сжечь это окно сама по себе. Роуту это и не нужно: getOrder читает один
+  // KV-ключ заказа (shop-orders.js), а findUser/storage.loadUser в
+  // handleSuccessfulPayment делают точечный запрос по userId — оба не полагаются
+  // на прогретый bulk-кэш users. Строго путь, не префикс — другим будущим
+  // /api/telegram/* роутам это послабление автоматически не наследуется.
+  if (req.path === '/api/telegram/webhook') return next();
   ensureDataLoaded().then(() => next()).catch(next);
 });
 

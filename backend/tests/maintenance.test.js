@@ -56,6 +56,14 @@ test('maintenance: since ставится один раз и переживае�
   assert.equal(off.since, null);
 });
 
+test('maintenance: telegram webhook не блокируется — иначе бесконечные ретраи successful_payment', async () => {
+  await setMaintenance({ active: true, message: 'Обновляемся' });
+  assert.equal(isAllowedDuringMaintenance('/api/telegram/webhook'), true);
+  const res = await runMiddleware('/api/telegram/webhook');
+  assert.equal(res.blocked, false);
+  await setMaintenance({ active: false });
+});
+
 test('maintenance: сообщение обрезается до 300 символов', async () => {
   const state = await setMaintenance({ active: true, message: 'x'.repeat(500) });
   assert.equal(state.message.length, 300);
