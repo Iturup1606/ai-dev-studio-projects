@@ -107,6 +107,16 @@ const WHITELIST = [
     why: 'превью пишет короткоживущую боевую сессию в KV через createPveBattleSession' },
   { route: "POST /api/preregister", marker: /processPreregister/,
     why: 'заявки лендинга пишет модуль preregister (своё хранилище), игроков нет' },
+  { route: "POST /api/admin/economy/season-drill", marker: /runSeasonResetDrill\(/,
+    why: "работает на клоне (mode 'copy-only', liveDataMutated false), живые данные не мутируются" },
+  { route: "POST /api/admin/mail/preview", marker: /buildMailPreview\(/,
+    why: 'чистая функция, только резолв получателей и подпись превью-токена, мутаций нет' },
+  { route: "POST /api/admin/mail/send", marker: /saveRecipients\(/,
+    why: 'письма кладутся в user.mailbox, персист через saveRecipients → await saveUsers/storage.saveUser с CAS-ретраями' },
+  { route: "POST /api/admin/maintenance", marker: /setMaintenance\(/,
+    why: 'глобальный флаг в свой KV-ключ через await storage.saveMaintenanceBlob, профили не трогает' },
+  { route: "POST /api/analytics/event", marker: /recordGameEvent\(/,
+    why: 'эфемерная телеметрия в in-memory буфер на 5000 записей, никуда не персистится по дизайну' },
 ];
 
 const ROUTE_START = /^\s*app\.(post|put|delete|patch)\(\s*'([^']+)'/;
