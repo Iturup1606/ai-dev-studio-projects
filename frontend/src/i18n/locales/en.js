@@ -2485,6 +2485,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     catalogError: 'Could not load the catalog: {error}',
     paidConfirming: 'Payment confirmed. Granting your purchase…',
     paidPending: 'Payment confirmed. The purchase will be restored automatically.',
+    starsPending: 'Payment is processing — refresh the shop.',
     buyConfirm: 'Pay from this wallet?\n\nGame account: {gameId}\nItem: {product}\nCurrency: {currency}\nProvider: {provider}\nWallet: {address}',
     walletAccountChanged: 'The wallet switched accounts. Open the Solana Wallet page, confirm the right address and try again.',
     walletAccountMismatch: 'A different account is active in the wallet. Confirmed wallet: {confirmed}. Active: {active}. Check the account in your wallet and retry.',

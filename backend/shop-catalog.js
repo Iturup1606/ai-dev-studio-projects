@@ -445,6 +445,10 @@ function publicProduct(product) {
     base.discountPercent = discountPercent;
   }
 
+  if (supportsStars(product)) {
+    base.starsPrice = Number(product.starsPrice);
+  }
+
   return base;
 }
 
@@ -471,6 +475,23 @@ function listPublicCatalog() {
     });
 }
 
+// Товары, продаваемые за Telegram Stars — включает starsOnly (в отличие от
+// listPublicCatalog, который их прячет от крипто-витрины).
+function listStarsCatalog() {
+  return listRealShopProducts()
+    .filter((p) => !p.retired)
+    .filter((p) => supportsStars(p))
+    .map((p) => publicProduct(p))
+    .sort((a, b) => {
+      if (a.category === 'diamonds' && b.category === 'diamonds') {
+        return (a.reward?.crystals || 0) - (b.reward?.crystals || 0);
+      }
+      const ca = CATEGORY_ORDER.indexOf(a.category);
+      const cb = CATEGORY_ORDER.indexOf(b.category);
+      return (ca === -1 ? 99 : ca) - (cb === -1 ? 99 : cb);
+    });
+}
+
 module.exports = {
   REAL_SHOP_CATALOG,
   CATALOG_VERSION,
@@ -485,4 +506,5 @@ module.exports = {
   getRealShopProduct,
   publicProduct,
   listPublicCatalog,
+  listStarsCatalog,
 };

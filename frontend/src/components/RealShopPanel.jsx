@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../utils/api';
+import { isTG, openStarsInvoice } from '../platform';
 import { normalizeAppError } from '../utils/gameFormat';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
 import { usePaymentCurrency } from '../hooks/usePaymentCurrency';
@@ -41,6 +42,8 @@ const sectionLabel = (t, id) => {
 
 export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [], userCrystals = 0, lordLevel = 1, onNavigate }) {
   const { t } = useI18n();
+  // Внутри Telegram — витрина Stars (без крипто/кошелька); снаружи — как раньше.
+  const inTelegram = useMemo(() => isTG(), []);
   const wallet = useMainnetWallet();
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -80,8 +83,8 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
   }, [catalog, t]);
 
   const hasCryptoProducts = useMemo(
-    () => (catalog?.products || []).some((p) => p.paymentType === 'crypto'),
-    [catalog],
+    () => !inTelegram && (catalog?.products || []).some((p) => p.paymentType === 'crypto'),
+    [catalog, inTelegram],
   );
 
   const solSelectable = (catalog?.currencies || []).includes('SOL');
@@ -174,16 +177,23 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
 
   const loadCatalog = useCallback(async () => {
     try {
-      const data = await api('/api/real-shop/catalog');
-      setCatalog(data);
-      if (data.solUsdPrice) setSolUsdPrice(data.solUsdPrice);
-      syncCurrencies(data.currencies);
+      if (inTelegram) {
+        // /catalog/stars — отдельная витрина: включает starsOnly, не отдаёт
+        // поля крипто-контура (paymentsReady/currencies/usdcMint и т.п.).
+        const data = await api('/api/real-shop/catalog/stars');
+        setCatalog({ enabled: true, paymentsReady: true, ...data });
+      } else {
+        const data = await api('/api/real-shop/catalog');
+        setCatalog(data);
+        if (data.solUsdPrice) setSolUsdPrice(data.solUsdPrice);
+        syncCurrencies(data.currencies);
+      }
     } catch (e) {
       setCatalog({ enabled: false, products: [], loadError: normalizeAppError(e) });
     } finally {
       setLoading(false);
     }
-  }, [syncCurrencies]);
+  }, [syncCurrencies, inTelegram]);
 
   useEffect(() => { loadCatalog(); }, [loadCatalog]);
 
@@ -410,6 +420,59 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     }
   }
 
+  async function handleBuyStars(product) {
+    if (purchaseLocked) {
+      setError(lockMessage);
+      return;
+    }
+    setBuyingId(product.productId);
+    setError('');
+    setPurchaseSuccess(null);
+    try {
+      const created = await api('/api/real-shop/orders/stars', {
+        userId,
+        productId: product.productId,
+      });
+
+      const invoiceStatus = await openStarsInvoice(created.invoiceLink);
+      // cancelled/failed — просто закрыть, без ошибки (игрок сам передумал/
+      // Telegram отклонил инвойс).
+      if (invoiceStatus !== 'paid') return;
+
+      // Вебхук успешного платежа может прийти позже, чем закрылся инвойс —
+      // догоняем его reconcile'ом с ретраями, а не одним запросом.
+      setStatus(t('shop.paidConfirming'));
+      let reconciled = null;
+      for (let attempt = 0; attempt < 3 && !reconciled; attempt += 1) {
+        if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 2000));
+        try {
+          const r = await api('/api/real-shop/reconcile', { userId });
+          if (r?.count > 0 && r.user) reconciled = r;
+        } catch { /* retry */ }
+      }
+
+      if (!reconciled) {
+        setError(t('shop.starsPending'));
+        return;
+      }
+
+      if (onUserUpdate) onUserUpdate(reconciled.user);
+      const notice = Array.isArray(reconciled.notices) ? reconciled.notices[0] : null;
+      setPurchaseSuccess({
+        product,
+        granted: notice?.grantedItems || product.reward,
+        currency: 'XTR',
+        paidAmount: product.starsPrice,
+        notice: notice || null,
+      });
+    } catch (e) {
+      setError(normalizeAppError(e));
+    } finally {
+      setStatus('');
+      setBuyingId(null);
+    }
+  }
+
   async function handleBuyCrystals(product) {
     setBuyingId(product.productId);
     setError('');
@@ -546,19 +609,26 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
               {section.isOrders ? (
                 <MyOrdersPanel userId={userId} />
               ) : section.products.map((product) => {
-                const isCrypto = product.paymentType === 'crypto';
+                const isStars = inTelegram;
+                const isCrypto = !isStars && product.paymentType === 'crypto';
                 // Single source of truth is the USD price; SOL/USDC never change it.
                 const finalPriceUsd = isCrypto ? product.finalPriceUsd : null;
                 const priceUsd = isCrypto ? product.priceUsd : null;
                 const purchased = product.oneTime && purchasedIds.includes(product.productId);
                 const crystalDisabled = buyingId != null || purchased;
                 const cryptoDisabled = !catalog?.paymentsReady || buyingId != null || !(finalPriceUsd > 0);
+                const disabled = isCrypto ? cryptoDisabled : crystalDisabled;
+
+                let onBuy = () => handleBuyCrystals(product);
+                if (isStars) onBuy = () => handleBuyStars(product);
+                else if (isCrypto) onBuy = () => handleBuyCrypto(product);
 
                 return (
                   <RealShopRow
                     key={product.productId}
                     product={product}
                     paymentType={product.paymentType}
+                    starsMode={isStars}
                     currency={currency}
                     currencies={isCrypto ? shopCurrencies : []}
                     onCurrencyChange={isCrypto ? chooseCurrency : undefined}
@@ -567,16 +637,16 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     priceUsd={priceUsd}
                     discountPercent={product.discountPercent}
                     solUsdPrice={solUsdPrice}
-                    locked={isCrypto && purchaseLocked}
+                    locked={(isCrypto || isStars) && purchaseLocked}
                     lockedLabel={t('shop.lockedShort', { level: minLordLevel })}
                     crystalPrice={product.crystalPrice}
                     originalCrystalPrice={product.originalCrystalPrice}
                     userCrystals={userCrystals}
-                    disabled={isCrypto ? cryptoDisabled : crystalDisabled}
+                    disabled={disabled}
                     busy={buyingId === product.productId}
                     walletConnected={wallet.connected}
                     purchased={purchased}
-                    onBuy={() => (isCrypto ? handleBuyCrypto(product) : handleBuyCrystals(product))}
+                    onBuy={onBuy}
                   />
                 );
               })}

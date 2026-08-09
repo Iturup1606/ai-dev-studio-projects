@@ -2,7 +2,7 @@ const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
-  getRealShopProduct, listPublicCatalog, supportsStars,
+  getRealShopProduct, listPublicCatalog, listStarsCatalog, supportsStars,
 } = require('../shop-catalog');
 const { getStarsPrice } = require('../shop-pricing');
 
@@ -31,6 +31,31 @@ describe('starsOnly — diamonds_100 скрыт из крипто-витрины
     const ids = listPublicCatalog().map((p) => p.productId);
     for (const id of ['diamonds_1000', 'diamonds_2000', 'diamonds_5000']) {
       assert.ok(ids.includes(id), `${id} must stay in the crypto storefront`);
+    }
+  });
+});
+
+describe('listStarsCatalog — витрина Telegram Stars', () => {
+  it('includes starsOnly products (hidden from listPublicCatalog)', () => {
+    const ids = listStarsCatalog().map((p) => p.productId);
+    assert.ok(ids.includes('diamonds_100'), 'starsOnly product must be sellable via Stars');
+  });
+
+  it('every product carries a positive starsPrice field', () => {
+    const products = listStarsCatalog();
+    assert.ok(products.length > 0);
+    for (const p of products) {
+      assert.equal(Number.isFinite(p.starsPrice), true, `${p.productId} missing starsPrice`);
+      assert.ok(p.starsPrice > 0, `${p.productId} starsPrice must be positive`);
+    }
+  });
+
+  it('excludes products without a starsPrice (crypto/crystals-only)', () => {
+    const ids = listStarsCatalog().map((p) => p.productId);
+    // priceUsd/crystalPrice-only products with no starsPrice must not appear.
+    for (const p of listPublicCatalog()) {
+      const full = getRealShopProduct(p.productId);
+      if (!supportsStars(full)) assert.ok(!ids.includes(p.productId), `${p.productId} has no starsPrice`);
     }
   });
 });

@@ -4,7 +4,7 @@
 const { publicRealShopConfig, getRealShopConfig } = require('./shop-config');
 const { createRpcProxyHandler } = require('./rpc-proxy');
 const {
-  listPublicCatalog, getRealShopProduct, isCryptoProduct, supportsStars, CATALOG_VERSION,
+  listPublicCatalog, listStarsCatalog, getRealShopProduct, isCryptoProduct, supportsStars, CATALOG_VERSION,
 } = require('./shop-catalog');
 const {
   createOrder,
@@ -732,6 +732,15 @@ function registerRealShopRoutes(app, deps) {
         { id: 'vip', label: 'VIP' },
         { id: 'founder', label: 'Founder Pack' },
       ],
+    });
+  });
+
+  // Telegram Stars storefront — separate from /catalog: includes starsOnly
+  // products (hidden from the crypto listing) and never the crypto-only ones.
+  app.get('/api/real-shop/catalog/stars', async (_req, res) => {
+    res.json({
+      catalogVersion: CATALOG_VERSION,
+      products: listStarsCatalog(),
     });
   });
 
