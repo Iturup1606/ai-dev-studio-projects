@@ -495,9 +495,37 @@
 }
 
 .real-shop__status--info {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   color: var(--gold, #e8c675);
   background: rgba(232, 198, 117, 0.08);
   border: 1px solid rgba(232, 198, 117, 0.25);
+}
+
+/* Stars: окно ожидания вебхука истекло — не ошибка, а «попробуй ещё раз». */
+.real-shop__status--warn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: rgba(232, 198, 117, 0.12);
+  color: var(--text, #f0e6d2);
+}
+
+.real-shop__spinner {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  border: 2px solid rgba(232, 198, 117, 0.3);
+  border-top-color: var(--gold, #e8c675);
+  animation: real-shop-spin 0.8s linear infinite;
+}
+
+@keyframes real-shop-spin {
+  to { transform: rotate(360deg); }
 }
 
 .shop-row__buy--locked {
