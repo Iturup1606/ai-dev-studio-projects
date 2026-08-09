@@ -20,9 +20,21 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const BACKEND = path.join(__dirname, '..');
+
+// Файл регистрирует роут(ы), если в нём есть хотя бы одна строка вида
+// app.post/put/delete/patch(...) — та же форма, что ROUTE_START ниже.
+const HAS_ROUTE_RE = /^\s*app\.(post|put|delete|patch)\(/m;
+
+// Раньше здесь был ручной список ('server.js', 'shop-routes.js') — телеграм-
+// вебхук и admin-shop-refund.js завели свои роуты прямо в backend/ и остались
+// невидимы сканеру. Теперь backend/*.js (без рекурсии — как и раньше,
+// подпапки кроме routes/ не сканируются) проверяется на наличие регистраций
+// автоматически, новый файл с роутом в корне подхватится сам.
 const FILES = [
-  'server.js',
-  'shop-routes.js',
+  ...fs.readdirSync(BACKEND)
+    .filter((f) => f.endsWith('.js'))
+    .filter((f) => HAS_ROUTE_RE.test(fs.readFileSync(path.join(BACKEND, f), 'utf8')))
+    .sort(),
   ...fs.readdirSync(path.join(BACKEND, 'routes'))
     .filter((f) => f.endsWith('.js'))
     .map((f) => path.join('routes', f)),
@@ -63,6 +75,8 @@ const WHITELIST = [
     why: 'симуляция заказа без выдачи и без мутации состояния' },
   { route: "POST /api/real-shop/orders", marker: /createOrder\(/,
     why: 'заказ персистится в aob:shop:order:* внутри createOrder; профиль не мутируется' },
+  { route: "POST /api/real-shop/orders/stars", marker: /createStarsOrder\(/,
+    why: 'заказ персистится в aob:shop:order:* внутри createStarsOrder; профиль не мутируется' },
   { route: "POST /api/real-shop/orders/:orderId/confirm", marker: /grantPersistVerify/,
     why: 'выдача идёт grantPersistVerify: grant → await сохранения → read-back доказательство' },
   { route: "POST /api/admin/real-shop/test-grant", marker: /grantPersistVerify/,
