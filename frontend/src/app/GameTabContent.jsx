@@ -286,6 +286,7 @@ export default function GameTabContent(props) {
         onClearTowerFightError={() => setTowerFightError(null)}
         battleMode={battleMode}
         onBattleModeChange={setBattleMode}
+        onNavigateHeroes={() => navigate('heroes')}
         fightBusy={fightBusy}
       />
       </Suspense>
@@ -453,6 +454,7 @@ export default function GameTabContent(props) {
           battleMeta={territoryBattleMeta}
           onDone={resetTerritoryBattle}
           onBackToArena={resetTerritoryBattle}
+          onUpgradeTeam={() => navigate('heroes')}
           backLabel={t('territory.backToTerritory')}
           outcomeContext={{
             mode: 'territory',

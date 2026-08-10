@@ -59,6 +59,10 @@ if (devStand === 'alliance') {
   import('./dev/MarketStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
   });
+} else if (devStand === 'outcome') {
+  import('./dev/BattleOutcomeStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
 } else if (devStand === 'backpack') {
   import('./dev/BackpackStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);

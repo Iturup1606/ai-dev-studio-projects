@@ -26,7 +26,7 @@ const MAP_TEMPER_CORE_STEP = 0.03;
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
 const { pvpEnergy, dungeonEnergy, towerEnergy, ENERGY_POOLS, BUY_BATTLES_COUNT, BUY_BATTLES_COST } = require('../battle-energy');
-const { recordPvpAttack } = require('../pvp-history');
+const { recordPvpAttack, pvpWinStreak } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const { cfg } = require('../remote-config');
 const ACTIVE_REWARD_MULTIPLIER = 3;
@@ -931,7 +931,14 @@ function registerBattleRoutes(app, deps) {
       opponentName,
       attackerRatingDelta: pvpOutcome?.ratingDelta ?? 0,
       defenderRatingDelta: oppOutcome?.ratingDelta ?? 0,
+      // Составы обеих сторон — их рисует карточка в истории боёв.
+      attackerTeam: team,
+      defenderTeam: enemyTeam,
     });
+
+    // Серия побед — считается ПОСЛЕ записи в журнал, иначе текущий бой в неё
+    // не попадёт и экран покажет отставшую на один бой цифру.
+    if (pvpOutcome) pvpOutcome.winStreak = pvpWinStreak(user);
 
     const battleMeta = {
       battleId: pvpBattleId,

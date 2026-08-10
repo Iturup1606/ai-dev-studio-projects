@@ -63,17 +63,18 @@
   filter: blur(26px) brightness(0.5) saturate(1.15);
 }
 
-/* Фон + герои в одном масштабируемом контейнере */
+/* Фон + герои в одном контейнере — НА ВЕСЬ ЭКРАН.
+   Раньше это был жёсткий кадр 470×625 по центру: на телефоне он оставлял сверху
+   и снизу широкие поля, забитые размытой копией фона. Бой — главный экран игры,
+   ему незачем сидеть в марке. Соотношение держит сам фон (object-fit: cover), а
+   раскладка сторон и слотов задана в процентах, поэтому растяжение их не ломает. */
 .battle-scene__viewport {
   position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 470px;
-  height: 625px;
-  margin-left: -235px;
-  margin-top: -312.5px;
-  transform: scale(var(--arena-scale, 1));
-  transform-origin: center center;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  transform: none;
   z-index: 1;
   overflow: hidden;
 }
@@ -81,15 +82,19 @@
   z-index: 1;
 }
 
+/* Управление боем прижато к НИЗУ: пропуск слева, скорость справа — обе кнопки
+   попадают под большой палец, а верх экрана остаётся под шапку с HP команд. */
 .battle-scene--immersive .battle-scene__controls {
   position: absolute;
-  top: calc(8px + env(safe-area-inset-top, 0px));
+  top: auto;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   left: 0;
   right: 0;
   z-index: 12;
-  padding: 0 12px;
+  padding: 0 16px;
   flex-shrink: 0;
   pointer-events: none;
+  justify-content: space-between;
 }
 .battle-scene--immersive .battle-scene__controls > * {
   pointer-events: auto;
@@ -169,32 +174,85 @@
   flex-wrap: wrap;
 }
 .battle-scene__speed-label { font-size: 11px; color: #9aa3ad; }
-.battle-scene__speed-btn {
-  padding: 4px 10px;
-  font-size: 11px;
-  border-radius: 6px;
-  border: 1px solid rgba(232,185,77,0.35);
-  background: rgba(0,0,0,0.4);
-  color: #e8d5a8;
-  cursor: pointer;
-}
-.battle-scene__speed-btn--active {
-  background: linear-gradient(180deg, #c9a227, #8a6a23);
-  color: #1a1008;
-  border-color: #f6cd5f;
-}
+
+/* ── Кнопки управления боем: бронзовая оправа ──────────────────────────────
+   Готовых спрайтов под них в проекте нет, поэтому оправа собрана слоями CSS:
+   внешнее золотое кольцо (border + внешняя тень), утопленная тёмная чаша
+   (радиальный градиент + внутренняя тень) и блик по верхней кромке. Так кнопка
+   выглядит литой, а не «прямоугольником с рамкой», и не требует новых картинок.
+   Диаметр 56px — тач-таргет с запасом, попасть можно не глядя. */
+.battle-scene__speed-btn,
 .battle-scene__skip-btn {
-  margin-left: 8px;
-  padding: 4px 12px;
-  font-size: 11px;
-  font-weight: 700;
-  border-radius: 6px;
-  border: 1px solid rgba(232,185,77,0.5);
-  background: rgba(0,0,0,0.55);
-  color: #f6cd5f;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #d9ab52;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(255, 226, 168, 0.22) 0%, rgba(255, 226, 168, 0) 58%),
+    linear-gradient(180deg, #3d2a15 0%, #1b1108 100%);
+  box-shadow:
+    0 5px 16px rgba(0, 0, 0, 0.6),
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    inset 0 2px 0 rgba(255, 238, 197, 0.5),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.65);
+  color: #f8dda6;
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.battle-scene__skip-btn:hover { background: rgba(232,185,77,0.18); }
+/* Тонкое внутреннее кольцо — вторая грань оправы. */
+.battle-scene__speed-btn::before,
+.battle-scene__skip-btn::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px solid rgba(217, 171, 82, 0.45);
+  pointer-events: none;
+}
+.battle-scene__speed-btn:active,
+.battle-scene__skip-btn:active {
+  transform: translateY(1px) scale(0.96);
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.6),
+    inset 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+
+.battle-scene__ctl-icon {
+  width: 24px;
+  height: 24px;
+  fill: #f8dda6;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.8));
+}
+
+/* ×N: знак умножения мельче цифры — цифра и есть значение. */
+.battle-scene__speed-x {
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.75;
+  margin-right: 1px;
+}
+.battle-scene__speed-n {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+}
+/* Ускоренный бой подсвечен: видно с одного взгляда, что идёт не ×1. */
+.battle-scene__speed-btn[data-speed='2'],
+.battle-scene__speed-btn[data-speed='3'] {
+  border-color: #ffd97a;
+  box-shadow:
+    0 5px 16px rgba(0, 0, 0, 0.6),
+    0 0 14px rgba(255, 200, 90, 0.45),
+    inset 0 2px 0 rgba(255, 240, 205, 0.6),
+    inset 0 -6px 12px rgba(0, 0, 0, 0.6);
+}
 
 .battle-arena {
   position: relative;
@@ -510,6 +568,20 @@
   letter-spacing: 0.03em;
   white-space: nowrap;
 }
+/* Вариант в шапке боя: стоит в потоке между полосами команд, без абсолютного
+   позиционирования — иначе перекрыл бы одну из них. */
+.battle-round-badge--top {
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
+  flex: none;
+  padding: 3px 11px;
+  font-size: 11px;
+  border-width: 1px;
+  border-radius: 7px;
+}
+
 .battle-round-badge--compact {
   top: auto;
   bottom: 10px;
@@ -526,28 +598,40 @@
 .battle-round-badge--compact .battle-round-badge__icon { font-size: 12px; }
 .battle-round-badge__icon { font-size: 15px; }
 
-.battle-team-bars {
+/* ── Шапка боя: суммарное здоровье команд и номер раунда между ними ──
+   Заменила мёртвые .battle-team-bars: те правила лежали в файле, но в разметке
+   не использовались. */
+.battle-topbar {
   position: absolute;
-  top: 42px;
-  left: 0;
-  right: 0;
-  z-index: 9;
+  top: 6px;
+  left: 8px;
+  right: 8px;
+  z-index: 31;
   display: flex;
-  justify-content: space-between;
-  padding: 0 8px;
+  align-items: center;
+  gap: 8px;
   pointer-events: none;
 }
-.battle-team-bar {
-  width: 42%;
-  height: 6px;
-  background: rgba(0,0,0,0.55);
-  border-radius: 4px;
+.battle-topbar__side { flex: 1 1 0; min-width: 0; }
+.battle-topbar__hp {
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.62);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.8);
   overflow: hidden;
-  border: 1px solid rgba(255,255,255,0.1);
 }
-.battle-team-bar__fill { height: 100%; transition: width 0.35s ease; }
-.battle-team-bar__fill--ally { background: linear-gradient(90deg, #3d8b3d, #6fcf97); }
-.battle-team-bar__fill--enemy { background: linear-gradient(90deg, #a83232, #ff6b6b); }
+.battle-topbar__fill {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.35s ease;
+}
+.battle-topbar__fill--ally { background: linear-gradient(90deg, #2f8f45, #4de88a); }
+.battle-topbar__fill--enemy { background: linear-gradient(90deg, #a52222, #ef4c4c); }
+/* Полоса врага убывает справа налево — к своему краю экрана, как в жанре. */
+.battle-topbar__side--right .battle-topbar__hp { direction: rtl; }
+.battle-topbar__side--right .battle-topbar__fill { margin-left: auto; }
 
 .battle-field {
   position: absolute;
@@ -610,6 +694,38 @@
   margin-right: auto;
 }
 
+/* ── Надгробие павшего ─────────────────────────────────────────────────────
+   Камень с землёй у основания (ассет 256×320 с прозрачным фоном). Лёгкая
+   полупрозрачность — надгробие отмечает потерю, но не спорит по яркости с
+   живыми бойцами. Размер в кадре ~46×56, поэтому у ассета читаемый силуэт и
+   крупные трещины: мелкая детализация на этом масштабе всё равно пропадёт. */
+.battle-unit__grave {
+  position: absolute;
+  left: 50%;
+  bottom: 6%;
+  width: 46px;
+  height: 56px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  opacity: 0.86;
+  background-image: url('/images/battle/tombstone.webp');
+  background-repeat: no-repeat;
+  background-position: center bottom;
+  background-size: contain;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.6));
+  animation: battle-grave-rise 0.5s ease-out;
+}
+@keyframes battle-grave-rise {
+  0% { opacity: 0; transform: translateX(-50%) translateY(10px) scale(0.8); }
+  100% { opacity: 0.86; transform: translateX(-50%) translateY(0) scale(1); }
+}
+/* Слот с надгробием — НЕ пустой слот: у пустого стоит visibility: hidden, и
+   камень внутри него был невидим. Кликов слот не ловит, как и раньше. */
+.battle-unit-slot--grave {
+  position: absolute;
+  pointer-events: none;
+}
+
 .battle-unit-slot {
   position: absolute;
   left: 0;
@@ -618,7 +734,13 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  z-index: 2;
+  /* z-index 28, а не 2. Слот — стековый КОНТЕЙНЕР: всё внутри него (спрайт,
+     полоса HP, статусы, цифры урона) наружу конкурирует одним этим числом.
+     На 2 бойцы оказывались ниже эффектов поля — 2D-взрыва (24), снаряда (25),
+     дождя (23), телеграфа (22) — и здоровье с числами пряталось под ними.
+     28 ставит бойца с его цифрами выше всей этой машинерии, но ниже плашки
+     COMBO (30), которой и положено быть самой верхней. */
+  z-index: 28;
   transition: top 0.35s cubic-bezier(0.4, 0, 0.2, 1); /* плавное «смыкание рядов» */
 }
 .battle-unit-slot--0 {
@@ -702,6 +824,31 @@
 .battle-unit--phase-recover .battle-unit__sprite-wrap {
   animation: battle-phase-recover 0.16s ease;
 }
+/* Активный боец не только выдвигается вперёд, но и подсвечивается: контур по
+   силуэту плюс тёплое свечение. Без этого в гуще эффектов непонятно, чей ход —
+   выдвижение на несколько пикселей глазом не ловится. */
+.battle-unit--approach .battle-sprite-img,
+.battle-unit--approach .battle-sprite-fallback {
+  filter:
+    drop-shadow(0 0 6px rgba(255, 226, 160, 0.9))
+    drop-shadow(0 0 16px rgba(255, 186, 90, 0.55))
+    brightness(1.12);
+}
+/* Пятно света под ногами того, кто бьёт. */
+.battle-unit--approach .battle-unit__sprite-wrap::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  width: 76%;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(255, 206, 130, 0.5) 0%, rgba(255, 206, 130, 0) 70%);
+  pointer-events: none;
+  z-index: 0;
+}
+
 .battle-unit--approach.battle-unit--ally .battle-unit__sprite-wrap {
   animation: battle-approach-ally 0.62s cubic-bezier(0.32, 0.02, 0.24, 1);
   z-index: 6;
@@ -850,7 +997,10 @@
   flex-direction: column;
   align-items: center;
   gap: 0;
-  z-index: 6;
+  /* z-index 34, а не 6: вспышка удара (18) рисуется ВНУТРИ спрайта цели и
+     закрывала собой её полосу здоровья — при серии ударов было не видно,
+     сколько у цели осталось. Здоровье цели важнее вспышки по ней. */
+  z-index: 34;
   margin: 0;
   padding: 0;
   border-radius: 2px;
@@ -1129,13 +1279,16 @@
   animation: none;
 }
 
-/* Глубина сцены: тёмный vignette по углам арены */
+/* Глубина сцены: тёмный vignette по углам арены.
+   z-index 1, а НЕ 3: на 3 он оказывался поверх .battle-arena__stage (тоже 3) и
+   с mix-blend-mode: multiply постоянно притемнял самих бойцов, их полосы HP и
+   цифры урона. Виньетка — про глубину фона, ей место под сценой. */
 .battle-arena::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  z-index: 3;
+  z-index: 1;
   background:
     radial-gradient(ellipse 82% 60% at 50% 55%, transparent 55%, rgba(0,0,0,0.42) 100%),
     linear-gradient(180deg, rgba(0,0,0,0.18) 0%, transparent 22%, transparent 78%, rgba(0,0,0,0.28) 100%);
@@ -1148,9 +1301,17 @@
   filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
 }
 
+/* Цифры урона — САМЫЙ ВЕРХНИЙ слой боя.
+   Было z-index 20, и их перекрывали телеграф зоны (22), дождь снарядов (23),
+   2D-взрыв (24), снаряд (25) и плашка COMBO (30): при массовых способностях
+   число пряталось за собственным эффектом. Число важнее эффекта — оно и есть
+   ответ на вопрос «сколько ударил».
+
+   top: -20px вместо -4px: на -4 цифра садилась ровно на полосу HP (top -6) и
+   ряд статусов над ней — три вещи спорили за одну точку над головой. */
 .battle-damage-float {
   position: absolute;
-  top: -4px;
+  top: -20px;
   left: 50%;
   transform: translateX(-50%);
   font-weight: 800;
@@ -1158,18 +1319,24 @@
   color: #ff4444;
   text-shadow: 0 0 3px rgba(0,0,0,0.9), 0 1px 0 #000;
   pointer-events: none;
-  animation: battle-dmg-rise 0.85s ease-out forwards;
+  animation: battle-dmg-rise 0.9s ease-out forwards;
   white-space: nowrap;
-  z-index: 20;
+  z-index: 36;
+  /* Толстая тёмная обводка: цифра ложится на светлый фон арены и на сам спрайт,
+     и без неё тонкий шрифт терялся. */
+  text-shadow:
+    0 0 4px rgba(0, 0, 0, 0.95),
+    0 2px 0 rgba(0, 0, 0, 0.9),
+    1px 1px 0 rgba(0, 0, 0, 0.9),
+    -1px 1px 0 rgba(0, 0, 0, 0.9);
 }
-.battle-arena--cinematic .battle-damage-float {
-  font-size: 12px;
-}
+/* Кинематографическая арена больше НЕ ужимает цифры до 12px: размер удара —
+   главный сигнал боя, и уменьшать его ради «киношности» значит прятать смысл. */
 .battle-damage-float--heal { color: #6fcf97; }
 .battle-damage-float--dodge { color: #9aa3ad; font-size: 11px; }
 /* P1.1: плашка эффективности стихии/роли — над числом урона, чтобы не перекрывать. */
 .battle-damage-float--tag {
-  top: -30px;
+  top: -44px;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: .3px;
@@ -1177,7 +1344,7 @@
 }
 /* Плашка эффекта навыка (статус + длительность) — ещё выше, над плашкой эффективности. */
 .battle-damage-float--status-tag {
-  top: -46px;
+  top: -62px;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: .2px;
@@ -1185,10 +1352,10 @@
 }
 
 @keyframes battle-dmg-rise {
-  0% { opacity: 0; transform: translate(calc(-50% + var(--dmg-drift, 0px)), 4px) scale(0.7); }
-  15% { opacity: 1; transform: translate(calc(-50% + var(--dmg-drift, 0px)), -8px) scale(1.15); }
-  55% { opacity: 1; transform: translate(calc(-50% + var(--dmg-drift, 0px)), -22px) scale(1); }
-  100% { opacity: 0; transform: translate(calc(-50% + var(--dmg-drift, 0px)), -42px) scale(0.92); }
+  0% { opacity: 0; transform: translate(calc(-50% + var(--dmg-drift, 0px)), calc(4px - var(--dmg-lift, 0px))) scale(0.7); }
+  15% { opacity: 1; transform: translate(calc(-50% + var(--dmg-drift, 0px)), calc(-10px - var(--dmg-lift, 0px))) scale(1.2); }
+  55% { opacity: 1; transform: translate(calc(-50% + var(--dmg-drift, 0px)), calc(-26px - var(--dmg-lift, 0px))) scale(1); }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dmg-drift, 0px)), calc(-50px - var(--dmg-lift, 0px))) scale(0.92); }
 }
 
 
@@ -1401,15 +1568,21 @@
   left: auto;
   bottom: auto;
   transform: none;
-  margin: 0 0 2px;
-  max-width: 72px;
+  margin: 0 0 3px;
+  /* Ширины на 72px хватало на три иконки; четвёртая и пятая молча обрезались.
+     96px вмещают четыре крупные, дальше — перенос по flex-wrap. */
+  max-width: 96px;
+  flex-wrap: wrap;
+  justify-content: center;
   justify-content: center;
   z-index: 8;
   opacity: 1;
 }
 .battle-unit__hp-statuses .battle-status-live {
-  width: 15px;
-  height: 15px;
+  /* 19px вместо 15: на телефоне пятнадцать пикселей — пятно без силуэта, а по
+     статусам игрок решает, кого лечить и кого добивать. */
+  width: 19px;
+  height: 19px;
   border-radius: 4px;
 }
 .battle-unit__hp-statuses .battle-status-live__ring {
@@ -1432,8 +1605,10 @@
   border-radius: 4px;
 }
 .battle-arena--cinematic .battle-unit__hp-statuses .battle-status-live {
-  width: 15px;
-  height: 15px;
+  /* 19px вместо 15: на телефоне пятнадцать пикселей — пятно без силуэта, а по
+     статусам игрок решает, кого лечить и кого добивать. */
+  width: 19px;
+  height: 19px;
 }
 .battle-arena--cinematic .battle-status-live__symbol::after {
   font-size: 10px;
@@ -2935,19 +3110,22 @@
 /* Глубина рядов: задний меньше, передний ближе к камере */
 .battle-arena--3d .battle-unit-slot--0 {
   transform: translateZ(-32px) scale(0.82);
-  z-index: 1;
+  /* 27/28/29 вместо 1/2/3: относительный порядок рядов тот же, но вся тройка
+     живёт на новом уровне слотов (28) — иначе задний ряд снова провалился бы
+     под эффекты поля. */
+  z-index: 27;
   filter: brightness(0.88);
 }
 .battle-arena--3d .battle-unit-slot--1 {
   transform: translateZ(0px) scale(0.95);
-  z-index: 2;
+  z-index: 28;
 }
 .battle-arena--3d .battle-side--allies .battle-unit-slot--1 {
   transform: translateZ(4px) scale(1.02);
 }
 .battle-arena--3d .battle-unit-slot--2 {
   transform: translateZ(28px) scale(1.08);
-  z-index: 3;
+  z-index: 29;
   filter: brightness(1.03);
 }
 .battle-arena--3d .battle-unit-slot--mounted {

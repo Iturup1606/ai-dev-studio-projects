@@ -167,10 +167,136 @@
   color: #e05555;
 }
 
+.battle-outcome-panel__streak {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #ffb347;
+  text-shadow: 0 0 10px rgba(255, 140, 40, 0.4);
+}
+
 .battle-outcome-panel__pvp-points {
   margin: 0;
   font-size: 11px;
   color: var(--text-dim);
+}
+
+/* ── Лучший в бою ──────────────────────────────────────────────────────
+   Раньше MVP была звёздочка в строке таблицы: победа не запоминалась ничем.
+   Карточка вынимает лидера из списка и делает его лицом результата. */
+.battle-mvp-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(115deg, rgba(140, 102, 36, 0.5), rgba(25, 18, 13, 0.95));
+  border: 2px solid rgba(242, 194, 90, 0.75);
+  box-shadow: 0 0 18px rgba(230, 166, 64, 0.28);
+}
+
+.battle-mvp-card__medal {
+  font-size: 26px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.battle-mvp-card__body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.battle-mvp-card__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.battle-mvp-card__badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: #2f1c06;
+  background: linear-gradient(180deg, #ffdf8e, #cb8c28);
+}
+
+.battle-mvp-card__name {
+  font-size: 15px;
+  color: #fff3e2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.battle-mvp-card__line {
+  font-size: 11.5px;
+  color: #b8a493;
+}
+
+/* ── Разбор поражения ──────────────────────────────────────────────────
+   Экран проигрыша должен отвечать «что чинить», а не «ты проиграл». */
+.battle-loss-reasons {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(28, 19, 20, 0.94);
+  border: 1.5px solid rgba(133, 66, 61, 0.85);
+}
+
+.battle-loss-reasons__title {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ef8c73;
+}
+
+.battle-loss-reason {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.battle-loss-reason + .battle-loss-reason {
+  margin-top: 8px;
+}
+
+.battle-loss-reason__icon {
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9px;
+  font-size: 15px;
+  background: rgba(46, 25, 25, 0.9);
+  border: 1px solid rgba(115, 61, 56, 0.9);
+}
+
+.battle-loss-reason__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.battle-loss-reason__head {
+  font-size: 12.5px;
+  color: #ede5e5;
+}
+
+.battle-loss-reason__body {
+  font-size: 11px;
+  line-height: 1.35;
+  color: #998c92;
 }
 
 .battle-outcome-panel__loss-hint {

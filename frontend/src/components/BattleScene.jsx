@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import BattleSprite from './BattleSprite';
@@ -25,6 +25,7 @@ import {
   ImpactBurst2DLive,
 } from './BattleFxLive';
 import BattleOutcomePanel from './BattleOutcomePanel';
+import { outcomeModeLabel } from '../utils/battleOutcome';
 import { entrySkillName, buildBattleNameResolver } from '../utils/battleLog';
 import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
@@ -106,24 +107,32 @@ function handlerHasImpact(fn) {
   return has;
 }
 
+/**
+ * Вид всплывающей цифры по типу удара.
+ *
+ * Кегли подняты (2.0.2): было 13–18px, на телефоне это читалось мелко, а крит
+ * отличался от обычного удара всего на четыре пикселя — то есть не отличался.
+ * Теперь разрыв заметный: обычный удар 19, крит 28, ульта 31. Размер и есть
+ * главный сигнал «это был сильный удар», цвет работает вторым.
+ */
 function classifyHit(entry) {
   if (entry.isCounter && entry.kind !== 'dodge' && entry.kind !== 'heal') {
-    return { color: '#ff9d3d', size: '15px', icon: '🪨' };
+    return { color: '#ff9d3d', size: '21px', icon: '🪨' };
   }
   switch (entry.kind) {
-    case 'dodge':    return { color: '#9aa3ad', size: '13px', icon: '💨' };
-    case 'crit':     return { color: '#ff6b1a', size: '18px', icon: '💥' };
-    case 'heal':     return { color: '#6fcf97', size: '14px', icon: '💚' };
-    case 'regen':    return { color: '#6fcf97', size: '13px', icon: '💚' };
+    case 'dodge':    return { color: '#9aa3ad', size: '16px', icon: '💨' };
+    case 'crit':     return { color: '#ff6b1a', size: '28px', icon: '💥' };
+    case 'heal':     return { color: '#6fcf97', size: '20px', icon: '💚' };
+    case 'regen':    return { color: '#6fcf97', size: '16px', icon: '💚' };
     case 'dot':
       // dotType от backend: яд — не «огонь»
-      if (entry.dotType === 'poison') return { color: '#6fcf97', size: '13px', icon: '☠️' };
-      if (entry.dotType === 'dot') return { color: '#b57bff', size: '13px', icon: '🩸' };
-      return { color: '#ff7a2a', size: '13px', icon: '🔥' };
-    case 'aoe':      return { color: '#7b7bff', size: '14px', icon: '🌀' };
-    case 'ultimate': return { color: '#ff3355', size: '18px', icon: '🌟' };
-    case 'power':    return { color: '#e0b040', size: '14px', icon: '⚡' };
-    default:         return { color: '#ff4444', size: '14px', icon: '' };
+      if (entry.dotType === 'poison') return { color: '#6fcf97', size: '16px', icon: '☠️' };
+      if (entry.dotType === 'dot') return { color: '#b57bff', size: '16px', icon: '🩸' };
+      return { color: '#ff7a2a', size: '16px', icon: '🔥' };
+    case 'aoe':      return { color: '#7b7bff', size: '21px', icon: '🌀' };
+    case 'ultimate': return { color: '#ff3355', size: '31px', icon: '🌟' };
+    case 'power':    return { color: '#e0b040', size: '20px', icon: '⚡' };
+    default:         return { color: '#ff4444', size: '19px', icon: '' };
   }
 }
 
@@ -210,6 +219,31 @@ function battleRoleScaleClass(unit, heroesCatalog = []) {
   return null;
 }
 
+/**
+ * Надгробие павшего — вместо пустоты в строю.
+ *
+ * Строй смыкается (живые перецентровываются), поэтому камень встаёт не туда,
+ * где боец стоял при жизни, а в освободившийся слот с краю: он отвечает на
+ * вопрос «я потерял кого-то или строй так и стоял», а не размечает могилу.
+ *
+ * Класс `--grave`, а НЕ `--empty`: у пустого слота стоит visibility: hidden, и
+ * надгробие внутри него было невидимо в любом бою (баг 2.0.3).
+ *
+ * Картинка подставляется фоном; если ассет не загрузится, виден CSS-силуэт
+ * камня (см. .battle-unit__grave) — экран не ломается ни в одном из случаев.
+ */
+function GraveSlot({ slotIndex, isMounted, name }) {
+  const { t } = useI18n();
+  return (
+    <div
+      className={`battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''} battle-unit-slot--grave`}
+      data-slot={slotIndex}
+    >
+      <span className="battle-unit__grave" role="img" aria-label={t('battleScene.fallen', { name })} />
+    </div>
+  );
+}
+
 function BattleUnit({
   unitKey,
   name,
@@ -249,9 +283,7 @@ function BattleUnit({
   const { t } = useI18n();
   const slotClass = `battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''}`;
 
-  if (isDead) {
-    return <div className={`${slotClass} battle-unit-slot--empty`} aria-hidden data-slot={slotIndex} />;
-  }
+  if (isDead) return <GraveSlot slotIndex={slotIndex} isMounted={isMounted} name={name} />;
 
   const pct = Math.max(0, Math.min(100, maxHp ? (hp / maxHp) * 100 : 0));
 
@@ -351,7 +383,13 @@ function BattleUnit({
             <span
               key={d.id}
               className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''} ${d.kind === 'counter-tag' ? 'battle-damage-float--tag' : ''} ${d.kind === 'status-tag' ? 'battle-damage-float--status-tag' : ''}`}
-              style={{ color: d.color, fontSize: d.size }}
+              style={{
+                color: d.color,
+                fontSize: d.size,
+                // Сдвиг веера: подставляется в анимацию всплытия.
+                '--dmg-drift': `${d.drift || 0}px`,
+                '--dmg-lift': `${d.lift || 0}px`,
+              }}
             >
               {d.text}
             </span>
@@ -399,9 +437,32 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   const slotByKey = {};
   ordered.forEach((h, i) => { slotByKey[keyOf(h)] = startSlot + i; });
 
+  // Павшие раскладываются по слотам, которые освободило смыкание рядов.
+  // Без этого шага мёртвые отсеивались вместе с `living` и до рендера не
+  // доходили вовсе — надгробие не появлялось ни в одном бою (2.0.3).
+  const takenSlots = new Set(Object.values(slotByKey));
+  const freeSlots = Array.from({ length: TEAM_SLOTS }, (_, i) => i).filter((i) => !takenSlots.has(i));
+  const graveBySlot = {};
+  units
+    .filter((h) => hpOf(h) <= 0)
+    .forEach((h, i) => {
+      if (freeSlots[i] != null) graveBySlot[freeSlots[i]] = h;
+    });
+
   return Array.from({ length: TEAM_SLOTS }, (_, renderIndex) => {
     const h = ordered.find((u) => slotByKey[keyOf(u)] === renderIndex);
     if (!h) {
+      const grave = graveBySlot[renderIndex];
+      if (grave) {
+        return (
+          <GraveSlot
+            key={`${side}-grave-${keyOf(grave)}`}
+            slotIndex={renderIndex}
+            isMounted={isMountedHero(grave, heroesCatalog)}
+            name={ctx.displayNameFor ? ctx.displayNameFor(grave) : grave.name}
+          />
+        );
+      }
       return (
         <div
           key={`${side}-empty-${renderIndex}`}
@@ -470,6 +531,9 @@ export default function BattleScene({
   onBackToArena,
   onNext,
   onRepeat,
+  // Главное действие после поражения — не «дальше», а «усилить отряд»: тот же
+  // бой без изменений в отряде кончится тем же.
+  onUpgradeTeam,
   nextLabel,
   backLabel,
   extraResultInfo,
@@ -553,6 +617,32 @@ export default function BattleScene({
   const [approachMotion, setApproachMotion] = useState({ side: null, id: null });
   const [bossCameraSide, setBossCameraSide] = useState(null);
   const [hpPulseKeys, setHpPulseKeys] = useState({});
+
+  /**
+   * Доля здоровья команды для полос в шапке боя.
+   *
+   * Считается СУММОЙ по живым и павшим: пока сумма max не изменится, полоса
+   * честно показывает, сколько отряда осталось. Отдельного источника правды
+   * заводить нельзя — hpA/hpB и так обновляются на каждом ударе из лога.
+   */
+  const teamHpPct = useMemo(() => {
+    const pct = (list, hp) => {
+      if (!Array.isArray(list) || !list.length) return 100;
+      let max = 0;
+      let cur = 0;
+      for (const h of list) {
+        const id = h.combatantId || h.name;
+        max += Number(h.maxHp) || 0;
+        cur += Math.max(0, Number(hp?.[id] ?? h.maxHp) || 0);
+      }
+      if (max <= 0) return 100;
+      return Math.max(0, Math.min(100, Math.round((cur / max) * 100)));
+    };
+    return {
+      a: pct(battleResult?.teamAResult, hpA),
+      b: pct(battleResult?.teamBResult, hpB),
+    };
+  }, [battleResult, hpA, hpB]);
   const [ccKeys, setCcKeys] = useState({}); // юниты под контролем (freeze/stun) — визуал «не двигается»
   const [rageMap, setRageMap] = useState({}); // P1.2: заряд ульты по юниту (0..100)
   const [ultimateGlow, setUltimateGlow] = useState(false);
@@ -621,8 +711,8 @@ export default function BattleScene({
         playVfxGlow(ctx.target, { color: meta.elementColor || 'rgba(255,175,110,.5)', size: crit ? 240 : 175 });
       }
       // P5: динамический свет — вспышка арены на крите/ульте.
-      if (entry.kind === 'ultimate' || entry.isUltimate) playVfxFlash({ color: 'rgba(255,95,115,.5)', duration: 380 });
-      else if (crit) playVfxFlash({ color: 'rgba(255,190,110,.42)', duration: 260 });
+      if (entry.kind === 'ultimate' || entry.isUltimate) playVfxFlash({ color: 'rgba(255,95,115,.26)', duration: 200 });
+      else if (crit) playVfxFlash({ color: 'rgba(255,190,110,.2)', duration: 150 });
       // Cleanse: вспышка очищения на каждом очищенном юните (fx_cleanse был мёртвым).
       (entry.appliedStatuses || []).filter((s) => s.type === 'cleanse').forEach((s) => {
         const el = byKey(`${s.targetSide || targetSide}-${s.targetId || s.target}`);
@@ -718,28 +808,20 @@ export default function BattleScene({
     return id;
   }, []);
 
-  // Единый масштаб 470×625 для фона и героев — фиксируется при старте боя
+  /**
+   * Масштаб арены.
+   *
+   * Вьюпорт больше не фикс-кадр 470×625 — он растянут на весь экран (см. CSS),
+   * поэтому вписывать его в сцену через scale не нужно: раскладка сторон и
+   * слотов задана в процентах и тянется сама. Переменную --arena-scale держим
+   * равной 1 — на неё завязаны отдельные размеры внутри арены, и убирать её
+   * значило бы править их все разом.
+   */
   useEffect(() => {
     const viewport = arenaRef.current;
     if (!viewport) return undefined;
-    const scene = viewport.parentElement;
-    if (!scene) return undefined;
-
-    let lockedScale = null;
-
-    const measure = () => {
-      const w = scene.clientWidth;
-      const h = scene.clientHeight;
-      if (!w || !h) return;
-      if (lockedScale != null) return;
-      lockedScale = Math.max(0.3, Math.min(w / 470, h / 625));
-      viewport.style.setProperty('--arena-scale', String(lockedScale));
-    };
-
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(scene);
-    return () => ro.disconnect();
+    viewport.style.setProperty('--arena-scale', '1');
+    return undefined;
   }, [battleResult]);
 
   useEffect(() => {
@@ -1234,7 +1316,20 @@ export default function BattleScene({
         size: hitInfo.size,
         kind,
       };
-      setDamageNumbers((prev) => [...prev, float]);
+      setDamageNumbers((prev) => {
+        /**
+         * Веер серии: числа, висящие на ОДНОЙ цели, разводятся вбок и по высоте.
+         *
+         * Все цифры стартуют из одной точки над головой, и при быстрой серии
+         * ударов они ложились друг на друга — вместо трёх чисел игрок видел
+         * кашу. Считаем, сколько уже висит на этой цели, и сдвигаем новое:
+         * знак чередуется (вправо-влево), шаг растёт с номером.
+         */
+        const onTarget = prev.filter((d) => d.unitKey === targetKey).length;
+        const step = Math.min(onTarget, 4);
+        const drift = step === 0 ? 0 : (step % 2 === 1 ? 1 : -1) * (10 + step * 7);
+        return [...prev, { ...float, drift, lift: step * 9 }];
+      });
       schedule(() => {
         setDamageNumbers((prev) => prev.filter((d) => d.id !== dmgId));
       }, 1000 / playbackSpeed);
@@ -1703,27 +1798,44 @@ export default function BattleScene({
         <div className="battle-scene__letterbox" aria-hidden>
           <img src={bgSrc} alt="" decoding="async" draggable={false} />
         </div>
+        {/* Управление боем — ВНИЗУ по краям, как в играх жанра: пропуск слева,
+            скорость справа, обе под большим пальцем.
+
+            Скорость — ОДНА циклическая кнопка ×1 → ×2 → ×3 → ×1, а не три
+            подряд. Три кнопки занимали верх экрана и требовали целиться в
+            нужную; здесь достаточно жать в одно место, а текущее значение
+            написано прямо на кнопке. */}
         <div className="battle-scene__controls">
-          {[1, 2, 3].map((s) => (
-            <button
-              key={s}
-              type="button"
-              className={`battle-scene__speed-btn ${speed === s ? 'battle-scene__speed-btn--active' : ''}`}
-              onClick={() => setSpeed(s)}
-            >
-              {s}
-            </button>
-          ))}
           {!playbackDone && (
             <button
               type="button"
               className="battle-scene__skip-btn"
               onClick={skipToEnd}
               aria-label={t('battleScene.skipAnim')}
+              title={t('battleScene.skipAnim')}
             >
-              {t('battleScene.skip')}
+              {/* Значок перемотки вместо слова: «Пропустить» не помещалось в
+                  круглую кнопку. Рисуем SVG, а не эмодзи — системная картинка
+                  на разных телефонах своя и выпадает из стиля игры. Полный
+                  текст остаётся в aria-label и подсказке. */}
+              <svg className="battle-scene__ctl-icon" viewBox="0 0 24 24" aria-hidden focusable="false">
+                <path d="M4 5.5v13l9-6.5-9-6.5Z" />
+                <path d="M13 5.5v13l7-6.5-7-6.5Z" />
+                <rect x="20.6" y="5" width="2.4" height="14" rx="1.2" />
+              </svg>
             </button>
           )}
+          <button
+            type="button"
+            className="battle-scene__speed-btn"
+            onClick={() => setSpeed((prev) => (prev >= 3 ? 1 : prev + 1))}
+            aria-label={t('battleScene.speed', { n: speed })}
+            title={t('battleScene.speed', { n: speed })}
+            data-speed={speed}
+          >
+            <span className="battle-scene__speed-x" aria-hidden>×</span>
+            <span className="battle-scene__speed-n">{speed}</span>
+          </button>
         </div>
 
         {skillFlash && (
@@ -1765,8 +1877,26 @@ export default function BattleScene({
           <div ref={arenaMeasureRef} className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d battle-arena--cinematic`} data-bg-slug={bgPack.slug}>
           <div className="battle-arena__stage">
             <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}${cameraZoom ? ' battle-arena__board--zoom' : ''}${hitStop ? ' battle-arena__board--hitstop' : ''}${ultimateSceneClass ? ` ${ultimateSceneClass}` : ''}${bossCameraSide ? ` battle-arena__board--boss-lock-${bossCameraSide.toLowerCase()}` : ''}${burst2dFx ? ' battle-arena__board--focus-impact' : ''}`}>
-            <div className="battle-round-badge battle-round-badge--compact">
-              <span>{t('battleScene.round', { n: currentRound })}</span>
+            {/* ── Шапка боя: HP обеих команд и номер раунда между ними ──
+                Раньше здесь ничего не было, а счётчик раундов прятался внизу
+                полупрозрачной плашкой. В бою нужно одним взглядом понимать, кто
+                кого дожимает; по шести отдельным полоскам над головами это не
+                читается. Суммарные полосы дают ответ сразу, а номер раунда
+                встаёт туда, где его ищут — по центру между командами. */}
+            <div className="battle-topbar">
+              <div className="battle-topbar__side">
+                <div className="battle-topbar__hp">
+                  <i className="battle-topbar__fill battle-topbar__fill--ally" style={{ width: `${teamHpPct.a}%` }} />
+                </div>
+              </div>
+              <div className="battle-round-badge battle-round-badge--top">
+                <span>{t('battleScene.round', { n: currentRound })}</span>
+              </div>
+              <div className="battle-topbar__side battle-topbar__side--right">
+                <div className="battle-topbar__hp">
+                  <i className="battle-topbar__fill battle-topbar__fill--enemy" style={{ width: `${teamHpPct.b}%` }} />
+                </div>
+              </div>
             </div>
 
             <div className="battle-field">
@@ -1841,10 +1971,20 @@ export default function BattleScene({
 
       {playbackDone && (
         <>
-          <div className="battle-banner-wrap">
-            <h3 className={`battle-banner ${battleResult.winner === 'A' ? 'win-text' : 'lose-text'}`}>
-              {battleResult.winner === 'A' ? t('battleScene.win') : battleResult.winner === 'draw' ? t('battleScene.draw') : t('battleScene.lose')}
-            </h3>
+          <div className={`battle-banner-wrap battle-banner-wrap--${battleResult.winner === 'A' ? 'win' : battleResult.winner === 'draw' ? 'draw' : 'lose'}`}>
+            {/* Лента исхода. До 2.0.3 здесь была одна строка мелким шрифтом, и
+                победа с поражением отличались только её цветом — итог боя не
+                читался с расстояния вытянутой руки. */}
+            <div className="battle-ribbon">
+              <h3 className={`battle-banner ${battleResult.winner === 'A' ? 'win-text' : 'lose-text'}`}>
+                {battleResult.winner === 'A' ? t('battleScene.win') : battleResult.winner === 'draw' ? t('battleScene.draw') : t('battleScene.lose')}
+              </h3>
+              {outcomeContext && (
+                <p className="battle-ribbon__mode">
+                  {outcomeModeLabel(outcomeContext.mode, outcomeContext.floor, outcomeContext.isBoss, outcomeContext, t)}
+                </p>
+              )}
+            </div>
             {outcomeContext ? (
               <BattleOutcomePanel
                 battleResult={battleResult}
@@ -1868,6 +2008,11 @@ export default function BattleScene({
             {battleResult.winner === 'A' && onNext && (
               <button type="button" className="btn btn-gold battle-result-actions__next" onClick={onNext}>
                 {nextLabel || (outcomeContext?.floor ? t('battleScene.nextFloor', { n: outcomeContext.floor + 1 }) : t('battleScene.next'))}
+              </button>
+            )}
+            {battleResult.winner !== 'A' && onUpgradeTeam && (
+              <button type="button" className="btn battle-result-actions__upgrade" onClick={onUpgradeTeam}>
+                ⚔ {t('battleScene.upgradeTeam')}
               </button>
             )}
           </div>

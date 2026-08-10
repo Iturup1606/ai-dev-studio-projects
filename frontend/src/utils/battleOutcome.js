@@ -232,6 +232,100 @@ export function buildLossHint(battleResult, context = {}, t) {
   return t('battleReport.lossGeneric');
 }
 
+/**
+ * Разбор поражения: до трёх КОНКРЕТНЫХ причин вместо одной общей фразы.
+ *
+ * Экран проигрыша обязан отвечать на вопрос «что чинить». Одна строка
+ * «противник оказался сильнее» его не отвечает — игрок уходит с ощущением,
+ * что бой решил генератор случайных чисел. Все причины ниже считаются из уже
+ * имеющихся данных (лог боя + combatReport), новых полей с сервера не нужно.
+ *
+ * @returns {{ key: string, icon: string, head: string, body: string }[]}
+ */
+export function buildLossReasons(battleResult, context = {}, t, fmt = (n) => String(n)) {
+  if (!battleResult || battleResult.winner === 'A' || battleResult.winner === 'draw') return [];
+
+  const reasons = [];
+  const stats = computeBattleStats(battleResult);
+  const dealtPct = damageDealtPct(battleResult);
+  const enemyLeft = enemyHpLeftPct(battleResult);
+  const log = battleResult.log || [];
+  const allies = battleResult.teamAResult || [];
+
+  // 1. Разрыв в силе. Берём боевую оценку сторон — ту же, что показана в
+  //    разборе выше, чтобы цифры на одном экране не спорили друг с другом.
+  const powerA = context.combatReport?.powerA || battleResult.powerA || 0;
+  const powerB = context.combatReport?.powerB || battleResult.powerB || 0;
+  if (powerA > 0 && powerB > powerA * 1.08) {
+    reasons.push({
+      key: 'power',
+      icon: '⚖️',
+      head: t('battleReport.reasonPowerHead'),
+      body: t('battleReport.reasonPowerBody', {
+        mine: fmt(Math.round(powerA)),
+        foe: fmt(Math.round(powerB)),
+        pct: Math.round(((powerB - powerA) / powerA) * 100),
+      }),
+    });
+  }
+
+  // 2. Кто выбыл первым и когда. Смерть — первая запись, где союзник ушёл в
+  //    ноль; роль важнее имени: без лекаря бой разваливается иначе, чем без
+  //    бойца, и совет игроку разный.
+  const fallen = log.find((e) => e.targetSide === 'A' && (e.targetHpLeft ?? 1) <= 0);
+  if (fallen && stats.rounds > 0) {
+    const hero = allies.find((h) => h.combatantId === fallen.targetId)
+      || allies.find((h) => h.name === fallen.target);
+    const round = fallen.round || 1;
+    const roundsLeft = Math.max(0, stats.rounds - round);
+    const isHealer = hero?.role === 'healer' || hero?.role === 'support';
+    // Ранняя потеря — та, после которой бой ещё шёл: иначе это не причина
+    // поражения, а просто его последний кадр.
+    if (roundsLeft >= 2) {
+      reasons.push({
+        key: 'fallen',
+        icon: isHealer ? '🩸' : '🪦',
+        head: t(isHealer ? 'battleReport.reasonHealerHead' : 'battleReport.reasonFallenHead', {
+          name: hero?.nameKey ? t(hero.nameKey) : (hero?.name || fallen.target),
+          round,
+        }),
+        body: t(isHealer ? 'battleReport.reasonHealerBody' : 'battleReport.reasonFallenBody', {
+          rounds: roundsLeft,
+        }),
+      });
+    }
+  }
+
+  // 3. Насколько не хватило. Либо «чуть-чуть» (и тогда решают мелочи), либо
+  //    «отряд не пробивает» — это два разных совета, а не оттенки одного.
+  if (dealtPct >= 60) {
+    reasons.push({
+      key: 'near',
+      icon: '⏱️',
+      head: t('battleReport.reasonNearHead'),
+      body: t('battleReport.reasonNearBody', { left: enemyLeft, rounds: stats.rounds }),
+    });
+    // rounds >= 1 обязательно: без лога счётчик раундов равен нулю, и совет
+    // выродился бы в «отряд пал за 0 раундов».
+  } else if (stats.rounds >= 1 && stats.rounds <= 5 && stats.alliesAlive === 0) {
+    reasons.push({
+      key: 'fast',
+      icon: '💀',
+      head: t('battleReport.reasonFastHead', { rounds: stats.rounds }),
+      body: t('battleReport.reasonFastBody'),
+    });
+  } else if (dealtPct > 0 && dealtPct < 40) {
+    reasons.push({
+      key: 'wall',
+      icon: '🛡️',
+      head: t('battleReport.reasonWallHead'),
+      body: t('battleReport.reasonWallBody', { pct: dealtPct }),
+    });
+  }
+
+  return reasons.slice(0, 3);
+}
+
 /** Строки вкладов мощи отряда (до боя) */
 export function teamPowerLayerRows(snapshot) {
   if (!snapshot?.power) return [];
