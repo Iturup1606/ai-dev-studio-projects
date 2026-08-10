@@ -210,6 +210,25 @@ export function openTelegramGroupInviteLink(link = TELEGRAM_FRIENDS_INVITE_LINK)
   }
 }
 
+/**
+ * Open a Telegram Stars invoice and resolve with its final status.
+ * Status is one of 'paid' | 'cancelled' | 'failed' | 'pending' (per Bot API openInvoice).
+ * Rejects if openInvoice isn't available (outside Telegram / old client).
+ */
+export function openStarsInvoice(link) {
+  return new Promise((resolve, reject) => {
+    try {
+      if (!WebApp.openInvoice) {
+        reject(new Error('openInvoice unavailable'));
+        return;
+      }
+      WebApp.openInvoice(link, (status) => resolve(status));
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
 /** Share invite link via Telegram or clipboard fallback. */
 export function shareInviteLink(link) {
   try {

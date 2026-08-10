@@ -4,10 +4,11 @@
 const { publicRealShopConfig, getRealShopConfig } = require('./shop-config');
 const { createRpcProxyHandler } = require('./rpc-proxy');
 const {
-  listPublicCatalog, getRealShopProduct, isCryptoProduct, CATALOG_VERSION,
+  listPublicCatalog, listStarsCatalog, getRealShopProduct, isCryptoProduct, supportsStars, CATALOG_VERSION,
 } = require('./shop-catalog');
 const {
   createOrder,
+  createStarsOrder,
   getOrder,
   findOrderIdByTxSignature,
   noteRecoveryAttempt,
@@ -21,6 +22,7 @@ const {
   markPlayerClaimed,
 } = require('./shop-orders');
 const { verifyMainnetPayment, verifyDryRunPayment, extractMemos } = require('./shop-payment-service');
+const { createStarsInvoiceLink } = require('./telegram-stars');
 const { publicMyOrder, checkRecheckCooldown } = require('./shop-my-orders');
 const {
   canPurchaseProduct, fulfillRealShopOrder, ensureRealShopUserFields, isOrderGranted,
@@ -665,6 +667,8 @@ async function rpcSimulateTransaction(rpcUrl, base64Tx) {
 
 function registerRealShopRoutes(app, deps) {
   const { users, saveDataToDisk, publicState, antiCheat: ac, getVipProgress, withIdempotentResult, respondPersistError } = deps;
+  // Точка инъекции для тестов: по умолчанию — реальный Bot API.
+  const invoiceLink = deps.createInvoiceLink || createStarsInvoiceLink;
 
   // Серверный JSON-RPC прокси: браузерный web3.js Connection ходит сюда за
   // blockhash/getAccountInfo/sendTransaction/confirm. Форвардит в приватный
@@ -728,6 +732,15 @@ function registerRealShopRoutes(app, deps) {
         { id: 'vip', label: 'VIP' },
         { id: 'founder', label: 'Founder Pack' },
       ],
+    });
+  });
+
+  // Telegram Stars storefront — separate from /catalog: includes starsOnly
+  // products (hidden from the crypto listing) and never the crypto-only ones.
+  app.get('/api/real-shop/catalog/stars', async (_req, res) => {
+    res.json({
+      catalogVersion: CATALOG_VERSION,
+      products: listStarsCatalog(),
     });
   });
 
@@ -919,6 +932,51 @@ function registerRealShopRoutes(app, deps) {
         dryRun: cfg.dryRun,
       },
     });
+  });
+
+  // Telegram Stars: создать заказ + invoice link. Сумма — только из каталога
+  // (starsPrice), клиент цену не присылает; связь платёж↔заказ — invoicePayload
+  // (= orderId), аналог memo в крипто-контуре. Вебхук — отдельный шаг.
+  app.post('/api/real-shop/orders/stars', async (req, res) => {
+    try {
+      const { userId, productId } = req.body || {};
+      const user = users[userId];
+      if (!user) return res.status(404).json({ error: 'not found' });
+
+      const product = getRealShopProduct(productId);
+      if (!product) return res.status(400).json({ error: 'Товар не найден' });
+      if (!supportsStars(product)) {
+        return res.status(400).json({ error: 'Товар не продаётся за Telegram Stars', code: 'NOT_STARS_PRODUCT' });
+      }
+
+      const eligible = canPurchaseProduct(user, product);
+      if (!eligible.ok) return res.status(400).json({ error: eligible.error });
+
+      const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
+      if (!botToken) {
+        return res.status(503).json({ error: 'Telegram Stars не настроены на сервере', code: 'STARS_NOT_CONFIGURED' });
+      }
+
+      const created = await createStarsOrder({ userId, productId });
+      if (!created.ok) return res.status(400).json(created);
+      const order = created.order;
+
+      const inv = await invoiceLink({
+        botToken,
+        title: product.name,
+        description: product.desc || product.name,
+        payload: order.orderId,
+        starsPrice: order.amount,
+      });
+      if (!inv.ok) {
+        await markOrderFailed(order.orderId, inv.code || 'STARS_INVOICE_FAILED');
+        return res.status(502).json({ error: 'Не удалось создать инвойс Telegram', code: 'STARS_INVOICE_FAILED' });
+      }
+
+      res.json({ ok: true, orderId: order.orderId, invoiceLink: inv.link });
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   // Pre-flight RPC simulation. The frontend MUST call this and receive

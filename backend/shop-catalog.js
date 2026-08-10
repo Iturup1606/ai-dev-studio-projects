@@ -15,7 +15,7 @@ const { computeFinalPriceUsd } = require('./shop-pricing');
  * so an order created under an older catalog is always fulfilled with the reward
  * it was sold with — new values are never applied retroactively.
  */
-const CATALOG_VERSION = '2026-07-28-pass-vip-v7';
+const CATALOG_VERSION = '2026-08-08-stars-v1';
 
 /**
  * Season points granted per "bonus pass level" — the season has no level mechanic,
@@ -68,11 +68,24 @@ const REAL_SHOP_CATALOG = {
     tag: 'discount',
     desc: 'Набор для Алтаря',
   },
+  diamonds_100: {
+    productId: 'diamonds_100',
+    name: '130 Алмазов',
+    nameEn: '130 Diamonds',
+    category: 'diamonds',
+    priceUsd: 1.3,
+    starsPrice: 100,
+    // Продаётся только за Telegram Stars: скрыт из крипто-витрины
+    // (listPublicCatalog) и отклоняется крипто-контуром (createOrder, STARS_ONLY).
+    starsOnly: true,
+    reward: { crystals: 130 },
+  },
   diamonds_1000: {
     productId: 'diamonds_1000',
     name: '1000 Алмазов',
     category: 'diamonds',
     priceUsd: 10,
+    starsPrice: 770,
     reward: { crystals: 1000 },
     tag: 'popular',
   },
@@ -82,6 +95,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: '2,200 Diamonds',
     category: 'diamonds',
     priceUsd: 20,
+    starsPrice: 1540,
     discountPercent: 10,
     reward: { crystals: 2200 },
     tag: 'discount',
@@ -93,6 +107,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: '7,500 Diamonds',
     category: 'diamonds',
     priceUsd: 50,
+    starsPrice: 3850,
     discountPercent: 15,
     reward: { crystals: 7500 },
     tag: 'best',
@@ -335,6 +350,11 @@ function supportsCrystals(product) {
   return !!(product?.crystalPrice && product.crystalPrice > 0);
 }
 
+/** Sellable for Telegram Stars (has a positive starsPrice). */
+function supportsStars(product) {
+  return Number.isFinite(Number(product?.starsPrice)) && Number(product.starsPrice) > 0;
+}
+
 function getPaymentType(product) {
   return supportsCrypto(product) ? 'crypto' : 'crystals';
 }
@@ -425,6 +445,10 @@ function publicProduct(product) {
     base.discountPercent = discountPercent;
   }
 
+  if (supportsStars(product)) {
+    base.starsPrice = Number(product.starsPrice);
+  }
+
   return base;
 }
 
@@ -432,12 +456,32 @@ function listPublicCatalog() {
   return listRealShopProducts()
     // Retired products stay resolvable for old orders/history but are not sellable.
     .filter((p) => !p.retired)
+    // starsOnly products are sold via the Telegram Stars flow only — hidden from
+    // the crypto storefront (and rejected by createOrder with STARS_ONLY).
+    .filter((p) => !p.starsOnly)
     .map((p) => publicProduct(p))
     .filter((p) => {
       const hasCrypto = p.paymentType === 'crypto' && p.finalPriceUsd > 0;
       const hasCrystals = p.crystalPrice != null && p.crystalPrice > 0;
       return hasCrypto || hasCrystals;
     })
+    .sort((a, b) => {
+      if (a.category === 'diamonds' && b.category === 'diamonds') {
+        return (a.reward?.crystals || 0) - (b.reward?.crystals || 0);
+      }
+      const ca = CATEGORY_ORDER.indexOf(a.category);
+      const cb = CATEGORY_ORDER.indexOf(b.category);
+      return (ca === -1 ? 99 : ca) - (cb === -1 ? 99 : cb);
+    });
+}
+
+// Товары, продаваемые за Telegram Stars — включает starsOnly (в отличие от
+// listPublicCatalog, который их прячет от крипто-витрины).
+function listStarsCatalog() {
+  return listRealShopProducts()
+    .filter((p) => !p.retired)
+    .filter((p) => supportsStars(p))
+    .map((p) => publicProduct(p))
     .sort((a, b) => {
       if (a.category === 'diamonds' && b.category === 'diamonds') {
         return (a.reward?.crystals || 0) - (b.reward?.crystals || 0);
@@ -457,8 +501,10 @@ module.exports = {
   isCryptoProduct,
   supportsCrypto,
   supportsCrystals,
+  supportsStars,
   listRealShopProducts,
   getRealShopProduct,
   publicProduct,
   listPublicCatalog,
+  listStarsCatalog,
 };

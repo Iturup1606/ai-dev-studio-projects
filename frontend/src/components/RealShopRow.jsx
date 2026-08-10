@@ -113,6 +113,7 @@ function formatUsd(n) {
 export default function RealShopRow({
   product,
   paymentType,
+  starsMode = false,
   currency,
   currencies = [],
   onCurrencyChange,
@@ -139,8 +140,8 @@ export default function RealShopRow({
   const lockLabel = lockedLabel || t('shop.lockedShort', { level: 3 });
   const ribbon = ribbonLabel(product);
   const bonusItems = items.filter((i) => i.key === 'vip');
-  const isCrypto = paymentType === 'crypto';
-  const crystalAffordable = !isCrypto ? (userCrystals || 0) >= (crystalPrice || 0) : true;
+  const isCrypto = !starsMode && paymentType === 'crypto';
+  const crystalAffordable = !isCrypto && !starsMode ? (userCrystals || 0) >= (crystalPrice || 0) : true;
 
   const openRewards = (e) => {
     e.preventDefault();
@@ -197,7 +198,24 @@ export default function RealShopRow({
         </div>
 
         <div className="shop-row__buy-col">
-          {isCrypto ? (
+          {starsMode ? (
+            <button
+              type="button"
+              className={`shop-row__buy ${locked ? 'shop-row__buy--locked' : ''}`}
+              disabled={disabled || purchased || locked}
+              onClick={onBuy}
+              title={locked ? lockLabel : undefined}
+            >
+              {locked ? (
+                <span className="shop-row__buy-locked">🔒 {lockLabel}</span>
+              ) : (
+                <>
+                  <span className="shop-row__buy-icon">⭐</span>
+                  <span className="shop-row__buy-val">{product.starsPrice}</span>
+                </>
+              )}
+            </button>
+          ) : isCrypto ? (
             <>
               {discountPercent > 0 && priceUsd > finalPriceUsd && !locked && (
                 <span className="shop-row__price-old">{formatUsd(priceUsd)}</span>

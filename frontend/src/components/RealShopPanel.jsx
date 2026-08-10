@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../utils/api';
+import { isTG, openStarsInvoice } from '../platform';
 import { normalizeAppError } from '../utils/gameFormat';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
 import { usePaymentCurrency } from '../hooks/usePaymentCurrency';
@@ -32,6 +33,11 @@ import './RealShopPanel.css';
 
 const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resources', 'vip', 'battle_pass', 'cosmetics', 'founder', 'orders'];
 
+// Окно ожидания вебхука Stars после закрытия инвойса: 6 попыток reconcile с
+// нарастающей паузой (суммарно ~50с) — вебхук может прийти позже, чем закрылся
+// openInvoice. Цикл прерывается сразу при первом успехе.
+const STARS_RECONCILE_DELAYS_MS = [2000, 3000, 5000, 8000, 12000, 20000];
+
 /** Section headings live in the shop dictionary, keyed by category id. */
 const sectionLabel = (t, id) => {
   const key = `shop.cat.${id}`;
@@ -41,6 +47,8 @@ const sectionLabel = (t, id) => {
 
 export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [], userCrystals = 0, lordLevel = 1, onNavigate }) {
   const { t } = useI18n();
+  // Внутри Telegram — витрина Stars (без крипто/кошелька); снаружи — как раньше.
+  const inTelegram = useMemo(() => isTG(), []);
   const wallet = useMainnetWallet();
   const [catalog, setCatalog] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -58,6 +66,15 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
   const [buyingId, setBuyingId] = useState(null);
   const [purchaseSuccess, setPurchaseSuccess] = useState(null);
   const [error, setError] = useState('');
+  // Stars: пока ждём вебхук — не ошибка, отдельное "процессное" состояние со
+  // спиннером; если окно ожидания истекло — товар для ручной кнопки recheck.
+  const [starsWaiting, setStarsWaiting] = useState(null);
+  const [starsRetryProduct, setStarsRetryProduct] = useState(null);
+
+  // Размонтирование во время ожидания reconcile не должно ни звать setState,
+  // ни продолжать цикл — иначе бьём API впустую по закрытому экрану.
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
 
   const sections = useMemo(() => {
     const products = catalog?.products || [];
@@ -80,8 +97,8 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
   }, [catalog, t]);
 
   const hasCryptoProducts = useMemo(
-    () => (catalog?.products || []).some((p) => p.paymentType === 'crypto'),
-    [catalog],
+    () => !inTelegram && (catalog?.products || []).some((p) => p.paymentType === 'crypto'),
+    [catalog, inTelegram],
   );
 
   const solSelectable = (catalog?.currencies || []).includes('SOL');
@@ -174,16 +191,23 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
 
   const loadCatalog = useCallback(async () => {
     try {
-      const data = await api('/api/real-shop/catalog');
-      setCatalog(data);
-      if (data.solUsdPrice) setSolUsdPrice(data.solUsdPrice);
-      syncCurrencies(data.currencies);
+      if (inTelegram) {
+        // /catalog/stars — отдельная витрина: включает starsOnly, не отдаёт
+        // поля крипто-контура (paymentsReady/currencies/usdcMint и т.п.).
+        const data = await api('/api/real-shop/catalog/stars');
+        setCatalog({ enabled: true, paymentsReady: true, ...data });
+      } else {
+        const data = await api('/api/real-shop/catalog');
+        setCatalog(data);
+        if (data.solUsdPrice) setSolUsdPrice(data.solUsdPrice);
+        syncCurrencies(data.currencies);
+      }
     } catch (e) {
       setCatalog({ enabled: false, products: [], loadError: normalizeAppError(e) });
     } finally {
       setLoading(false);
     }
-  }, [syncCurrencies]);
+  }, [syncCurrencies, inTelegram]);
 
   useEffect(() => { loadCatalog(); }, [loadCatalog]);
 
@@ -410,6 +434,100 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
     }
   }
 
+  // Опрашивает reconcile по нарастающей паузе, пока баланс не изменится.
+  // Прерывается сразу при первом успехе и при размонтировании компонента —
+  // не бьёт API впустую по закрытому экрану.
+  const pollReconcileForStars = useCallback(async () => {
+    for (const delay of STARS_RECONCILE_DELAYS_MS) {
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      if (!mountedRef.current) return null;
+      try {
+        const r = await api('/api/real-shop/reconcile', { userId });
+        if (r?.count > 0 && r.user) return r;
+      } catch { /* очередная попытка перекроет сетевой сбой */ }
+      if (!mountedRef.current) return null;
+    }
+    return null;
+  }, [userId]);
+
+  const grantFromReconciled = useCallback((product, reconciled) => {
+    if (onUserUpdate) onUserUpdate(reconciled.user);
+    const notice = Array.isArray(reconciled.notices) ? reconciled.notices[0] : null;
+    setPurchaseSuccess({
+      product,
+      granted: notice?.grantedItems || product.reward,
+      currency: 'XTR',
+      paidAmount: product.starsPrice,
+      notice: notice || null,
+    });
+  }, [onUserUpdate]);
+
+  async function handleBuyStars(product) {
+    if (purchaseLocked) {
+      setError(lockMessage);
+      return;
+    }
+    setBuyingId(product.productId);
+    setError('');
+    setStarsRetryProduct(null);
+    setPurchaseSuccess(null);
+    try {
+      const created = await api('/api/real-shop/orders/stars', {
+        userId,
+        productId: product.productId,
+      });
+
+      const invoiceStatus = await openStarsInvoice(created.invoiceLink);
+      // cancelled/failed — просто закрыть, без ошибки (игрок сам передумал/
+      // Telegram отклонил инвойс).
+      if (invoiceStatus !== 'paid') return;
+      if (!mountedRef.current) return;
+
+      // Не сбой, а процесс: вебхук может прийти позже, чем закрылся инвойс.
+      setStarsWaiting(product);
+      const reconciled = await pollReconcileForStars();
+      if (!mountedRef.current) return;
+
+      if (!reconciled) {
+        setStarsRetryProduct(product);
+        return;
+      }
+      grantFromReconciled(product, reconciled);
+    } catch (e) {
+      if (mountedRef.current) setError(normalizeAppError(e));
+    } finally {
+      if (mountedRef.current) {
+        setBuyingId(null);
+        setStarsWaiting(null);
+      }
+    }
+  }
+
+  // Ручная кнопка после истечения окна ожидания — игрок не должен догадываться
+  // о переоткрытии магазина, чтобы увидеть начисление.
+  async function handleStarsRecheck(product) {
+    setStarsRetryProduct(null);
+    setBuyingId(product.productId);
+    setStarsWaiting(product);
+    setError('');
+    try {
+      const r = await api('/api/real-shop/reconcile', { userId });
+      if (!mountedRef.current) return;
+      if (r?.count > 0 && r.user) {
+        grantFromReconciled(product, r);
+      } else {
+        setStarsRetryProduct(product);
+      }
+    } catch (e) {
+      if (mountedRef.current) setError(normalizeAppError(e));
+    } finally {
+      if (mountedRef.current) {
+        setBuyingId(null);
+        setStarsWaiting(null);
+      }
+    }
+  }
+
   async function handleBuyCrystals(product) {
     setBuyingId(product.productId);
     setError('');
@@ -506,6 +624,24 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         )}
 
         {status && <div className="real-shop__status real-shop__status--info">{status}</div>}
+        {starsWaiting && (
+          <div className="real-shop__status real-shop__status--info">
+            <span className="real-shop__spinner" aria-hidden="true" />
+            <span>{t('shop.starsConfirming')}</span>
+          </div>
+        )}
+        {starsRetryProduct && (
+          <div className="real-shop__status real-shop__status--warn">
+            <span>{t('shop.starsPending')}</span>
+            <button
+              type="button"
+              className="real-shop__alt-btn"
+              onClick={() => handleStarsRecheck(starsRetryProduct)}
+            >
+              {t('shop.starsRecheck')}
+            </button>
+          </div>
+        )}
         {error && (
           <div className="real-shop__status real-shop__status--err">
             <span>{error}</span>
@@ -546,19 +682,26 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
               {section.isOrders ? (
                 <MyOrdersPanel userId={userId} />
               ) : section.products.map((product) => {
-                const isCrypto = product.paymentType === 'crypto';
+                const isStars = inTelegram;
+                const isCrypto = !isStars && product.paymentType === 'crypto';
                 // Single source of truth is the USD price; SOL/USDC never change it.
                 const finalPriceUsd = isCrypto ? product.finalPriceUsd : null;
                 const priceUsd = isCrypto ? product.priceUsd : null;
                 const purchased = product.oneTime && purchasedIds.includes(product.productId);
                 const crystalDisabled = buyingId != null || purchased;
                 const cryptoDisabled = !catalog?.paymentsReady || buyingId != null || !(finalPriceUsd > 0);
+                const disabled = isCrypto ? cryptoDisabled : crystalDisabled;
+
+                let onBuy = () => handleBuyCrystals(product);
+                if (isStars) onBuy = () => handleBuyStars(product);
+                else if (isCrypto) onBuy = () => handleBuyCrypto(product);
 
                 return (
                   <RealShopRow
                     key={product.productId}
                     product={product}
                     paymentType={product.paymentType}
+                    starsMode={isStars}
                     currency={currency}
                     currencies={isCrypto ? shopCurrencies : []}
                     onCurrencyChange={isCrypto ? chooseCurrency : undefined}
@@ -567,16 +710,16 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
                     priceUsd={priceUsd}
                     discountPercent={product.discountPercent}
                     solUsdPrice={solUsdPrice}
-                    locked={isCrypto && purchaseLocked}
+                    locked={(isCrypto || isStars) && purchaseLocked}
                     lockedLabel={t('shop.lockedShort', { level: minLordLevel })}
                     crystalPrice={product.crystalPrice}
                     originalCrystalPrice={product.originalCrystalPrice}
                     userCrystals={userCrystals}
-                    disabled={isCrypto ? cryptoDisabled : crystalDisabled}
+                    disabled={disabled}
                     busy={buyingId === product.productId}
                     walletConnected={wallet.connected}
                     purchased={purchased}
-                    onBuy={() => (isCrypto ? handleBuyCrypto(product) : handleBuyCrystals(product))}
+                    onBuy={onBuy}
                   />
                 );
               })}

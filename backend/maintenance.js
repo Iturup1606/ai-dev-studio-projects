@@ -60,6 +60,11 @@ const ALWAYS_ALLOWED_EXACT = new Set([
   '/api/maintenance',
   '/api/health',
   '/health',
+  // Telegram Bot API webhook — не игрок, показывать ему «идёт обновление»
+  // нечего. Хуже: 503 на message.successful_payment нарушает контракт роута
+  // «всегда 200» (telegram-webhook.js) — Telegram будет бесконечно ретраить
+  // апдейт об уже полученных деньгах, пока maintenance не выключат.
+  '/api/telegram/webhook',
 ]);
 
 function isAllowedDuringMaintenance(path) {

@@ -20,9 +20,35 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const BACKEND = path.join(__dirname, '..');
+
+// Файл регистрирует роут(ы), если в нём есть хотя бы одна строка вида
+// app.post/put/delete/patch(...) — та же форма, что ROUTE_START ниже.
+const HAS_ROUTE_RE = /^\s*app\.(post|put|delete|patch)\(/m;
+
+// Раньше здесь был ручной список ('server.js', 'shop-routes.js') — телеграм-
+// вебхук и admin-shop-refund.js завели свои роуты прямо в backend/ и остались
+// невидимы сканеру. Теперь backend/*.js (без рекурсии — как и раньше,
+// подпапки кроме routes/ не сканируются) проверяется на наличие регистраций
+// автоматически, новый файл с роутом в корне подхватится сам.
+//
+// solana-loader.js — единственное осознанное исключение из автоскана: это не
+// роуты, а лениво грузящийся рантайм-обвес (см. его шапку). Когда Solana SDK
+// не поднялся (ESM-only зависимость / битый env на деплое), он регистрирует
+// 6 заглушек-503 с ТЕМИ ЖЕ путями, что и настоящие роуты в solana-routes.js
+// (которые сканер видит и проверяет отдельно) — просто res.status(503), без
+// чтения req.body и без мутации, whitelist им не нужен по сути. Но раз
+// Express не поднимает оба набора одновременно, а сканер статический и не
+// знает про рантайм-ветвление, эти заглушки текстово всплывают как
+// самостоятельные (мнимые) офендеры с тем же method+path — что маскирует
+// реальный контракт настоящих роутов под тем же именем. Поэтому файл целиком
+// исключён здесь, а не заведён под whitelist по каждому из 6 путей.
+const EXCLUDED_FILES = new Set(['solana-loader.js']);
 const FILES = [
-  'server.js',
-  'shop-routes.js',
+  ...fs.readdirSync(BACKEND)
+    .filter((f) => f.endsWith('.js'))
+    .filter((f) => !EXCLUDED_FILES.has(f))
+    .filter((f) => HAS_ROUTE_RE.test(fs.readFileSync(path.join(BACKEND, f), 'utf8')))
+    .sort(),
   ...fs.readdirSync(path.join(BACKEND, 'routes'))
     .filter((f) => f.endsWith('.js'))
     .map((f) => path.join('routes', f)),
@@ -65,6 +91,10 @@ const WHITELIST = [
     why: 'симуляция заказа без выдачи и без мутации состояния' },
   { route: "POST /api/real-shop/orders", marker: /createOrder\(/,
     why: 'заказ персистится в aob:shop:order:* внутри createOrder; профиль не мутируется' },
+  { route: "POST /api/real-shop/orders/stars", marker: /createStarsOrder\(/,
+    why: 'заказ персистится в aob:shop:order:* внутри createStarsOrder; профиль не мутируется' },
+  { route: "POST /api/telegram/webhook", marker: /handleSuccessfulPayment\(/,
+    why: 'персист через grantPersistVerify → await saveDataToDisk внутри handleSuccessfulPayment (telegram-webhook.js:101)' },
   { route: "POST /api/real-shop/orders/:orderId/confirm", marker: /grantPersistVerify/,
     why: 'выдача идёт grantPersistVerify: grant → await сохранения → read-back доказательство' },
   { route: "POST /api/admin/real-shop/test-grant", marker: /grantPersistVerify/,
@@ -79,6 +109,16 @@ const WHITELIST = [
     why: 'превью пишет короткоживущую боевую сессию в KV через createPveBattleSession' },
   { route: "POST /api/preregister", marker: /processPreregister/,
     why: 'заявки лендинга пишет модуль preregister (своё хранилище), игроков нет' },
+  { route: "POST /api/admin/economy/season-drill", marker: /runSeasonResetDrill\(/,
+    why: "работает на клоне (mode 'copy-only', liveDataMutated false), живые данные не мутируются" },
+  { route: "POST /api/admin/mail/preview", marker: /buildMailPreview\(/,
+    why: 'чистая функция, только резолв получателей и подпись превью-токена, мутаций нет' },
+  { route: "POST /api/admin/mail/send", marker: /saveRecipients\(/,
+    why: 'письма кладутся в user.mailbox, персист через saveRecipients → await saveUsers/storage.saveUser с CAS-ретраями' },
+  { route: "POST /api/admin/maintenance", marker: /setMaintenance\(/,
+    why: 'глобальный флаг в свой KV-ключ через await storage.saveMaintenanceBlob, профили не трогает' },
+  { route: "POST /api/analytics/event", marker: /recordGameEvent\(/,
+    why: 'эфемерная телеметрия в in-memory буфер на 5000 записей, никуда не персистится по дизайну' },
 ];
 
 const ROUTE_START = /^\s*app\.(post|put|delete|patch)\(\s*'([^']+)'/;

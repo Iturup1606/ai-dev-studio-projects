@@ -1677,20 +1677,26 @@ async function saveShopOrder(order) {
 }
 
 function shopTxSigKey(signature) {
-  return `aob:shop:txsig:${String(signature)}`;
+  return shopPaymentRefKey('txsig', signature);
+}
+
+function shopPaymentRefKey(prefix, ref) {
+  return `aob:shop:${prefix}:${String(ref)}`;
 }
 
 /**
- * Atomically bind an on-chain signature to an order (SET NX). Survives cold
- * starts, unlike the old in-memory scan, so one signature can never be spent on
- * two different orders across lambda instances.
+ * Atomically bind a payment reference to an order (SET NX), namespaced by
+ * prefix: 'txsig' for on-chain signatures, 'tgcharge' for Telegram
+ * telegram_payment_charge_id. Survives cold starts, unlike the old in-memory
+ * scan, so one payment reference can never be spent on two different orders
+ * across lambda instances.
  * @returns {Promise<{ok:boolean, orderId:(string|null), conflict?:boolean, alreadyOurs?:boolean, degraded?:boolean}>}
  */
-async function claimTxSignature(signature, orderId, { ttlSec = 400 * 24 * 60 * 60 } = {}) {
-  if (!useKv || !signature || !orderId) return { ok: true, orderId, degraded: !useKv };
+async function claimPaymentRef(prefix, ref, orderId, { ttlSec = 400 * 24 * 60 * 60 } = {}) {
+  if (!useKv || !ref || !orderId) return { ok: true, orderId, degraded: !useKv };
   try {
     const redis = getRedis();
-    const key = shopTxSigKey(signature);
+    const key = shopPaymentRefKey(prefix, ref);
     const set = await redis.set(key, String(orderId), { nx: true, ex: Math.floor(ttlSec) });
     if (set === 'OK') return { ok: true, orderId: String(orderId) };
     const existing = await redis.get(key);
@@ -1698,22 +1704,30 @@ async function claimTxSignature(signature, orderId, { ttlSec = 400 * 24 * 60 * 6
     if (owner === String(orderId)) return { ok: true, orderId: owner, alreadyOurs: true };
     return { ok: false, conflict: true, orderId: owner };
   } catch (e) {
-    console.error('⚠️  claimTxSignature:', e.message);
+    console.error('⚠️  claimPaymentRef:', e.message);
     // Degraded: the distributed real_shop_tx claim is still the hard guard.
     return { ok: true, orderId: String(orderId), degraded: true };
   }
 }
 
-/** Which order owns this signature (KV index; null when unknown). */
-async function loadOrderIdByTxSignature(signature) {
-  if (!useKv || !signature) return null;
+async function claimTxSignature(signature, orderId, opts) {
+  return claimPaymentRef('txsig', signature, orderId, opts);
+}
+
+/** Which order owns this payment reference (KV index; null when unknown). */
+async function loadOrderIdByPaymentRef(prefix, ref) {
+  if (!useKv || !ref) return null;
   try {
-    const v = await getRedis().get(shopTxSigKey(signature));
+    const v = await getRedis().get(shopPaymentRefKey(prefix, ref));
     return v != null ? String(v) : null;
   } catch (e) {
-    console.error('⚠️  loadOrderIdByTxSignature:', e.message);
+    console.error('⚠️  loadOrderIdByPaymentRef:', e.message);
     return null;
   }
+}
+
+async function loadOrderIdByTxSignature(signature) {
+  return loadOrderIdByPaymentRef('txsig', signature);
 }
 
 /** All orderIds recorded for a user (via the per-user index). */
@@ -2528,6 +2542,9 @@ module.exports = {
   scanShopOrderIds,
   claimTxSignature,
   loadOrderIdByTxSignature,
+  shopPaymentRefKey,
+  claimPaymentRef,
+  loadOrderIdByPaymentRef,
   zaddLeaderboard,
   zremLeaderboard,
   ztopLeaderboard,

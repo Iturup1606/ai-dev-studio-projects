@@ -175,6 +175,8 @@ const { ensureSolanaUser, publicSolanaState } = require('./token-economy');
 // NB: only the LIGHT reconcile is imported here — the heavy on-chain recovery
 // must never run on the /api/init path.
 const { registerRealShopRoutes, reconcileUserOrders } = require('./shop-routes');
+const { registerTelegramWebhook } = require('./telegram-webhook');
+const { registerAdminShopRefundRoute } = require('./admin-shop-refund');
 const {
   ensurePvpSeasonUser,
   publicSeasonState,
@@ -462,6 +464,14 @@ app.use(persistMiddleware);
 
 // Загрузка сохранения перед обработкой запросов (важно для Vercel cold start)
 app.use((req, res, next) => {
+  // /api/telegram/webhook — исключение: Telegram даёт 10с на pre_checkout_query
+  // (BOT_PRECHECKOUT_TIMEOUT), а loadAllUsersForStartup() на холодном инстансе
+  // может сжечь это окно сама по себе. Роуту это и не нужно: getOrder читает один
+  // KV-ключ заказа (shop-orders.js), а findUser/storage.loadUser в
+  // handleSuccessfulPayment делают точечный запрос по userId — оба не полагаются
+  // на прогретый bulk-кэш users. Строго путь, не префикс — другим будущим
+  // /api/telegram/* роутам это послабление автоматически не наследуется.
+  if (req.path === '/api/telegram/webhook') return next();
   ensureDataLoaded().then(() => next()).catch(next);
 });
 
@@ -2638,7 +2648,7 @@ app.post('/api/support/ticket', guardAsync(async (req, res) => {
 }));
 
 registerSolanaRoutesSafe(app, { users, saveDataToDisk, publicState, antiCheat: ac });
-registerRealShopRoutes(app, {
+const realShopDeps = {
   users,
   saveDataToDisk,
   publicState,
@@ -2655,6 +2665,21 @@ registerRealShopRoutes(app, {
     addHeroToUser,
     normalizeEquipment,
   },
+};
+registerRealShopRoutes(app, realShopDeps);
+// Telegram Stars webhook: тот же контур выдачи (grantPersistVerify), findUser
+// для загрузки профиля вне запроса игрока (fresh — фикс race 1.9.69).
+registerTelegramWebhook(app, {
+  ...realShopDeps,
+  findUser: (id, opts) => findUser(id, opts),
+});
+// Возвраты Stars (только админ): алмазы списываются ДО вызова Bot API.
+registerAdminShopRefundRoute(app, {
+  users,
+  saveDataToDisk,
+  adminAuth,
+  respondPersistError,
+  findUser: (id, opts) => findUser(id, opts),
 });
 registerAnalyticsRoutes(app, { adminAuth });
 

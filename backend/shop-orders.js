@@ -5,12 +5,13 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { getRealShopConfig } = require('./shop-config');
-const { getRealShopProduct, isCryptoProduct, CATALOG_VERSION } = require('./shop-catalog');
+const { getRealShopProduct, isCryptoProduct, supportsStars, CATALOG_VERSION } = require('./shop-catalog');
 const { currentSeasonInfo } = require('./pvp-season');
 const {
   loadShopOrder, saveShopOrder, claimTxSignature, loadOrderIdByTxSignature,
+  claimPaymentRef, loadOrderIdByPaymentRef,
 } = require('./storage');
-const { buildQuote } = require('./shop-pricing');
+const { buildQuote, computeFinalPriceUsd, getStarsPrice } = require('./shop-pricing');
 const { getSolUsdPrice } = require('./sol-price-service');
 
 const ORDERS_FILE = path.join(__dirname, 'shop-orders-data.json');
@@ -104,6 +105,28 @@ async function bindTxSignature(signature, orderId) {
   return claimTxSignature(signature, orderId);
 }
 
+/**
+ * Generic payment-reference binding, namespaced by prefix ('txsig' for crypto,
+ * 'tgcharge' for Telegram Stars telegram_payment_charge_id). Same SET NX
+ * semantics as bindTxSignature — one payment reference, one order, ever.
+ */
+async function bindPaymentRef(prefix, ref, orderId) {
+  return claimPaymentRef(prefix, ref, orderId);
+}
+
+/** Which order owns a payment reference (KV first, local fallback). */
+async function findOrderIdByPaymentRef(prefix, ref) {
+  if (!ref) return null;
+  const fromKv = await loadOrderIdByPaymentRef(prefix, ref);
+  if (fromKv) return fromKv;
+  loadOrdersFromDisk();
+  for (const o of ordersById.values()) {
+    if (prefix === 'txsig' && o.txSignature === ref) return o.orderId;
+    if (prefix === 'tgcharge' && o.telegramPaymentChargeId === ref) return o.orderId;
+  }
+  return null;
+}
+
 /** Backoff schedule for automatic heavy recovery attempts. */
 const RECOVERY_BACKOFF_MS = [60 * 1000, 5 * 60 * 1000, 30 * 60 * 1000];
 const RECOVERY_MAX_AUTO_ATTEMPTS = 3;
@@ -187,6 +210,11 @@ async function createOrder({ userId, productId, currency, lordLevel, isUpgrade =
   if (!product) return { ok: false, error: 'Товар не найден' };
   if (!isCryptoProduct(product)) {
     return { ok: false, error: 'Товар покупается за алмазы' };
+  }
+  // starsOnly-товары резолвятся (для Stars-контура и истории), но крипто-заказ
+  // на них создавать нельзя — иначе прямой POST обошёл бы скрытие из витрины.
+  if (product.starsOnly) {
+    return { ok: false, error: 'Товар доступен только за Telegram Stars', code: 'STARS_ONLY' };
   }
   if (!cfg.usdcEnabled && currency === 'USDC') return { ok: false, error: 'USDC отключён' };
   if (!cfg.solEnabled && currency === 'SOL') return { ok: false, error: 'SOL отключён' };
@@ -302,6 +330,82 @@ async function createOrder({ userId, productId, currency, lordLevel, isUpgrade =
   return { ok: true, order };
 }
 
+/**
+ * Telegram Stars order — same persistence and audit discipline as createOrder,
+ * but no chain/memo: the payment↔order link is invoicePayload (= orderId),
+ * which goes into createInvoiceLink and comes back in
+ * successful_payment.invoice_payload. The Stars amount is taken from the
+ * catalog (starsPrice), never from the client. XTR has no decimals.
+ */
+async function createStarsOrder({ userId, productId, now = Date.now() }) {
+  loadOrdersFromDisk();
+  const cfg = getRealShopConfig();
+  const product = getRealShopProduct(productId);
+  if (!product) return { ok: false, error: 'Товар не найден' };
+  const starsPrice = getStarsPrice(product);
+  if (!supportsStars(product) || !starsPrice) {
+    return { ok: false, error: 'Товар не продаётся за Telegram Stars', code: 'NOT_STARS_PRODUCT' };
+  }
+  const { priceUsd, finalPriceUsd, discountPercent } = computeFinalPriceUsd(product);
+  const orderId = createOrderId();
+  const order = {
+    orderId,
+    userId,
+    productId,
+    productName: product.name,
+    category: product.category,
+    provider: 'telegram_stars',
+    currency: 'XTR',
+    network: null,
+    // Human-readable charge in Stars (whole units).
+    amount: starsPrice,
+    // USD fields kept for the revenue audit trail only — not charged.
+    priceUsd,
+    finalPriceUsd,
+    discountPercent,
+    solUsdPrice: null,
+    solAmount: null,
+    amountLamports: null,
+    quotedAt: now,
+    quoteExpiresAt: null,
+    expectedAmount: String(starsPrice),
+    amountRaw: String(starsPrice),
+    receivedAmount: null,
+    treasuryAddress: null,
+    recipientAddress: null,
+    transactionSignature: null,
+    txSignature: null,
+    telegramPaymentChargeId: null,
+    buyerWallet: null,
+    seasonId: currentSeasonInfo().seasonId,
+    usdcMint: null,
+    memo: null,
+    invoicePayload: orderId,
+    status: 'pending',
+    walletAddress: null,
+    createdAt: now,
+    expiresAt: now + cfg.orderTtlMs,
+    confirmedAt: null,
+    fulfilledAt: null,
+    // Immutable snapshot of what was SOLD (same contract as crypto orders).
+    catalogVersion: CATALOG_VERSION,
+    rewardSnapshot: JSON.parse(JSON.stringify(product.reward || {})),
+    isUpgrade: false,
+    reward: product.reward,
+    oneTime: !!product.oneTime,
+  };
+
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+  console.log('[shop-createStarsOrder]', JSON.stringify({
+    orderId,
+    userIdShort: `${String(userId).slice(0, 5)}…${String(userId).slice(-3)}`,
+    productId, starsPrice,
+  }));
+  return { ok: true, order };
+}
+
 async function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount, force = false }) {
   const order = await getOrder(orderId);
   if (!order) return { ok: false, error: 'Заказ не найден' };
@@ -344,6 +448,71 @@ async function markOrderFulfilled(orderId) {
   if (!order) return;
   order.status = 'fulfilled';
   order.fulfilledAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
+/**
+ * Stars-аналог markOrderConfirmed: без on-chain верификации платёж доказан
+ * Telegram (successful_payment), charge id лежит в telegramPaymentChargeId,
+ * анти-реплей — claimPaymentRef('tgcharge', …) в вебхуке, а не bindTxSignature.
+ */
+async function markStarsOrderConfirmed(orderId, { chargeId, receivedAmount, buyerTgUserId }) {
+  const order = await getOrder(orderId);
+  if (!order) return { ok: false, error: 'Заказ не найден' };
+  if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
+  if (order.status !== 'pending') return { ok: false, error: `Заказ в статусе ${order.status}` };
+  order.status = 'confirmed';
+  order.telegramPaymentChargeId = chargeId || null;
+  // Telegram user id плательщика (message.from.id) — нужен для refundStarPayment:
+  // внутренний userId совпадает с tg id только у telegram-аккаунтов, не у гостей.
+  if (buyerTgUserId) order.buyerTgUserId = String(buyerTgUserId);
+  order.receivedAmount = receivedAmount != null ? String(receivedAmount) : order.expectedAmount;
+  order.recoveryStatus = 'confirmed';
+  order.confirmedAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+  return { ok: true, order };
+}
+
+/**
+ * Платёж подтверждён, но выдача не удалась — как recoveryStatus в крипто-контуре:
+ * заказ НЕ failed (деньги получены), а помечен для ручного разбора/добивки.
+ */
+async function markOrderNeedsReview(orderId, code) {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  order.recoveryStatus = 'needs_review';
+  order.lastReconcileErrorCode = code || null;
+  order.needsReviewAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
+/** Возврат завершён: алмазы списаны, Bot API принял refundStarPayment. */
+async function markOrderRefunded(orderId) {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  order.status = 'refunded';
+  order.refundedAt = Date.now();
+  ordersById.set(orderId, order);
+  persistOrdersToDisk();
+  await saveShopOrder(order);
+}
+
+/**
+ * Алмазы уже списаны, но Bot API возврат не принял (или нет tg user id) —
+ * деньги возвращаются вручную. Заказ НЕ refunded: саппорт должен его видеть.
+ */
+async function markOrderRefundPending(orderId, reason) {
+  const order = await getOrder(orderId);
+  if (!order) return;
+  order.status = 'refund_pending';
+  order.refundPendingAt = Date.now();
+  order.lastReconcileErrorCode = reason || null;
   ordersById.set(orderId, order);
   persistOrdersToDisk();
   await saveShopOrder(order);
@@ -420,9 +589,12 @@ module.exports = {
   usdcToRaw,
   solToLamports,
   createOrder,
+  createStarsOrder,
   getOrder,
   findOrderIdByTxSignature,
   bindTxSignature,
+  findOrderIdByPaymentRef,
+  bindPaymentRef,
   noteRecoveryAttempt,
   markPlayerClaimed,
   isRecoveryDue,
@@ -431,6 +603,10 @@ module.exports = {
   markOrderConfirmed,
   markOrderFulfilled,
   markOrderFailed,
+  markStarsOrderConfirmed,
+  markOrderNeedsReview,
+  markOrderRefunded,
+  markOrderRefundPending,
   listUserOrders,
   publicOrderPayload,
 };
