@@ -59,7 +59,12 @@ const {
   insufficientCostError,
   canPayCost,
 } = require('./resources');
-const { computeUserPower, heroPower: calcHeroPower, weightedStatsPower, statLevelsPower, heroRoleForPower } = require('./hero-power');
+const {
+  computeUserPower, heroPower: calcHeroPower, weightedStatsPower, statLevelsPower, heroRoleForPower,
+  // 1.9.80: вклад предмета в мощь — им же считается «Апгрейд» в рюкзаке.
+  equipmentStatPower, equipmentSpecialPower,
+} = require('./hero-power');
+const { backpackUpgrades, wearerOfItem } = require('./backpack-upgrades');
 const {
   EXPERTISE_STATS,
   EXPERTISE_MAX_PER_STAT,
@@ -367,6 +372,15 @@ const {
   insufficientMaterialsError,
 } = require('./materials');
 const { REFORGE_MATERIAL, salvageRunes } = require('./gear-reforge');
+// 1.9.81: множитель ковки. Он был написан и экспортирован, но не вызывался
+// НИОТКУДА — уровень +N стоил ядер и рисовался в интерфейсе, а на статы не
+// влиял вовсе. Отсюда жалоба «в ковке не засчитывается процент».
+const { applyForgeToBonus } = require('./gear-forging');
+// Рынок игроков: правила доступа, что продаётся, комиссия и торговые места.
+const market = require('./market');
+const marketListings = require('./market-listings');
+const heroReset = require('./hero-reset');
+const exchange = require('./exchange');
 const {
   newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
 } = require('./equipment-items');
@@ -2390,7 +2404,69 @@ app.post('/api/admin/tickets/:userId/answer', adminAuth, requireRole(ROLES.SUPPO
 // Игрок отправляет обращение (из игры).
 
 
-registerAdminEconomyRoutes(app, { users, adminAuth, storage });
+/**
+ * Топ-N ЖИВЫХ профилей доски, отсортированных по месту (первый в массиве —
+ * первое место). Именно профили, а не строки борта: письмо с наградой кладётся
+ * в user.mailbox, а строки борта — это карточки без почтового ящика.
+ *
+ * KV-only игроки регистрируются в `users`, иначе saveDataToDisk их не увидит и
+ * письмо потеряется вместе с инстансом.
+ */
+async function topPlayersForBoard(board, limit) {
+  const zsetOpts = {
+    users,
+    loadAllUsers: async () => {
+      try { return (await storage.loadAllUsers()) || null; } catch { return null; }
+    },
+    heroPowerFn: heroPower,
+    storage,
+    limit,
+  };
+  let rows = await getZsetLeaderboard(board, zsetOpts);
+  let pool = users;
+  if (!rows) {
+    try {
+      const all = await storage.loadAllUsers();
+      if (all) pool = { ...all, ...users };
+    } catch (e) {
+      console.error('⚠️  loadAllUsers rating rewards:', e.message);
+    }
+    if (board === 'prosperity') rows = buildProsperityLeaderboard(pool, limit);
+    else if (board === 'pvp') rows = buildPvpLeaderboard(pool, heroPower, limit);
+    else rows = [];
+  }
+  const winners = [];
+  for (const entry of rows) {
+    let user = users[entry.id];
+    if (!user) {
+      user = pool[entry.id] || await findUser(entry.id).catch(() => null);
+      if (user) users[entry.id] = user;
+    }
+    // Профиль не нашёлся — кладём дыру, а не пропускаем: место считается по
+    // индексу, и сжатие массива подняло бы всех, кто ниже, на чужой приз.
+    winners.push(user || null);
+  }
+  return winners;
+}
+
+registerAdminEconomyRoutes(app, {
+  users, adminAuth, storage,
+  // 1.9.79: раздача призов рейтингов кнопкой из админки.
+  topPlayersForBoard,
+  deliverRewardMail,
+  saveDataToDisk,
+  currentSeasonId: () => currentSeasonInfo().seasonId,
+  // Герой нужной редкости — тем же путём, что у сезонного пропуска.
+  grantHero: (user, rarity) => {
+    const tpl = pickFromRarityPool(rarity);
+    if (!tpl) return null;
+    addHeroToUser(user, tpl);
+    return { templateId: tpl.id, name: tpl.name };
+  },
+  adminAudit,
+  requireRole,
+  ROLES,
+});
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
 // Аудит экипировки после конвертации v2→v3 (1.9.1, 219dd27): масштаб и сравнение
@@ -2799,6 +2875,10 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     combatProfile,
     statLevels: { ...h.statLevels },
     progression: heroProgressionCosts(h, user),
+    // Сколько вернёт каждый сброс — СЧИТАЕТ СЕРВЕР. Клиент когда-то дублировал
+    // такие формулы, и обещанная цена расходилась со списанием; здесь экран
+    // просто печатает присланные числа.
+    reset: heroReset.resetSummary(h, user),
     // Цены прокачки характеристик нужны и в lite-ответах (/api/init, /api/user) —
     // вкладка «Мастерство» рендерится сразу из них, без полного снапшота.
     statUpgrades: publicStatLevels(h),
@@ -2868,6 +2948,25 @@ function publicBuildingUpgrades(user) {
   return out;
 }
 
+/**
+ * Длительность следующего улучшения ЗАМКА для окна подтверждения (1.9.82).
+ *
+ * Замка не было в publicBuildingUpgrades, поэтому клиент не получал его
+ * durationSec и падал на запасную формулу `300 × 1.35^(ур−1)`. На 11 уровне
+ * она даёт 1ч 40м, а стройка идёт 11ч 36м — окно врало игроку в семь раз.
+ * Ровно та же болезнь, что уже ловили на лесопилке; там её вылечили, а замок
+ * остался, потому что живёт отдельной веткой.
+ *
+ * Скидка стройки здесь НЕ применяется — так же, как в роуте
+ * (routes/buildings.js, castleUpgradeDuration(lvl) без множителя). Окно обязано
+ * повторять роут, а не «как правильнее»: иначе вместо одного расхождения
+ * получим другое.
+ */
+function publicCastleUpgrade(user) {
+  const lvl = user.castleLevel || 1;
+  return { level: lvl, durationSec: castleUpgradeDuration(lvl) };
+}
+
 function publicState(user, { lite = false } = {}) {
   applyPassiveIncome(user);
   ensureAccountExpertise(user);
@@ -2900,13 +2999,23 @@ function publicState(user, { lite = false } = {}) {
     buildings: user.buildings,
     heroes: user.heroes.map((h) => mapHeroForPublic(h, user, { lite })),
     activeHeroId: user.activeHeroId || user.heroes[0]?.uid || null,
-    battleTeam: user.battleTeam || [],
+    // ensureSquads зовётся ниже (squads/squadPowers) и как раз чинит battleTeam,
+    // но свойства объекта считаются СВЕРХУ ВНИЗ: до 1.9.88 первый ответ после
+    // загрузки профиля отдавал пустой боевой отряд, потому что чинилось оно
+    // строкой позже. Чиним заранее, до чтения.
+    battleTeam: resolveBattleTeamUids(user),
+    // Пустой отряд — это ВЫБОР игрока, а не «данных нет». Без явного признака
+    // клиент восстанавливал прошлый состав, и снятые герои возвращались сами.
+    battleTeamCleared: !!user.battleTeamCleared,
     displaySlots: user.displaySlots || {},
     // 1.9.73: витрину считает сервер (редкость, комплект, лимит) — экран рисует.
     displayInfo: publicDisplayInfo(user),
     // Готовые цена и время следующего улучшения — чтобы интерфейс НЕ считал их
     // своей копией формулы (она разъехалась с сервером после 1.9.38).
     buildingUpgrades: publicBuildingUpgrades(user),
+    // 1.9.82: без этого поля окно подтверждения считало время замка своей
+    // устаревшей формулой и врало в семь раз (см. publicCastleUpgrade).
+    castleUpgrade: publicCastleUpgrade(user),
     squads: ensureSquads(user).map((sq) => [...sq]),
     squadPowers: ensureSquads(user).map((sq) => squadPowerFor(user, sq)),
     activeSquad: user.activeSquad || [null, null, null],
@@ -4427,6 +4536,49 @@ app.post('/api/hero/gear/unequip', guardAsync(async (req, res) => {
   }
 }));
 
+/**
+ * «Апгрейд»: кому из героев предмет из рюкзака улучшит его слот (1.9.80).
+ *
+ * Отдельной ручкой, а не полем publicState: расчёт — это герои × предметы
+ * (до 30 × 100), и вешать его на каждое чтение состояния незачем — экран
+ * рюкзака спрашивает сам, когда открывается.
+ *
+ * Формула мощи остаётся здесь. Клиент рисует стрелку и число, но не считает
+ * их: своя копия формулы разошлась бы с игрой и снова начала врать.
+ */
+app.get('/api/backpack/upgrades/:userId', guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  normalizeEquipment(user);
+
+  // Мощь предмета ИМЕННО на этом герое: проценты снаряжения считаются от его
+  // статов, поэтому один и тот же меч на разных героях стоит по-разному.
+  const powerCache = new Map();
+  const itemPowerFor = (itemUid, hero) => {
+    const key = `${itemUid}|${hero.uid}`;
+    if (powerCache.has(key)) return powerCache.get(key);
+    const recipe = recipeOf(user, itemUid);
+    if (!recipe) { powerCache.set(key, null); return null; }
+    const roll = getRollData(user, itemUid);
+    const bonus = roll
+      ? gearBonusForWearer(roll, heroCombatBase(user, hero) || {})
+      : enrichRecipe(recipe).bonus;
+    const one = { [recipe.slot]: { ...enrichRecipe(recipe), bonus, roll, meta: roll?.meta || {} } };
+    const value = equipmentStatPower(calcEquipStatBonus(one))
+      + equipmentSpecialPower(aggregateEquipSpecials(one));
+    powerCache.set(key, value);
+    return value;
+  };
+
+  const result = backpackUpgrades({
+    heroes: user.heroes || [],
+    items: user.equipmentInventory || [],
+    slotOf: (uid) => recipeOf(user, uid)?.slot || null,
+    itemPowerFor,
+  });
+  return res.json(result);
+}));
+
 app.post('/api/equipment/sell', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
@@ -4441,11 +4593,24 @@ app.post('/api/equipment/sell', guardAsync(async (req, res) => {
       if (!user.equipmentInventory.includes(itemId)) {
         return { status: 400, body: { error: 'Предмет не найден' } };
       }
+      // 1.9.80: надетое не продаём. Раньше вещь молча снималась с героя прямо
+      // в продаже — игрок терял экипировку, не заметив этого, а отряд слабел
+      // без единого сообщения. Снять предмет — отдельное осознанное действие.
+      ensureHeroGear(user);
+      const wearer = wearerOfItem(user, itemId);
+      if (wearer) {
+        return {
+          status: 400,
+          body: {
+            error: `Предмет надет на героя ${wearer.name || wearer.templateId || ''} — сначала снимите его`.trim(),
+            code: 'EQUIP_SELL_WORN',
+            heroUid: wearer.uid,
+          },
+        };
+      }
       user.equipmentInventory = user.equipmentInventory.filter((id) => id !== itemId);
       delete user.equipmentRolls[itemId];
       delete user.forgeLevels?.[itemId];
-      // 1.7.0: если предмет был надет на героя — снимаем (ensure вычищает битую ссылку).
-      ensureHeroGear(user);
       backpackRemoveItem(user, 'equip', itemId, 1);
       const gold = sellGoldForRecipe(recipe);
       user.resources.gold = (user.resources.gold || 0) + gold;
@@ -4531,10 +4696,19 @@ app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
       // Тот же потолок 25%, что у кузницы: 60% скидки обесценивали алмазную
       // цену прокачки навыка ровно так же, как скидка кузницы — цену крафта.
       const labDiscount = buildingDiscount(labLevel);
-      const payCurrency = currency === 'gold' ? 'gold' : 'crystals';
-      if (payCurrency === 'gold' && skill.level >= SKILL_GOLD_ALT_MAX_LEVEL) {
-        return { status: 400, body: { error: 'Золотом можно улучшать только навыки до 3 уровня' } };
+      // 1.9.87: навыки качаются ТОЛЬКО за алмазы (решение владельца). Золотая
+      // альтернатива для уровней 0–2 оставалась в бэкенде, хотя интерфейс её
+      // никогда не слал. С появлением сброса прокачки (hero-reset, возврат
+      // 75%) она превратилась бы в обменник: навык 0 стоит 60 000🪙 или 500💎 —
+      // купил за золото, сбросил и получил алмазы. Таблица цен не тронута
+      // (на неё опираются тесты economy-balance), закрыт именно путь оплаты.
+      if (currency === 'gold') {
+        return {
+          status: 400,
+          body: { error: 'Навыки улучшаются только за алмазы', code: 'SKILL_CRYSTALS_ONLY' },
+        };
       }
+      const payCurrency = 'crystals';
       const baseCost = skillUpgradeCost(skill.level, payCurrency);
       const cost = Math.round(baseCost * (1 - labDiscount));
       const charge = ac.chargeResources(user, { [payCurrency]: cost }, {
@@ -4692,9 +4866,15 @@ function getHeroGearItems(user, hero) {
     if (!recipe) return;
     const base = enrichRecipe(recipe);
     const roll = getRollData(user, id);
-    const bonus = roll ? gearBonusForWearer(roll, wearer || {}) : base.bonus;
+    const rawBonus = roll ? gearBonusForWearer(roll, wearer || {}) : base.bonus;
+    // Ковка +N: множитель применяется ЗДЕСЬ, в единственном месте, где
+    // собирается боевой бонус надетой вещи. Так его видит и бой, и разбор
+    // мощи, и подпись в карточке — трёх расхождений быть не может.
+    const forgeLevel = Math.floor(user.forgeLevels?.[id] || 0);
+    const bonus = applyForgeToBonus(rawBonus, forgeLevel);
     out[slot] = {
       ...base,
+      forgeLevel,
       bonus,
       meta: roll?.meta || {},
       roll,
@@ -5691,6 +5871,7 @@ registerWorldBossRoutes(app, {
   buildPlayerBattleTeam,
   simulateBattle,
   applyBattleDmg,
+  consumeCraftBuffBattle,
   applyPassiveIncome,
   addMaterial,
   teamPowerSum,
@@ -6682,6 +6863,409 @@ app.get('/api/backpack/status/:userId', (req, res) => {
     expandCost: backpackExpandCost(user.backpackSlots || 40),
   });
 });
+
+/**
+ * Рынок игроков — правила и торговые места (1.9.84).
+ *
+ * Здесь ТОЛЬКО золотая часть: порог доступа, что продаётся, комиссия и покупка
+ * места. Расчёты в долларах и Solana идут линией shop-* (напарник) — правила
+ * специально отделены, чтобы их можно было проверять без платёжного провайдера.
+ */
+/**
+ * Состояние рынка: общее на всех, живёт своим блобом в KV.
+ *
+ * Читаем сквозняком на каждом обращении — витрину видят все, и инстанс со
+ * своей копией показывал бы разные лоты с телефона и с ПК (та же болезнь уже
+ * ловилась на мировом боссе). В файловом режиме держим в памяти процесса.
+ */
+let marketState = marketListings.emptyMarket();
+let marketVersion = 0;
+
+async function refreshMarket() {
+  const loaded = await storage.loadMarketBlob();
+  if (loaded) {
+    marketState = marketListings.ensureMarketState(loaded.state || marketListings.emptyMarket());
+    marketVersion = loaded.version;
+  }
+  return marketState;
+}
+
+/**
+ * Записать рынок. При конфликте версий НЕ теряем изменение молча: перечитываем
+ * и отдаём конфликт наверх — за выставление лота списаны 500K золота, и потеря
+ * записи означала бы деньги в никуда.
+ */
+async function persistMarket() {
+  const saved = await storage.saveMarketBlob(marketState, marketVersion);
+  if (saved.ok) { marketVersion = saved.version; return { ok: true }; }
+  if (saved.conflict) { await refreshMarket(); return { ok: false, conflict: true }; }
+  return { ok: saved.reason === 'no-kv' }; // файловый режим — состояние в памяти
+}
+
+/** Истёкшие лоты снимают замок с товара — профиль продавца берём здесь. */
+async function releaseExpired(now = Date.now()) {
+  const expired = marketListings.expireListings(marketState, now);
+  const touched = [];
+  for (const lot of expired) {
+    const seller = users[lot.sellerId] || await findUser(lot.sellerId).catch(() => null);
+    if (!seller) continue;
+    users[seller.id] = seller;
+    market.unlockListing(seller, lot.itemId);
+    touched.push(seller.id);
+  }
+  if (touched.length) await saveDataToDisk(...touched);
+  return expired.length;
+}
+
+app.get('/api/market/listings', guardAsync(async (req, res) => {
+  await refreshMarket();
+  if (await releaseExpired()) await persistMarket();
+  const category = ['heroes', 'equipment'].includes(req.query.category) ? req.query.category : null;
+  return res.json({
+    listings: marketListings.browse(marketState, { category }),
+    updatedAt: marketState.updatedAt,
+  });
+}));
+
+app.get('/api/market/my/:userId', guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  await refreshMarket();
+  return res.json({
+    listings: marketListings.myListings(marketState, user.id),
+    market: market.publicMarketConfig(user),
+  });
+}));
+
+app.post('/api/market/listing/create', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        await refreshMarket();
+        const category = String(req.body?.category || '');
+        const itemId = String(req.body?.itemId || '');
+        // Товар берём ИЗ ПРОФИЛЯ, а не из тела запроса: иначе покупателю можно
+        // подсунуть мифика, которого у продавца нет.
+        let subject = null;
+        if (category === 'heroes') {
+          const owned = (user.heroes || []).find((h) => h && h.uid === itemId) || null;
+          // Витрине нужны боевые характеристики и навыки — берём их у ТОЙ ЖЕ
+          // функции, что рисует карточку героя. Считать их в market-listings
+          // значило бы завести вторую формулу силы, которая разъедется.
+          subject = owned ? mapHeroForPublic(owned, user, { lite: true }) : null;
+        } else if (category === 'equipment') {
+          const recipe = recipeOf(user, itemId);
+          if (recipe && (user.equipmentInventory || []).includes(itemId)) {
+            subject = { ...enrichRecipe(recipe), forgeLevel: Math.floor(user.forgeLevels?.[itemId] || 0) };
+          }
+        }
+        if (!subject) return { status: 400, body: { error: 'Товар не найден в профиле', code: 'MARKET_NOT_OWNED' } };
+
+        const created = marketListings.createListing(marketState, user, {
+          category,
+          itemId,
+          price: req.body?.price,
+          subject,
+          chargeGold: (amount) => ac.chargeResources(user, { gold: amount }, {
+            actionType: 'market_listing_fee',
+            requestId: req.securityContext?.requestId,
+            meta: { category, itemId },
+          }),
+        });
+        if (!created.ok) return { status: 400, body: { error: created.error, code: created.code } };
+
+        const written = await persistMarket();
+        if (!written.ok) {
+          return { status: 503, body: { error: 'Рынок занят, повторите', code: 'MARKET_BUSY' } };
+        }
+        const result = {
+          status: 200,
+          body: { lot: created.lot, market: market.publicMarketConfig(user), user: publicState(user) },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/**
+ * Купить лот.
+ *
+ * Деньги покупателя продавцу переводит линия shop-* — здесь только проверки и
+ * закрытие лота. Пока торговля закрыта до сезона, роут честно отказывает: без
+ * него кнопка «Купить» была бы кнопкой в никуда.
+ */
+app.post('/api/market/listing/buy', guardAsync(async (req, res) => {
+  try {
+    const buyer = await findUser(req.body?.userId);
+    if (!buyer) return res.status(404).json({ error: 'not found' });
+    const access = market.canUseMarket(buyer);
+    if (!access.ok) return res.status(403).json({ error: access.error, code: access.code });
+
+    await refreshMarket();
+    const lotId = String(req.body?.lotId || '');
+    const lot = marketListings.browse(marketState, { limit: 200 }).find((l) => l.id === lotId);
+    if (!lot) return res.status(404).json({ error: 'Лот не найден', code: 'MARKET_LOT_NOT_FOUND' });
+    if (lot.sellerId === buyer.id) {
+      return res.status(400).json({ error: 'Свой лот купить нельзя', code: 'MARKET_OWN_LOT' });
+    }
+    // Сюда встраивается расчёт shop-*: списание с покупателя и зачисление
+    // продавцу. До него закрывать лот нельзя — иначе товар уйдёт бесплатно.
+    return res.status(501).json({
+      error: 'Расчёты подключаются отдельно',
+      code: 'MARKET_SETTLEMENT_NOT_WIRED',
+      payout: lot.payout,
+    });
+  } catch (e) {
+    return respondPersistError(res, e);
+  }
+}));
+
+app.post('/api/market/listing/cancel', guardAsync(async (req, res) => {
+  try {
+    const user = await findUser(req.body?.userId);
+    if (!user) return res.status(404).json({ error: 'not found' });
+    await refreshMarket();
+    const cancelled = marketListings.cancelListing(marketState, user, String(req.body?.lotId || ''));
+    if (!cancelled.ok) return res.status(400).json({ error: cancelled.error, code: cancelled.code });
+    const written = await persistMarket();
+    if (!written.ok) return res.status(503).json({ error: 'Рынок занят, повторите', code: 'MARKET_BUSY' });
+    await saveDataToDisk(user.id);
+    return res.json({ lot: cancelled.lot, feeRefunded: false, user: publicState(user) });
+  } catch (e) {
+    return respondPersistError(res, e);
+  }
+}));
+
+app.get('/api/market/config/:userId', guardAsync(async (req, res) => {
+  const user = await findUser(req.params.userId);
+  if (!user) return res.status(404).json({ error: 'not found' });
+  return res.json(market.publicMarketConfig(user));
+}));
+
+app.post('/api/market/slot/buy', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        // Золото списывается тем же путём, что и остальные траты, — через
+        // анти-чит: у модуля правил своей кассы нет и быть не должно.
+        const bought = market.buySlot(user, {
+          chargeGold: (amount) => ac.chargeResources(user, { gold: amount }, {
+            actionType: 'market_slot_buy',
+            requestId: req.securityContext?.requestId,
+          }),
+        });
+        if (!bought.ok) {
+          return { status: 400, body: { error: bought.error, code: bought.code } };
+        }
+        const result = {
+          status: 200,
+          body: {
+            expiresAt: bought.expiresAt,
+            market: market.publicMarketConfig(user),
+            user: publicState(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/**
+ * Сброс прокачки героя (1.9.87): уровни, навыки, улучшения характеристик.
+ *
+ * Нужен рынку: продать можно только чистого героя, а без отката прокачанный
+ * становился бы непродаваемым навсегда. Возврат — 75%, четверть остаётся
+ * платой за передумал.
+ *
+ * Заблокированного лотом героя сбрасывать нельзя: покупатель смотрит на снимок,
+ * снятый при выставлении, и получил бы не то, за что платил.
+ */
+app.post('/api/hero/reset/:what', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const what = String(req.params.what || '');
+        const hero = (user.heroes || []).find((h) => h && h.uid === req.body?.heroUid);
+        if (!hero) return { status: 404, body: { error: 'Герой не найден', code: 'HERO_NOT_FOUND' } };
+        if (market.isLockedByMarket(user, hero.uid)) {
+          return {
+            status: 400,
+            body: { error: 'Герой выставлен на рынке — снимите лот', code: 'MARKET_ALREADY_LISTED' },
+          };
+        }
+        const apply = {
+          level: heroReset.resetLevel,
+          skills: heroReset.resetSkills,
+          stats: heroReset.resetStatLevels,
+        }[what];
+        if (!apply) return { status: 400, body: { error: 'Неизвестный сброс', code: 'RESET_UNKNOWN' } };
+
+        // user нужен возврату: уровни и навыки списывались со скидками
+        // (обучение, лаборатория), и вернуть надо ровно уплаченное.
+        const refund = apply(hero, user);
+        const delta = {};
+        for (const [res, amount] of Object.entries(refund)) {
+          if (amount > 0) delta[res] = amount;
+        }
+        if (Object.keys(delta).length) {
+          ac.applyResourceChange(user, delta, {
+            actionType: `hero_reset_${what}`,
+            requestId: req.securityContext?.requestId,
+            meta: { heroUid: hero.uid },
+          });
+        }
+        const result = {
+          status: 200,
+          body: { refund, reset: heroReset.resetSummary(hero, user), user: publicState(user) },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/**
+ * Обменник (1.9.89): курс, дневные лимиты и рецепты карт призыва.
+ *
+ * Всё считает сервер и отдаёт готовым — экран печатает присланное.
+ */
+app.get('/api/exchange/config', guardAsync(async (req, res) => {
+  const user = req.gameUser || users[req.params.userId] || users[req.query.userId];
+  if (!user) return res.status(404).json({ error: 'not found', code: 'USER_NOT_FOUND' });
+  applyPassiveIncome(user);
+  res.json(exchange.publicExchangeConfig(user));
+}));
+
+/** Обмен ресурса на ресурс по курсу 2:1 в пределах суточного лимита. */
+app.post('/api/exchange/swap', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        applyPassiveIncome(user);
+        const plan = exchange.planResourceSwap(user, {
+          from: String(req.body?.from || ''),
+          to: String(req.body?.to || ''),
+          amount: req.body?.amount,
+        });
+        if (!plan.ok) return { status: 400, body: { error: plan.error, code: plan.code } };
+
+        // Списание и начисление одним движением: между ними не должно быть
+        // ни одной ветки, иначе отказ на полпути съест ресурс без возврата.
+        const charge = ac.chargeResources(user, { [plan.from]: plan.give }, {
+          actionType: 'exchange_swap',
+          requestId: req.securityContext?.requestId,
+          meta: { from: plan.from, to: plan.to },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'EXCHANGE_NOT_ENOUGH' } };
+        ac.applyResourceChange(user, { [plan.to]: plan.get }, {
+          actionType: 'exchange_swap',
+          requestId: req.securityContext?.requestId,
+          meta: { from: plan.from, to: plan.to },
+        });
+        exchange.commitResourceSwap(user, plan.give);
+
+        const result = {
+          status: 200,
+          body: {
+            ok: true,
+            gave: { [plan.from]: plan.give },
+            got: { [plan.to]: plan.get },
+            exchange: exchange.publicExchangeConfig(user),
+            user: publicState(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/** Собрать карту призыва из ресурсов. Суточный потолок — DAILY_CARD_LIMIT. */
+app.post('/api/exchange/card', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        applyPassiveIncome(user);
+        const plan = exchange.planCardCraft(user, { recipeId: req.body?.recipeId });
+        if (!plan.ok) return { status: 400, body: { error: plan.error, code: plan.code } };
+
+        const charge = ac.chargeResources(user, plan.cost, {
+          actionType: 'exchange_card',
+          requestId: req.securityContext?.requestId,
+          meta: { recipeId: plan.recipe.id },
+        });
+        if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'EXCHANGE_NOT_ENOUGH' } };
+
+        // Рубины живут отдельным полем со своим дневным потолком, остальное —
+        // обычные ресурсы профиля. Потолок проверен до списания (planCardCraft).
+        const { bloodRubies: rubies, ...plainGain } = plan.gain;
+        if (Object.keys(plainGain).length) {
+          ac.applyResourceChange(user, plainGain, {
+            actionType: 'exchange_card',
+            requestId: req.securityContext?.requestId,
+            meta: { recipeId: plan.recipe.id },
+          });
+        }
+        if (rubies > 0) addBloodRubies(user, rubies, 'exchange');
+        exchange.commitCardCraft(user, plan.recipe.id);
+
+        const result = {
+          status: 200,
+          body: {
+            ok: true,
+            gain: plan.gain,
+            spent: plan.cost,
+            exchange: exchange.publicExchangeConfig(user),
+            user: publicState(user),
+          },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
 
 app.post('/api/backpack/expand', guardAsync(async (req, res) => {
   try {

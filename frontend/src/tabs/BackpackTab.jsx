@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useI18n } from '../i18n';
 import { filterBackpackGearGrid, resolveBackpackItemDisplay, CRAFT_MATERIALS, MATERIAL_RARITY_META, BOSS_CHEST_IDS, CHEST_META, EQUIP_SELL_GOLD } from '../utils/backpackItems';
-import { HEROES_CATALOG, HERO_LOCAL } from '../data/heroesCatalog';
+import { HEROES_CATALOG, HERO_LOCAL, heroCardThumbSrc } from '../data/heroesCatalog';
 import EquipSprite from '../components/EquipSprite';
 import { RES_ICON_PATHS, fmt } from '../app/gameUiShared';
 import { uiAsset, materialAsset } from '../utils/imageAssets';
@@ -9,18 +9,73 @@ import { IS_DEV } from '../app/appConstants';
 import { api } from '../utils/api.js';
 import { EquipCraftReveal } from '../components/EquipCraftReveal';
 
-export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, heroDust = 0, bloodRubies = 0, craftConfig, resources, equipmentCatalog, equipmentRolls, onExpand, onUseCrafted, onSell, craftBuffs, userId, onUserUpdate, onError }) {
+/** Ячейки фильтра. «Апгрейд» первым — ради него механика и делалась. */
+const BP_FILTERS = ['all', 'upgrade', 'equipped', 'free'];
+
+const heroPortraitSrc = (hero) => heroCardThumbSrc(hero?.templateId || hero);
+
+/**
+ * Имя носителя для ленты. Обрезаем МНОГОТОЧИЕМ (в CSS), а не по словам:
+ * разбиение давало «Chronarch of the Void» → «Void» и «Widow Matriarch» →
+ * «Matriarch», то есть героя было не узнать.
+ */
+function heroDisplayName(t, hero) {
+  const local = HERO_LOCAL[hero?.templateId];
+  return (local?.nameKey ? t(local.nameKey) : null) || hero?.name || hero?.templateId || '';
+}
+
+export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, heroDust = 0, bloodRubies = 0, craftConfig, resources, equipmentCatalog, equipmentRolls, heroes = [], onExpand, onUseCrafted, onSell, craftBuffs, userId, onUserUpdate, onError }) {
   const { t } = useI18n();
   const [bpTab, setBpTab] = useState('items');
   const [selected, setSelected] = useState(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [filter, setFilter] = useState('all');
+  // 1.9.80: вердикт «кому это улучшит слот» считает СЕРВЕР — формула мощи
+  // остаётся там. Здесь только рисуем ответ.
+  const [upgrades, setUpgrades] = useState(null);
 
   useEffect(() => {
     setSelected(null);
   }, [bpTab]);
 
+  useEffect(() => {
+    if (!userId) return undefined;
+    let alive = true;
+    api(`/api/backpack/upgrades/${encodeURIComponent(userId)}`)
+      .then((d) => { if (alive && d?.upgrades) setUpgrades(d); })
+      .catch(() => {}); // подсказка необязательна — рюкзак работает и без неё
+    return () => { alive = false; };
+  }, [userId, equipmentRolls, heroes]);
+
+  /** Кто носит предмет: ссылка живёт в hero.gear, у предмета своего поля нет. */
+  const ownerByItem = React.useMemo(() => {
+    const map = {};
+    for (const hero of heroes || []) {
+      for (const [slot, uid] of Object.entries(hero?.gear || {})) {
+        if (uid) map[uid] = { hero, slot };
+      }
+    }
+    return map;
+  }, [heroes]);
+
   const allSlots = filterBackpackGearGrid(backpackGrid);
   const itemSlots = Array.from({ length: backpackSlots }, (_, i) => allSlots[i] || null);
+
+  const upgradeFor = (item) => (item?.id ? upgrades?.upgrades?.[item.id] || null : null);
+  const ownerFor = (item) => (item?.id ? ownerByItem[item.id] || null : null);
+  const upgradeCount = Object.keys(upgrades?.upgrades || {}).length;
+  // Хлам считает сервер. Кнопки массовой продажи пока нет — полоса показывает
+  // объём, чтобы игрок видел, сколько в рюкзаке лежит мёртвым грузом.
+  const junkCount = (upgrades?.junk || []).length;
+
+  /** Фильтр применяется к НЕПУСТЫМ ячейкам; пустые остаются сеткой. */
+  function passesFilter(item) {
+    if (!item || filter === 'all') return true;
+    if (filter === 'upgrade') return !!upgradeFor(item);
+    if (filter === 'equipped') return !!ownerFor(item);
+    if (filter === 'free') return !ownerFor(item);
+    return true;
+  }
 
   // Точная формула бэкенда backpackExpandCost: roundNice(500 * 2^N, 50), N = (slots-40)/10.
   // На потолке BACKPACK_MAX_SLOTS (100) бэкенд отдаёт expandCost: null — показываем «Максимум».
@@ -92,22 +147,27 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
         </div>
       )}
       <div className="backpack-tab__vault">
+        {/* Макет backpack-v2: арт-подложка + тёплое свечение хранилища. */}
+        <div className="backpack-tab__glow" aria-hidden />
+        {/* Шапка по конвенции остальных экранов файла: надзаголовок, название
+            по центру, ёмкость и расширение — строкой под ним. */}
         <header className="backpack-tab__header">
+          <span className="backpack-tab__eyebrow">{t('backpack.eyebrow')}</span>
+          <h1 className="backpack-tab__title">{t('nav.backpack')}</h1>
           <div className="backpack-tab__title-row">
-            <h1 className="backpack-tab__title">🎒 {t('nav.backpack')}</h1>
             <span className="backpack-tab__capacity">{used} / {backpackSlots}</span>
+            <div className="backpack-tab__capacity-bar" aria-hidden>
+              <span style={{ width: `${Math.min(100, Math.round((used / Math.max(1, backpackSlots)) * 100))}%` }} />
+            </div>
+            <button
+              type="button"
+              className="backpack-tab__expand"
+              disabled={expandMaxed || (resources.crystals || 0) < expandCost}
+              onClick={onExpand}
+            >
+              {expandMaxed ? t('backpack.expandMax') : t('backpack.expand', { n: expandCost })}
+            </button>
           </div>
-          <div className="backpack-tab__capacity-bar" aria-hidden>
-            <span style={{ width: `${Math.min(100, Math.round((used / Math.max(1, backpackSlots)) * 100))}%` }} />
-          </div>
-          <button
-            type="button"
-            className="btn-tiny backpack-tab__expand"
-            disabled={expandMaxed || (resources.crystals || 0) < expandCost}
-            onClick={onExpand}
-          >
-            {expandMaxed ? t('backpack.expandMax') : t('backpack.expand', { n: expandCost })}
-          </button>
         </header>
 
         <div className="backpack-inner-tabs" role="tablist" aria-label={t('backpack.tabsAria')}>
@@ -117,10 +177,32 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
 
         <div className="backpack-tab__content">
           {bpTab === 'items' && (
+            <div className="backpack-filters" role="tablist" aria-label={t('backpack.filterAria')}>
+              {BP_FILTERS.map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="tab"
+                  aria-selected={filter === f}
+                  className={`backpack-filter ${filter === f ? 'backpack-filter--active' : ''}`}
+                  onClick={() => setFilter(f)}
+                >
+                  {t(`backpack.filter.${f}`)}
+                  {f === 'upgrade' && upgradeCount > 0 && (
+                    <b className="backpack-filter__count">{upgradeCount}</b>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {bpTab === 'items' && (
             <div className="backpack-tab__grid" role="list" aria-label={t('backpack.gridAria')}>
               {Array.from({ length: backpackSlots }, (_, i) => {
-                const item = itemSlots[i] || null;
+                const item = passesFilter(itemSlots[i]) ? itemSlots[i] || null : null;
                 const display = item ? resolveBackpackItemDisplay(item, displayCtx) : null;
+                const owner = ownerFor(item);
+                const upgrade = upgradeFor(item);
                 const slotClass = [
                   'backpack-slot',
                   item ? 'backpack-slot--filled' : 'backpack-slot--empty',
@@ -128,6 +210,8 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
                   item?.type === 'crafted' ? `backpack-slot--crafted backpack-slot--rarity-${display?.rarity || 'common'}` : '',
                   item?.type === 'chest' ? 'backpack-slot--chest' : '',
                   item?.type === 'material' ? 'backpack-slot--material' : '',
+                  owner ? 'backpack-slot--worn' : '',
+                  upgrade ? 'backpack-slot--upgrade' : '',
                 ].filter(Boolean).join(' ');
                 return (
                   <button
@@ -141,6 +225,8 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
                   >
                     {display ? (
                       <>
+                        {/* Блик по верхней кромке — объём, как в макете. */}
+                        <span className="backpack-slot__gloss" aria-hidden />
                         {display.isEquipment && (
                           <span className="backpack-slot__slot-badge" aria-hidden>{display.slotIcon}</span>
                         )}
@@ -152,6 +238,21 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
                           )}
                         </span>
                         {item.count > 1 && <span className="backpack-slot__count">×{item.count}</span>}
+                        {/* Стрелка апгрейда: сколько мощи добавит лучшему кандидату. */}
+                        {upgrade && (
+                          <span className="backpack-slot__upgrade" title={t('backpack.upgradeFor', { hero: upgrade.heroName || '', n: fmt(upgrade.delta) })}>
+                            ▲{fmt(upgrade.delta)}
+                          </span>
+                        )}
+                        {/* Владелец: портрет в углу + лента с именем по низу. */}
+                        {owner && (
+                          <>
+                            <span className="backpack-slot__owner" aria-hidden>
+                              <img src={heroPortraitSrc(owner.hero)} alt="" loading="lazy" decoding="async" />
+                            </span>
+                            <span className="backpack-slot__owner-name">{heroDisplayName(t, owner.hero)}</span>
+                          </>
+                        )}
                       </>
                     ) : (
                       <span className="backpack-slot__empty-mark" aria-hidden />
@@ -159,6 +260,19 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {/* Полоса хлама (макет backpack-v2). Список считает сервер: сюда
+              попадает только то, что никому не поднимет слот и ни на ком не
+              надето — поэтому пачку безопасно показывать одной кнопкой. */}
+          {bpTab === 'items' && junkCount > 0 && (
+            <div className="backpack-junk">
+              <span className="backpack-junk__icon" aria-hidden>🗑</span>
+              <span className="backpack-junk__body">
+                <b className="backpack-junk__title">{t('backpack.junkTitle', { n: junkCount })}</b>
+                <span className="backpack-junk__hint">{t('backpack.junkHint')}</span>
+              </span>
             </div>
           )}
 

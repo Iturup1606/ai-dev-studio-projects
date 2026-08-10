@@ -14,7 +14,12 @@ const SIGN_TIMEOUT_MS = 90 * 1000; // mobile sign prompt may never return — ba
 const PROVIDER_LABEL = { phantom: 'Phantom', backpack: 'Backpack', solflare: 'Solflare' };
 const PROVIDER_ICON = { phantom: '👻', backpack: '🎒', solflare: '🔥' };
 
-export default function WalletTab({ userId, user, solana, onUserUpdate }) {
+/**
+ * @param {boolean} [embedded] — кошелёк открыт вкладкой Базара (1.9.89).
+ *        Тогда своя шапка и внешние отступы не нужны: заголовок уже есть,
+ *        а второй съедал бы пол-экрана на телефоне.
+ */
+export default function WalletTab({ userId, user, solana, onUserUpdate, embedded = false }) {
   const { t } = useI18n();
   const w = useWallet();
   const heroArt = catalogAsset('wallet', 'vaultHero');
@@ -90,8 +95,8 @@ export default function WalletTab({ userId, user, solana, onUserUpdate }) {
   }
 
   return (
-    <div className="tab-content tab-content--wallet">
-      <TabTitleRow title={t('wallet.title')} />
+    <div className={embedded ? 'wallet-embedded' : 'tab-content tab-content--wallet'}>
+      {!embedded && <TabTitleRow title={t('wallet.title')} />}
       {heroArt && <img className="wallet-tab__hero" src={heroArt} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} />}
 
       {/* Account switched in the wallet — never auto-bind; ask what to do. */}

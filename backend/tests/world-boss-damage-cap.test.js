@@ -108,15 +108,18 @@ describe('потолок суток: 175% способности, по вчер�
     ...extra,
   });
 
-  it('коэффициент = прогноз постфикс 962 036 × 1,75, округлённый вверх', () => {
-    // Кап DoT (fix/boss-dot-cap): прежние 4 307 168 были сняты с burn-эксплоита.
-    assert.equal(wb.HP_PER_PARTICIPANT, 1_700_000);
+  it('коэффициент держит кратный запас над суточной способностью', () => {
+    // Числом коэффициент не пиним: он менялся уже дважды (кап DoT, затем
+    // ослабление удара босса в 1.9.81). Пин ломался при каждой правке баланса
+    // и ничего не защищал — держим СВОЙСТВО: потолок недостижим.
+    assert.ok(wb.HP_PER_PARTICIPANT > 962_036 * 2,
+      `${wb.HP_PER_PARTICIPANT} — запас над способностью участника должен быть кратным`);
   });
 
-  it('вчера били 21 — потолок 35,7M против способности 20,2M', () => {
+  it('вчера били 21 — потолок кратно выше способности этих 21', () => {
     const hp = wb.plannedMaxHp(day(21));
-    assert.equal(hp, 21 * 1_700_000);
-    assert.ok(hp > 962_036 * 21 * 1.7, `${hp} — запас ~75% над суточной способностью`);
+    assert.equal(hp, 21 * wb.HP_PER_PARTICIPANT);
+    assert.ok(hp > 962_036 * 21 * 1.7, `${hp} — запас кратно выше суточной способности`);
   });
 
   it('данных за вчера нет — считаем день типичным (20 участников)', () => {
@@ -125,34 +128,73 @@ describe('потолок суток: 175% способности, по вчер�
   });
 
   it('QA-аккаунты в число участников не входят', () => {
-    // 6 участников — чтобы расчёт был выше предохранителя HP_MIN=10M.
-    const d = day(6);
-    d.ranking.push({ userId: 'guest_qa_probe', damage: 5, rank: 7 });
+    // Явка заведомо выше предохранителя HP_MIN — иначе оба варианта упрутся
+    // в него и тест перестанет проверять именно фильтр QA.
+    const n = Math.ceil(wb.HP_MIN / wb.HP_PER_PARTICIPANT) + 2;
+    const d = day(n);
+    d.ranking.push({ userId: 'guest_qa_probe', damage: 5, rank: n + 1 });
     d.damage.guest_qa_probe = 5;
     const isQa = (id) => id === 'guest_qa_probe';
-    assert.equal(wb.plannedMaxHp(d, isQa), 6 * wb.HP_PER_PARTICIPANT);
+    assert.equal(wb.plannedMaxHp(d, isQa), n * wb.HP_PER_PARTICIPANT);
   });
 
-  it('масштабируется линейно — наклон совпадает со способностью игроков', () => {
-    // n < 7 сюда не входят: там работает нижний предохранитель 10M, и запас
-    // получается больше расчётного (это проверяется отдельным тестом ниже).
-    for (const n of [7, 21, 40, 100]) {
+  it('масштабируется линейно и держит запас над способностью игроков', () => {
+    // Держим СВОЙСТВО модели, а не конкретный множитель: наклон один на любой
+    // явке, а запас над суточной способностью кратный. Пин на «×1,77» ломался
+    // при каждой правке баланса и ничего при этом не защищал (1.9.81: потолок
+    // подняли, потому что событие упиралось в ноль).
+    const floorFree = Math.ceil(wb.HP_MIN / wb.HP_PER_PARTICIPANT) + 1;
+    const ratios = [];
+    // Верхний край берём заведомо ниже HP_MAX, иначе тест меряет не наклон, а
+    // срабатывание предохранителя.
+    const ceilFree = Math.floor(wb.HP_MAX / wb.HP_PER_PARTICIPANT) - 1;
+    for (const n of [floorFree, 21, 40, Math.min(100, ceilFree)]) {
       const hp = wb.plannedMaxHp(day(n));
-      const capacity = 962_036 * n; // прогноз постфикс-способности (замер 04.08)
-      const ratio = hp / capacity;
-      assert.ok(ratio > 1.7 && ratio < 1.85, `${n} уч.: запас ×${ratio.toFixed(2)}, ожидали ~×1,77`);
+      assert.equal(hp, n * wb.HP_PER_PARTICIPANT, `${n} уч.: наклон линейный`);
+      ratios.push(hp / (962_036 * n)); // прогноз способности (замер 04.08)
     }
+    for (const r of ratios) {
+      assert.ok(r > 2, `запас над способностью ×${r.toFixed(2)} — потолок обязан быть недостижим`);
+    }
+    // Наклон один и тот же на любой явке.
+    assert.ok(Math.max(...ratios) - Math.min(...ratios) < 0.001, 'наклон не должен плыть');
   });
 
-  it('абсолютные предохранители: не ниже 10M и не выше 500M', () => {
-    assert.equal(wb.plannedMaxHp(day(1)), Math.max(wb.HP_MIN, 1_700_000));
-    assert.equal(wb.plannedMaxHp(day(1000)), wb.HP_MAX);
+  it('абсолютные предохранители: не ниже HP_MIN и не выше 500M', () => {
+    assert.equal(wb.plannedMaxHp(day(1)), Math.max(wb.HP_MIN, wb.HP_PER_PARTICIPANT));
+    assert.equal(wb.plannedMaxHp(day(100_000)), wb.HP_MAX);
   });
 
   it('нижняя граница «чтобы добивали» и потолок по вчерашнему урону убраны', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'world-boss.js'), 'utf8');
     assert.doesNotMatch(src, /HP_CAP_RATIO/, 'потолок по вчерашнему урону снят');
-    assert.equal(wb.HP_MIN, 10_000_000);
+    assert.ok(wb.HP_MIN >= 30_000_000, 'нижний предохранитель не опускаем');
+  });
+});
+
+// 1.9.82: босс обязан быть ОДИН И ТОТ ЖЕ для всех. Разница в уроне идёт от
+// того, что игрок прокачал, а не от того, каким ему собрали противника.
+describe('босс не подстраивается под игрока', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'routes', 'world-boss.js'), 'utf8');
+  const fn = src.slice(src.indexOf('function buildWorldBossTeam'));
+  const body = fn.slice(0, fn.indexOf('\n  }\n', 10));
+
+  it('сборщик боевой копии вообще не получает отряд игрока', () => {
+    assert.match(src, /function buildWorldBossTeam\(state\)/,
+      'второго аргумента (playerTeam) быть не должно');
+    assert.doesNotMatch(body, /playerTeam/, 'отряд игрока внутрь не заходит');
+  });
+
+  it('уровень босса фиксированный, а не средний по отряду', () => {
+    assert.match(body, /level: BOSS_LEVEL/);
+    assert.match(src, /const BOSS_LEVEL = \d+;/);
+  });
+
+  it('статы босса — константы, без множителей от игрока', () => {
+    const stats = body.slice(body.indexOf('stats: {'), body.indexOf('maxHp:'));
+    assert.match(stats, /BOSS_STAT_BASE/);
+    assert.doesNotMatch(stats, /playerTeam|user\.|hero/i,
+      'ни один стат не считается от игрока');
   });
 });
 

@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
-import { isTG } from '../platform';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
@@ -370,21 +369,9 @@ export function CastleHubScreen({
           </span>
           <span className="castle-hub__side-label">{t('hub.bossShop')}</span>
         </button>
-        {/* Кошелёк — только вне Telegram: внутри TG покупки идут за Stars,
-            крипто-кошелёк там не нужен и не подключается. */}
-        {!isTG() && (
-          <button
-            type="button"
-            className="castle-hub__side-btn"
-            onClick={() => onNavigate('wallet')}
-            data-testid="hub-wallet-btn"
-          >
-            <span className="castle-hub__side-icon-wrap castle-hub__side-icon-wrap--wallet">
-              <span className="castle-hub__side-emoji" aria-hidden>⛓️</span>
-            </span>
-            <span className="castle-hub__side-label">{t('hub.wallet')}</span>
-          </button>
-        )}
+        {/* 1.9.89: кошелёк уехал во вкладку Базара («Магазин» → «Кошелёк»).
+            Деньги должны лежать там же, где покупки, а у крепости было четыре
+            кнопки в столбик — по одной на каждый отдельный экран. */}
         <button
           type="button"
           className="castle-hub__side-btn"

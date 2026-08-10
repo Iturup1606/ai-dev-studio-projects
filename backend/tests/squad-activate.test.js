@@ -22,20 +22,28 @@ function player(squads) {
   return user;
 }
 
+// Отряд — три слота (1.9.88): пустое место хранится как null и не съезжает.
+const slots = (...uids) => {
+  const out = uids.slice(0, 3).map((u) => u || null);
+  while (out.length < 3) out.push(null);
+  return out;
+};
+
 describe('активация отряда', () => {
   it('второй отряд становится боевым, первый уходит на его место', () => {
     const u = player([['a', 'b'], ['c', 'd'], []]);
     const r = activateSquad(u, 1);
     assert.equal(r.ok, true);
     assert.deepEqual(u.battleTeam, ['c', 'd']);
-    assert.deepEqual(u.squads[0], ['c', 'd']);
-    assert.deepEqual(u.squads[1], ['a', 'b'], 'прежний боевой не пропал — он занял освободившийся слот');
+    assert.deepEqual(u.squads[0], slots('c', 'd'));
+    assert.deepEqual(u.squads[1], slots('a', 'b'), 'прежний боевой не пропал — он занял освободившийся слот');
   });
 
   it('боевой отряд и squads[0] всегда совпадают', () => {
     const u = player([['a'], ['b'], ['c']]);
     activateSquad(u, 2);
-    assert.deepEqual(u.battleTeam, u.squads[0]);
+    // battleTeam плотный (состав), squads[0] — слоты (строй): сравниваем состав.
+    assert.deepEqual(u.battleTeam, u.squads[0].filter(Boolean));
   });
 
   it('переключение на уже боевой — ничего не меняет и не ошибка', () => {
@@ -70,7 +78,7 @@ describe('активация отряда', () => {
     if (r.ok) {
       // Если модель шахт в профиле выглядит иначе — тест не должен врать об
       // успехе: проверяем хотя бы, что состав остался согласованным.
-      assert.deepEqual(u.battleTeam, u.squads[0]);
+      assert.deepEqual(u.battleTeam, u.squads[0].filter(Boolean));
     } else {
       assert.equal(r.code, 'SQUAD_MINING');
       assert.deepEqual(u.battleTeam, ['a']);
@@ -86,7 +94,7 @@ describe('активация отряда', () => {
   it('герои не задваиваются между отрядами после переключения', () => {
     const u = player([['a', 'b'], ['c'], ['d']]);
     activateSquad(u, 1);
-    const all = u.squads.flat();
+    const all = u.squads.flat().filter(Boolean); // пустые слоты не герои
     assert.equal(new Set(all).size, all.length, 'один герой не может стоять в двух отрядах');
   });
 });

@@ -251,6 +251,28 @@ function isUncappedRubySource(source) {
   return s.startsWith('admin_grant') || RUBY_UNCAPPED_SOURCES.has(s);
 }
 
+/**
+ * Сколько рубинов ещё влезет сегодня из ОГРАНИЧЕННОГО источника.
+ *
+ * Нужен покупателям, которые платят вперёд: обменник берёт золото и обязан
+ * отказать ДО списания, если потолок не вместит всю покупку — иначе игрок
+ * заплатит миллион и получит меньше обещанного или ничего.
+ */
+/**
+ * Остаток дневного потолка рубинов.
+ *
+ * `now` обязателен для вызывающих, которые сами работают с переданным
+ * временем (обмен на Базаре): без него функция брала системные часы, и
+ * проверка потолка сверялась с ДРУГИМ днём, чем остальная операция — защита
+ * «не продавать, когда потолок набран» молча не срабатывала.
+ */
+function bloodRubyDailyLeft(user, source = 'unknown', now = Date.now()) {
+  if (isUncappedRubySource(source)) return Infinity;
+  const today = new Date(now).toISOString().slice(0, 10);
+  const earned = user?.rubyEarnDay === today ? (Number(user.rubyEarnToday) || 0) : 0;
+  return Math.max(0, BLOOD_RUBY_DAILY_CAP - earned);
+}
+
 function addBloodRubies(user, amount, source = 'unknown') {
   ensureAccountExpertise(user);
   let n = Math.max(0, Math.floor(amount || 0));
@@ -378,6 +400,8 @@ module.exports = {
   calculateFinalHeroStats,
   scaleRewardsByAccountTalents,
   addBloodRubies,
+  bloodRubyDailyLeft,
+  BLOOD_RUBY_DAILY_CAP,
   rollBloodRubyDrop,
   resolvePveRubyContext,
   publicTalentRow,

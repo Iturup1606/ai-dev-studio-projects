@@ -352,20 +352,26 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
     // лесопилке 12 уровня окно обещало 27м 9с, а стройка шла 3ч 56м. Ровно та
     // же болезнь, что была у бонусов замка и цены ускорения: второй
     // реализации формулы быть не должно.
-    const lvl = buildingLevel(b);
     const srvKey = b.upgrade.kind === 'castle' ? null : b.upgrade.key;
     const srvDur = srvKey ? buildingUpgrades?.[srvKey]?.durationSec : user?.castleUpgrade?.durationSec;
-    const dur = Number.isFinite(Number(srvDur)) && Number(srvDur) > 0
-      ? Math.round(Number(srvDur))
-      // Запас на случай, если сервер поле не прислал: старый расчёт лучше, чем
-      // пустое окно, но он ЗАВЕДОМО приблизительный.
-      : Math.round((b.upgrade.kind === 'castle' ? 300 : 60) * Math.pow(1.35, Math.max(0, lvl - 1)));
-    const h = Math.floor(dur / 3600); const m = Math.floor((dur % 3600) / 60); const s = dur % 60;
-    const time = h > 0 ? `${h}${t('common.hShort')} ${m}${t('common.mShort')}`
-      : m > 0 ? `${m}${t('common.mShort')} ${s}${t('common.sShort')}` : `${s}${t('common.sShort')}`;
+    const dur = Number.isFinite(Number(srvDur)) && Number(srvDur) > 0 ? Math.round(Number(srvDur)) : null;
+    // 1.9.82: запасной расчёт УБРАН. Он был «60 × 1.35^(ур−1)» и жил тут как
+    // подстраховка на случай, если сервер не прислал длительность. Ровно он и
+    // сработал для замка (сервер поле не слал вовсе): окно обещало 1ч 40м при
+    // настоящих 11ч 36м. Приблизительное число, поданное как точное, хуже
+    // отсутствующего — если сервер не ответил, честнее не называть срок.
+    const time = dur == null ? null : (() => {
+      const h = Math.floor(dur / 3600); const m = Math.floor((dur % 3600) / 60); const s = dur % 60;
+      return h > 0 ? `${h}${t('common.hShort')} ${m}${t('common.mShort')}`
+        : m > 0 ? `${m}${t('common.mShort')} ${s}${t('common.sShort')}` : `${s}${t('common.sShort')}`;
+    })();
     const okConfirm = await confirm({
       title: t('confirm.buildUpgradeTitle'),
-      message: t('confirm.buildUpgradeMapMsg', { name: b.nameKey ? t(b.nameKey) : b.name, time, speedup: Math.max(10, Math.ceil(dur / 10)) }),
+      message: time == null
+        ? t('confirm.buildUpgradeMapMsgNoTime', { name: b.nameKey ? t(b.nameKey) : b.name })
+        : t('confirm.buildUpgradeMapMsg', {
+          name: b.nameKey ? t(b.nameKey) : b.name, time, speedup: Math.max(10, Math.ceil(dur / 10)),
+        }),
       confirmLabel: t('confirm.buildUpgradeOk'),
     });
     if (!okConfirm) return;

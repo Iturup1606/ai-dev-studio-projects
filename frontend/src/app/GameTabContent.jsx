@@ -9,7 +9,7 @@ import { api } from '../utils/api.js';
 import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
-import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyWalletTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab, LazyBossShopTab } from './lazyTabs';
+import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab, LazyBossShopTab } from './lazyTabs';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
@@ -31,7 +31,7 @@ function RedirectToTown({ onRedirect }) {
 }
 
 export default function GameTabContent(props) {
-  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleStatUpgrade, handleBuyBattles, handleCraft, handleCraftRandom, revealCraftedItem, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleSellEquip, handleShopNavigate, handleSkillUp, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, mapWorldUnlock, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, winsDisplay } = props;
+  const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleStatUpgrade, handleBuyBattles, handleCraft, handleCraftRandom, revealCraftedItem, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleSellEquip, handleShopNavigate, handleSkillUp, handleHeroReset, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, mapWorldUnlock, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, winsDisplay } = props;
 
   let content;
   if (activeTab === 'home') {
@@ -187,6 +187,9 @@ export default function GameTabContent(props) {
         resources={displayResources}
         equipmentCatalog={activeEquipmentCatalog}
         equipmentRolls={user.equipmentRolls}
+        // 1.9.80: герои нужны рюкзаку, чтобы показать владельца предмета —
+        // ссылка живёт в hero.gear, отдельного поля у предмета нет.
+        heroes={user.heroes}
         userId={userId}
         onUserUpdate={setUser}
         onError={reportError}
@@ -200,7 +203,7 @@ export default function GameTabContent(props) {
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
         <LazyHeroesTab heroes={user.heroes} onLevelUp={handleLevelUp} onSkillUp={handleSkillUp}
-                onStatUpgrade={handleStatUpgrade}
+                onStatUpgrade={handleStatUpgrade} onHeroReset={handleHeroReset}
                 heroDust={user.heroDust || 0} onStarUp={handleStarUp}
                 backpack={user.backpack} backpackItems={user.backpackItems}
                 onFuse={handleFuse} onDestroy={handleDestroy}
@@ -297,13 +300,20 @@ export default function GameTabContent(props) {
       </Suspense>
     );
   } else if (activeTab === 'wallet') {
+    // 1.9.89: отдельного экрана кошелька больше нет — он вкладка Базара.
+    // Старый маршрут оставлен рабочим и ведёт туда же: по нему приходят
+    // ссылки из покупок и из прошлых версий клиента.
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyWalletTab
+        <LazyShopTab
           userId={userId}
-          user={user}
-          solana={user.solana}
+          resources={user.resources}
+          localBonus={localBonus}
           onUserUpdate={setUser}
+          vip={user.vip}
+          user={user}
+          onNavigate={handleShopNavigate}
+          initialTab="wallet"
         />
       </Suspense>
     );
@@ -398,7 +408,7 @@ export default function GameTabContent(props) {
   } else if (activeTab === 'market') {
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyMarketTab />
+        <LazyMarketTab userId={userId} user={user} onUserUpdate={setUser} onError={reportError} />
       </Suspense>
     );
   } else if (activeTab === 'offer') {

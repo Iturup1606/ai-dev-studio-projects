@@ -778,7 +778,8 @@ function registerGuildRoutes(app, deps) {
     } else {
       const mining = requireSquadNotMining(user, squadIndex);
       if (!mining.ok) return { status: 400, body: { error: mining.error, code: mining.code } };
-      squadUids = ensureSquads(user)[squadIndex] || [];
+      // Отряд хранится слотами (1.9.88) — пустые слоты в бой не берём.
+      squadUids = (ensureSquads(user)[squadIndex] || []).filter(Boolean);
       if (!squadUids.length) {
         return { status: 400, body: { error: `Отряд ${squadIndex + 1} пуст — собери его во вкладке «Герои»`, code: 'SQUAD_EMPTY' } };
       }

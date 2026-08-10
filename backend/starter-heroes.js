@@ -18,6 +18,31 @@ function battleTeamToSquad(team) {
 }
 
 /**
+ * Отряд как ТРИ СЛОТА, а не список (1.9.88).
+ *
+ * Раньше отряд хранился плотным массивом, и снятие героя из первого слота
+ * сдвигало остальных: убрал танка — маг встал в передний ряд и начал получать
+ * удары. Слот значит строй, поэтому дырка обязана оставаться дыркой.
+ *
+ * Боевой состав (battleTeam) остаётся плотным: бою нужны участники, а не
+ * расстановка — её он читает из позиции в squads[0].
+ */
+function padSquad(list) {
+  const out = [];
+  for (let i = 0; i < MAX_BATTLE_TEAM; i += 1) {
+    const raw = Array.isArray(list) ? list[i] : null;
+    const uid = raw == null ? '' : String(raw);
+    out.push(uid || null);
+  }
+  return out;
+}
+
+/** Сколько героев реально стоит в отряде (дырки не считаются). */
+function squadSize(squad) {
+  return (Array.isArray(squad) ? squad : []).filter(Boolean).length;
+}
+
+/**
  * @param {object} user
  * @param {{ rollHero: Function, addHeroToUser: Function }} deps
  * @returns {object[]|null} pulls для welcome-модалки или null если уже есть герои
@@ -63,21 +88,21 @@ function ensureBattleTeam(user) {
   const heroes = user.heroes || [];
   const validUids = new Set(heroes.map((h) => h.uid));
 
-  let team = Array.isArray(user.battleTeam) ? [...user.battleTeam] : [];
-  if (!team.length && Array.isArray(user.activeSquad) && user.activeSquad.some(Boolean)) {
-    team = squadToBattleTeam(user.activeSquad);
+  // Расстановка живёт в activeSquad (слоты), состав — в battleTeam. Слоты
+  // старше: из них выводится состав, а не наоборот, иначе позиции теряются.
+  let slots = padSquad(user.activeSquad).map((uid) => (uid && validUids.has(uid) ? uid : null));
+  if (!slots.some(Boolean) && Array.isArray(user.battleTeam)) {
+    slots = battleTeamToSquad(user.battleTeam.filter((uid) => uid && validUids.has(uid)));
   }
-
-  team = team.filter((uid) => uid && validUids.has(uid));
 
   // Автозаполнение — только пока игрок сам не очистил отряд: иначе нельзя
   // было бы «убрать всех троих и выбрать новых» (команда тут же возвращалась).
-  if (!team.length && heroes.length > 0 && !user.battleTeamCleared) {
-    team = heroes.slice(0, MAX_BATTLE_TEAM).map((h) => h.uid);
+  if (!slots.some(Boolean) && heroes.length > 0 && !user.battleTeamCleared) {
+    slots = battleTeamToSquad(heroes.slice(0, MAX_BATTLE_TEAM).map((h) => h.uid));
   }
 
-  user.battleTeam = team.slice(0, MAX_BATTLE_TEAM);
-  user.activeSquad = battleTeamToSquad(user.battleTeam);
+  user.activeSquad = slots;
+  user.battleTeam = squadToBattleTeam(slots);
   ensureActiveHero(user);
 }
 
@@ -133,21 +158,20 @@ const MAX_SQUADS = 3;
 function ensureSquads(user) {
   ensureBattleTeam(user);
   if (!Array.isArray(user.squads) || user.squads.length !== MAX_SQUADS) {
-    user.squads = [[...(user.battleTeam || [])], [], []];
+    user.squads = [padSquad(user.activeSquad), padSquad([]), padSquad([])];
   }
-  // Отряд 1 всегда зеркалит боевой состав; из остальных выкидываем дубликаты.
-  user.squads[0] = [...(user.battleTeam || [])];
-  const seen = new Set(user.squads[0]);
+  // Отряд 1 всегда зеркалит боевой — но по СЛОТАМ, а не по списку: раньше
+  // здесь стоял плотный battleTeam, и расстановка первого отряда съезжала
+  // к началу при каждом чтении профиля.
+  user.squads[0] = padSquad(user.activeSquad);
+  const seen = new Set(user.squads[0].filter(Boolean));
   const validUids = new Set((user.heroes || []).map((h) => h.uid));
   for (let i = 1; i < MAX_SQUADS; i += 1) {
-    user.squads[i] = (Array.isArray(user.squads[i]) ? user.squads[i] : [])
-      .map(String)
-      .filter((uid) => {
-        if (!uid || seen.has(uid) || !validUids.has(uid)) return false;
-        seen.add(uid);
-        return true;
-      })
-      .slice(0, MAX_BATTLE_TEAM);
+    user.squads[i] = padSquad(user.squads[i]).map((uid) => {
+      if (!uid || seen.has(uid) || !validUids.has(uid)) return null;
+      seen.add(uid);
+      return uid;
+    });
   }
   return user.squads;
 }
@@ -173,7 +197,7 @@ function activateSquad(user, index) {
   }
   ensureSquads(user);
   if (idx === 0) return { ok: true, squads: user.squads, battleTeam: user.battleTeam, unchanged: true };
-  if (!(user.squads[idx] || []).length) {
+  if (!squadSize(user.squads[idx])) {
     return { ok: false, error: 'Этот отряд пуст — собери его сначала', code: 'SQUAD_EMPTY' };
   }
   const mining = squadAssignments(user);
@@ -187,8 +211,11 @@ function activateSquad(user, index) {
   }
   const next = [...user.squads];
   [next[0], next[idx]] = [next[idx], next[0]];
-  user.squads = next.map((a) => [...a]);
-  user.battleTeam = [...next[0]];
+  user.squads = next.map((a) => padSquad(a));
+  // Пересадка отряда сохраняет СТРОЙ: кто стоял впереди — там и останется.
+  user.activeSquad = padSquad(user.squads[0]);
+  user.battleTeam = squadToBattleTeam(user.squads[0]);
+  user.battleTeamCleared = user.battleTeam.length === 0;
   return { ok: true, squads: user.squads, battleTeam: user.battleTeam };
 }
 
@@ -202,9 +229,14 @@ function updateSquads(user, squads) {
   const seen = new Set();
   const clean = [];
   for (const sq of squads) {
-    const arr = [];
-    for (const raw of (Array.isArray(sq) ? sq : [])) {
-      const id = String(raw || '');
+    const list = Array.isArray(sq) ? sq : [];
+    if (list.length > MAX_BATTLE_TEAM) {
+      return { ok: false, error: 'В отряде максимум 3 героя', code: 'MAX_TEAM_SIZE_3' };
+    }
+    // Дырки СОХРАНЯЕМ: null — это пустой слот строя, а не отсутствие данных.
+    // Схлопывать их нельзя, иначе снятие переднего героя двигает остальных.
+    const arr = padSquad(list);
+    for (const id of arr) {
       if (!id) continue;
       if (!validUids.has(id)) {
         return { ok: false, error: 'Герой не получен или заблокирован', code: 'HERO_NOT_UNLOCKED' };
@@ -213,10 +245,6 @@ function updateSquads(user, squads) {
         return { ok: false, error: 'Герой уже стоит в другом отряде', code: 'HERO_IN_OTHER_SQUAD' };
       }
       seen.add(id);
-      arr.push(id);
-    }
-    if (arr.length > MAX_BATTLE_TEAM) {
-      return { ok: false, error: 'В отряде максимум 3 героя', code: 'MAX_TEAM_SIZE_3' };
     }
     clean.push(arr);
   }
@@ -225,8 +253,11 @@ function updateSquads(user, squads) {
   const mining = squadAssignments(user);
   for (const idxStr of Object.keys(mining)) {
     const idx = Number(idxStr);
-    const before = (user.squads[idx] || []).join(',');
-    const after = (clean[idx] || []).join(',');
+    // Сравниваем СОСТАВ, а не расстановку: шахте важно, кто копает, а перестановка
+    // внутри отряда добычу не меняет и запрещать её незачем.
+    const composition = (sq) => (sq || []).filter(Boolean).slice().sort().join(',');
+    const before = composition(user.squads[idx]);
+    const after = composition(clean[idx]);
     if (before !== after) {
       return {
         ok: false,
@@ -237,9 +268,11 @@ function updateSquads(user, squads) {
     }
   }
   user.squads = clean.map((a2) => [...a2]);
-  user.battleTeam = [...clean[0]];
-  user.battleTeamCleared = clean[0].length === 0;
-  user.activeSquad = battleTeamToSquad(user.battleTeam);
+  // activeSquad хранит СТРОЙ первого отряда — копируем слот в слот, а не через
+  // плотный battleTeam: иначе позиции схлопнулись бы к началу.
+  user.activeSquad = padSquad(clean[0]);
+  user.battleTeam = squadToBattleTeam(clean[0]);
+  user.battleTeamCleared = user.battleTeam.length === 0;
   ensureActiveHero(user);
   return { ok: true, squads: clean.map((a2) => [...a2]) };
 }
@@ -266,6 +299,8 @@ module.exports = {
   resolveBattleTeamUids,
   battleTeamToSquad,
   squadToBattleTeam,
+  padSquad,
+  squadSize,
   assertOwnedHero,
   MAX_BATTLE_TEAM,
 };

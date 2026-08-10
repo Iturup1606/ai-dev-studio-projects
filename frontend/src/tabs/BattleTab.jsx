@@ -904,8 +904,10 @@ function SquadSwitcher({ squads, squadPowers, userId, onUserUpdate, t }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const list = Array.isArray(squads) ? squads : [];
+  // Отряд хранится слотами (1.9.88): пустое место — null, считаем только героев.
+  const size = (sq) => (Array.isArray(sq) ? sq.filter(Boolean).length : 0);
   // Показываем, только если игроку есть между чем выбирать.
-  const filled = list.filter((sq) => (sq || []).length > 0).length;
+  const filled = list.filter((sq) => size(sq) > 0).length;
   if (filled < 2) return null;
 
   async function pick(index) {
@@ -927,8 +929,7 @@ function SquadSwitcher({ squads, squadPowers, userId, onUserUpdate, t }) {
       <span className="squad-switch__label">{t('battle.squadSwitch')}</span>
       <div className="squad-switch__row">
         {list.map((sq, i) => {
-          const size = (sq || []).length;
-          if (!size) return null;
+          if (!size(sq)) return null;
           return (
             <button
               key={i}

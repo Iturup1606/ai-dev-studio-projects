@@ -70,6 +70,9 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // Season reset (dangerous, phrase-guarded)
   const [seasonConfirm, setSeasonConfirm] = useState('');
   const [seasonResult, setSeasonResult] = useState(null);
+  // Награды сезонных рейтингов (1.9.79): сначала расчёт, потом выдача.
+  const [ratingBoard, setRatingBoard] = useState('prosperity');
+  const [ratingPayout, setRatingPayout] = useState(null);
 
   /** An expired cookie must bounce back to the login form, not surface as a dead error. */
   const fail = (e) => {
@@ -371,6 +374,26 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       setSeasonResult(data);
       setSeasonConfirm('');
     } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  /**
+   * Награды рейтинга: сухой прогон показывает, кому и сколько уйдёт, боевой —
+   * отправляет письма. Таблица призов живёт на сервере, панель её не считает.
+   */
+  async function grantRatingRewards(dryRun) {
+    const label = ratingBoard === 'prosperity' ? 'застройки' : 'арены';
+    if (!dryRun && !window.confirm(
+      `Разослать награды рейтинга ${label}?\n\n`
+      + 'Призы уйдут письмами в игру победителям с 1 по 50 место. '
+      + 'Повторное нажатие ничего не удвоит — уже награждённые пропускаются, '
+      + 'но отменить отправку нельзя.',
+    )) return;
+    setBusy(true); setError('');
+    try {
+      const data = await adminRequest('/api/admin/rating/grant-rewards', { board: ratingBoard, dryRun });
+      setRatingPayout(data);
+    } catch (e) { fail(e); setRatingPayout(null); }
     setBusy(false);
   }
 
@@ -1370,6 +1393,69 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                 </>
               )}
             </div>
+          </div>
+        )}
+      </section>
+
+      <section data-group="system" className="admin-economy__panel admin-rating-rewards">
+        <div className="admin-mail__heading">
+          <div>
+            <h2>🏆 Награды сезонных рейтингов</h2>
+            <p>
+              Призы за 1–50 место уходят письмами в игру. Таблица наград задана на сервере — панель
+              её не считает и не дублирует. Награды есть только у застройки и арены; альянс, башня и
+              остальные доски их не получают. Жать после закрытия сезона.
+            </p>
+          </div>
+        </div>
+        <div className="admin-mod__lookup">
+          <label>Рейтинг
+            <select value={ratingBoard} onChange={(e) => { setRatingBoard(e.target.value); setRatingPayout(null); }}>
+              <option value="prosperity">🏗 Застройка</option>
+              <option value="pvp">⚔ Арена</option>
+            </select>
+          </label>
+          {/* Обе кнопки за ролью владельца: ручка одна и она ownerOnly, так что
+              саппорту и аналитику расчёт вернул бы 403, а не пустой список. */}
+          <button type="button" disabled={busy || role !== 'owner'} onClick={() => grantRatingRewards(true)}>
+            Рассчитать (без выдачи)
+          </button>
+          <button
+            type="button"
+            className="admin-danger-btn"
+            disabled={busy || role !== 'owner'}
+            onClick={() => grantRatingRewards(false)}
+          >
+            🏆 Разослать награды
+          </button>
+        </div>
+        {ratingPayout && (
+          <div className="admin-economy__table-wrap">
+            <p className="admin-player__hint">
+              Сезон <code>{ratingPayout.seasonId}</code> ·{' '}
+              {ratingPayout.dryRun
+                ? `расчёт: призовых мест ${ratingPayout.granted.length} (ничего не начислено)`
+                : `разослано: ${ratingPayout.paid} · пропущено (уже награждены или профиль не найден): ${ratingPayout.granted.length - ratingPayout.paid}`}
+            </p>
+            <table>
+              <thead><tr><th>Место</th><th>Игрок</th><th>💎 Алмазы</th><th>🎴 Карта</th><th>Статус</th></tr></thead>
+              <tbody>
+                {ratingPayout.granted.map((row) => (
+                  <tr key={row.place}>
+                    <td>{row.place}</td>
+                    <td>{row.userId ? <code>{row.userId}</code> : '—'}</td>
+                    <td>{row.crystals != null ? fmt(row.crystals) : '—'}</td>
+                    <td>{Object.entries(row.cards || {}).map(([r, n]) => `${r} ×${n}`).join(', ') || '—'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {row.skipped === 'already_granted' && 'уже награждён'}
+                      {row.skipped === 'no_profile' && '⚠️ профиль не найден'}
+                      {!row.skipped && (ratingPayout.dryRun ? 'к выдаче' : '✓ отправлено')}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!ratingPayout.granted.length && <p className="admin-mod__empty">В призовой зоне никого нет.</p>}
           </div>
         )}
       </section>

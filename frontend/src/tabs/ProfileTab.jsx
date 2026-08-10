@@ -12,7 +12,7 @@ import DisabledCtaHint from '../components/DisabledCtaHint';
 import { MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
 import { talentName } from '../utils/equipText';
 import {
-  heroCodexPortraitSrc, resolveLordAvatar, resolveLordAvatarTemplateId,
+  heroCodexPortraitSrc, heroCardInsertSrc, resolveLordAvatar, resolveLordAvatarTemplateId,
 } from '../data/heroesCatalog';
 import TabTitleRow from '../components/TabTitleRow';
 import AccountUpgrade from '../components/AccountUpgrade';
@@ -1727,7 +1727,12 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const equippedTitle = user?.equippedTitle || 'novice';
   const unlockedTitleSet = new Set(user?.unlockedTitles || ['novice']);
   const [titleBusy, setTitleBusy] = useState(false);
-  const resolvedAvatarSrc = resolveLordAvatar({ lordAvatarTemplateId }, heroes);
+  // 1.9.83 (просьба владельца): аватарка — тот же арт, что ВНУТРИ карточки
+  // героя (card-insert), а не кодексный портрет. Портрет — поясной кроп, из-за
+  // него профиль и карточка героя выглядели двумя разными картинками.
+  const resolvedAvatarSrc = heroCardInsertSrc(
+    resolveLordAvatarTemplateId({ lordAvatarTemplateId }, heroes),
+  );
   // A player-uploaded avatar image takes precedence over the hero-portrait avatar.
   const uploadedAvatarImage = user?.avatarImage || null;
   const profileAvatarSrc = uploadedAvatarImage || resolvedAvatarSrc;
@@ -1924,7 +1929,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         <span className="profile-ambient__ash profile-ambient__ash--6" />
       </div>
       <div className="profile-headwrap">
-        <TabTitleRow titleImg={TAB_ICONS.profile} title={t('profile.title')} helpId="tabs.profile" />
+        {/* Круглая иконка у заголовка убрана (просьба владельца): в шапке и так
+            две круглые кнопки — «?» и шестерёнка, третий круг рядом лишний. */}
+        <TabTitleRow title={t('profile.title')} helpId="tabs.profile" />
         {/* Настройки уехали с полотна профиля под шестерёнку: профиль — витрина,
             а не форма. Почта, пароль, звук и язык теперь живут здесь. */}
         <button
@@ -2102,7 +2109,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               onClick={() => pickAvatar(h.templateId)}
               title={h.name}
             >
-              <img className="hero-bust-crop" src={heroCodexPortraitSrc(h.templateId)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+              <img className="hero-bust-crop" src={heroCardInsertSrc(h.templateId)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
               </button>
             ))}
           </div>

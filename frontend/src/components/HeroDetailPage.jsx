@@ -15,6 +15,7 @@ import {
 import { EXPERTISE_STAT_ORDER } from '../utils/expertiseConfig';
 import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
 import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
+import HeroResetButton from './HeroResetButton';
 import { assetUrl, uiAsset } from '../utils/imageAssets';
 import { gearSetProgress } from '../utils/gearSets';
 import './HeroDetailPage.css';
@@ -107,7 +108,7 @@ function StatIcon({ icon }) {
 export default function HeroDetailPage({
   hero, local = {}, rarity = 'common', portrait,
   gear = {}, gearHints = {}, gearBusy = null, onGearSlot,
-  skills = [], levelUp = null, unequipAll = null, gearStats = null,
+  skills = [], levelUp = null, unequipAll = null, gearStats = null, heroReset = null,
   pages = null,
   onBack, onCodex, onPrev, onNext,
 }) {
@@ -377,6 +378,15 @@ export default function HeroDetailPage({
                 >
                   {maxLevel ? t('heroesUi.maxLevel') : t('heroDetail.upgrade')}
                 </button>
+              )}
+              {heroReset && (
+                // Сброс уровней — рядом с прокачкой: игрок откатывает там же,
+                // где вкладывал. Возврат считает сервер (hero.reset).
+                <HeroResetButton
+                  what="level"
+                  refund={heroReset.refund}
+                  onReset={heroReset.onReset}
+                />
               )}
               {unequipAll?.visible && (
                 <button

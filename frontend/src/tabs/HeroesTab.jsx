@@ -38,6 +38,7 @@ import { skillStatChips, formatSkillStatsLine, skillNextLevelHint } from '../uti
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
 import WalletConnectChip from '../components/WalletConnectChip';
 import BackpackModal from '../components/BackpackModal';
+import HeroResetButton from '../components/HeroResetButton';
 import {
   fmt,
   fmtIncPerSec,
@@ -546,7 +547,7 @@ export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpack
   );
 }
 
-export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
+export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroReset }) {
   const { t } = useI18n();
   const [expandedSlot, setExpandedSlot] = useState(null);
   const skillCosts = hero.progression?.skillCosts || {};
@@ -652,6 +653,15 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources }) {
           </div>
         );
       })}
+      {onHeroReset && (
+        // Сброс навыков: возвращает 75% алмазов. Нужен, чтобы прокачанного
+        // героя можно было привести к «чистому» виду и выставить на рынок.
+        <HeroResetButton
+          what="skills"
+          refund={hero.reset?.skills?.refund}
+          onReset={(what) => onHeroReset(hero.uid, what)}
+        />
+      )}
     </div>
   );
 }
@@ -682,7 +692,7 @@ const STAT_UPGRADE_META = {
  * обеих. Осталась одна; очки экспертизы перенесены сервером (одно очко = два
  * уровня), поэтому ничего не потеряно.
  */
-export function ExpertiseSection({ hero, resources, onStatUpgrade }) {
+export function ExpertiseSection({ hero, resources, onStatUpgrade, onHeroReset }) {
   const { t } = useI18n();
   const [statMsg, setStatMsg] = useState('');
   const [statBusy, setStatBusy] = useState(null);
@@ -765,6 +775,15 @@ export function ExpertiseSection({ hero, resources, onStatUpgrade }) {
             );
           })}
         </div>
+        {onHeroReset && (
+          // Сброс улучшений: 75% алмазов обратно. Легаси-экспертиза обнуляется
+          // вместе с ними — иначе сервер влил бы её обратно при чтении профиля.
+          <HeroResetButton
+            what="stats"
+            refund={hero.reset?.statLevels?.refund}
+            onReset={(what) => onHeroReset(hero.uid, what)}
+          />
+        )}
       </div>
     </div>
   );
@@ -835,7 +854,7 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
 }
 
 export default function HeroesTab({
-  heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade,
+  heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade, onHeroReset,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
   battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers, research,
   userId, equipmentCatalog, equipmentRolls, onUserUpdate,
@@ -845,10 +864,24 @@ export default function HeroesTab({
   const teamSet = useMemo(() => new Set(battleTeam || []), [battleTeam]);
   const teamFull = (battleTeam || []).length >= 3;
   // Три отряда по 3. Отряд 1 — боевой; герой стоит только в одном отряде.
+  /**
+   * Отряды как ТРИ СЛОТА (1.9.88), а не списки.
+   *
+   * Позиция значит строй: слот 0 — передний, он принимает удары. Пустое место
+   * хранится как null и остаётся на месте, иначе снятие танка двигало мага под
+   * удар. Форму нормализуем один раз здесь, чтобы ниже не проверять длину.
+   */
   const squads = useMemo(() => {
-    if (Array.isArray(squadsProp) && squadsProp.length === 3) return squadsProp;
-    return [[...(battleTeam || [])], [], []];
+    const pad = (list) => {
+      const out = [];
+      for (let i = 0; i < 3; i += 1) out.push((Array.isArray(list) ? list[i] : null) || null);
+      return out;
+    };
+    if (Array.isArray(squadsProp) && squadsProp.length === 3) return squadsProp.map(pad);
+    return [pad(battleTeam), pad([]), pad([])];
   }, [squadsProp, battleTeam]);
+  /** Сколько героев в отряде — дырки не считаются. */
+  const squadCount = (i) => (squads[i] || []).filter(Boolean).length;
   const [selSquad, setSelSquad] = useState(0);          // в какой отряд ставим героев
   const [activateBusy, setActivateBusy] = useState(false);
   const [activateError, setActivateError] = useState('');
@@ -878,23 +911,24 @@ export default function HeroesTab({
     const els = uids.map((uid) => heroes.find((h) => h.uid === uid)?.elementKey).filter(Boolean);
     return els.length === 3 && els.every((e) => e === els[0]) ? els[0] : null;
   };
-  const [pickerFor, setPickerFor] = useState(null); // индекс отряда для выбора героя
-  const assignHeroTo = (uid, target) => {
+  // Слот, в который ставим героя из окна выбора: {squad, slot}. Клик по
+  // конкретному пустому месту должен ставить именно туда, а не «куда влезет».
+  const [pickerFor, setPickerFor] = useState(null);
+  /** Убрать героя отовсюду, НЕ сдвигая соседей: его слот становится дыркой. */
+  const withoutHero = (uid) => squads.map((sq) => sq.map((id) => (id === uid ? null : id)));
+  const assignHeroToSlot = (uid, target, slot = null) => {
     if (!onSquadsUpdate) return;
-    const next = squads.map((sq) => (sq || []).filter((id) => id !== uid));
-    if ((next[target] || []).length >= 3) return;
-    next[target] = [...next[target], uid];
+    const next = withoutHero(uid);
+    // Слот не указан (кнопка «В отряд N» на карточке) — берём первый свободный.
+    const at = slot != null && !next[target][slot] ? slot : next[target].findIndex((x) => !x);
+    if (at < 0) return; // все три места заняты
+    next[target][at] = uid;
     onSquadsUpdate(next);
   };
   const assignHero = (uid) => {
     if (!onSquadsUpdate) { onTeamToggle(uid); return; }
-    const idx = squadOf(uid);
-    const next = squads.map((sq) => (sq || []).filter((id) => id !== uid));
-    if (idx === -1) {
-      if ((next[selSquad] || []).length >= 3) return;
-      next[selSquad] = [...next[selSquad], uid];
-    }
-    onSquadsUpdate(next);
+    if (squadOf(uid) >= 0) { onSquadsUpdate(withoutHero(uid)); return; }
+    assignHeroToSlot(uid, selSquad);
   };
 
   const [active, setActive] = useState(null);
@@ -1146,6 +1180,10 @@ export default function HeroesTab({
                   have: { gold: resources?.gold ?? 0, wood: resources?.wood ?? 0 },
                   onLevelUp: () => onLevelUp(hero.uid),
                 }}
+                heroReset={onHeroReset ? {
+                  refund: hero.reset?.level?.refund,
+                  onReset: (what) => onHeroReset(hero.uid, what),
+                } : null}
                 unequipAll={{
                   visible: !!userId && !!onUserUpdate && HERO_GEAR_SLOTS.some((s) => !!hero.gear?.[s]),
                   busy: unequipAllBusy,
@@ -1162,13 +1200,15 @@ export default function HeroesTab({
                       backpackCount={dupCards} onFuse={onFuse} />
                   ),
                   skills: (
-                    <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources} />
+                    <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources}
+                      onHeroReset={onHeroReset} />
                   ),
                   expertise: (
                     <ExpertiseSection
                       hero={hero}
                       resources={resources}
                       onStatUpgrade={onStatUpgrade}
+                      onHeroReset={onHeroReset}
                     />
                   ),
                 }}
@@ -1238,7 +1278,7 @@ export default function HeroesTab({
                 >
                   {t('heroes.squadTab', { n: i + 1 })}
                   {i === 0 && <em className="squads-panel__battle-mark">⚔</em>}
-                  <span className="squads-panel__count">{(squads[i] || []).length}/3</span>
+                  <span className="squads-panel__count">{squadCount(i)}/3</span>
                 </button>
               )
             ))}
@@ -1246,7 +1286,7 @@ export default function HeroesTab({
           {/* 1.9.40: три отряда были ХРАНИЛИЩЕМ — боевым всегда оставался
               первый, и под каждый режим состав перекладывался вручную. Кнопка
               делает выбранный отряд боевым (сервер меняет их местами). */}
-          {selSquad !== 0 && (squads[selSquad] || []).length > 0 && (
+          {selSquad !== 0 && squadCount(selSquad) > 0 && (
             <button
               type="button"
               className="squads-panel__activate"
@@ -1294,7 +1334,7 @@ export default function HeroesTab({
               if (!h) {
                 return (
                   <button key={slot} type="button" className="squad-card squad-card--empty"
-                    onClick={(e) => { e.stopPropagation(); setSelSquad(i); setPickerFor(i); }}>
+                    onClick={(e) => { e.stopPropagation(); setSelSquad(i); setPickerFor({ squad: i, slot }); }}>
                     {slotBadge}
                     <span className="squad-card__q">?</span>
                     <span className="squad-card__unknown">{t('heroes.emptySlot')}</span>
@@ -1420,7 +1460,7 @@ export default function HeroesTab({
               {owned && (() => {
                 const sqIdx = squadOf(owned.uid);
                 const inAny = sqIdx >= 0;
-                const targetFull = (squads[selSquad] || []).length >= 3;
+                const targetFull = squadCount(selSquad) >= 3;
                 return (
                   <GameButton
                     type="button"
@@ -1441,7 +1481,7 @@ export default function HeroesTab({
       {pickerFor != null && createPortal(
         <div className="squad-picker-backdrop" onClick={() => setPickerFor(null)}>
           <div className="squad-picker" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
-            <p className="squad-picker__title">{t('heroes.pickerTitle', { n: pickerFor + 1 })}</p>
+            <p className="squad-picker__title">{t('heroes.pickerTitle', { n: pickerFor.squad + 1 })}</p>
             <div className="squad-picker__grid">
               {heroes.map((h) => {
                 const idx = squadOf(h.uid);
@@ -1449,7 +1489,10 @@ export default function HeroesTab({
                 return (
                   <button key={h.uid} type="button" className={`squad-picker__hero${busy ? ' squad-picker__hero--busy' : ''}`}
                     disabled={busy}
-                    onClick={() => { assignHeroTo(h.uid, pickerFor); setPickerFor(null); }}>
+                    onClick={() => {
+                      assignHeroToSlot(h.uid, pickerFor.squad, pickerFor.slot);
+                      setPickerFor(null);
+                    }}>
                     <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
                       onError={(e2) => {
                         if (!e2.target.dataset.fb) { e2.target.dataset.fb = '1'; e2.target.src = heroCodexPortraitSrc(h); }

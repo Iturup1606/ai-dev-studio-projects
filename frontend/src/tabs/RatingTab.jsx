@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api } from '../utils/api';
-import { heroLordCircleSrc, resolveLordAvatarTemplateId } from '../data/heroesCatalog';
+import { heroCardInsertSrc, resolveLordAvatarTemplateId } from '../data/heroesCatalog';
 import TabTitleRow from '../components/TabTitleRow';
 import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
@@ -88,33 +88,180 @@ function rankBadgeClass(rank) {
   return '';
 }
 
-function LordAvatar({ templateId }) {
+function LordAvatar({ templateId, className = 'rt-row__avatar' }) {
   const tid = resolveLordAvatarTemplateId({ lordAvatarTemplateId: templateId });
+  // 1.9.83: тот же арт, что в профиле и внутри карточки героя (card-insert).
+  // Кодексный портрет — поясной кроп, и аватарка в рейтинге не совпадала с той,
+  // что игрок видит у себя в профиле.
   return (
-    <div className="rt-row__avatar">
-      <img key={tid} src={heroLordCircleSrc(tid)} alt="" loading="lazy" decoding="async" />
+    <div className={className}>
+      <img key={tid} src={heroCardInsertSrc(tid)} alt="" loading="lazy" decoding="async" />
     </div>
   );
 }
 
-function metricFor(mode, entry) {
-  const icon = MODES.find((item) => item.id === mode)?.icon;
-  let value = entry.wins ?? 0;
-  if (mode === 'prosperity') value = entry.prosperity ?? 0;
-  if (mode === 'power') value = entry.power;
-  if (mode === 'floors') value = entry.pveTier ?? 0; // рейтинг «Данж» — глубина подземелья
-  if (mode === 'pvp') value = entry.arenaRating ?? 0;
-  // Альянсы сортируются по СЛАВЕ (1.9.32); мощь показываем второй строкой —
-  // владелец просил, чтобы её было видно, но она не заменяла рейтинг.
-  // Альянсы сортируются по СЛАВЕ; мощь переехала под название альянса.
-  if (mode === 'guilds') {
-    return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(entry.glory ?? 0)}</>;
+/** Аватар строки/подиума: у альянсов вместо портрета — герб доски. */
+function EntryAvatar({ isGuild, entry, className }) {
+  if (isGuild) {
+    return (
+      <div className={`${className} rt-avatar--guild`}>
+        <RatingIcon src="/images/rating/icons/mode-guilds.webp" />
+      </div>
+    );
   }
-  return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(value)}</>;
+  return <LordAvatar templateId={entry.lordAvatarTemplateId} className={className} />;
 }
 
-function RewardsPanel({ t, data, mode, onClose }) {
-  const showRanks = data.rewardedLeaderboards?.includes(mode);
+/** Карточка подиума (макет rating-v2: 1 место по центру, 2 слева, 3 справа). */
+function PodiumCard({ t, entry, place, mode, isGuild, isMine, prize }) {
+  const chips = prizeParts(t, prize);
+  return (
+    <div className={`rt-podium__card rt-podium__card--${place} ${isMine ? 'rt-podium__card--me' : ''}`}>
+      <span className="rt-podium__place">{place}</span>
+      <EntryAvatar isGuild={isGuild} entry={entry} className="rt-podium__avatar" />
+      <span className="rt-podium__name">
+        {(isGuild ? entry.name : entry.firstName) || t('common.lord')}
+      </span>
+      <span className="rt-podium__metric">{metricFor(mode, entry)}</span>
+      {chips.length > 0 && (
+        <span className="rt-podium__prizes">
+          {chips.map((chip) => (
+            <span key={chip.key} className="rt-podium__prize">
+              <img className="rt-prize__icon" src={chip.icon} alt="" aria-hidden loading="lazy" decoding="async" />
+              {chip.text}
+            </span>
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
+// Числовое значение метрики доски — отдельно от разметки, потому что по нему
+// ещё считается отставание игрока от призового места.
+function metricValue(mode, entry) {
+  if (!entry) return 0;
+  if (mode === 'prosperity') return entry.prosperity ?? 0;
+  if (mode === 'power') return entry.power ?? 0;
+  if (mode === 'floors') return entry.pveTier ?? 0; // рейтинг «Данж» — глубина подземелья
+  if (mode === 'pvp') return entry.arenaRating ?? 0;
+  // Альянсы сортируются по СЛАВЕ (1.9.32); мощь показываем второй строкой —
+  // владелец просил, чтобы её было видно, но она не заменяла рейтинг.
+  if (mode === 'guilds') return entry.glory ?? 0;
+  return entry.wins ?? 0;
+}
+
+function metricFor(mode, entry) {
+  const icon = MODES.find((item) => item.id === mode)?.icon;
+  return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(metricValue(mode, entry))}</>;
+}
+
+/**
+ * Награда за место — ИЗ ТАБЛИЦЫ СЕРВЕРА (`/api/leaderboard/rewards`), не из
+ * своей копии. Ровно та болезнь, из-за которой экраны обещали алмазы там, где
+ * их давно нет: цифры на клиенте расходятся с выдачей на сервере. Здесь клиент
+ * только ищет свою ступень в присланной таблице.
+ */
+function prizeForPlace(tiers, place) {
+  if (!Array.isArray(tiers)) return null;
+  const tier = tiers.find((t) => place >= t.from && place <= t.to);
+  if (!tier) return null;
+  // summonCards — пачка обычных карт призыва (места 11–20 у застройки), в
+  // отличие от cards, где ключ это редкость. Поле обязано пройти насквозь:
+  // без него строка показывала только алмазы, а карты молча пропадали.
+  return {
+    crystals: tier.crystals,
+    cards: tier.cards || {},
+    summonCards: tier.summonCards || 0,
+  };
+}
+
+// Арты призов. Отдельного изображения под редкость карты в проекте нет,
+// поэтому мифик берёт золотую карту призыва, а легендарка — обычную: обе уже
+// нарисованы и читаются игроком, в отличие от эмодзи 🎴.
+const PRIZE_ART = {
+  crystals: '/images/ui/res/res-crystal.webp',
+  card: '/images/ui/res/res-summon-card.webp',
+  cardGold: '/images/ui/res/res-summon-card-gold.webp',
+};
+const cardArtFor = (rarity) => (rarity === 'mythic' ? PRIZE_ART.cardGold : PRIZE_ART.card);
+
+/**
+ * Приз → части вида { key, icon, text }. Подиум рисует их отдельными чипами,
+ * обычная строка — в ряд. Иконка картинкой, а не эмодзи: эмодзи выглядят
+ * по-разному на разных устройствах и рядом с игровым артом смотрятся чужими.
+ */
+function prizeParts(t, prize) {
+  if (!prize) return [];
+  const parts = [];
+  // Сумму пишем полным числом: fmt() сократил бы 10 000 до «10.0К», а игроку
+  // важна точная — в макете она тоже без сокращений.
+  if (prize.crystals > 0) {
+    parts.push({ key: 'crystals', icon: PRIZE_ART.crystals, text: String(prize.crystals) });
+  }
+  for (const [rarity, count] of Object.entries(prize.cards || {})) {
+    if (!(count > 0)) continue;
+    // Неизвестная редкость не должна печатать сырой ключ — падаем на её код.
+    const nameKey = `rating.prize.cardName.${rarity}`;
+    const name = t(nameKey) === nameKey ? rarity : t(nameKey);
+    parts.push({
+      key: `card_${rarity}`,
+      icon: cardArtFor(rarity),
+      text: count > 1 ? `${name} ×${count}` : name,
+    });
+  }
+  // Обычные карты призыва пачкой — без редкости (места 11–20 у застройки).
+  if (prize.summonCards > 0) {
+    parts.push({
+      key: 'summonCards',
+      icon: PRIZE_ART.card,
+      text: t('rating.prize.summonCards', { n: prize.summonCards }),
+    });
+  }
+  return parts;
+}
+
+/** Приз одной строкой — для строк рейтинга и закреплённой строки. */
+function PrizeLine({ t, prize, className = '' }) {
+  const parts = prizeParts(t, prize);
+  if (!parts.length) return <span className={`rt-prize rt-prize--none ${className}`}>{t('rating.prize.none')}</span>;
+  return (
+    <span className={`rt-prize ${className}`}>
+      {parts.map((p) => (
+        <span key={p.key} className="rt-prize__part">
+          <img className="rt-prize__icon" src={p.icon} alt="" aria-hidden loading="lazy" decoding="async" />
+          {p.text}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
+ * Ближайшее место, которое даст награду ЛУЧШЕ текущей, и сколько до него не
+ * хватает. Отставание берём по реальному сопернику из загруженного списка —
+ * своей формулы рейтинга у экрана нет и быть не должно.
+ */
+function nextPrizeTarget(tiers, list, mode, myEntry) {
+  if (!Array.isArray(tiers) || !myEntry) return null;
+  const better = tiers.filter((t) => t.to < myEntry.rank).sort((a, b) => b.to - a.to)[0]
+    // Игрок ниже всей призовой зоны — целимся в её нижнюю границу.
+    || (tiers.length ? tiers[tiers.length - 1] : null);
+  if (!better || better.to >= myEntry.rank) return null;
+  const holder = list.find((e) => e.rank === better.to);
+  const gap = holder ? metricValue(mode, holder) - metricValue(mode, myEntry) : null;
+  return {
+    place: better.to,
+    gap: gap > 0 ? gap : null,
+    prize: { crystals: better.crystals, cards: better.cards || {} },
+  };
+}
+
+function RewardsPanel({ t, data, mode, onClose, suppressRanks = false }) {
+  // 1.9.79: если у доски есть НОВАЯ таблица призов (она рисуется прямо в
+  // строках), старые ступени беты для неё не показываем — два разных набора
+  // цифр про один и тот же сезон на одном экране это не «подробнее», а враньё.
+  const showRanks = !suppressRanks && data.rewardedLeaderboards?.includes(mode);
   // 1.4.9: у каждого рейтинга свои призовые (застройка > pvp; гильдии — без).
   const tiers = data.rankTiersByMode?.[mode] || data.rankTiers || [];
   const special = data.specialRewards || [];
@@ -209,6 +356,8 @@ export default function RatingTab({
   const [error, setError] = useState('');
   const [rewards, setRewards] = useState(null);
   const [prizesOpen, setPrizesOpen] = useState(false);
+  // 1.9.79: таблица призов сезона с сервера. Экран её только рисует.
+  const [ratingRewards, setRatingRewards] = useState(null);
 
   const loadMode = useCallback(async (modeId) => {
     const cfg = MODES.find((m) => m.id === modeId);
@@ -243,6 +392,15 @@ export default function RatingTab({
     return () => { alive = false; };
   }, []);
 
+  // Таблица призов сезона. Молча падаем — просто не покажем награды в строках.
+  useEffect(() => {
+    let alive = true;
+    api('/api/leaderboard/rewards')
+      .then((data) => { if (alive && data?.boards) setRatingRewards(data); })
+      .catch(() => {});
+    return () => { alive = false; };
+  }, []);
+
   const cfg = MODES.find((m) => m.id === mode);
   const isGuild = !!cfg?.guild;
 
@@ -260,6 +418,15 @@ export default function RatingTab({
 
   const showLoading = loading && !list.length;
   const showEmpty = !loading && !error && list.length === 0;
+
+  // Ступени призов текущей доски. null — доска без наград (альянс, башня и
+  // прочие): тогда колонка приза не рисуется вовсе.
+  const tiers = ratingRewards?.boards?.[mode] || null;
+  const podium = list.slice(0, 3);
+  const restRows = list.slice(3);
+  const myEntry = list.find(isMine) || null;
+  const myPrize = tiers && myEntry ? prizeForPlace(tiers, myEntry.rank) : null;
+  const myTarget = nextPrizeTarget(tiers, list, mode, myEntry);
 
   return (
     <div className="tab-content">
@@ -301,7 +468,7 @@ export default function RatingTab({
       </div>
 
       {prizesOpen && rewards && (
-        <RewardsPanel t={t} data={rewards} mode={mode} onClose={() => setPrizesOpen(false)} />
+        <RewardsPanel t={t} data={rewards} mode={mode} suppressRanks={!!tiers} onClose={() => setPrizesOpen(false)} />
       )}
 
       {error && <p className="rt-state rt-state--error">{error}</p>}
@@ -310,32 +477,90 @@ export default function RatingTab({
         <p className="rt-state">{t('rating.empty')}</p>
       )}
 
-      {list.length > 0 && (
-        <div className="rt-list">
-          {list.map((entry) => (
-            <div
+      {/* Подиум: первая тройка карточками (макет rating-v2). Порядок в DOM —
+          2·1·3, чтобы победитель стоял по центру и без абсолютных координат. */}
+      {podium.length === 3 && (
+        <div className="rt-podium">
+          {[podium[1], podium[0], podium[2]].map((entry) => (
+            <PodiumCard
               key={entry.id ?? entry.rank}
-              className={`rt-row ${isMine(entry) ? 'rt-row--me' : ''} ${entry.rank <= 3 ? 'rt-row--podium' : ''}`}
-            >
-              <span className={`rt-row__rank ${rankBadgeClass(entry.rank)}`}>
-                {rankMedal(entry.rank)}
-              </span>
-              {isGuild
-                ? <div className="rt-row__avatar rt-row__avatar--guild"><RatingIcon src="/images/rating/icons/mode-guilds.webp" /></div>
-                : <LordAvatar templateId={entry.lordAvatarTemplateId} />}
-              <span className="rt-row__name">
-                <span className="rt-row__name-title">
-                  {(isGuild ? entry.name : entry.firstName) || t('common.lord')}
-                  {isMine(entry) && <span className="rt-row__me-tag">{t('rating.youTag')}</span>}
-                </span>
-                {/* Мощь альянса — строкой под названием (просьба владельца). */}
-                {isGuild && <em className="rt-row__name-sub">{t('alliance.overview.power')}: {fmt(entry.totalPower ?? 0)}</em>}
-              </span>
-              <span className={`rt-row__metric ${mode === 'aphrodites' ? 'rt-row__metric--pink' : ''}`}>
-                {metricFor(mode, entry)}
-              </span>
-            </div>
+              t={t}
+              entry={entry}
+              place={entry.rank}
+              mode={mode}
+              isGuild={isGuild}
+              isMine={isMine(entry)}
+              prize={tiers ? prizeForPlace(tiers, entry.rank) : null}
+            />
           ))}
+        </div>
+      )}
+
+      {list.length > 0 && (
+        <div className={`rt-list ${myEntry ? 'rt-list--sticky-me' : ''}`}>
+          {(podium.length === 3 ? restRows : list).map((entry) => {
+            const prize = tiers ? prizeForPlace(tiers, entry.rank) : null;
+            return (
+              <div
+                key={entry.id ?? entry.rank}
+                className={`rt-row ${isMine(entry) ? 'rt-row--me' : ''} ${entry.rank <= 3 ? 'rt-row--podium' : ''} ${tiers && !prize ? 'rt-row--noprize' : ''}`}
+              >
+                <span className={`rt-row__rank ${rankBadgeClass(entry.rank)}`}>
+                  {rankMedal(entry.rank)}
+                </span>
+                <EntryAvatar isGuild={isGuild} entry={entry} className="rt-row__avatar" />
+                <span className="rt-row__name">
+                  <span className="rt-row__name-title">
+                    {(isGuild ? entry.name : entry.firstName) || t('common.lord')}
+                    {isMine(entry) && <span className="rt-row__me-tag">{t('rating.youTag')}</span>}
+                  </span>
+                  <em className="rt-row__name-sub">
+                    {/* Мощь альянса — строкой под названием (просьба владельца). */}
+                    {isGuild
+                      ? <>{t('alliance.overview.power')}: {fmt(entry.totalPower ?? 0)}</>
+                      : metricFor(mode, entry)}
+                  </em>
+                </span>
+                {/* Приз в строке — только у досок с наградами. */}
+                {tiers
+                  ? <PrizeLine t={t} prize={prize} className="rt-row__prize" />
+                  : (
+                    <span className={`rt-row__metric ${mode === 'aphrodites' ? 'rt-row__metric--pink' : ''}`}>
+                      {metricFor(mode, entry)}
+                    </span>
+                  )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Своя строка — закреплена снизу (макет rating-v2). sticky, а не fixed:
+          у вкладки есть предок с backdrop-filter, и fixed внутри неё уезжает за
+          экран — этот капкан уже ловил нас на трёх других экранах. */}
+      {myEntry && (
+        <div className="rt-myrow">
+          <span className="rt-myrow__rank">{myEntry.rank}</span>
+          <EntryAvatar isGuild={isGuild} entry={myEntry} className="rt-myrow__avatar" />
+          <span className="rt-myrow__body">
+            <span className="rt-myrow__name">{t('rating.you')}</span>
+            <span className="rt-myrow__metric">
+              {metricFor(mode, myEntry)}
+              {myTarget?.gap != null && (
+                <em className="rt-myrow__gap">
+                  {t('rating.gapToPlace', { place: myTarget.place, n: fmt(myTarget.gap) })}
+                </em>
+              )}
+            </span>
+            {tiers && (myPrize || myTarget) && (
+              <span className="rt-myrow__prize">
+                {myPrize
+                  ? t('rating.myPrizeLabel')
+                  : t('rating.prizeAtPlaceLabel', { place: myTarget.place })}
+                <PrizeLine t={t} prize={myPrize || myTarget.prize} />
+              </span>
+            )}
+          </span>
         </div>
       )}
     </div>

@@ -298,7 +298,15 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   // ложатся сверху и всегда работают; общий потолок поднят 0.55 → 0.65.
   const critFromAcc = Math.min(ACC_CRIT_SOFT_CAP, acc * ACC_CRIT_COEF);
   const critChance = Math.max(0.05, Math.min(CRIT_CHANCE_CAP, critFromAcc + critBonus));
-  const isCrit = rng() < critChance;
+  // 1.9.82: steadyDamage — боец бьёт РОВНО, без кубика. Ставится мировому
+  // боссу. Смысл события — «нанести как можно больше», отряд гибнуть ВПРАВЕ, но
+  // погибать он должен на предсказуемом раунде: когда случаен ещё и удар босса,
+  // случайным становится сам момент гибели, а с ним и весь итог. Замер (400
+  // прогонов, сильный босс): с кубиком коридор p90/p10 ×1,78, без него ×1,57 —
+  // при той же силе. Средний урон при этом не теряется: крит не выкидывается,
+  // а заменяется своим МАТОЖИДАНИЕМ (ниже).
+  const steady = attacker.steadyDamage === true;
+  const isCrit = steady ? false : rng() < critChance;
   // Кап крит-множителя: критурон стакается из статов+талантов+легендарок без предела
   // и раньше сдерживался только HIT_CAP (что делало крит-билды сильнее против жирных
   // боссов). 1.9.16: потолок 3.5 → 4.0 — базовые 1.8 + до +2.2 бонусного крит-урона,
@@ -309,7 +317,11 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   const formationMult = Number(attacker.formationDamageMult) || 1;
   // Прибавка за отряд из трёх героев одной стихии (1.9.44).
   const squadElemMult = Number(attacker.squadElementDamageMult) || 1;
-  let dmg = Math.round(baseDamage * formationMult * squadElemMult * (isCrit ? critMult : 1) * (0.9 + rng() * 0.2));
+  // У ровного бойца вместо «повезло/не повезло» — среднее по критам и разбросу:
+  // сила удара сохраняется, пропадает только лотерея.
+  const critFactor = steady ? 1 + critChance * (critMult - 1) : (isCrit ? critMult : 1);
+  const spreadFactor = steady ? 1 : (0.9 + rng() * 0.2);
+  let dmg = Math.round(baseDamage * formationMult * squadElemMult * critFactor * spreadFactor);
   if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
 }
@@ -939,6 +951,8 @@ function tickCooldowns(fighter) {
 function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const rng = createSeededRng(options.seed);
   const useCurrentHp = options.useCurrentHp === true;
+  // Арена передаёт noDefensePct: защитный процент там выключен целиком.
+  const noDefensePct = options.noDefensePct === true;
   const seasonModifier = options.seasonModifier || null;
   // Явный options.maxRounds = бой с бюджетом урона (боссы, тесты, симуляторы):
   // предел и эскалация прежние. Без него — бой на уничтожение: длинный
@@ -1147,7 +1161,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const absorb = target.equipSpecials?.damageAbsorb || 0;
     const shieldPow = statusPower(target, 'shield', round);
     const shieldAbsorb = shieldPow > 0 ? Math.min(0.35, 0.15 * shieldPow) : 0;
-    const defPct = target.statBonuses?.defensePct || 0;
+    // 1.9.81: в PvP защитный процент выключен (решение владельца). На арене он
+    // работал как «оборонительный налог»: до 80% митигации превращали бой в
+    // размен, который не успевал кончиться за отведённые раунды, и победителя
+    // выбирал предел, а не исход. В PvE остаётся как был.
+    const defPct = noDefensePct ? 0 : (target.statBonuses?.defensePct || 0);
     // pierce: удар навыком игнорирует весь пул митигации (absorb+щит+defPct);
     // контры и HIT_CAP при этом работают как обычно.
     const mitigation = skillBehavior.pierce

@@ -5,7 +5,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 // api is imported at module load; stub it so nothing hits the network on mount.
 vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
 
-import { CodexCard, HeroCodex, ExpertiseSection } from './HeroesTab';
+import HeroesTab, { CodexCard, HeroCodex, ExpertiseSection } from './HeroesTab';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 import { InfoProvider } from '../components/InfoTooltip';
 import { I18nProvider } from '../i18n';
@@ -143,5 +143,65 @@ describe('HeroesTab · ExpertiseSection — блок характеристик 
   it('без statUpgrades у героя блок не рендерится (старые клиенты)', () => {
     renderSection({ hero: makeHero({ statUpgrades: undefined }) });
     expect(screen.queryByTestId('hero-stat-upgrades')).toBeNull();
+  });
+});
+
+
+// ── Строй отряда: слот значит позицию (1.9.88, жалоба владельца) ───────────
+// «Снял героя — место свободно, ничего не двигается и можно на его место
+// выбрать другого». Раньше отряд был плотным списком: снятие переднего
+// двигало мага под удар.
+describe('HeroesTab · отряд по слотам', () => {
+  const heroes = ['h1', 'h2', 'h3', 'h4'].map((uid, i) => ({
+    ...HEROES_CATALOG[i],
+    uid,
+    level: 1,
+    stars: 1,
+    skills: [],
+  }));
+
+  const renderTab = (squads, onSquadsUpdate) => render(
+    <I18nProvider initialLocale="ru">
+      <InfoProvider>
+        <HeroesTab
+          heroes={heroes}
+          squads={squads}
+          battleTeam={squads[0].filter(Boolean)}
+          onSquadsUpdate={onSquadsUpdate}
+          onTeamToggle={() => {}}
+          resources={{ gold: 0, crystals: 0 }}
+          backpackItems={{}}
+          userId="u1"
+        />
+      </InfoProvider>
+    </I18nProvider>,
+  );
+
+  it('снятие переднего героя оставляет дырку, а не сдвигает остальных', () => {
+    const onSquadsUpdate = vi.fn();
+    renderTab([['h1', 'h2', 'h3'], [null, null, null], [null, null, null]], onSquadsUpdate);
+    fireEvent.click(document.querySelectorAll('.squad-card__remove')[0]);
+    expect(onSquadsUpdate).toHaveBeenCalledWith([
+      [null, 'h2', 'h3'], [null, null, null], [null, null, null],
+    ]);
+  });
+
+  it('герой из окна выбора встаёт именно в тот слот, по которому нажали', () => {
+    const onSquadsUpdate = vi.fn();
+    renderTab([[null, 'h2', null], [null, null, null], [null, null, null]], onSquadsUpdate);
+    // Первая пустая карточка в ряду — передний слот.
+    fireEvent.click(document.querySelectorAll('.squad-card--empty')[0]);
+    const picker = document.querySelector('.squad-picker');
+    const pick = [...picker.querySelectorAll('.squad-picker__hero')]
+      .find((b) => b.textContent.includes(heroes[3].name));
+    fireEvent.click(pick);
+    expect(onSquadsUpdate).toHaveBeenCalledWith([
+      ['h4', 'h2', null], [null, null, null], [null, null, null],
+    ]);
+  });
+
+  it('счётчик отряда не считает пустые слоты', () => {
+    renderTab([['h1', null, 'h3'], [null, null, null], [null, null, null]], vi.fn());
+    expect(document.querySelector('.squads-panel__count').textContent).toBe('2/3');
   });
 });

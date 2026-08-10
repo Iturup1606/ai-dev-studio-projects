@@ -2,7 +2,8 @@ import { useEffect, useMemo } from 'react';
 import { resolveLordAvatarTemplateId, heroCardThumbSrc, heroCodexPortraitSrc, HERO_LOCAL } from '../data/heroesCatalog';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { preloadImage, extractBackgroundUrls } from '../utils/imagePreload';
-import { battleTeamFromSquad, squadFromBattleTeam, resolveEquipmentFromUser } from '../app/gameUiShared';
+import { resolveEquipmentFromUser } from '../app/gameUiShared';
+import { serverSquadSlots, sameSlots } from '../utils/squadSlots';
 import { saveSquadToStorage } from '../utils/squadStorage';
 import { api } from '../utils/api.js';
 import { userRevision } from '../utils/userRevision';
@@ -70,34 +71,38 @@ export function useGameSync(ctx) {
   const heroSquadKey = useMemo(() => {
     if (!user?.heroes?.length) return '';
     const uids = user.heroes.map((h) => h.uid).join(',');
-    const team = Array.isArray(user.battleTeam) && user.battleTeam.length
-      ? user.battleTeam.join(',')
-      : (Array.isArray(user.activeSquad) ? user.activeSquad.filter(Boolean).join(',') : '');
-    return `${user.id}|${uids}|${team}`;
-  }, [user?.id, user?.heroes, user?.battleTeam, user?.activeSquad]);
+    // Ключ включает ПОЗИЦИИ, а не только состав: перестановка внутри отряда —
+    // это смена строя, и синхронизация обязана на неё сработать.
+    const slots = Array.isArray(user.activeSquad)
+      ? user.activeSquad.map((uid) => uid || '·').join(',')
+      : (Array.isArray(user.battleTeam) ? user.battleTeam.join(',') : '');
+    return `${user.id}|${uids}|${slots}|${user.battleTeamCleared ? 'cleared' : ''}`;
+  }, [user?.id, user?.heroes, user?.battleTeam, user?.activeSquad, user?.battleTeamCleared]);
 
+  /**
+   * Синхронизация боевого отряда с профилем.
+   *
+   * Сервер — единственный источник истины, включая ПУСТОЙ отряд. Раньше здесь
+   * стоял фолбэк «нет состава с сервера → берём прошлый локальный, а нет и его →
+   * первые три героя». Из-за него снятые герои возвращались сами: игрок убирал
+   * отряд, приходил очередной ответ с пустым составом, и старая тройка вставала
+   * обратно — до перезагрузки страницы.
+   *
+   * Позиции тоже приходят с сервера: activeSquad — это три СЛОТА, дырка в
+   * середине означает пустое место в строю, а не «сдвинь остальных».
+   */
   useEffect(() => {
     if (!user?.heroes?.length) return;
     if (teamSaveBusyRef.current) return;
-    const valid = new Set(user.heroes.map((h) => h.uid));
-    const serverTeam = Array.isArray(user.battleTeam) && user.battleTeam.length
-      ? user.battleTeam.slice(0, 3)
-      : battleTeamFromSquad(Array.isArray(user.activeSquad) ? user.activeSquad : []);
-    const normalized = serverTeam.filter((uid) => valid.has(uid));
+    // Профиль без отряда вообще — единственный случай «данных нет»: тогда и
+    // только тогда оставляем локальный состав как есть.
+    const serverSlots = serverSquadSlots(user);
+    if (!serverSlots) return;
 
     setActiveSquadRaw((prev) => {
-      const prevTeam = battleTeamFromSquad(prev.map((uid) => (uid && valid.has(uid) ? uid : null)));
-      const prevStr = prevTeam.join(',');
-      const serverStr = normalized.join(',');
-      if (serverStr && serverStr === prevStr) return prev;
-      const nextTeam = normalized.length > 0
-        ? normalized
-        : (prevTeam.length > 0 ? prevTeam : user.heroes.slice(0, 3).map((h) => h.uid));
-      const next = squadFromBattleTeam(nextTeam);
-      const same = prev.length === 3 && prev.every((uid, i) => uid === next[i]);
-      if (same) return prev;
-      saveSquadToStorage(user.id, next);
-      return next;
+      if (sameSlots(prev, serverSlots)) return prev;
+      saveSquadToStorage(user.id, serverSlots);
+      return serverSlots;
     });
   }, [heroSquadKey]);
 
