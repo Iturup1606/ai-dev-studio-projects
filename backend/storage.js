@@ -175,11 +175,54 @@ async function loadGameData() {
   if (IS_VERCEL) return null;
   try {
     if (!fs.existsSync(LOCAL_DATA_FILE)) return null;
-    return JSON.parse(fs.readFileSync(LOCAL_DATA_FILE, 'utf8'));
+    const raw = fs.readFileSync(LOCAL_DATA_FILE, 'utf8');
+    try {
+      return JSON.parse(raw);
+    } catch (parseErr) {
+      /**
+       * Спасательный разбор: если после валидного документа лежит мусор
+       * (хвост более длинной прошлой записи — см. saveGameData), читаем ПЕРВЫЙ
+       * документ и продолжаем работать. Без этого один такой файл полностью
+       * блокирует сервер: прогресс не читается и не сохраняется, а починить
+       * его можно только руками.
+       *
+       * Спасённые данные тут же перезаписываются атомарно — файл чинится сам.
+       */
+      const salvaged = parseFirstJsonDocument(raw);
+      if (!salvaged) throw parseErr;
+      console.error('⚠️  loadGameData: файл содержал хвост после JSON — прочитан первый документ и файл починен');
+      try {
+        const tmpFile = `${LOCAL_DATA_FILE}.tmp`;
+        fs.writeFileSync(tmpFile, JSON.stringify(salvaged), 'utf8');
+        fs.renameSync(tmpFile, LOCAL_DATA_FILE);
+      } catch { /* починка — best-effort, данные уже спасены в памяти */ }
+      return salvaged;
+    }
   } catch (e) {
     console.error('⚠️  loadGameData file:', e.message);
     throw e;
   }
+}
+
+/**
+ * Первый цельный JSON-объект из строки — для спасения файла, к которому
+ * прилип хвост от прошлой записи.
+ *
+ * Идём по закрывающим скобкам с конца документа и пробуем разобрать префикс:
+ * первый успешный разбор и есть полное сохранение. Дороже, чем JSON.parse, но
+ * вызывается только на уже сломанном файле — то есть раз в жизни.
+ */
+function parseFirstJsonDocument(raw) {
+  if (typeof raw !== 'string' || !raw.startsWith('{')) return null;
+  for (let i = raw.length - 1; i > 1; i -= 1) {
+    if (raw[i] !== '}') continue;
+    try {
+      const obj = JSON.parse(raw.slice(0, i + 1));
+      // Сохранение обязано содержать игроков — иначе это не тот документ.
+      if (obj && typeof obj === 'object' && obj.users) return obj;
+    } catch { /* не тот срез — идём левее */ }
+  }
+  return null;
 }
 
 /** Per-player load (KV) */
@@ -1872,7 +1915,23 @@ async function saveGameData(payload, { liveGuilds = null } = {}) {
       savedAt: Date.now(),
       storageVersion: 2,
     };
-    fs.writeFileSync(LOCAL_DATA_FILE, JSON.stringify(fileBody), 'utf8');
+    /**
+     * Запись АТОМАРНАЯ: сначала во временный файл, потом rename поверх.
+     *
+     * Прямой writeFileSync поверх существующего файла не усекает его до новой
+     * длины в тех случаях, когда запись оборвалась, — и если новое сохранение
+     * короче прежнего, в конце остаётся ХВОСТ старого. Файл перестаёт быть
+     * валидным JSON («Unexpected non-whitespace character after JSON»), сервер
+     * больше не может ни прочитать, ни записать прогресс, а игроки видят
+     * «Не удалось загрузить сохранение». Ровно это и случилось 2026-08-10:
+     * 229 профилей уцелели только потому, что целый документ лежал в начале.
+     *
+     * rename в пределах одной ФС атомарен: читатель видит либо старый файл
+     * целиком, либо новый целиком, но никогда — их склейку.
+     */
+    const tmpFile = `${LOCAL_DATA_FILE}.tmp`;
+    fs.writeFileSync(tmpFile, JSON.stringify(fileBody), 'utf8');
+    fs.renameSync(tmpFile, LOCAL_DATA_FILE);
     return { ok: true, mode: 'file', path: LOCAL_DATA_FILE };
   } catch (e) {
     console.error('⚠️  saveGameData file:', e.message);
