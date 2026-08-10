@@ -9,6 +9,7 @@ import { trackGameEvent } from './utils/gameAnalytics';
 import { loadSquadFromStorage, saveSquadToStorage } from './utils/squadStorage';
 import { SCENE_META } from './app/appConstants';
 import IntroScreen from './components/IntroScreen';
+import { useIntroGate } from './hooks/useIntroGate';
 import { useGameActions } from './hooks/useGameActions';
 import GameTabContent from './app/GameTabContent';
 import { useOnboarding } from './hooks/useOnboarding';
@@ -45,7 +46,9 @@ function GameApp() {
   const [avatarRevision, setAvatarRevision] = useState(0);
   const bumpAvatarRevision = useCallback(() => setAvatarRevision((n) => n + 1), []);
   const [lordNick, setLordNick]     = useState(() => localStorage.getItem('eradon_nick') || '');
-  const [introShown, setIntroShown] = useState(() => !!localStorage.getItem('eradon_nick'));
+  // Гейт интро: вне TG — localStorage как раньше, в TG — серверный ник
+  // из /api/init (WebView Telegram может сбрасывать localStorage).
+  const { introShown, handleIntroEnter } = useIntroGate({ user, setUser, setLordNick });
   const [activeTab, setActiveTab]   = useState('home');
   const [castleSubView, setCastleSubView] = useState(null); // null | 'altar'
   const [error, setError] = useState('');
@@ -326,15 +329,6 @@ function GameApp() {
     user,
     onboardingEligible,
   });
-
-
-
-  function handleIntroEnter(nick, gender) {
-    localStorage.setItem('eradon_nick', nick);
-    localStorage.setItem('eradon_gender', gender || 'male');
-    setLordNick(nick);
-    setIntroShown(true);
-  }
 
   const {
     startExpedition,
