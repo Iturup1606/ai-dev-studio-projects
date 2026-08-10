@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { fmt } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
 import TabTitleRow from '../components/TabTitleRow';
@@ -7,6 +7,7 @@ import RealShopPanel from '../components/RealShopPanel';
 import ExchangePanel from '../components/ExchangePanel';
 import WalletTab from './WalletTab';
 import { useI18n } from '../i18n';
+import { isTG } from '../platform';
 import './ShopTab.css';
 
 // 1.4.7: внутриигровой «золотой магазин» (пакеты за золото/алмазы) удалён —
@@ -32,7 +33,14 @@ export default function ShopTab({
   initialTab = 'store',
 }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState(TABS.includes(initialTab) ? initialTab : 'store');
+  // Внутри Telegram крипто-вкладка недоступна: покупки там идут за Stars,
+  // крипто-кошелёк (USDC/SOL, подключение Phantom) не нужен и не подключается —
+  // тот же гейт !isTG(), что был у кнопки кошелька на хабе крепости до 1.9.89.
+  // Легаси-маршрут activeTab='wallet' (initialTab='wallet') при этом
+  // сворачивается на 'store', а не на крипто-экран.
+  const inTelegram = useMemo(() => isTG(), []);
+  const tabs = inTelegram ? TABS.filter((id) => id !== 'wallet') : TABS;
+  const [tab, setTab] = useState(tabs.includes(initialTab) ? initialTab : 'store');
 
   const displayRes = {
     gold: resources?.gold || 0,
@@ -57,7 +65,7 @@ export default function ShopTab({
       </header>
 
       <div className="shop-tabs" role="tablist">
-        {TABS.map((id) => (
+        {tabs.map((id) => (
           <button
             key={id}
             type="button"
