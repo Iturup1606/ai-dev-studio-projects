@@ -215,7 +215,7 @@ function planCardCraft(user, { recipeId, now = Date.now() } = {}) {
   // 300 в сутки со всех обычных источников). Проверяем его ДО списания: иначе
   // игрок платит миллион золота, а рубины молча срезаются потолком.
   const rubies = Number(recipe.gain.bloodRubies) || 0;
-  if (rubies > 0 && bloodRubyDailyLeft(user, RUBY_SOURCE) < rubies) {
+  if (rubies > 0 && bloodRubyDailyLeft(user, RUBY_SOURCE, now) < rubies) {
     return deny('EXCHANGE_RUBY_CAP', 'Дневной потолок кровавых рубинов уже набран');
   }
 
