@@ -206,15 +206,30 @@ describe('чипы баффов — числа как в бою', () => {
     expect(keys).toContain('cd');
   });
 
-  // ВНИМАНИЕ. «Hellblade Rush — Huge SPD spike for 1 turn» не даёт в бою НИЧЕГО,
-  // кроме урона: статуса скорости в движке нет, а под регулярки баффов текст
-  // не подходит. Карточка обязана показывать бой, а не описание, — поэтому
-  // чипа тут нет и быть не должно. Разрыв «описание обещает — бой не делает»
-  // чинится в combat-engine, а не подрисовкой процента на карточке.
-  it('обещанный в описании SPD не превращается в выдуманный процент', () => {
-    const keys = skillStatChips({ name: 'Hellblade Rush', desc: 'Huge SPD spike for 1 turn', damagePct: 316, cooldown: 4, level: 0 })
-      .map((c) => c.key);
-    expect(keys).toEqual(['dmg', 'cd']);
+  // 2.0.5: раньше этот навык не давал в бою НИЧЕГО, кроме урона — статуса
+  // скорости в движке не было, и карточка честно молчала. Теперь ускорение
+  // существует (combat-engine: очередь хода считается от agi), и процент на
+  // карточке — тот самый, что применяет бой.
+  it('обещанный в описании SPD стал настоящим процентом', () => {
+    const chips = skillStatChips({ name: 'Hellblade Rush', desc: 'Huge SPD spike for 1 turn', damagePct: 316, cooldown: 4, level: 0 });
+    const haste = chips.find((c) => c.key === 'haste');
+    expect(haste.value).toBe(18);       // +18% к скорости — столько же, сколько отнимает slow
+    expect(haste.valueMax).toBe(25);    // на 5 уровне навыка
+    expect(chips.map((c) => c.key)).toEqual(['dmg', 'haste', 'cd']);
+  });
+
+  it('«average speed» в описании билда процентом не становится', () => {
+    const keys = skillStatChips({
+      name: 'Hellsplitter',
+      desc: 'Deals heavy damage to all enemies and applies burn. Massive area damage and burn pressure; expensive ultimate, average speed.',
+      damagePct: 400, cooldown: 5, level: 0,
+    }).map((c) => c.key);
+    expect(keys).not.toContain('haste');
+  });
+
+  it('«lowers enemy SPD» опознаётся как замедление', () => {
+    const chips = skillStatChips({ name: 'Icebrand Strike', desc: 'Cold damage that lowers enemy SPD.', damagePct: 200, cooldown: 3, level: 0 });
+    expect(chips.find((c) => c.key === 'slow').value).toBe(18);
   });
 
   it('чипы баффов вытесняют бессодержательный «Эффект +N%»', () => {

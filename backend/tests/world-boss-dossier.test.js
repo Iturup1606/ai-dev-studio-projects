@@ -44,9 +44,8 @@ describe('досье мирового босса', () => {
     }
   });
 
-  it('навыков боссу не приписываем — их у боевой копии нет', () => {
+  it('досье описывает боевую копию: убить нельзя', () => {
     const d = wb.bossDossier(wb.WORLD_BOSSES[0]);
-    assert.equal(d.skills, undefined, 'у мирового босса нет навыков — выдумывать их нельзя');
     assert.ok(d.traits.includes('unkillable'));
   });
 
@@ -67,5 +66,53 @@ describe('досье мирового босса', () => {
     assert.ok(pub.boss.dossier, 'досье должно быть в ответе state');
     assert.equal(pub.boss.dossier.weakTo, wb.WORLD_BOSSES[0].weakTo);
     assert.equal(pub.upcoming.length, 3);
+  });
+});
+
+// 2.0.5: боссам выданы навыки. Набор сознательно ограничен — правила описаны
+// у BOSS_SKILLS в world-boss.js, и эти проверки не дают их тихо нарушить.
+describe('навыки мировых боссов', () => {
+  it('у каждого босса есть свой набор', () => {
+    for (const boss of wb.WORLD_BOSSES) {
+      assert.ok((boss.skills || []).length >= 2, `${boss.id}: навыков нет`);
+    }
+  });
+
+  it('ни у одного босса нет станов, заморозок и молчания', () => {
+    // Пропуск хода — лотерея выживания: владелец убрал её из удара босса
+    // намеренно (BOSS_ATTACK_SCALE, 1.9.81). Через навыки она возвращаться
+    // не должна.
+    for (const boss of wb.WORLD_BOSSES) {
+      for (const sk of boss.skills || []) {
+        const b = sk.behavior || {};
+        assert.ok(!b.stun && !b.freeze && !b.silence,
+          `${boss.id} · ${sk.name}: контроль с пропуском хода запрещён`);
+      }
+    }
+  });
+
+  it('нет навыка в слоте ярости — она уходит в прежний «Прорыв ярости»', () => {
+    // Замер показал: любая ульта на месте слота 4 двигает урон игроков на
+    // десятки процентов, причём по-разному у слабых и развитых отрядов.
+    for (const boss of wb.WORLD_BOSSES) {
+      assert.ok(!(boss.skills || []).some((s) => s.slot === 4),
+        `${boss.id}: слот 4 меняет профиль урона босса`);
+    }
+  });
+
+  it('урон навыков не превышает обычную атаку', () => {
+    for (const boss of wb.WORLD_BOSSES) {
+      for (const sk of boss.skills || []) {
+        assert.ok((sk.damagePct || 0) <= 100,
+          `${boss.id} · ${sk.name}: ${sk.damagePct}% — навык сильнее обычного удара`);
+      }
+    }
+  });
+
+  it('навыки едут в досье — игрок видит их до боя', () => {
+    const d = wb.bossDossier(wb.WORLD_BOSSES[0]);
+    assert.ok(d.skills.length >= 2);
+    assert.ok(d.skills[0].name && d.skills[0].desc);
+    assert.ok(Array.isArray(d.skills[0].tags));
   });
 });

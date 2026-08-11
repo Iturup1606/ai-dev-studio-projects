@@ -2275,6 +2275,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   statusFx: {
+    haste: '加速',
     slow: '减速', burn: '点燃', poison: '中毒', stun: '眩晕', shield: '护盾',
     regen: '回复', buff: '增益', buff_crit: '暴击专注', blind: '致盲',
     silence: '沉默', freeze: '冰冻', curse: '诅咒', mark: '标记',
@@ -2356,6 +2357,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     buffEvaPct: '闪避 +{a}% → +{b}%', buffEvaPctMax: '闪避 +{a}%',
     shieldPct: '护盾 −{a}% 伤害 → −{b}%', shieldPctMax: '护盾 −{a}% 伤害',
     regenPct: '回复 {a}%/回合 → {b}%/回合', regenPctMax: '回复 {a}%/回合',
+    hastePct: '速度 +{a}% → +{b}%', hastePctMax: '速度 +{a}%',
     dur1: '1 回合', durN: '{n} 回合', noCd: '无冷却', cd: '冷却 {n}',
   },
   expertiseStat: { str: '攻击', int: '智力', sta: '生命', agi: '速度', acc: '暴击' },
@@ -2457,6 +2459,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     role: { tank: '坦克', cavalry: '骑兵', archer: '弓手', assassin: '刺客', mage: '法师' },
     element: { dark: '暗', blood: '血', ice: '冰', earth: '土', fire: '火', light: '光' },
     dossier: {
+      skills: '技能',
+      cd: '冷却 {n}',
       weakTo: '弱点：{role} · 伤害 +{pct}%',
       counteredBy: '克制者：{role} · +{pct}%',
       strongAgainst: '对其伤害更高：{role}',
@@ -2465,6 +2469,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       upcoming: '接下来登场',
       weakShort: '弱点：{role}',
     },
+    tag: { curse: '破防', antiHeal: '减疗', blind: '致盲', slow: '减速', shield: '护盾', aoe: '全体' },
     trait: {
       steadyDamage: { head: '稳定伤害', body: '伤害无浮动——队伍会在可预测的回合倒下' },
       dotCapped: { head: '抗毒抗灼烧', body: '持续伤害有上限：燃烧流在这里无效' },

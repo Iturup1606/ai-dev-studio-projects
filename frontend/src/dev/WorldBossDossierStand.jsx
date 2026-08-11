@@ -19,6 +19,10 @@ const BOSS = {
     counteredBy: null, counterBonusPct: 18,
     strongAgainst: 'cavalry',
     role: 'tank', element: 'dark', defensePct: 30,
+    skills: [
+      { name: 'Всепоглощающий укус', nameKey: 'worldBoss.skill.varkhan_bite', desc: 'Тяжёлый удар по одному бойцу, поглощает его защиту.', damagePct: 100, cooldown: 3, tags: ['curse'] },
+      { name: 'Печать пустоты', nameKey: 'worldBoss.skill.varkhan_seal', desc: 'Проклятие всему отряду: исцеление почти не помогает.', damagePct: 0, cooldown: 6, tags: ['antiHeal', 'aoe'] },
+    ],
     traits: ['steadyDamage', 'dotCapped', 'unkillable'],
   },
 };

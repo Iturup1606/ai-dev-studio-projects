@@ -116,6 +116,31 @@ export function BossDossier({ boss, upcoming, t }) {
         <span className="wb-dossier__cell"><small>{t('worldBoss.dossier.defense')}</small><b>{d.defensePct}%</b></span>
       </div>
 
+      {d.skills?.length > 0 && (
+        <>
+          <p className="wb-dossier__title">{t('worldBoss.dossier.skills')}</p>
+          <ul className="wb-dossier__skills">
+            {d.skills.map((sk) => (
+              <li key={sk.name} className="wb-dossier__skill">
+                <span className="wb-dossier__skill-head">
+                  <b>{sk.nameKey && t(sk.nameKey) !== sk.nameKey ? t(sk.nameKey) : sk.name}</b>
+                  {sk.damagePct > 0 && <span className="wb-dossier__skill-dmg">{sk.damagePct}%</span>}
+                  <span className="wb-dossier__skill-cd">{t('worldBoss.dossier.cd', { n: sk.cooldown })}</span>
+                </span>
+                <span className="wb-dossier__skill-desc">{sk.desc}</span>
+                {sk.tags?.length > 0 && (
+                  <span className="wb-dossier__skill-tags">
+                    {sk.tags.map((tag) => (
+                      <i key={tag} className="wb-dossier__skill-tag">{t(`worldBoss.tag.${tag}`)}</i>
+                    ))}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       <p className="wb-dossier__title">{t('worldBoss.dossier.traits')}</p>
       <ul className="wb-dossier__traits">
         {d.traits.map((key) => (

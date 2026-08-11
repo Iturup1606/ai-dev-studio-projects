@@ -20,6 +20,11 @@ const BUFF_CRIT_RE = /crit|foresight|aim|метк.*крит|крит/i;
 const BUFF_EVASION_RE = /evas|dodge|camouflage|veil|mirage|уклон|скрыт|камуфл|мираж/i;
 const SHIELD_RE = /shield|ward|aegis|wall|barrier|bastion|bulwark|щит|покров|барьер|оплот/i;
 const REGEN_RE = /regen|restore|renew|mend|реген|восстанов|исцеляет.*кажд/i;
+// Скорость — зеркало backend/skill-behavior.js (2.0.5). Порядок хода считается
+// от agi: slow его понижает, haste повышает. Отдельные регулярки, а не общее
+// слово «speed»: в описаниях билдов оно означает темп героя, а не эффект.
+const SPD_DOWN_RE = /(?:reduces?|lowers?|drops?|drains?)\s+(?:the\s+)?(?:enemy\s+|their\s+|its\s+)?spd|spd\s+down|снижа\w*\s+скорост/i;
+const SPD_UP_RE = /(?:raises?|grants?|gains?|boosts?)\s+(?:own\s+|all\s+)?(?:allies?\s+|ally\s+)?spd|spd\s+spike|повыша\w*\s+скорост/i;
 
 // Зеркало LEGACY_BEHAVIOR из backend/skill-behavior.js — CC и баффы каталожных
 // навыков без явного behavior: для них текстовый вывод ненадёжен.
@@ -61,7 +66,8 @@ export function inferSkillBehavior(skill) {
     lifesteal: LIFESTEAL_RE.test(text),
     taunt: TAUNT_RE.test(text),
     antiHeal: ANTI_HEAL_RE.test(text),
-    slow: legacy.slow || (SLOW_RE.test(text) && !FREEZE_RE.test(text)),
+    slow: legacy.slow || ((SLOW_RE.test(text) || SPD_DOWN_RE.test(text)) && !FREEZE_RE.test(text)),
+    haste: SPD_UP_RE.test(text),
     freeze: legacy.freeze || FREEZE_RE.test(text),
     silence: SILENCE_RE.test(text),
     blind: BLIND_RE.test(text),
@@ -284,6 +290,9 @@ export function skillBuffChips(skill) {
   // Щит и «защита» вешают один и тот же статус shield — показываем один чип.
   if (b.shield || b.buffDef) push('shield', '🛡️', 'skillChip.shieldPct', 'skillChip.shieldPctMax', pct(15, 35), ruPct('Щит', '−'));
   if (b.regen) push('regen', '💚', 'skillChip.regenPct', 'skillChip.regenPctMax', pct(2), ruPct('Реген'));
+  // Ускорение: +18% к скорости за единицу силы статуса — столько же, сколько
+  // отнимает замедление. Порядок хода в бою считается от неё.
+  if (b.haste) push('haste', '💨', 'skillChip.hastePct', 'skillChip.hastePctMax', pct(18, 80), ruPct('Скорость'));
   return chips;
 }
 

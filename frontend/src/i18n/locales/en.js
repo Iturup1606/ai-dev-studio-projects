@@ -2276,6 +2276,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   statusFx: {
+    haste: 'Haste',
     slow: 'Slow', burn: 'Burn', poison: 'Poison', stun: 'Stun', shield: 'Shield',
     regen: 'Regen', buff: 'Buff', buff_crit: 'Crit focus', blind: 'Blind',
     silence: 'Silence', freeze: 'Freeze', curse: 'Curse', mark: 'Mark',
@@ -2357,6 +2358,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     buffEvaPct: 'Dodge +{a}% → +{b}%', buffEvaPctMax: 'Dodge +{a}%',
     shieldPct: 'Shield −{a}% dmg → −{b}%', shieldPctMax: 'Shield −{a}% dmg',
     regenPct: 'Regen {a}%/turn → {b}%/turn', regenPctMax: 'Regen {a}%/turn',
+    hastePct: 'Speed +{a}% → +{b}%', hastePctMax: 'Speed +{a}%',
     dur1: '1 turn', durN: '{n} turns', noCd: 'No CD', cd: 'CD {n}',
   },
   expertiseStat: { str: 'ATK', int: 'INT', sta: 'HP', agi: 'SPD', acc: 'CRIT' },
@@ -2458,6 +2460,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     role: { tank: 'Tanks', cavalry: 'Cavalry', archer: 'Archers', assassin: 'Assassins', mage: 'Mages' },
     element: { dark: 'Dark', blood: 'Blood', ice: 'Ice', earth: 'Earth', fire: 'Fire', light: 'Light' },
     dossier: {
+      skills: 'Skills',
+      cd: 'CD {n}',
       weakTo: 'Weak to: {role} · +{pct}% damage',
       counteredBy: 'Countered by: {role} · +{pct}%',
       strongAgainst: 'Hits hardest against: {role}',
@@ -2466,6 +2470,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       upcoming: 'Coming next',
       weakShort: 'weak to: {role}',
     },
+    tag: { curse: 'breaks armor', antiHeal: 'cuts healing', blind: 'blinds', slow: 'slows', shield: 'shields itself', aoe: 'hits all' },
     trait: {
       steadyDamage: { head: 'Steady damage', body: 'No damage spread — your squad falls on a predictable round' },
       dotCapped: { head: 'Resists poison and burn', body: 'Damage over time is capped: burn builds do not work here' },

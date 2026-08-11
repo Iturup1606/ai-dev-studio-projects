@@ -30,13 +30,75 @@
 const WINDOW_HOURS_UTC = [6, 12, 18];
 const WINDOW_MS = 60 * 60 * 1000;
 
+/**
+ * Навыки боссов (2.0.5, просьба игроков «хочу знать, какие у него скиллы»).
+ *
+ * До этого у боевой копии не было навыков вообще: босс просто бил ровно и
+ * много, и все четверо отличались только слабостью и цифрами. Теперь у каждого
+ * свой почерк, который видно в досье до боя и по которому собирают отряд.
+ *
+ * Три правила, из которых собран этот набор:
+ *
+ * 1. НИКАКИХ станов, заморозок и молчания. Владелец убрал разброс из удара
+ *    босса намеренно (BOSS_ATTACK_SCALE, 1.9.81): «лотерея выживания» решала
+ *    место в рейтинге вместо прокачки. Пропуск хода — та же лотерея, только
+ *    злее: один стан по лекарю на третьем раунде обваливает весь заход.
+ *
+ * 2. Только дебаффы с ПОСТОЯННОЙ силой (проклятие, ослепление, замедление,
+ *    анти-хил) и ровный AoE-урон. Они снижают итог предсказуемо и одинаково
+ *    для всех, а не «как повезёт».
+ *
+ * 3. Урон навыков умеренный. Их задача — задать характер боя, а не выкосить
+ *    отряд. Числа подобраны замером: при 130–155% урон игроков по боссу падал
+ *    на 19,5% — это сдвинуло бы и пороги наград, и рейтинг. AoE-ульта режется
+ *    сильнее прочего: она бьёт по трём целям, то есть её процент утраивается.
+ */
+const BOSS_SKILLS = {
+  varkhan_world_devourer: [
+    // Пожиратель: тянет из отряда живучесть и режет лечение.
+    { slot: 1, name: 'Всепоглощающий укус', nameKey: 'worldBoss.skill.varkhan_bite',
+      desc: 'Тяжёлый удар по одному бойцу, поглощает его защиту.',
+      damagePct: 100, cooldown: 3, durationTurns: 1, behavior: { curse: true } },
+    { slot: 2, name: 'Печать пустоты', nameKey: 'worldBoss.skill.varkhan_seal',
+      desc: 'Проклятие всему отряду: исцеление почти не помогает.',
+      damagePct: 0, cooldown: 6, durationTurns: 1, behavior: { antiHeal: true, aoe: true } },
+  ],
+  morvella_blood_eclipse: [
+    // Затмение: слепит отряд, чтобы удары уходили в пустоту.
+    { slot: 1, name: 'Кровавый серп', nameKey: 'worldBoss.skill.morvella_scythe',
+      desc: 'Рассекающий удар, оставляет кровоточащую рану.',
+      damagePct: 100, cooldown: 3, durationTurns: 1, behavior: { curse: true } },
+    { slot: 2, name: 'Затмение', nameKey: 'worldBoss.skill.morvella_eclipse',
+      desc: 'Тьма застилает глаза всему отряду — удары уходят мимо.',
+      damagePct: 0, cooldown: 6, durationTurns: 1, behavior: { blind: true, aoe: true } },
+  ],
+  tharos_abyssal_leviathan: [
+    // Левиафан: сковывает холодом — отряд ходит реже.
+    { slot: 1, name: 'Ледяной таран', nameKey: 'worldBoss.skill.tharos_ram',
+      desc: 'Таранный удар, сковывающий движения.',
+      damagePct: 100, cooldown: 3, durationTurns: 1, behavior: { slow: true } },
+    { slot: 2, name: 'Дыхание бездны', nameKey: 'worldBoss.skill.tharos_breath',
+      desc: 'Холод сковывает весь отряд.',
+      damagePct: 0, cooldown: 6, durationTurns: 1, behavior: { slow: true, aoe: true } },
+  ],
+  gravemaw_colossus_prime: [
+    // Колосс: закрывается камнем и давит массой.
+    { slot: 1, name: 'Удар молота', nameKey: 'worldBoss.skill.gravemaw_hammer',
+      desc: 'Тяжёлый удар, ломающий доспех.',
+      damagePct: 100, cooldown: 3, durationTurns: 1, behavior: { curse: true } },
+    { slot: 2, name: 'Каменная кожа', nameKey: 'worldBoss.skill.gravemaw_skin',
+      desc: 'Колосс закрывается камнем и держит удар.',
+      damagePct: 0, cooldown: 5, durationTurns: 2, behavior: { shield: true } },
+  ],
+};
+
 /** Порядок ротации боссов по дню года (одинаков для всех игроков). */
 const WORLD_BOSSES = [
   { id: 'varkhan_world_devourer', name: 'Вархан, Пожиратель Миров', role: 'tank', element: 'dark', weakTo: 'mage' },
   { id: 'morvella_blood_eclipse', name: 'Морвелла, Кровавое Затмение', role: 'mage', element: 'blood', weakTo: 'assassin' },
   { id: 'tharos_abyssal_leviathan', name: 'Тарос, Левиафан Бездны', role: 'cavalry', element: 'ice', weakTo: 'archer' },
   { id: 'gravemaw_colossus_prime', name: 'Первородный Колосс Могильной Пасти', role: 'tank', element: 'earth', weakTo: 'cavalry' },
-];
+].map((b) => ({ ...b, skills: BOSS_SKILLS[b.id] || [] }));
 
 /** Атак на окно; всего за сутки — ×3 окна. Три медальона на экране = три попытки. */
 const ATTACKS_PER_WINDOW = 3;
@@ -203,6 +265,16 @@ function bossDossier(boss) {
     role: boss.role,
     element: boss.element,
     defensePct: BOSS_DEFENSE_PCT,
+    // Навыки боссы получили в 2.0.5 — до этого досье честно писало «их нет».
+    skills: (boss.skills || []).map((sk) => ({
+      name: sk.name,
+      nameKey: sk.nameKey || null,
+      desc: sk.desc,
+      damagePct: sk.damagePct || 0,
+      cooldown: sk.cooldown || 0,
+      // Что именно навык делает отряду: по этому игрок и решает, кого брать.
+      tags: Object.keys(sk.behavior || {}).filter((k) => sk.behavior[k]),
+    })),
     // Особенности боевой копии — по ним и строится тактика.
     traits: [
       // Урон босса без разброса: отряд гибнет на предсказуемом раунде.

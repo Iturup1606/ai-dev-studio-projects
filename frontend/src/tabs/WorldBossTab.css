@@ -627,3 +627,41 @@
 }
 .wb-dossier__next-body small { font-size: 10px; color: #8fe0a0; }
 .wb-dossier__next-date { font-size: 11px; font-weight: 700; color: #a2937f; flex: none; }
+
+/* Навыки босса в досье (2.0.5): что именно он делает отряду. */
+.wb-dossier__skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wb-dossier__skill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border-left: 3px solid rgba(214, 110, 74, 0.7);
+}
+.wb-dossier__skill-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.wb-dossier__skill-head b { font-size: 12.5px; color: #f0e0c4; flex: 1 1 auto; }
+.wb-dossier__skill-dmg { font-size: 11px; font-weight: 800; color: #ffab93; flex: none; }
+.wb-dossier__skill-cd { font-size: 10px; color: #8b7c6a; flex: none; }
+.wb-dossier__skill-desc { font-size: 10.5px; line-height: 1.35; color: #a2937f; }
+.wb-dossier__skill-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.wb-dossier__skill-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 9.5px;
+  color: #e0b3a0;
+  background: rgba(70, 30, 24, 0.6);
+  border: 1px solid rgba(160, 80, 60, 0.5);
+}

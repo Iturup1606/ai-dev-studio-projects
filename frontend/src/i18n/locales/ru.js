@@ -2280,6 +2280,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     },
   },
   statusFx: {
+    haste: 'Ускорение',
     slow: 'Замедление', burn: 'Поджог', poison: 'Яд', stun: 'Оглушение', shield: 'Щит',
     regen: 'Исцеление', buff: 'Усиление', buff_crit: 'Крит. фокус', blind: 'Ослепление',
     silence: 'Молчание', freeze: 'Заморозка', curse: 'Проклятие', mark: 'Метка',
@@ -2361,6 +2362,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     buffEvaPct: 'Уклонение +{a}% → +{b}%', buffEvaPctMax: 'Уклонение +{a}%',
     shieldPct: 'Щит −{a}% урона → −{b}%', shieldPctMax: 'Щит −{a}% урона',
     regenPct: 'Реген {a}%/ход → {b}%/ход', regenPctMax: 'Реген {a}%/ход',
+    hastePct: 'Скорость +{a}% → +{b}%', hastePctMax: 'Скорость +{a}%',
     dur1: '1 ход', durN: '{n} хода', noCd: 'Без КД', cd: 'КД {n}',
   },
   expertiseStat: { str: 'Атака', int: 'Интеллект', sta: 'Здоровье', agi: 'Скорость', acc: 'Крит' },
@@ -2462,6 +2464,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     role: { tank: 'Танки', cavalry: 'Кавалерия', archer: 'Лучники', assassin: 'Ассасины', mage: 'Маги' },
     element: { dark: 'Тьма', blood: 'Кровь', ice: 'Лёд', earth: 'Земля', fire: 'Огонь', light: 'Свет' },
     dossier: {
+      skills: 'Навыки',
+      cd: 'КД {n}',
       weakTo: 'Уязвим к: {role} · +{pct}% урона',
       counteredBy: 'Контрит: {role} · +{pct}%',
       strongAgainst: 'Сам бьёт больнее по: {role}',
@@ -2470,6 +2474,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       upcoming: 'Кто выйдет дальше',
       weakShort: 'уязвим к: {role}',
     },
+    tag: { curse: 'ломает защиту', antiHeal: 'режет лечение', blind: 'ослепляет', slow: 'замедляет', shield: 'ставит щит', aoe: 'по всем' },
     trait: {
       steadyDamage: { head: 'Ровный удар', body: 'Бьёт без разброса — отряд гибнет на предсказуемом раунде' },
       dotCapped: { head: 'Стойкость к яду и ожогам', body: 'Урон по времени срезан капом: билд «сжечь» не работает' },
