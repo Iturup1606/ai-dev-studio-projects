@@ -367,8 +367,36 @@ function ReportHero({ hero, t }) {
   );
 }
 
-function PvpHistoryPanel({ pvpLog, t }) {
+/** Сумма силы отряда — фолбэк для записей, сделанных до появления myPower. */
+function teamPowerOf(team) {
+  return (team || []).reduce((sum, h) => sum + (Number(h?.power) || 0), 0);
+}
+
+/** Состав стороны построчно — раскрывается по нажатию на запись. */
+function ReportRoster({ title, team, t }) {
+  const members = (team || []).filter(Boolean);
+  if (!members.length) return null;
+  return (
+    <div className="pvp-report__roster">
+      <p className="pvp-report__roster-title">{title}</p>
+      {members.map((h, i) => (
+        <span key={i} className="pvp-report__member">
+          <span className="pvp-report__member-name">{h.nameKey ? t(h.nameKey) : h.name}</span>
+          {h.stars > 0 && (
+            <span className="pvp-report__member-stars">{'★'.repeat(Math.min(5, h.stars))}</span>
+          )}
+          {h.power > 0 && <span className="pvp-report__member-power">{fmt(h.power)}</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function PvpHistoryPanel({ pvpLog, t }) {
   const [tab, setTab] = useState('attack'); // 'attack' | 'defense'
+  // Раскрыта одна запись за раз: список длинный, а развёрнутых подряд читать
+  // невозможно — они перестают отличаться друг от друга.
+  const [openKey, setOpenKey] = useState(null);
   const log = Array.isArray(pvpLog) ? pvpLog : [];
   const rows = log.filter((e) => e.dir === tab);
 
@@ -402,42 +430,65 @@ function PvpHistoryPanel({ pvpLog, t }) {
             // Старые записи (до 2.0.2) составов не знают — для них остаётся
             // прежняя строка, иначе история обрывалась бы на дате обновления.
             const hasTeams = my.length > 0 || foe.length > 0;
+            const key = `${e.ts}-${i}`;
+            const isOpen = openKey === key;
+            const meFirst = tab === 'attack';
             return (
               <li key={i} className={`pvp-report ${e.won ? 'pvp-report--win' : 'pvp-report--loss'}`}>
-                <div className="pvp-report__head">
-                  <span className="pvp-report__who">
-                    {tab === 'attack' ? t('pvpHistory.you') : e.name}
-                  </span>
-                  <span className="pvp-report__vs" aria-hidden>⚔</span>
-                  <span className="pvp-report__who pvp-report__who--foe">
-                    {tab === 'attack' ? e.name : t('pvpHistory.you')}
-                  </span>
-                  <span className="pvp-report__ago">{fmtAgo(e.ts)}</span>
-                </div>
-
-                {hasTeams ? (
-                  <div className="pvp-report__body">
-                    <div className="pvp-report__side">
-                      {[0, 1, 2].map((n) => <ReportHero key={n} hero={my[n]} t={t} />)}
-                    </div>
-                    <div className="pvp-report__verdict">
-                      <b>{e.won ? t('pvpHistory.win') : t('pvpHistory.lose')}</b>
-                      {typeof e.ratingDelta === 'number' && e.ratingDelta !== 0 && (
-                        <span className={`pvp-report__rt ${e.ratingDelta > 0 ? 'is-up' : 'is-down'}`}>
-                          {e.ratingDelta > 0 ? '+' : ''}{e.ratingDelta}
-                        </span>
-                      )}
-                    </div>
-                    <div className="pvp-report__side pvp-report__side--foe">
-                      {[0, 1, 2].map((n) => <ReportHero key={n} hero={foe[n]} t={t} />)}
-                    </div>
+                <button
+                  type="button"
+                  className="pvp-report__open"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenKey(isOpen ? null : key)}
+                >
+                  <div className="pvp-report__head">
+                    <span className="pvp-report__who">
+                      {meFirst ? t('pvpHistory.you') : e.name}
+                    </span>
+                    <span className="pvp-report__vs" aria-hidden>⚔</span>
+                    <span className="pvp-report__who pvp-report__who--foe">
+                      {meFirst ? e.name : t('pvpHistory.you')}
+                    </span>
+                    <span className="pvp-report__ago">{fmtAgo(e.ts)}</span>
+                    <span className="pvp-report__chevron" aria-hidden>{isOpen ? '▲' : '▼'}</span>
                   </div>
-                ) : (
-                  <p className="pvp-report__legacy">
-                    {tab === 'attack'
-                      ? t(e.won ? 'pvpHistory.attackWin' : 'pvpHistory.attackLoss', { name: e.name })
-                      : t(e.won ? 'pvpHistory.defenseWin' : 'pvpHistory.defenseLoss', { name: e.name })}
-                  </p>
+
+                  {hasTeams ? (
+                    <div className="pvp-report__body">
+                      <div className="pvp-report__side">
+                        {[0, 1, 2].map((n) => <ReportHero key={n} hero={my[n]} t={t} />)}
+                      </div>
+                      <div className="pvp-report__verdict">
+                        <b>{e.won ? t('pvpHistory.win') : t('pvpHistory.lose')}</b>
+                        {typeof e.ratingDelta === 'number' && e.ratingDelta !== 0 && (
+                          <span className={`pvp-report__rt ${e.ratingDelta > 0 ? 'is-up' : 'is-down'}`}>
+                            {e.ratingDelta > 0 ? '+' : ''}{e.ratingDelta}
+                          </span>
+                        )}
+                      </div>
+                      <div className="pvp-report__side pvp-report__side--foe">
+                        {[0, 1, 2].map((n) => <ReportHero key={n} hero={foe[n]} t={t} />)}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="pvp-report__legacy">
+                      {meFirst
+                        ? t(e.won ? 'pvpHistory.attackWin' : 'pvpHistory.attackLoss', { name: e.name })
+                        : t(e.won ? 'pvpHistory.defenseWin' : 'pvpHistory.defenseLoss', { name: e.name })}
+                    </p>
+                  )}
+                </button>
+
+                {isOpen && hasTeams && (
+                  <div className="pvp-report__details">
+                    <div className="pvp-report__totals">
+                      <span>{t('pvpHistory.yourPower', { n: fmt(e.myPower || teamPowerOf(my)) })}</span>
+                      <span className="pvp-report__totals-mid">{t('pvpHistory.vs')}</span>
+                      <span>{t('pvpHistory.foePower', { n: fmt(e.foePower || teamPowerOf(foe)) })}</span>
+                    </div>
+                    <ReportRoster title={t('pvpHistory.yourSquad')} team={my} t={t} />
+                    <ReportRoster title={t('pvpHistory.foeSquad', { name: e.name })} team={foe} t={t} />
+                  </div>
                 )}
               </li>
             );

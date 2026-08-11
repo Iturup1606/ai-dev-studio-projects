@@ -13703,32 +13703,43 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   align-items: center;
   gap: 6px;
   padding: 8px 10px 10px;
+  width: 100%;
 }
-.pvp-report__side { display: flex; gap: 5px; flex: 1 1 0; min-width: 0; }
+/* Стороны и карты РЕЗИНОВЫЕ. При фиксированных 46px ряд занимал 390px на
+   экране 355px: правая сторона с justify-content: flex-end уезжала влево,
+   карты наезжали друг на друга, а «Победа» в центре пряталась под ними. */
+.pvp-report__side {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+}
 .pvp-report__side--foe { justify-content: flex-end; }
 
 .pvp-report__hero {
   position: relative;
-  flex: none;
-  width: 46px;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 48px;
+  aspect-ratio: 3 / 4;
   border-radius: 8px;
   border: 2px solid #6b5a48;
   background: #0e0a08;
   overflow: hidden;
 }
-.pvp-report__hero--empty { opacity: 0.25; height: 56px; }
+.pvp-report__hero--empty { opacity: 0.25; }
 /* Рамка по редкости — она же читается на портретах в бою и в коллекции. */
 .pvp-report__hero--rare { border-color: #4f8fd4; }
 .pvp-report__hero--epic { border-color: #a86fdc; }
 .pvp-report__hero--legendary { border-color: #e0a53c; }
 .pvp-report__hero--mythic { border-color: #e05a5a; }
 
-.pvp-report__portrait { display: block; width: 100%; height: 56px; object-fit: cover; }
+.pvp-report__portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pvp-report__stars {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 12px;
+  bottom: 11px;
   text-align: center;
   font-size: 7px;
   letter-spacing: -0.5px;
@@ -13743,25 +13754,97 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   padding: 1px 0;
   background: rgba(0, 0, 0, 0.72);
   text-align: center;
-  font-size: 8.5px;
+  font-size: 8px;
   font-weight: 800;
   color: #f4ce84;
 }
 
+/* Исход — в центре ряда, как в эталонных отчётах жанра. flex: none и запас по
+   ширине: центр не должен ужиматься первым, он и есть ответ на вопрос экрана. */
 .pvp-report__verdict {
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  min-width: 62px;
+  gap: 1px;
+  /* Ширина — под самое длинное слово («ПОРАЖЕНИЕ»): центр не переносится и не
+     сжимается, ужимаются карты по бокам (они резиновые). */
+  min-width: 66px;
+  padding: 0 2px;
 }
-.pvp-report__verdict b { font-size: 11px; font-weight: 900; letter-spacing: 0.5px; }
+.pvp-report__verdict b {
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
 .pvp-report--win .pvp-report__verdict b { color: #5fcb7c; }
 .pvp-report--loss .pvp-report__verdict b { color: #ff8a72; }
-.pvp-report__rt { font-size: 10.5px; font-weight: 800; }
+.pvp-report__rt { font-size: 10px; font-weight: 800; }
 .pvp-report__rt.is-up { color: #5fcb7c; }
 .pvp-report__rt.is-down { color: #ff8a72; }
+
+/* Вся запись — кнопка: тап раскрывает подробности боя. */
+.pvp-report__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pvp-report__chevron {
+  margin-left: 6px;
+  font-size: 9px;
+  color: var(--text-dim);
+}
+.pvp-report__details {
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pvp-report__totals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e6d6c8;
+}
+.pvp-report__totals-mid { color: var(--text-dim); font-size: 10.5px; font-weight: 600; }
+.pvp-report__roster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+}
+.pvp-report__roster-title {
+  grid-column: span 2;
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.pvp-report__member {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  color: #d8cabb;
+}
+.pvp-report__member-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-report__member-stars { color: #ffd97a; font-size: 9px; flex: none; }
+.pvp-report__member-power { margin-left: auto; color: #f4ce84; font-weight: 800; flex: none; }
 
 /* Записи, сделанные до появления составов, показываем прежней строкой. */
 .pvp-report__legacy { margin: 0; padding: 8px 10px 10px; font-size: 12px; color: var(--text-dim); }
