@@ -39,7 +39,14 @@ const SECTION_ORDER = ['starter', 'diamonds', 'season_pass', 'chests', 'resource
 const STARS_RECONCILE_DELAYS_MS = [2000, 3000, 5000, 8000, 12000, 20000];
 
 /** Section headings live in the shop dictionary, keyed by category id. */
-const sectionLabel = (t, id) => {
+const sectionLabel = (t, id, inTelegram = false) => {
+  // В Telegram часть лейблов отличается (Stars вместо USDC/SOL): берём ключ
+  // shop.cat.<id>Tg, если он есть, иначе обычный.
+  if (inTelegram) {
+    const tgKey = `shop.cat.${id}Tg`;
+    const tg = t(tgKey);
+    if (tg !== tgKey) return tg;
+  }
   const key = `shop.cat.${id}`;
   const s = t(key);
   return s === key ? id : s;
@@ -90,11 +97,11 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         ? { id, label: t('shop.orders.title'), products: [], isOrders: true }
         : {
           id,
-          label: sectionLabel(t, id),
+          label: sectionLabel(t, id, inTelegram),
           products: byCat[id],
           paymentType: byCat[id][0]?.paymentType || 'crystals',
         }));
-  }, [catalog, t]);
+  }, [catalog, t, inTelegram]);
 
   const hasCryptoProducts = useMemo(
     () => !inTelegram && (catalog?.products || []).some((p) => p.paymentType === 'crypto'),
@@ -579,7 +586,7 @@ export default function RealShopPanel({ userId, onUserUpdate, purchasedIds = [],
         <header className="real-shop__top">
           <div>
             <h2 id="real-shop-title" className="real-shop__title">{t('shop.title')}</h2>
-            <p className="real-shop__lead">{t('shop.lead')}</p>
+            <p className="real-shop__lead">{inTelegram ? t('shop.leadTg') : t('shop.lead')}</p>
           </div>
         </header>
 

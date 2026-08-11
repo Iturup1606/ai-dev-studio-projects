@@ -105,4 +105,54 @@ describe('RealShopPanel — isTG() ветвление', () => {
     expect(screen.queryByRole('button', { name: /USDC/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /SOL/ })).toBeNull();
   });
+
+  it('внутри Telegram: подзаголовок и лейбл секции алмазов — про Stars, без USDC/SOL', async () => {
+    isTGMock.mockReturnValue(true);
+    api.mockImplementation((path) => {
+      if (String(path) === '/api/real-shop/catalog/stars') return Promise.resolve(STARS_CATALOG);
+      if (String(path) === '/api/real-shop/catalog') return Promise.reject(new Error('must not be called'));
+      return Promise.resolve({ orders: [] });
+    });
+
+    render(
+      <I18nProvider initialLocale="ru">
+        <RealShopPanel userId="u1" onUserUpdate={() => {}} lordLevel={5} />
+      </I18nProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText('130 Алмазов')).toBeTruthy());
+    expect(screen.getByText('Стартовые наборы и алмазы — Stars ⭐ · остальное — алмазы в игре')).toBeTruthy();
+    expect(screen.getByText('Алмазы · за Stars ⭐')).toBeTruthy();
+    expect(screen.queryByText(/USDC\/SOL/)).toBeNull();
+  });
+
+  it('вне Telegram: подзаголовок и лейбл секции алмазов — прежние, про USDC/SOL', async () => {
+    isTGMock.mockReturnValue(false);
+    api.mockImplementation((path) => {
+      if (String(path) === '/api/real-shop/catalog') return Promise.resolve({
+        ...CRYPTO_CATALOG,
+        products: [
+          ...CRYPTO_CATALOG.products,
+          {
+            productId: 'diamonds_100', name: '130 Алмазов', category: 'diamonds',
+            paymentType: 'crypto', finalPriceUsd: 1.3, priceUsd: 1.3,
+            reward: { crystals: 130 },
+          },
+        ],
+      });
+      if (String(path) === '/api/real-shop/catalog/stars') return Promise.reject(new Error('must not be called'));
+      return Promise.resolve({ orders: [] });
+    });
+
+    render(
+      <I18nProvider initialLocale="ru">
+        <RealShopPanel userId="u1" onUserUpdate={() => {}} lordLevel={5} />
+      </I18nProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByText('Стартовый набор')).toBeTruthy());
+    expect(screen.getByText('Стартовые наборы и алмазы — USDC/SOL · остальное — алмазы в игре')).toBeTruthy();
+    expect(screen.getByText('Алмазы · за USDC/SOL')).toBeTruthy();
+    expect(screen.queryByText(/Stars ⭐/)).toBeNull();
+  });
 });
