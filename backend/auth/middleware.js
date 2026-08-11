@@ -4,7 +4,12 @@
 const { validateTelegramInitData } = require('./telegram');
 const { signSession, verifySession } = require('./session');
 
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
+// Preview-окружение обслуживает два бота (боевой и dev): initData подписывается
+// токеном того бота, через которого открыли WebApp. Пробуем оба, первым — боевой.
+// На проде TELEGRAM_BOT_TOKEN_DEV не задан → список из одного токена, поведение прежнее.
+const BOT_TOKENS = [process.env.TELEGRAM_BOT_TOKEN, process.env.TELEGRAM_BOT_TOKEN_DEV]
+  .filter(Boolean);
+const BOT_TOKEN = BOT_TOKENS[0] || '';
 const IS_PROD = process.env.NODE_ENV === 'production';
 /** In production guest login must be explicit (AUTH_ALLOW_GUEST=1). Locally allow guests without bot token. */
 const ALLOW_GUEST = process.env.AUTH_ALLOW_GUEST === '1'
@@ -81,10 +86,17 @@ function resolveAuthUserId(req) {
 }
 
 function createAuthFromInit(initData) {
-  if (!BOT_TOKEN) {
+  if (BOT_TOKENS.length === 0) {
     return { ok: false, error: 'TELEGRAM_BOT_TOKEN not configured' };
   }
-  const result = validateTelegramInitData(initData, BOT_TOKEN);
+  // Несовпадение подписи — пробуем следующий токен (другой бот). Остальные
+  // ошибки от токена не зависят (нет hash/auth_date, initData expired) —
+  // отдаём сразу, перебирать токены бессмысленно.
+  let result = null;
+  for (const token of BOT_TOKENS) {
+    result = validateTelegramInitData(initData, token);
+    if (result.ok || result.error !== 'invalid initData signature') break;
+  }
   if (!result.ok) return result;
   if (!result.user?.id) return { ok: false, error: 'no telegram user in initData' };
 
@@ -148,6 +160,7 @@ module.exports = {
   signSession,
   ALLOW_GUEST,
   BOT_TOKEN,
+  BOT_TOKENS,
   PUBLIC_API_PATHS,
   isGuestUserId,
   extractGuestIdFromPath,
