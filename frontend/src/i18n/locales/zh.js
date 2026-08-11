@@ -1746,6 +1746,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     title: '限时优惠',
     weeklyTitle: '本周传说',
     weeklySub: '3 名传说英雄 −50%。每周轮换 — 每个限购 1 个。',
+    webOnly: 'Telegram 内无法购买传说英雄 — 请访问 ageofblood.net',
     ended: '已结束',
     leftDH: '{d}天 {h}时',
     leftHM: '{h}时 {m}分',

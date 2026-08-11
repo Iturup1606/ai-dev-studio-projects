@@ -1747,6 +1747,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     title: 'Limited Offer',
     weeklyTitle: 'Legendary of the Week',
     weeklySub: '3 legendary heroes at −50%. Rotates every week — limit 1 each.',
+    webOnly: 'Legendary purchases are not available in Telegram — visit ageofblood.net',
     ended: 'Ended',
     leftDH: '{d}d {h}h',
     leftHM: '{h}h {m}m',
