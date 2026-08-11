@@ -13039,6 +13039,60 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .forging-row__btn { margin-left: auto; }
 .forging-row__maxed { margin: 6px 0 0; font-size: 12px; color: #8fbf7a; }
 
+/* ── Кузница: чей это предмет (2.0.5) ──────────────────────────────────
+   Просьба игрока: «удобно сортировать при ковке предметы по героям, на
+   которых они надеты». Витрина была плоским списком инвентаря: у кого что
+   надето — не видно, и нужный меч искали по памяти. */
+.forge-owner-switch {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.forge-owner-switch__btn {
+  flex: 1 1 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 116, 62, 0.45);
+  background: rgba(18, 13, 11, 0.85);
+  color: #b9a68a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.forge-owner-switch__btn.is-on {
+  border-color: var(--border-gold, #e8b94d);
+  background: linear-gradient(180deg, rgba(232, 185, 77, 0.22), rgba(120, 88, 30, 0.28));
+  color: #ffe6ad;
+}
+.forge-owner-group { margin-bottom: 6px; }
+.forge-owner-group__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #e8b94d;
+}
+.forge-owner-group__count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  font-size: 10px;
+  color: #a2937f;
+}
+/* Имя носителя на самой плитке — нужно и в общем списке, где заголовков нет. */
+.forging-pick__owner,
+.reforge-pick__owner {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  color: #8fd2a0;
+}
+
 /* Витрина выбора предмета в ковке (1.9.38): сначала «что качать», потом ковка. */
 .forging-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 /* 1.9.39: витрина ковки была текстовой — «видны только надписи имеющихся

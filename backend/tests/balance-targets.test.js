@@ -21,7 +21,15 @@ describe('BALANCE_TARGETS — inert reference, not a gate', () => {
       for (const name of fs.readdirSync(dir)) {
         if (['node_modules', '.git', 'dist'].includes(name)) continue;
         const full = path.join(dir, name);
-        const st = fs.statSync(full);
+        // Файл мог исчезнуть между readdirSync и statSync: рядом лежат рабочие
+        // json-ы сервера (shop-orders-data.json и т.п.), которые создаются и
+        // удаляются на ходу. Обход каталога из-за этого падать не должен.
+        let st;
+        try {
+          st = fs.statSync(full);
+        } catch {
+          continue;
+        }
         if (st.isDirectory()) walk(full);
         else if (/\.(js|jsx|mjs)$/.test(name) && fs.readFileSync(full, 'utf8').includes('BALANCE_TARGETS')) {
           hits.push(path.relative(ROOT, full).split('\\').join('/'));

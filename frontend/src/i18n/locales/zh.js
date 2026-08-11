@@ -1554,6 +1554,13 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   forge: {
+    owner: {
+      byHero: '按英雄',
+      all: '全部',
+      wornBy: '装备者：{name}',
+      inBackpack: '背包中',
+      sortAria: '物品排序',
+    },
     tabForgingShort: '锻造',
     tabReforgeShort: '重铸',
     reforge: {

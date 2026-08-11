@@ -1555,6 +1555,13 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   forge: {
+    owner: {
+      byHero: 'By hero',
+      all: 'All',
+      wornBy: 'Worn by {name}',
+      inBackpack: 'In backpack',
+      sortAria: 'Item order',
+    },
     tabForgingShort: 'Forging',
     tabReforgeShort: 'Reforge',
     reforge: {

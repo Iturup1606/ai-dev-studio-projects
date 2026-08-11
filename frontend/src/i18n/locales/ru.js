@@ -1559,6 +1559,13 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     },
   },
   forge: {
+    owner: {
+      byHero: 'По героям',
+      all: 'Все',
+      wornBy: 'На герое: {name}',
+      inBackpack: 'В рюкзаке',
+      sortAria: 'Порядок предметов',
+    },
     tabForgingShort: 'Ковка',
     tabReforgeShort: 'Перековка',
     reforge: {
