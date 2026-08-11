@@ -134,6 +134,10 @@ function registerWorldBossRoutes(app, deps) {
     consumeCraftBuffBattle,
     applyPassiveIncome,
     addMaterial,
+    // Разбор боя и снимок мощи — для экрана итога: игрок должен видеть, КТО и
+    // сколько внёс, иначе учиться на бое не на чем (просьба игроков 2.0.4).
+    buildCombatReport = () => null,
+    buildBattleTeamSnapshot = () => null,
     getWorldBoss,
     // Сквозное чтение состояния из KV (1.9.17). Без него инстанс отвечает по
     // своей копии, загруженной при холодном старте, и один игрок видит разный
@@ -364,6 +368,9 @@ function registerWorldBossRoutes(app, deps) {
       dotTicksCapped: result.dotTicksCapped || 0,
       dotTicksTotal: result.dotTicksTotal || 0,
     });
+    // Рекорд ДО удара: applyDamage сразу поднимает best, и сравнение с ним
+    // после вызова всегда давало бы «личный рекорд» на каждой атаке.
+    const bestBefore = state.best?.[user.id] || 0;
     let dealt;
     if (applied.ok) {
       dealt = applied.dealt;
@@ -409,6 +416,18 @@ function registerWorldBossRoutes(app, deps) {
             level: bossTeam[0].level,
             isBoss: true,
           }],
+        },
+        // Разбор боя — то же, что видит игрок после арены и подземелья.
+        combatReport: buildCombatReport(result),
+        teamSnapshot: buildBattleTeamSnapshot(user, { isPvp: false }),
+        // Сколько урона зачлось боссу и как это легло в личный прогресс:
+        // «сколько снял» и «сколько это от моей нормы» — разные числа, и без
+        // второго игрок не понимает, приблизился ли он к порогам.
+        bossDamage: {
+          dealt,
+          best: Math.max(bestBefore, dealt),
+          isBest: dealt > bestBefore,
+          rounds: (result.log || []).reduce((max, e) => Math.max(max, e.round || 0), 0),
         },
         worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerSum(built.team), nameOf: names }),
         user: publicState(user),

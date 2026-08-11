@@ -339,6 +339,45 @@ function BattleMvpCard({ rows, fmt }) {
   );
 }
 
+/**
+ * Итог атаки по мировому боссу.
+ *
+ * Победить босса нельзя — смысл боя в том, СКОЛЬКО с него снято. Поэтому
+ * обычная лента «Победа/Поражение» тут ничего не значит, а значат четыре
+ * числа: снято за этот заход, личный рекорд, сколько накопилось за сутки и
+ * какая это доля личной нормы (от неё считаются пороги наград).
+ */
+function BossDamageBlock({ boss, fmt }) {
+  const { t } = useI18n();
+  if (!boss || !(boss.dealt > 0 || boss.dayDamage > 0)) return null;
+
+  return (
+    <div className="battle-boss-damage">
+      <p className="battle-boss-damage__title">{t('battleReport.bossDamageTitle')}</p>
+      <div className="battle-boss-damage__hero">
+        <b>{fmt(boss.dealt)}</b>
+        {boss.isBest && <span className="battle-boss-damage__best">{t('battleReport.bossNewBest')}</span>}
+      </div>
+      <div className="battle-boss-damage__rows">
+        <span className="battle-boss-damage__row">
+          <small>{t('battleReport.bossBest')}</small><b>{fmt(boss.best)}</b>
+        </span>
+        <span className="battle-boss-damage__row">
+          <small>{t('battleReport.bossDay')}</small><b>{fmt(boss.dayDamage)}</b>
+        </span>
+        <span className="battle-boss-damage__row">
+          <small>{t('battleReport.bossNorm')}</small><b>{Math.round(boss.normPct || 0)}%</b>
+        </span>
+        {boss.rank > 0 && (
+          <span className="battle-boss-damage__row">
+            <small>{t('battleReport.bossRank')}</small><b>#{boss.rank}</b>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function VictorySparkles({ show }) {
   if (!show) return null;
   return (
@@ -383,11 +422,16 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
 
       <BattleStatsStrip stats={stats} fmt={fmt} isWin={isWin} battleResult={battleResult} />
 
+      <BossDamageBlock boss={ctx.bossDamage} fmt={fmt} />
+
       {isWin && <BattleMvpCard rows={heroDamage} fmt={fmt} />}
 
       {/* Разбор — сразу под сводкой, а не в подвале: при проигрыше это главное,
-          ради чего экран вообще открывают. */}
-      {!isWin && !isDraw && <LossReasons reasons={lossReasons} fallback={lossHint} />}
+          ради чего экран вообще открывают. У мирового босса разбора нет: его
+          нельзя победить, и «почему не хватило» было бы советом ни о чём. */}
+      {!isWin && !isDraw && ctx.mode !== 'worldBoss' && (
+        <LossReasons reasons={lossReasons} fallback={lossHint} />
+      )}
 
       <BattleHeroDamageTable rows={heroDamage} fmt={fmt} />
 

@@ -1977,7 +1977,12 @@ export default function BattleScene({
                 читался с расстояния вытянутой руки. */}
             <div className="battle-ribbon">
               <h3 className={`battle-banner ${battleResult.winner === 'A' ? 'win-text' : 'lose-text'}`}>
-                {battleResult.winner === 'A' ? t('battleScene.win') : battleResult.winner === 'draw' ? t('battleScene.draw') : t('battleScene.lose')}
+                {/* Мирового босса нельзя победить — его можно только бить. Слово
+                    «Поражение» тут врёт: заход прошёл штатно, урон засчитан. */}
+                {outcomeContext?.mode === 'worldBoss' && battleResult.winner !== 'A'
+                  ? t('battleScene.bossAttackDone')
+                  : battleResult.winner === 'A' ? t('battleScene.win')
+                    : battleResult.winner === 'draw' ? t('battleScene.draw') : t('battleScene.lose')}
               </h3>
               {outcomeContext && (
                 <p className="battle-ribbon__mode">

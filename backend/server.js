@@ -5875,6 +5875,10 @@ registerWorldBossRoutes(app, {
   applyPassiveIncome,
   addMaterial,
   teamPowerSum,
+  // Разбор боя и снимок мощи отряда — те же, что у арены и подземелья: экран
+  // итога по боссу показывает вклад каждого героя, а не одну цифру урона.
+  buildCombatReport,
+  buildBattleTeamSnapshot,
   getWorldBoss: () => worldBossHolder.get(),
   refreshWorldBoss,
   persistWorldBoss,

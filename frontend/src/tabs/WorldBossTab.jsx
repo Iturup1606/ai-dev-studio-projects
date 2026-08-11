@@ -17,8 +17,10 @@ const STAGE_BG = assetUrl('/images/backgrounds/world-boss-bg.webp');
 const SHARD_ICON = assetUrl('/images/materials/world_boss_shard.webp');
 const CHAMPION_FRAME_ICON = assetUrl('/images/ui/cosmetics/world-boss-champion-frame.webp');
 
-const SECTIONS = ['boss', 'rewards', 'ranking'];
-const SECTION_ICON = { boss: 'tab-boss', rewards: 'tab-rewards', ranking: 'tab-ranking' };
+// «Досье» — четвёртая вкладка (2.0.4, просьба игроков): к кому босс уязвим и
+// кто выйдет завтра. Отряд под босса собирают ЗАРАНЕЕ, а не в час атаки.
+const SECTIONS = ['boss', 'dossier', 'rewards', 'ranking'];
+const SECTION_ICON = { boss: 'tab-boss', dossier: 'tab-boss', rewards: 'tab-rewards', ranking: 'tab-ranking' };
 const MILESTONE_ICON = { 10: 'milestone-common', 25: 'milestone-rare', 50: 'milestone-epic', 75: 'milestone-epic', 100: 'milestone-legendary' };
 
 /** ч:мм:сс — окно длится час, до следующего бывает больше. */
@@ -34,6 +36,8 @@ function clock(ms) {
 
 function BattleOverlay({ battle, bossName, onClose, t }) {
   if (!battle?.result) return null;
+  const bd = battle.bossDamage || {};
+  const personal = battle.personal || {};
   const info = (
     <div className="wb-outcome" data-testid="world-boss-outcome">
       <span className="wb-outcome__kicker">{bossName}</span>
@@ -49,6 +53,22 @@ function BattleOverlay({ battle, bossName, onClose, t }) {
         onBackToArena={onClose}
         backLabel={t('worldBoss.back')}
         extraResultInfo={info}
+        /* Полный разбор боя вместо одной цифры: сводка, вклад каждого героя,
+           MVP и журнал — то же, что после арены и подземелья. */
+        outcomeContext={{
+          mode: 'worldBoss',
+          bossName,
+          combatReport: battle.combatReport,
+          teamSnapshot: battle.teamSnapshot,
+          bossDamage: {
+            dealt: battle.damage || 0,
+            best: bd.best || 0,
+            isBest: !!bd.isBest,
+            dayDamage: personal.damage || 0,
+            normPct: personal.pct || 0,
+            rank: personal.rank || 0,
+          },
+        }}
         /* Каталог героев и арты обязательны: без них BattleScene падал на
            heroesCatalog.find, и вкладка после атаки показывала «Раздел временно
            недоступен» — при этом урон на сервере уже был засчитан. */
@@ -57,6 +77,73 @@ function BattleOverlay({ battle, bossName, onClose, t }) {
         fmt={fmt}
       />
     </Suspense>
+  );
+}
+
+/**
+ * Досье босса (2.0.4, просьба игроков): «хотелось бы видеть инфо о боссе до
+ * того, как он появится, — уязвим ли он к магам или лучникам».
+ *
+ * Проценты берём из ответа сервера, а не пишем в вёрстке: они завязаны на
+ * боевые константы (слабость ×1.35, кольцо контр ×1.18) и должны меняться
+ * вместе с ними. Список «кто дальше» — из жёсткой ротации по дню года, так
+ * что отряд можно собрать заранее.
+ */
+export function BossDossier({ boss, upcoming, t }) {
+  const d = boss?.dossier;
+  if (!d) return <div className="wb-panel wb-panel--dossier"><p className="wb-panel__hint">{t('common.loading')}</p></div>;
+
+  const roleName = (r) => (r ? t(`worldBoss.role.${r}`) : '—');
+  return (
+    <div className="wb-panel wb-panel--dossier">
+      <div className="wb-dossier__head">
+        <span className="wb-dossier__tag wb-dossier__tag--weak">
+          {t('worldBoss.dossier.weakTo', { role: roleName(d.weakTo), pct: d.weakToBonusPct })}
+        </span>
+        {d.counteredBy && (
+          <span className="wb-dossier__tag">
+            {t('worldBoss.dossier.counteredBy', { role: roleName(d.counteredBy), pct: d.counterBonusPct })}
+          </span>
+        )}
+        <span className="wb-dossier__tag wb-dossier__tag--danger">
+          {t('worldBoss.dossier.strongAgainst', { role: roleName(d.strongAgainst) })}
+        </span>
+      </div>
+
+      <div className="wb-dossier__grid">
+        <span className="wb-dossier__cell"><small>{t('worldBoss.dossier.role')}</small><b>{roleName(d.role)}</b></span>
+        <span className="wb-dossier__cell"><small>{t('worldBoss.dossier.element')}</small><b>{t(`worldBoss.element.${d.element}`)}</b></span>
+        <span className="wb-dossier__cell"><small>{t('worldBoss.dossier.defense')}</small><b>{d.defensePct}%</b></span>
+      </div>
+
+      <p className="wb-dossier__title">{t('worldBoss.dossier.traits')}</p>
+      <ul className="wb-dossier__traits">
+        {d.traits.map((key) => (
+          <li key={key} className="wb-dossier__trait">
+            <b>{t(`worldBoss.trait.${key}.head`)}</b>
+            <span>{t(`worldBoss.trait.${key}.body`)}</span>
+          </li>
+        ))}
+      </ul>
+
+      {upcoming?.length > 0 && (
+        <>
+          <p className="wb-dossier__title">{t('worldBoss.dossier.upcoming')}</p>
+          <ul className="wb-dossier__next">
+            {upcoming.map((b) => (
+              <li key={b.date} className="wb-dossier__next-row">
+                <img src={assetUrl(b.art)} alt="" loading="lazy" />
+                <span className="wb-dossier__next-body">
+                  <b>{t(b.nameKey) !== b.nameKey ? t(b.nameKey) : b.name}</b>
+                  <small>{t('worldBoss.dossier.weakShort', { role: roleName(b.weakTo) })}</small>
+                </span>
+                <span className="wb-dossier__next-date">{b.date.slice(5)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
   );
 }
 
@@ -116,7 +203,18 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     setMsg('');
     try {
       const data = await api('/api/world-boss/attack', { userId });
-      setBattle({ result: data.result, battleMeta: data.battleMeta, damage: data.damage });
+      setBattle({
+        result: data.result,
+        battleMeta: data.battleMeta,
+        damage: data.damage,
+        // Разбор боя: без него экран показывал одну цифру урона, и учиться на
+        // бое было не на чем (просьба игроков 2.0.4).
+        combatReport: data.combatReport,
+        teamSnapshot: data.teamSnapshot,
+        bossDamage: data.bossDamage,
+        // Личный прогресс за сутки — тот, что уже посчитан сервером.
+        personal: data.worldBoss?.personal,
+      });
       applyState(data.worldBoss);
       if (data.user) onUserUpdate?.(data.user);
     } catch (e) {
@@ -242,6 +340,10 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
               {win.active ? t('worldBoss.attackBtn') : t('worldBoss.waitWindow')}
             </button>
           </>
+        )}
+
+        {section === 'dossier' && (
+          <BossDossier boss={boss} upcoming={state.upcoming} t={t} />
         )}
 
         {section === 'rewards' && (

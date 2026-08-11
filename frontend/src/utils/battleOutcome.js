@@ -55,6 +55,7 @@ export function computeBattleStats(battleResult) {
 
 export function outcomeModeLabel(mode, floor, isBoss, extra, t) {
   if (mode === 'pvp') return t('battleReport.modePvp');
+  if (mode === 'worldBoss') return extra?.bossName || t('battleReport.modeWorldBoss');
   if (mode === 'tower') return floor ? t('battleReport.modeTowerFloor', { floor }) : t('battleReport.modeTower');
   if (mode === 'territory') {
     const res = ['gold', 'wood', 'stone', 'iron'].includes(extra?.resType)

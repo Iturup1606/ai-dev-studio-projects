@@ -67,6 +67,10 @@ if (devStand === 'alliance') {
   import('./dev/PvpHistoryStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
   });
+} else if (devStand === 'dossier') {
+  import('./dev/WorldBossDossierStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
 } else if (devStand === 'backpack') {
   import('./dev/BackpackStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);

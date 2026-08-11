@@ -181,6 +181,77 @@
   color: var(--text-dim);
 }
 
+/* ── Урон мировому боссу ───────────────────────────────────────────────
+   Босса не убивают — с него снимают. Крупное число здесь и есть исход боя. */
+.battle-boss-damage {
+  margin: 0 0 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(96, 30, 26, 0.55), rgba(24, 15, 12, 0.95));
+  border: 2px solid rgba(214, 110, 74, 0.75);
+  box-shadow: 0 0 18px rgba(190, 70, 40, 0.22);
+  text-align: center;
+}
+
+.battle-boss-damage__title {
+  margin: 0 0 2px;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f0a58c;
+}
+
+.battle-boss-damage__hero {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 8px;
+}
+
+.battle-boss-damage__hero b {
+  font-size: 26px;
+  font-weight: 900;
+  color: #ffd9a0;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.7);
+}
+
+.battle-boss-damage__best {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #7fd88f;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.battle-boss-damage__rows {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.battle-boss-damage__row {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.battle-boss-damage__row small {
+  font-size: 9px;
+  color: #b08d7e;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.battle-boss-damage__row b {
+  font-size: 13px;
+  color: #f4d9bb;
+}
+
 /* ── Лучший в бою ──────────────────────────────────────────────────────
    Раньше MVP была звёздочка в строке таблицы: победа не запоминалась ничем.
    Карточка вынимает лидера из списка и делает его лицом результата. */

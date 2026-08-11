@@ -169,6 +169,74 @@ function utcDateKey(now = Date.now()) {
   return new Date(now).toISOString().slice(0, 10);
 }
 
+/**
+ * Досье босса — что о нём можно узнать ДО боя (просьба игроков 2.0.4).
+ *
+ * Числа не выдуманы для экрана, а взяты из боевых констант: слабость даёт
+ * ×1.35 (MONSTER_WEAKNESS_BONUS), кольцо контр ×1.18 (ROLE_COUNTER_BONUS),
+ * защита копии 30% (BOSS_DEFENSE_PCT). Если правите бой — правьте и здесь,
+ * иначе экран будет обещать одно, а бой считать другое.
+ *
+ * Навыков у мирового босса НЕТ: боевая копия собирается без списка умений
+ * (см. buildWorldBossTeam), он бьёт ровно и много. Поэтому в досье честно
+ * перечислены особенности копии, а не выдуманный набор способностей.
+ */
+const BOSS_WEAKNESS_BONUS_PCT = 35;
+const BOSS_COUNTER_BONUS_PCT = 18;
+const BOSS_DEFENSE_PCT = 30;
+/** Роль, которая контрит цель по кольцу контр: кто «бьёт» эту роль. */
+const ROLE_COUNTER_RING = { tank: 'cavalry', cavalry: 'archer', archer: 'assassin', assassin: 'mage', mage: 'tank' };
+
+function bossDossier(boss) {
+  if (!boss) return null;
+  const counteredBy = Object.keys(ROLE_COUNTER_RING)
+    .find((attacker) => ROLE_COUNTER_RING[attacker] === boss.role) || null;
+  return {
+    // Кого брать в отряд: слабость сильнее кольца, поэтому идёт первой.
+    weakTo: boss.weakTo,
+    weakToBonusPct: BOSS_WEAKNESS_BONUS_PCT,
+    // Кольцо контр — вторая по силе подсказка (и часто это другая роль).
+    counteredBy: counteredBy && counteredBy !== boss.weakTo ? counteredBy : null,
+    counterBonusPct: BOSS_COUNTER_BONUS_PCT,
+    // Кого босс бьёт больнее сам: он тоже пользуется кольцом контр.
+    strongAgainst: ROLE_COUNTER_RING[boss.role] || null,
+    role: boss.role,
+    element: boss.element,
+    defensePct: BOSS_DEFENSE_PCT,
+    // Особенности боевой копии — по ним и строится тактика.
+    traits: [
+      // Урон босса без разброса: отряд гибнет на предсказуемом раунде.
+      'steadyDamage',
+      // Тики яда/ожога срезаются капом: билд «сжечь босса» не работает.
+      'dotCapped',
+      // Убить нельзя — только снять как можно больше за отведённые раунды.
+      'unkillable',
+    ],
+  };
+}
+
+/**
+ * Расписание боссов вперёд: ротация жёсткая (день года % 4), поэтому кто
+ * выйдет завтра, известно уже сегодня. Игрок успевает собрать отряд заранее —
+ * ровно то, ради чего досье и просили.
+ */
+function upcomingBosses(now = Date.now(), days = 3) {
+  return Array.from({ length: Math.max(0, days) }, (_, i) => {
+    const at = now + (i + 1) * 86400000;
+    const boss = bossForDate(at);
+    return {
+      date: utcDateKey(at),
+      id: boss.id,
+      name: boss.name,
+      nameKey: `worldBoss.name.${boss.id}`,
+      art: `/images/monsters/world-boss/${boss.id}.webp`,
+      weakTo: boss.weakTo,
+      role: boss.role,
+      element: boss.element,
+    };
+  });
+}
+
 function dayOfYear(now = Date.now()) {
   const d = new Date(now);
   const start = Date.UTC(d.getUTCFullYear(), 0, 0);
@@ -424,7 +492,11 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
       weakTo: boss.weakTo,
       art: `/images/monsters/world-boss/${boss.id}.webp`,
       stance: `/images/monsters/battle-stance/${boss.id}.webp`,
+      // Досье: слабости, защита и особенности копии — видно ДО боя.
+      dossier: bossDossier(boss),
     },
+    // Кто выйдет в следующие дни: ротация жёсткая, отряд можно собрать заранее.
+    upcoming: upcomingBosses(now),
     hp: state.hp,
     maxHp: state.maxHp,
     hpPct: state.maxHp > 0 ? Math.round((state.hp / state.maxHp) * 1000) / 10 : 0,
@@ -541,6 +613,8 @@ module.exports = {
   CHAMPION_FRAME,
   utcDateKey,
   bossForDate,
+  bossDossier,
+  upcomingBosses,
   windowsForDay,
   windowState,
   ensureWorldBossState,
