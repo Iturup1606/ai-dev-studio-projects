@@ -609,6 +609,7 @@ export default function BattleTab({
         onBattleModeChange={setBattleMode}
         towerFloor={towerFloor}
         pveTier={pveTier}
+        lordLevel={lordLevel}
         onNavigateHeroes={onNavigateHeroes}
       />
     );
@@ -1599,7 +1600,14 @@ export function TowerTab({
   );
 }
 
-export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttempts, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0, onNavigateHeroes }) {
+/**
+ * lordLevel обязателен: переключатель режимов сам решает, открыта ли арена
+ * (с 6 уровня лорда). Без него он берёт значение по умолчанию — 1 — и считает
+ * PvP закрытым НАВСЕГДА. Из-за этого с карты нельзя было уйти на арену
+ * напрямую: приходилось сперва зайти в подземелье или башню, где уровень
+ * передавался, и уже оттуда переключаться.
+ */
+export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttempts, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0, lordLevel = 1, onNavigateHeroes }) {
   const { t } = useI18n();
   const [openWorld, setOpenWorld] = useState(null);
 
@@ -1624,7 +1632,7 @@ export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttem
   return (
     <div className="tab-content">
       {!mapBattleResult && onBattleModeChange && (
-        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} pveTier={pveTier} compact />
+        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} compact />
       )}
       <TabTitleRow titleImg={TAB_ICONS.map} title={t('battle.world.title')} helpId="tabs.map" />
       <p className="altar-desc">{t('battle.world.subtitle')}</p>

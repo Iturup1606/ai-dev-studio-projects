@@ -438,6 +438,7 @@ export default {
     },
     powerBreakdown: 'Power breakdown',
     combatRating: 'Combat rating',
+    powerTemporary: 'Part of this power comes from craft buffs — they burn out in {n} more battle(s), and the number will drop.',
     heroes: 'Heroes',
     equipment: 'Equipment',
     equipStats: 'Gear stats',

@@ -442,6 +442,7 @@ export default {
     },
     powerBreakdown: 'Разбивка мощи',
     combatRating: 'Боевая сила',
+    powerTemporary: 'Часть мощи даёт крафт-буст — он сгорит через {n} боёв, и число упадёт.',
     heroes: 'Герои',
     equipment: 'Снаряжение',
     equipStats: 'Статы снаряжения',

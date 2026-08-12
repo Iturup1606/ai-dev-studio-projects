@@ -18,7 +18,7 @@ import { render, fireEvent } from '@testing-library/react';
 
 vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
 
-import { TowerTab, BattleTeamPanel, BattleModeSwitcher } from './BattleTab';
+import { TowerTab, BattleTeamPanel, BattleModeSwitcher, WorldMapTab } from './BattleTab';
 import { InfoProvider } from '../components/InfoTooltip';
 import { I18nProvider } from '../i18n';
 
@@ -79,5 +79,38 @@ describe('экраны боя открываются без падения', () 
         <BattleModeSwitcher battleMode="tower" onChange={() => {}} lordLevel={lordLevel} />,
       )).not.toThrow();
     }
+  });
+
+  // Жалоба игрока: «с карты нельзя уйти на арену — сначала надо переключиться
+  // в подземелье или башню». Причина: WorldMapTab не пробрасывал lordLevel в
+  // переключатель, тот брал значение по умолчанию (1) и держал PvP закрытым
+  // независимо от реального уровня.
+  it('с карты можно переключиться на арену, когда лорд её открыл', () => {
+    const onChange = vi.fn();
+    const { container } = wrap(
+      <WorldMapTab
+        userId="u1"
+        mapProgress={{}}
+        battleMode="world"
+        onBattleModeChange={onChange}
+        lordLevel={9}
+      />,
+    );
+    const pvp = [...container.querySelectorAll('.battle-mode-tab')]
+      .find((b) => !b.className.includes('locked') && /арен|arena|pvp/i.test(b.textContent));
+    expect(pvp, 'кнопка арены на карте не должна быть под замком').toBeTruthy();
+    fireEvent.click(pvp);
+    expect(onChange).toHaveBeenCalledWith('pvp');
+  });
+
+  it('на карте арена остаётся закрытой, пока лорд не дорос', () => {
+    const onChange = vi.fn();
+    const { container } = wrap(
+      <WorldMapTab userId="u1" mapProgress={{}} battleMode="world" onBattleModeChange={onChange} lordLevel={2} />,
+    );
+    const locked = container.querySelector('.battle-mode-tab--locked');
+    expect(locked).toBeTruthy();
+    fireEvent.click(locked);
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

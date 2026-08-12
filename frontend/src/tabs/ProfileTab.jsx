@@ -2264,6 +2264,20 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             {t('profile.combatRating')}: <strong>{fmt(combatRating)}</strong>
           </p>
         )}
+        {/*
+          Жалоба игрока: «мощь падает сама по себе, улучшения теряются».
+          Разгадка в том, что крафт-бусты входят в мощь и сгорают за 3–5 боёв:
+          число падает без единого действия игрока, и это выглядит как откат
+          прогресса. Предупреждаем прямо в панели мощи — там, где человек видит
+          цифру, а не в рюкзаке, куда он не заглядывает после боя.
+        */}
+        {craftBuffs?.length > 0 && (
+          <p className="power-breakdown-temp">
+            ⏳ {t('profile.powerTemporary', {
+              n: Math.min(...craftBuffs.map((b) => b.battlesLeft || 0)),
+            })}
+          </p>
+        )}
         <div className="power-breakdown-bars">
           {[
             { key:'heroes', val: heroesPower, max: totalPower, color:'#e8b94d' },

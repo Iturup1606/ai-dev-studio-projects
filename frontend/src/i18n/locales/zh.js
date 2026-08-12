@@ -438,6 +438,7 @@ export default {
     },
     powerBreakdown: '战力构成',
     combatRating: '战斗评分',
+    powerTemporary: '部分战力来自锻造增益，再打 {n} 场后失效，数值会下降。',
     heroes: '英雄',
     equipment: '装备',
     equipStats: '装备属性',

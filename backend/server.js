@@ -1327,7 +1327,48 @@ function applyInitRefresh(target, req, { isNewUser = false } = {}) {
   migratePlayerProfile(target);
   ensureCatalogSync(target);
 
+  auditPowerDrop(target);
+
   return { offlineGain, showOfflinePopup, starterPulls, elapsedMs };
+}
+
+/**
+ * СЛЕД ПАДЕНИЯ МОЩИ (жалоба игрока nobrakes, 2.0.7).
+ *
+ * «Прокачал героев и снаряжение — было 103.7k; зашёл снова — 100.2k, и урон
+ * упал вместе с числом». Воспроизвести на копии данных не удалось: профиля
+ * жалующегося в ней нет, а слагаемых у мощи полтора десятка (здания,
+ * исследования, VIP, альянс, экипировка, витрина, крафт-бусты, синергия,
+ * строй), и любое из них могло просесть.
+ *
+ * Поэтому пишем след: при входе сравниваем мощь с той, что была на прошлом
+ * входе, и при падении больше чем на 1% логируем ПОЛНЫЙ разбор. Одна запись в
+ * логе назовёт виновное слагаемое точно — гадать больше не придётся.
+ *
+ * Стоит ровно один расчёт мощи на вход и хранит одно число в профиле.
+ */
+function auditPowerDrop(user) {
+  try {
+    const now = heroPower(user);
+    const prev = user._powerAudit;
+    if (prev && prev.value > 0 && now < prev.value * 0.99) {
+      console.warn('⚠️  [power-drop]', JSON.stringify({
+        userId: user.id,
+        was: prev.value,
+        now,
+        lostPct: +(((prev.value - now) / prev.value) * 100).toFixed(1),
+        sinceMs: Date.now() - (prev.at || 0),
+        breakdown: userPowerBreakdown(user),
+        craftBuffs: (user.craftBuffs || []).map((b) => `${b.id}:${b.battlesLeft}`),
+        guildId: user.guildId || null,
+        vip: getVipTier(user).level,
+        team: resolveBattleTeamUids(user),
+      }));
+    }
+    user._powerAudit = { value: now, at: Date.now() };
+  } catch (e) {
+    console.warn('⚠️  power audit:', e.message);
+  }
 }
 
 function saveRequestUserWithRetry(userId, reapply) {
