@@ -2095,9 +2095,16 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         onUserUpdate={onUserUpdate}
       />
 
+      {/* Галерея портретов сворачивается (2.0.6, просьба игрока): у собравшего
+          коллекцию это сорок с лишним аватаров, и они отодвигали всё остальное
+          в профиле на экран вниз. Аватар выбирают редко — по умолчанию закрыто. */}
       {heroes?.length > 0 && (
+        <CollapsibleSection
+          icon="🖼"
+          title={t('profile.avatarTitle')}
+          badge={heroes.length}
+        >
         <div className="profile-avatar-picker">
-          <h3 className="section-title">{t('profile.avatarTitle')}</h3>
           <p className="profile-avatar-picker__hint">{t('profile.avatarHint')}</p>
           <div className="profile-avatar-picker__grid">
             {heroes.map((h) => (
@@ -2114,6 +2121,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             ))}
           </div>
         </div>
+        </CollapsibleSection>
       )}
 
       <CollapsibleSection icon="🎨" title={t('profile.cosmetics.title')}>

@@ -5064,12 +5064,19 @@ function teamPowerSum(team) {
 // от выставленного героя по стату слота) прибавляется всему боевому отряду.
 // Порядок = приоритет открытия: первые (ранние) слоты — утилитарные (acc/int),
 // поздние (замок 10/13) — самые ценные (sta/str). «Что выгоднее — доступно позже».
+// Защита витрины: делитель подобран так, чтобы развитый герой давал единицы
+// процентов, а не десятки — иначе слот перекрывал бы весь остальной баланс.
+const DISPLAY_DEF_DIVISOR = 900;
+const DISPLAY_DEF_CAP_PCT = 8;
 const DISPLAY_SLOT_DEFS = [
   { id: 'slot_prod', boost: 'acc' }, // замок 1
   { id: 'slot_int', boost: 'int' },  // замок 1
   { id: 'slot_agi', boost: 'agi' },  // замок 4
   { id: 'slot_sta', boost: 'sta' },  // замок 7
-  { id: 'slot_def', boost: 'sta' },  // замок 10
+  // 2.0.6 (просьба игрока): слот давал ВТОРУЮ выносливость — витрина
+  // дублировала стат, и набор характеристик замка был неполным. Теперь это
+  // защита: процент снижения входящего урона всему боевому отряду.
+  { id: 'slot_def', boost: 'def' },  // замок 10
   { id: 'slot_str', boost: 'str' },  // замок 13 (лучший — последним)
 ];
 // Расписание открытия по уровню замка: 2 слота с 1, 3-й с 4, 4-й с 7, 5-й с 10,
@@ -5138,7 +5145,7 @@ const DISPLAY_BONUS_DIVISOR = 10;
 function computeDisplayBonus(user) {
   const slots = user.displaySlots || {};
   const unlocked = displaySlotsUnlocked(user);
-  const bonus = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+  const bonus = { str: 0, int: 0, sta: 0, agi: 0, acc: 0, def: 0 };
   const placed = [];
   DISPLAY_SLOT_DEFS.forEach((slot, idx) => {
     if (idx >= unlocked) return;
@@ -5149,6 +5156,15 @@ function computeDisplayBonus(user) {
     placed.push(hero);
     const stats = statsAtLevel(hero, user);
     // Редкость множит вклад героя (1.9.73).
+    if (slot.boost === 'def') {
+      // Защита — процент, а не число: считаем от выносливости героя и держим
+      // в разумных пределах, иначе витрина одна перекрывала бы весь урон.
+      bonus.def += Math.min(
+        DISPLAY_DEF_CAP_PCT,
+        ((stats.sta || 0) / DISPLAY_DEF_DIVISOR) * displayRarityMult(hero),
+      );
+      return;
+    }
     bonus[slot.boost] += Math.floor(
       ((stats[slot.boost] || 0) / DISPLAY_BONUS_DIVISOR) * displayRarityMult(hero),
     );
@@ -5182,11 +5198,16 @@ function publicDisplayInfo(user) {
 }
 function applyDisplayBonus(team, user) {
   const b = computeDisplayBonus(user);
-  if (!['str', 'int', 'sta', 'agi', 'acc'].some((k) => b[k] > 0)) return team;
+  if (!['str', 'int', 'sta', 'agi', 'acc', 'def'].some((k) => b[k] > 0)) return team;
   return team.map((f) => {
     const stats = { ...f.stats };
     for (const k of ['str', 'int', 'sta', 'agi', 'acc']) stats[k] = (stats[k] || 0) + (b[k] || 0);
-    return { ...f, stats, maxHp: f.maxHp + (b.sta || 0) * 40 };
+    // Защита витрины складывается с прочими источниками смягчения урона;
+    // общий потолок держит бой (mitigation зажат там же, где и всегда).
+    const statBonuses = b.def > 0
+      ? { ...(f.statBonuses || {}), defensePct: ((f.statBonuses?.defensePct) || 0) + b.def / 100 }
+      : f.statBonuses;
+    return { ...f, stats, statBonuses, maxHp: f.maxHp + (b.sta || 0) * 40 };
   });
 }
 

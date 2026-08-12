@@ -2543,7 +2543,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       slot_sta: { name: 'Iron Will', desc: 'Stamina to the whole battle squad' },
       slot_agi: { name: 'Speed', desc: 'Agility to the whole battle squad' },
       slot_prod: { name: 'Accuracy', desc: 'Accuracy to the whole battle squad' },
-      slot_def: { name: 'Guardian', desc: 'Stamina to the whole battle squad' },
+      slot_def: { name: 'Guardian', desc: 'Defense to the whole battle squad' },
     },
     upgradeName: { kazarma: 'Barracks', kuznitsa: 'Forge', akademiya: 'Academy', sokrovischnitsa: 'Treasury', gold_mine: 'Gold Mine', sawmill: 'Sawmill', quarry: 'Quarry', iron_mine: 'Iron Mine', laboratoriya: 'Laboratory', arena: 'Arena' },
     upgradeDesc: { kazarma: 'Hero HP and attack in battle', kuznitsa: 'Reduces gear crafting cost', akademiya: 'Speeds up XP gain', sokrovischnitsa: 'Boosts gold mine output', gold_mine: 'Passively mines gold', sawmill: 'Passively produces timber', quarry: 'Passively mines stone', iron_mine: 'Passively mines iron ore', laboratoriya: 'Speeds up hero skill upgrades', arena: 'Bonus in PvP battles' },
