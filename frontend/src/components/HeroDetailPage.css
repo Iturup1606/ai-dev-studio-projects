@@ -602,10 +602,27 @@
   align-items: stretch;
 }
 
+/**
+ * Размер ряда действий (2.0.8).
+ *
+ * Кнопки наследовали .btn с padding 14px и на телефоне занимали треть карточки
+ * каждая: три штуки в ряд читались как основной контент, хотя «Сбросить» и
+ * «Снять всё» — редкие действия. Сжимаем весь ряд разом, а не по одной кнопке:
+ * иначе соседи разъезжаются по высоте (align-items: stretch).
+ */
+.hdp-actions .btn {
+  padding: 9px 12px;
+  font-size: 13px;
+  margin-top: 0;
+}
+
 .hdp-actions .hero-levelup-btn {
   flex: 1;
-  max-width: 300px;
+  max-width: 260px;
 }
+
+.hdp-actions .hero-levelup-btn__label { font-size: 13px; }
+.hdp-actions .hero-levelup-btn__cost { font-size: 12px; }
 
 .hdp-unequip-all {
   flex: 0 0 auto;
@@ -618,7 +635,13 @@
   flex: 0 0 auto;
   opacity: 0.78;
   border-color: rgba(220, 120, 90, 0.5);
-  color: #e7b7a4;
+  /**
+   * Текст ТЁМНЫЙ, а не розовый (2.0.8). Кнопка наследует .btn-small с золотой
+   * заливкой, и светло-розовая надпись поверх золота не читалась вовсе —
+   * «Сбросить уровни» выглядело пустой плашкой. Приглушённость даёт opacity и
+   * рамка, а не цвет букв: контраст текста трогать нельзя.
+   */
+  color: #23150a;
 }
 
 .hero-reset-btn:disabled {

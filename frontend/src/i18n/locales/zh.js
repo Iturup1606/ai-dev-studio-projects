@@ -1490,6 +1490,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     cardsHint: '仓库余料可换成召唤、钻石与血红宝石。',
     craft: '合成',
     crafted: '完成，已存入账号',
+    gainCapLeft: '每日获取上限：剩余 {left}/{cap}（所有来源共用，按你的账号单独计算）',
     cardLimitReached: '该商品今日额度已用完 —— 00:00 UTC 刷新。',
     cardNotAffordable: '该商品资源不足。',
     recipe: {
@@ -2254,7 +2255,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     dupForMerge: '可合成的重复卡：{n}',
     empty: '暂无卡片——召唤后会出现重复英雄',
     cardCount: '×{n} 张',
-    destroy: '分解（+15🧪）',
+    destroy: '分解 1 张',
+    destroyGain: '分解 1 张卡 → +{n} 🧪 英雄之尘',
     mergeOnly: '仅可合成',
   },
   progressGoals: {

@@ -593,6 +593,9 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   name: h.name,
   maxStars: h.maxStars,
   tier: h.tier,
+  // Пыль за разрушение дубликата — из общего конфига, чтобы интерфейс обещал
+  // ровно столько, сколько начислит сервер (см. dustPerCard).
+  dustPerCard: h.dustPerCard,
   rarity: h.rarity || 'common',
   role: h.combatRole || CLASS_COMBAT_ROLE[h.class] || undefined,
   element: h.backendElement,

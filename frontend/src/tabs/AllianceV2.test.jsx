@@ -109,14 +109,17 @@ describe('альянс: каркас по макету', () => {
     expect(screen.getAllByText(/24 \/ 32/).length).toBeGreaterThan(0);
   });
 
-  it('сверху — планка «‹ ДОМОЙ» и четыре ресурса в рамке фона (1.9.25)', async () => {
+  it('сверху — планка «‹ ДОМОЙ» и пять ячеек казны в рамке фона', async () => {
     const { container } = renderTab();
     await screen.findByText(/\[WRTH\] Wrath Vanguard/);
     // 1.9.27: планка разобрана поэлементно — «Домой» и каждый ресурс это
     // самостоятельный блок сцены, который можно двигать отдельно.
     expect(container.querySelector('.al-stage__home')).toBeTruthy();
     const values = [...container.querySelectorAll('.al-stage__res')].map((n) => n.textContent);
-    expect(values.length).toBe(4); // те же ресурсы, что принимает казна
+    // 2.0.8: пятой ячейкой добавились АЛМАЗЫ — ими оплачиваются высокие
+    // уровни зданий (казарма и совет с 5-го, сокровищница со 2-го) и сильные
+    // технологии, а запаса в казне не было видно нигде.
+    expect(values.length).toBe(5);
     expect(values[0]).toMatch(/5\.2/); // 5 240 000 золота
   });
 

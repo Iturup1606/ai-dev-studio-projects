@@ -249,4 +249,42 @@ describe('карты призыва', () => {
       userId: 'u1', recipeId: 'surplus',
     }));
   });
+
+  /**
+   * Жалоба игрока (2.0.8): «лимит один на всех, а не на аккаунт». Лимиты
+   * персональные — обманывал экран: лот писал «2 из 2 сегодня», а крафт
+   * отбивался дневным потолком НАЧИСЛЕНИЯ рубинов, выбранным в боях. Со стороны
+   * это и выглядело как чужой, общий лимит.
+   */
+  const withCap = (over) => ({
+    ...CONFIG,
+    recipes: CONFIG.recipes.map((r) => (r.id === 'bloodRubies' ? { ...r, ...over } : r)),
+  });
+
+  it('остаток дневного потолка виден на рубиновом лоте', async () => {
+    api.mockImplementation((path) => (String(path).startsWith('/api/exchange/config')
+      ? Promise.resolve(withCap({ gainCapLeft: 200, gainCapTotal: 300, gainCapBlocked: false }))
+      : Promise.resolve({})));
+    show();
+    await screen.findByTestId('exchange-panel');
+    expect(screen.getByTestId('exchange-recipe-bloodRubies').textContent).toMatch(/200.*300/);
+  });
+
+  it('выбранный потолок гасит кнопку, хотя покупки лота остались', async () => {
+    api.mockImplementation((path) => (String(path).startsWith('/api/exchange/config')
+      ? Promise.resolve(withCap({ left: 2, gainCapLeft: 0, gainCapTotal: 300, gainCapBlocked: true }))
+      : Promise.resolve({})));
+    show({ resources: { gold: 5_000_000 } });
+    await screen.findByTestId('exchange-panel');
+
+    // Лот не тронут — и ровно поэтому игрок не понимал, почему крафт не идёт.
+    expect(screen.getByTestId('exchange-recipe-bloodRubies').textContent).toMatch(/2 из 2/);
+    expect(screen.getByTestId('exchange-craft-bloodRubies').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('лоты без своего потолка строку о нём не показывают', async () => {
+    show();
+    await screen.findByTestId('exchange-panel');
+    expect(screen.getByTestId('exchange-recipe-gold').textContent).not.toMatch(/потолок/i);
+  });
 });

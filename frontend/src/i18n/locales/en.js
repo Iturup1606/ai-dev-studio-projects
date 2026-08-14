@@ -1491,6 +1491,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     cardsHint: 'Storehouse surplus turns into summons, crystals and blood rubies.',
     craft: 'Craft',
     crafted: 'Done — added to your profile',
+    gainCapLeft: 'Daily earn cap: {left} of {cap} left (shared across all sources, counted per your account)',
     cardLimitReached: 'Daily limit for this lot is used up — resets at 00:00 UTC.',
     cardNotAffordable: 'Not enough resources for this lot.',
     recipe: {
@@ -2255,7 +2256,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     dupForMerge: 'Duplicates for merging: {n}',
     empty: 'No cards — hero duplicates appear after summoning',
     cardCount: '×{n} cards',
-    destroy: 'Destroy (+15🧪)',
+    destroy: 'Destroy 1 card',
+    destroyGain: 'Destroying 1 card → +{n} 🧪 hero dust',
     mergeOnly: 'merge only',
   },
   progressGoals: {

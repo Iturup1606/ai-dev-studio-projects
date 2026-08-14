@@ -319,6 +319,15 @@ export function CodexCard({ hero, onClick, locked = false, selected = false, dis
         {/* Стихия — квадратиком справа сверху (1.9.44), чтобы её было видно в
             списке и не приходилось открывать карточку ради одного значка. */}
         <ElementBadge element={hero.elementKey} size={15} className="cdx-card-elem" />
+        {/*
+          Редкость СЛОВОМ (2.0.8). Раньше её кодировали только цвет рамки и
+          число звёзд, и, набирая отряд, игрок должен был помнить наизусть, что
+          фиолетовый — редкий, а красный — легендарный. Цвет остаётся, лента его
+          расшифровывает; лежит поверх низа портрета, чтобы не растить карточку.
+        */}
+        <span className={`cdx-card-rarity cdx-card-rarity--${rarity}`}>
+          {t(`ui.rarity.${normalizeHeroRarity(hero.rarity || 'common')}`)}
+        </span>
       </div>
       <div className="cdx-card-foot">
         <p className="cdx-card-name">{hero.name}</p>

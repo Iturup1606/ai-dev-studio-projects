@@ -101,6 +101,34 @@
 .wb-res__cell span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ── кнопка «домой» в углу сцены ── */
+/**
+ * Досье (2.0.8) — вопрос в правом верхнем углу, зеркало кнопки возврата: те же
+ * размер, окружность и рамка, чтобы шапка читалась симметрично. Раньше досье
+ * стояло четвёртой вкладкой в нижнем ряду, рассчитанном на три, и ломало его.
+ */
+.wb-dossier-btn {
+  position: absolute;
+  right: 5.9%;
+  top: 4.5%;
+  width: 8cqw;
+  height: 8cqw;
+  border-radius: 50%;
+  border: 1px solid rgba(228, 62, 42, 0.6);
+  background: rgba(12, 8, 7, 0.85);
+  color: #f0dcb8;
+  font-family: 'Cinzel', serif;
+  font-size: 4.2cqw;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  z-index: 2;
+}
+.wb-dossier-btn.is-active {
+  color: #ffd9b0;
+  border-color: rgba(255, 190, 120, 0.9);
+  box-shadow: 0 0 10px rgba(228, 62, 42, 0.75);
+}
+
 .wb-home {
   position: absolute;
   left: 5.9%;
