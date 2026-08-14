@@ -1491,6 +1491,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     cardsHint: 'Storehouse surplus turns into summons, crystals and blood rubies.',
     craft: 'Craft',
     crafted: 'Done — added to your profile',
+    cardLimitReached: 'Daily limit for this lot is used up — resets at 00:00 UTC.',
+    cardNotAffordable: 'Not enough resources for this lot.',
     recipe: {
       surplus: 'Card from surplus',
       gold: 'Card for gold',
