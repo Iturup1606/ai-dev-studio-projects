@@ -1328,8 +1328,36 @@ function applyInitRefresh(target, req, { isNewUser = false } = {}) {
   ensureCatalogSync(target);
 
   auditPowerDrop(target);
+  noteTelegramEntry(target, req);
 
   return { offlineGain, showOfflinePopup, starterPulls, elapsedMs };
+}
+
+/**
+ * МЕТКА ВХОДА ЧЕРЕЗ TELEGRAM (2.0.8).
+ *
+ * Признака «игрок пришёл из Telegram» в профиле не было вообще: аккаунт из
+ * мини-приложения отличался от гостевого только формой userId (числовой id
+ * против guest_*), а этого мало — по нему не видно ни когда человек зашёл
+ * впервые, ни под каким он ником в Telegram. Админ-панели нужно и то и другое,
+ * поэтому пишем метку при каждом входе с валидной initData.
+ *
+ * Счётчика входов здесь нет НАМЕРЕННО: при конфликте CAS applyInitRefresh
+ * накладывается на свежую копию профиля повторно, и счётчик прибавился бы
+ * дважды за один вход. Даты идемпотентны, поэтому переживают любой повтор.
+ */
+function noteTelegramEntry(user, req) {
+  const tg = req?._tgProfile;
+  if (!user || !tg?.id) return;
+  const now = Date.now();
+  const prev = (user.tgAuth && typeof user.tgAuth === 'object') ? user.tgAuth : null;
+  user.tgAuth = {
+    id: String(tg.id),
+    username: tg.username || prev?.username || null,
+    lang: tg.language_code || prev?.lang || null,
+    firstAt: Number(prev?.firstAt) || now,
+    lastAt: now,
+  };
 }
 
 /**
@@ -3382,6 +3410,10 @@ app.post('/api/init', guardAsync(async (req, res) => {
     userId = auth.userId;
     profile = auth.profile || {};
     sessionToken = auth.sessionToken;
+    // Профиль из initData кладём на запрос: метку «зашёл через Telegram» ставит
+    // applyInitRefresh, а её при CAS-конфликте накладывают повторно на свежую
+    // копию — значит источник данных обязан жить на запросе, а не в замыкании.
+    req._tgProfile = profile;
     if (auth.startParam?.startsWith('ref_')) ref = auth.startParam.slice(4);
   } else if (ALLOW_GUEST && req.body.userId) {
     mode = 'guest';

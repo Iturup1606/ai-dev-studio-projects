@@ -594,6 +594,31 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <article><span>ARPPU</span><strong>${revenue.arppu}</strong></article>
             </div>
 
+            {/* 2.0.8: чем именно платят. Раньше обе кассы — Telegram Stars и
+                ончейн — складывались в одну сумму в долларах, и понять, что
+                приносит мини-приложение, было нельзя. Звёзды показываем
+                отдельным числом: в долларах они не видны вовсе. */}
+            {revenue.byMethod && (
+              <div className="admin-economy__cards admin-retention__cards">
+                <article>
+                  <span>⭐ Stars — списано</span>
+                  <strong>{fmt(revenue.byMethod.stars.stars)} ⭐</strong>
+                </article>
+                <article>
+                  <span>⭐ Stars — покупок</span>
+                  <strong>{fmt(revenue.byMethod.stars.count)} · ${revenue.byMethod.stars.usd}</strong>
+                </article>
+                <article>
+                  <span>⭐ Платящих через Stars</span>
+                  <strong>{fmt(revenue.byMethod.stars.payers)}</strong>
+                </article>
+                <article>
+                  <span>◎ Крипта — покупок</span>
+                  <strong>{fmt(revenue.byMethod.crypto.count)} · ${revenue.byMethod.crypto.usd}</strong>
+                </article>
+              </div>
+            )}
+
             {/* 1.9.39: оплачено, но не выдано. Запись в историю покупок
                 создаётся только вместе с выдачей, поэтому сорвавшийся заказ
                 раньше не отражался в деньгах вообще — владелец узнавал о
@@ -652,9 +677,101 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                 </table>
               </div>
             )}
+
+            {/* Последние покупки за звёзды: кто, что и почём. Без этого списка
+                Stars-касса видна только суммой, и разобрать обращение
+                конкретного игрока по ней нельзя. */}
+            {!!(revenue.starsRecent || []).length && (
+              <div className="admin-economy__table-wrap">
+                <div className="admin-mail__heading">
+                  <h3>⭐ Последние покупки за Telegram Stars</h3>
+                  <button type="button" onClick={() => exportCsv('stars-purchases.csv', revenue.starsRecent)}>CSV</button>
+                </div>
+                <table>
+                  <thead><tr><th>Когда</th><th>Игрок</th><th>Товар</th><th>⭐</th><th>$</th></tr></thead>
+                  <tbody>
+                    {revenue.starsRecent.map((p) => (
+                      <tr key={`${p.userId}-${p.at}-${p.productId}`}>
+                        <td>{p.at ? new Date(p.at).toLocaleString() : '—'}</td>
+                        <td>{p.userName} <code>{p.userId}</code></td>
+                        <td>{p.productName || p.productId}</td>
+                        <td>{fmt(p.stars)}</td>
+                        <td>${p.usd}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
         )}
       </section>
+
+      {/*
+        ИГРОКИ ИЗ TELEGRAM (2.0.8).
+
+        Метку ставит /api/init при валидной initData, поэтому здесь ровно те,
+        кто открывал игру внутри мини-приложения. Старые профили метки не имеют
+        и получат её при следующем входе — поэтому рядом с числом всегда стоит
+        общая база, чтобы доля читалась честно.
+      */}
+      {revenue?.telegramAudience && (
+        <section className="admin-economy__panel admin-tg" data-group="players">
+          <div className="admin-mail__heading">
+            <div>
+              <h2>Игроки из Telegram</h2>
+              <p>
+                Считаются по входу через мини-приложение. Профили, не заходившие после
+                обновления, появятся здесь при следующем входе.
+              </p>
+            </div>
+            {!!revenue.telegramAudience.recent.length && (
+              <button type="button" onClick={() => exportCsv('telegram-players.csv', revenue.telegramAudience.recent)}>CSV</button>
+            )}
+          </div>
+          <div className="admin-economy__cards admin-retention__cards">
+            <article>
+              <span>Через Telegram</span>
+              <strong>{fmt(revenue.telegramAudience.telegram)} / {fmt(revenue.telegramAudience.players)}</strong>
+            </article>
+            <article><span>Доля базы</span><strong>{revenue.telegramAudience.sharePct}%</strong></article>
+            <article><span>Новых за период</span><strong>{fmt(revenue.telegramAudience.newInWindow)}</strong></article>
+            <article><span>Заходили за 7 дней</span><strong>{fmt(revenue.telegramAudience.activeWeek)}</strong></article>
+          </div>
+          <div className="admin-economy__cards admin-retention__cards">
+            <article><span>Платящих</span><strong>{fmt(revenue.telegramAudience.payers)}</strong></article>
+            <article><span>Конверсия</span><strong>{revenue.telegramAudience.conversionPct}%</strong></article>
+            <article><span>Принесли</span><strong>${revenue.telegramAudience.usd}</strong></article>
+            <article><span>Звёздами</span><strong>{fmt(revenue.telegramAudience.stars)} ⭐</strong></article>
+          </div>
+          {revenue.telegramAudience.recent.length ? (
+            <div className="admin-economy__table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Последний вход</th><th>Игрок</th><th>Telegram</th><th>Ур.</th><th>Первый вход</th><th>Покупки</th></tr>
+                </thead>
+                <tbody>
+                  {revenue.telegramAudience.recent.map((p) => (
+                    <tr key={p.userId}>
+                      <td>{p.lastAt ? new Date(p.lastAt).toLocaleString() : '—'}</td>
+                      <td>{p.userName} <code>{p.userId}</code></td>
+                      <td>{p.tgUsername ? `@${p.tgUsername}` : '—'}{p.lang ? ` · ${p.lang}` : ''}</td>
+                      <td>{p.lordLevel}</td>
+                      <td>{p.firstAt ? new Date(p.firstAt).toLocaleDateString() : '—'}</td>
+                      <td>{p.purchases ? `${p.purchases} · $${p.usd}${p.stars ? ` · ${fmt(p.stars)} ⭐` : ''}` : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="admin-player__hint">
+              Пока никто не заходил через Telegram после обновления — либо мини-приложение
+              ещё не открывали, либо сервер запущен без TELEGRAM_BOT_TOKEN.
+            </p>
+          )}
+        </section>
+      )}
 
       {/* Призывы (1.9.39): сколько призвано и что выпало. Рядом с фактическим
           процентом — заявленный, чтобы расхождение было видно сразу. */}

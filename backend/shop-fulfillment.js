@@ -89,7 +89,11 @@ function recordPermanentPurchase(user, order, product, granted = {}) {
     productName: order.productName || product?.name || order.productId,
     productType: order.category || product?.category || null,
     category: order.category || product?.category || null,
-    provider: 'solana',
+    // Провайдер берём из заказа: до 2.0.8 здесь стояло жёсткое 'solana', и
+    // покупка за Telegram Stars уезжала в историю с крипто-провайдером. Отличить
+    // её можно было только по currency='XTR', а отчёты админки смотрели на
+    // provider — деньги из Telegram сливались с ончейн-платежами.
+    provider: order.provider || 'solana',
     currency: order.currency,
     priceUsd: order.priceUsd ?? null,
     finalPriceUsd: order.finalPriceUsd ?? null,
