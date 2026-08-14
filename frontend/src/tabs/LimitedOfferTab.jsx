@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useMemo } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api';
+import { isTG } from '../platform';
 import { assetUrl } from '../utils/imageAssets';
 import { heroCodexPortraitSrc, HEROES_CATALOG } from '../data/heroesCatalog';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
@@ -42,6 +43,10 @@ function prizeLabel(p, t) {
 
 export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
   const { t } = useI18n();
+  // Внутри Telegram крипто-покупки недоступны (там оплата Stars, а у лимит-
+  // офферов starsPrice нет) — секции покупки скрываем, бесплатный реферальный
+  // конкурс «Кровавый Призыв» остаётся. Гейт тот же isTG(), что в ShopTab.
+  const inTelegram = useMemo(() => isTG(), []);
   const wallet = useMainnetWallet();
   const [data, setData] = useState(null);
   const [now, setNow] = useState(Date.now());
@@ -138,7 +143,11 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
     <div className="tab-content limited-offer-tab">
       <TabTitleRow titleImg={OFFER_ICON} title={t('offer.title')} />
 
-      {/* ── Недельный оффер легендарок ── */}
+      {/* ── Недельный оффер легендарок: только за крипту — в TG скрыт ── */}
+      {inTelegram && (
+        <p className="lo-status">{t('offer.webOnly')}</p>
+      )}
+      {!inTelegram && (
       <div className="lo-section">
         <div className="lo-section__head">
           <span className="lo-section__badge lo-section__badge--hot">🔥 −{offer.discountPercent}%</span>
@@ -185,9 +194,11 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
           })}
         </div>
       </div>
+      )}
 
-      {/* ── Мифики дня (1.9.37): включается тумблером в админке ── */}
-      {mythicOffer && (
+      {/* ── Мифики дня (1.9.37): включается тумблером в админке. Тоже крипто —
+           в TG скрыт вместе с недельным оффером ── */}
+      {!inTelegram && mythicOffer && (
         <div className="lo-section lo-section--mythic">
           <div className="lo-section__head">
             <span className="lo-section__badge lo-section__badge--mythic">✦ −{mythicOffer.discountPercent}%</span>

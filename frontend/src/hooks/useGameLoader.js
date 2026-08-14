@@ -2,6 +2,7 @@ import { useCallback, useEffect } from 'react';
 import { api, setSessionToken, setApiInitHandler } from '../utils/api.js';
 import { buildInitPayload } from '../app/buildInitPayload';
 import { setGuestSecret, setCanonicalUserId } from '../platform';
+import { isPlaceholderLordName } from '../utils/lordName';
 import { canShowDailyLogin } from '../app/appConstants';
 import { setElitePassPerks } from '../utils/elitePassPerks';
 
@@ -81,8 +82,7 @@ export function useGameLoader(ctx) {
           return String(localStorage.getItem('eradon_nick') || '').trim();
         } catch { return ''; }
       })();
-      const placeholder = !serverNick || /^(герой|лорд|hero|lord|player|игрок)$/i.test(serverNick)
-        || /^Лорд\s+[A-Z0-9]{2,4}$/i.test(serverNick);
+      const placeholder = isPlaceholderLordName(serverNick);
       if (serverNick && !placeholder) {
         setLordNick(serverNick);
         try {
