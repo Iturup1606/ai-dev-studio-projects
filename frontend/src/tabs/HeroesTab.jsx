@@ -857,7 +857,7 @@ export default function HeroesTab({
   heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade, onHeroReset,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
   battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers, research,
-  userId, equipmentCatalog, equipmentRolls, onUserUpdate,
+  userId, equipmentCatalog, equipmentRolls, forgeLevels, onUserUpdate,
 }) {
   const { t } = useI18n();
   const heroes = heroesProp || [];
@@ -1065,7 +1065,10 @@ export default function HeroesTab({
   // Добавка экипировки к боевым статам страницы героя: сервер отдаёт
   // hero.stats без шмота, а бой докидывает бонусы предметов тем же пересчётом
   // (gearBonusForWearer + combatBonusToFighterMods, backend/equipment-roll.js)
-  // — зеркалим на клиенте (utils/gearBonus.js).
+  // — зеркалим на клиенте (utils/gearBonus.js), включая форджд-множитель
+  // (applyForgeToBonus, backend/gear-forging.js) — иначе заковка предмета
+  // визуально ничего не меняла на этой карточке, хотя бой/мощь/combat-summary
+  // уже её учитывали (тот же класс бага, что и ниже про Chaos Axe).
   // 1.9.1: роллы v3 хранят ПРОЦЕНТНЫЕ props и пустой bonus — чтение
   // roll.bonus давало нули, и экипировка не меняла ни мощь, ни статы на
   // странице героя (жалоба владельца: Chaos Axe надет, а POWER тот же).
@@ -1083,9 +1086,9 @@ export default function HeroesTab({
       int: Number(cp.int) || 0,
       crit: 0,
     };
-    const bonus = gearCombatBonusForHero(hero, equipmentRolls, resolveGearRecipeId, wearer);
+    const bonus = gearCombatBonusForHero(hero, equipmentRolls, resolveGearRecipeId, wearer, forgeLevels);
     return combatBonusToStatDelta(bonus);
-  }, [hero, resolveGearRecipeId, equipmentRolls]);
+  }, [hero, resolveGearRecipeId, equipmentRolls, forgeLevels]);
   // Кодекс героя, открываемый по кнопке 📖 на детальной странице.
   const [detailCodexOpen, setDetailCodexOpen] = useState(false);
 

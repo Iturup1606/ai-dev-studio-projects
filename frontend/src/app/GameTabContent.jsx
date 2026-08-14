@@ -217,6 +217,7 @@ export default function GameTabContent(props) {
                 userId={userId}
                 equipmentCatalog={activeEquipmentCatalog}
                 equipmentRolls={user.equipmentRolls}
+                forgeLevels={user.forgeLevels}
                 onUserUpdate={setUser}
                 onTeamToggle={toggleHeroTeam} />
       </Suspense>
