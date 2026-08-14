@@ -91,8 +91,31 @@ export default function ExchangePanel({ userId, resources, user, onUserUpdate })
     }
   }
 
+  /** Хватает ли ресурсов на рецепт — та же формула, что и в рендере ниже. */
+  function affordableFor(recipe) {
+    return Object.entries(recipe.cost).every(([k, v]) => balance(k) >= v);
+  }
+
   async function craft(recipeId) {
-    setBusy(recipeId); setError(''); setDone('');
+    if (busy) return; // уже в процессе — повторный клик по любой кнопке игнорируем
+    const recipe = cfg.recipes.find((r) => r.id === recipeId);
+    if (!recipe) return;
+    setError(''); setDone('');
+
+    // Кнопка больше не disabled физически (см. рендер ниже) — клик долетает
+    // всегда, и вот эти два гейта объясняют игроку, ПОЧЕМУ покупка не пройдёт,
+    // вместо того чтобы просто ничего не делать. На сервер в обоих случаях
+    // не ходим — исход и так известен.
+    if (recipe.left <= 0) {
+      setError(t('exchange.cardLimitReached'));
+      return;
+    }
+    if (!affordableFor(recipe)) {
+      setError(t('exchange.cardNotAffordable'));
+      return;
+    }
+
+    setBusy(recipeId);
     try {
       const data = await api('/api/exchange/card', { userId, recipeId });
       if (data?.user) onUserUpdate?.(data.user);
@@ -231,8 +254,7 @@ export default function ExchangePanel({ userId, resources, user, onUserUpdate })
           // Что именно выдаёт лот, знает сервер: экран берёт первый ключ из
           // gain и показывает его иконкой — новый лот не потребует правок здесь.
           const [gainKey, gainAmount] = Object.entries(r.gain || {})[0] || [];
-          const affordable = Object.entries(r.cost)
-            .every(([k, v]) => balance(k) >= v);
+          const affordable = affordableFor(r);
           const blocked = r.left <= 0;
           return (
             <div className="xchg-recipe" key={r.id} data-testid={`exchange-recipe-${r.id}`}>
@@ -264,9 +286,9 @@ export default function ExchangePanel({ userId, resources, user, onUserUpdate })
               </div>
               <button
                 type="button"
-                className={`btn btn-small${r.id === 'surplus' ? ' btn-gold' : ''}`}
+                className={`btn btn-small${r.id === 'surplus' ? ' btn-gold' : ''}${(!affordable || blocked) ? ' xchg-recipe--blocked' : ''}`}
                 data-testid={`exchange-craft-${r.id}`}
-                disabled={!affordable || blocked || busy === r.id}
+                aria-disabled={!affordable || blocked || busy === r.id}
                 onClick={() => craft(r.id)}
               >
                 {busy === r.id ? '…' : t('exchange.craft')}

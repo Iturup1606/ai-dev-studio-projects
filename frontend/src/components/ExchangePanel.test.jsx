@@ -143,11 +143,11 @@ describe('карты призыва', () => {
     expect(screen.getByTestId('exchange-recipe-gold').textContent).toMatch(/200\s?000/);
   });
 
-  it('не хватает ресурсов — кнопка заблокирована', async () => {
+  it('не хватает ресурсов — кнопка отмечена aria-disabled', async () => {
     show({ resources: { wood: 10, stone: 10, iron: 10 } });
     await screen.findByTestId('exchange-panel');
-    expect(screen.getByTestId('exchange-craft-surplus').disabled).toBe(true);
-    expect(screen.getByTestId('exchange-craft-gold').disabled).toBe(false);
+    expect(screen.getByTestId('exchange-craft-surplus').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('exchange-craft-gold').getAttribute('aria-disabled')).toBe('false');
   });
 
   it('у каждого лота СВОЙ дневной остаток', async () => {
@@ -160,8 +160,8 @@ describe('карты призыва', () => {
       : Promise.resolve({})));
     show();
     await screen.findByTestId('exchange-panel');
-    expect(screen.getByTestId('exchange-craft-gold').disabled).toBe(true);
-    expect(screen.getByTestId('exchange-craft-surplus').disabled).toBe(false);
+    expect(screen.getByTestId('exchange-craft-gold').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('exchange-craft-surplus').getAttribute('aria-disabled')).toBe('false');
   });
 
   it('алмазы и рубины — такие же лоты, экран не знает про них ничего особенного', async () => {
@@ -170,8 +170,65 @@ describe('карты призыва', () => {
     expect(screen.getByTestId('exchange-recipe-crystals').textContent).toMatch(/1\s?000\s?000/);
     expect(screen.getByTestId('exchange-recipe-crystals').textContent).toMatch(/сегодня 1 из 1/);
     expect(screen.getByTestId('exchange-recipe-bloodRubies').textContent).toMatch(/1\s?000\s?000/);
-    expect(screen.getByTestId('exchange-craft-crystals').disabled).toBe(false);
-    expect(screen.getByTestId('exchange-craft-bloodRubies').disabled).toBe(false);
+    expect(screen.getByTestId('exchange-craft-crystals').getAttribute('aria-disabled')).toBe('false');
+    expect(screen.getByTestId('exchange-craft-bloodRubies').getAttribute('aria-disabled')).toBe('false');
+  });
+
+  it('клик по исчерпанному лоту — сообщение о лимите, на сервер не ходим', async () => {
+    api.mockImplementation((path) => (String(path).startsWith('/api/exchange/config')
+      ? Promise.resolve({
+        ...CONFIG,
+        recipes: CONFIG.recipes.map((r) => (r.id === 'gold' ? { ...r, left: 0 } : r)),
+      })
+      : Promise.resolve({})));
+    show();
+    await screen.findByTestId('exchange-panel');
+    api.mockClear();
+    fireEvent.click(screen.getByTestId('exchange-craft-gold'));
+    await screen.findByTestId('exchange-error');
+    expect(screen.getByTestId('exchange-error').textContent).toMatch(/лимит.*исчерпан.*00:00 UTC/i);
+    expect(api).not.toHaveBeenCalledWith('/api/exchange/card', expect.anything());
+  });
+
+  it('клик по каждому из четырёх исчерпанных лотов — верное сообщение о лимите', async () => {
+    for (const id of ['gold', 'surplus', 'crystals', 'bloodRubies']) {
+      api.mockImplementation((path) => (String(path).startsWith('/api/exchange/config')
+        ? Promise.resolve({
+          ...CONFIG,
+          recipes: CONFIG.recipes.map((r) => (r.id === id ? { ...r, left: 0 } : r)),
+        })
+        : Promise.resolve({})));
+      const { unmount } = show();
+      await screen.findByTestId('exchange-panel');
+      api.mockClear();
+      fireEvent.click(screen.getByTestId(`exchange-craft-${id}`));
+      await screen.findByTestId('exchange-error');
+      expect(screen.getByTestId('exchange-error').textContent).toMatch(/лимит.*исчерпан.*00:00 UTC/i);
+      expect(api).not.toHaveBeenCalledWith('/api/exchange/card', expect.anything());
+      unmount();
+    }
+  });
+
+  it('клик при нехватке ресурсов — отдельное сообщение, не про лимит', async () => {
+    show({ resources: { wood: 10, stone: 10, iron: 10 } }); // surplus не по карману, лимит цел
+    await screen.findByTestId('exchange-panel');
+    api.mockClear();
+    fireEvent.click(screen.getByTestId('exchange-craft-surplus'));
+    await screen.findByTestId('exchange-error');
+    expect(screen.getByTestId('exchange-error').textContent).toMatch(/не хватает ресурсов/i);
+    expect(screen.getByTestId('exchange-error').textContent).not.toMatch(/лимит/i);
+    expect(api).not.toHaveBeenCalledWith('/api/exchange/card', expect.anything());
+  });
+
+  it('доступный лот по клику по-прежнему уходит на сервер', async () => {
+    show();
+    await screen.findByTestId('exchange-panel');
+    api.mockClear();
+    fireEvent.click(screen.getByTestId('exchange-craft-gold'));
+    await waitFor(() => expect(api).toHaveBeenCalledWith('/api/exchange/card', {
+      userId: 'u1', recipeId: 'gold',
+    }));
+    expect(screen.queryByTestId('exchange-error')).toBeNull();
   });
 
   it('незнакомый лот рисуется без правок экрана', async () => {

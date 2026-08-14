@@ -687,6 +687,15 @@
   color: #8c8377;
 }
 
+/* Кнопка «Собрать» больше не disabled физически (клик должен объяснить,
+   почему покупка не пройдёт, а не молчать) — дим тот же, что был у
+   нативного :disabled, просто по aria-disabled и явному классу лота. */
+.xchg-recipe--blocked,
+.xchg-recipe button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .xchg-error {
   margin: 0;
   font-size: 13px;

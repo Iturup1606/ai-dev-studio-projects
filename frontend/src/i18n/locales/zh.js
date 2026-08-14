@@ -1490,6 +1490,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     cardsHint: '仓库余料可换成召唤、钻石与血红宝石。',
     craft: '合成',
     crafted: '完成，已存入账号',
+    cardLimitReached: '该商品今日额度已用完 —— 00:00 UTC 刷新。',
+    cardNotAffordable: '该商品资源不足。',
     recipe: {
       surplus: '余料换卡',
       gold: '金币换卡',
