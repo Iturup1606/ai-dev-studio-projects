@@ -1,5 +1,6 @@
 /**
- * Telegram Bot API webhook — Stars payments (public route, no player session).
+ * Telegram Bot API webhook — Stars payments + /start (public route, no player
+ * session).
  *
  * Auth: X-Telegram-Bot-Api-Secret-Token header vs TELEGRAM_WEBHOOK_SECRET env
  * (set via setWebhook secret_token). The path is in PUBLIC_API_PATHS, so the
@@ -11,6 +12,13 @@
  *  - message.successful_payment → dedup by telegram_payment_charge_id
  *                           (claimPaymentRef 'tgcharge'), confirm, grant via the
  *                           same grantPersistVerify pipeline as the crypto flow.
+ *  - message.text === '/start' → greeting photo + caption + "Играть" web_app
+ *                           button. Photo source is hybrid: a KV-cached file_id
+ *                           if we already have one, else TELEGRAM_START_PHOTO_URL
+ *                           (Telegram fetches it once and hands back a file_id,
+ *                           which we cache for every /start after); if even the
+ *                           URL send fails, falls back to a plain text message
+ *                           so /start is never silent. See handleStartCommand.
  *
  * The route ALWAYS answers 200 (even on internal failure): a non-200 makes
  * Telegram retry the update forever. A paid-but-undelivered order is marked
@@ -25,14 +33,79 @@ const {
   bindPaymentRef,
 } = require('./shop-orders');
 const { answerPreCheckoutQuery } = require('./telegram-stars');
+const { sendPhoto: sendPhotoApi, sendMessage: sendMessageApi } = require('./telegram-bot');
 const { grantPersistVerify } = require('./shop-routes');
 const storage = require('./storage');
+
+// Заглушка-путь — владелец подтвердит боевой URL картинки отдельно.
+const DEFAULT_START_PHOTO_URL = 'https://ageofblood.net/images/start-banner.jpg';
+
+const START_CAPTION = `⚔️ Age of Blood
+
+Тьма поглотила Эрадон. Собирай героев, строй замок, веди войну
+за территории и бей мировых боссов вместе с кланом.
+
+Врата открыты — войди в игру.`;
+
+const START_REPLY_MARKUP = {
+  inline_keyboard: [[{ text: '▶️ Играть', web_app: { url: 'https://ageofblood.net' } }]],
+};
 
 function registerTelegramWebhook(app, deps) {
   // Точки инъекции для тестов.
   const answerPreCheckout = deps.answerPreCheckout || answerPreCheckoutQuery;
   const claimRef = deps.claimPaymentRef || bindPaymentRef;
   const grant = deps.grantPersistVerify || grantPersistVerify;
+  const sendPhoto = deps.sendPhoto || sendPhotoApi;
+  const sendMessage = deps.sendMessage || sendMessageApi;
+  const getStartPhotoFileId = deps.getStartPhotoFileId || storage.getStartPhotoFileId;
+  const setStartPhotoFileId = deps.setStartPhotoFileId || storage.setStartPhotoFileId;
+
+  /**
+   * /start — гибридная доставка картинки: сохранённый file_id (быстро, без
+   * похода на наш сайт) → прямой URL (Telegram сам скачает и вернёт свой
+   * file_id, кэшируем его на будущее) → голый текст с той же подписью и
+   * кнопкой, если и URL не удалось отправить. Каждая ступень падает на
+   * следующую, а не молчит: /start не должен оставлять бота немым.
+   */
+  async function handleStartCommand(message) {
+    const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
+    const chatId = message.chat?.id;
+    if (!botToken || !chatId) return;
+
+    const savedFileId = await getStartPhotoFileId().catch((e) => {
+      console.error('[telegram-webhook] /start: чтение сохранённого file_id упало:', e.message);
+      return null;
+    });
+    if (savedFileId) {
+      const byFileId = await sendPhoto({
+        botToken, chatId, photo: savedFileId, caption: START_CAPTION, replyMarkup: START_REPLY_MARKUP,
+      });
+      if (byFileId.ok) return;
+      // Сохранённый file_id мог протухнуть (картинку удалили на стороне
+      // Telegram) — не сдаёмся, пробуем URL как для первого раза.
+      console.error('[telegram-webhook] /start: sendPhoto по file_id не удался, пробуем URL:', byFileId.error);
+    }
+
+    const photoUrl = process.env.TELEGRAM_START_PHOTO_URL || DEFAULT_START_PHOTO_URL;
+    const byUrl = await sendPhoto({
+      botToken, chatId, photo: photoUrl, caption: START_CAPTION, replyMarkup: START_REPLY_MARKUP,
+    });
+    if (byUrl.ok) {
+      if (byUrl.fileId) {
+        await setStartPhotoFileId(byUrl.fileId).catch((e) => {
+          console.error('[telegram-webhook] /start: не удалось сохранить file_id:', e.message);
+        });
+      }
+      return;
+    }
+    console.error('[telegram-webhook] /start: sendPhoto по URL не удался, отправляем текст без картинки:', byUrl.error);
+
+    const byText = await sendMessage({ botToken, chatId, text: START_CAPTION, replyMarkup: START_REPLY_MARKUP });
+    if (!byText.ok) {
+      console.error('[telegram-webhook] /start: текстовый fallback тоже не удался:', byText.error);
+    }
+  }
 
   async function handlePreCheckout(q) {
     const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -121,8 +194,10 @@ function registerTelegramWebhook(app, deps) {
         await handlePreCheckout(update.pre_checkout_query);
       } else if (update.message && update.message.successful_payment) {
         await handleSuccessfulPayment(update.message);
+      } else if (update.message && typeof update.message.text === 'string' && update.message.text.trim() === '/start') {
+        await handleStartCommand(update.message);
       }
-      // Прочие типы апдейтов игнорируем — боту нужны только платёжные.
+      // Прочие типы апдейтов игнорируем — боту нужны только платёжные и /start.
     } catch (e) {
       // Токенов/секретов в сообщении нет — это наша внутренняя ошибка.
       console.error('[telegram-webhook]', e.message);

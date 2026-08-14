@@ -11,6 +11,7 @@ const USER_INDEX_KEY = 'aob:user:index';
 const USER_LOCK_PREFIX = 'aob:lock:user:';
 const USERNAME_INDEX_PREFIX = 'aob:username:';
 const EMAIL_INDEX_PREFIX = 'aob:email:';
+const TG_START_PHOTO_FILE_ID_KEY = 'aob:tg:start-photo-file-id';
 const GUILDS_KEY = 'aob:guilds';
 const GUILDS_VER_KEY = 'aob:guilds:ver';
 const GUILD_CHEST_SPAWN_PREFIX = 'aob:guild:chestspawn:';
@@ -2056,6 +2057,28 @@ async function deleteEmailIndex(lower) {
   }
 }
 
+// ── /start-приветствие бота: file_id картинки, которую Telegram один раз
+// принял по прямому URL, переиспользуется дальше — не тянуть картинку с
+// нашего сайта заново на каждый /start. Один ключ на всех игроков, не per-user. ──
+async function setStartPhotoFileId(fileId) {
+  if (!useKv || !fileId) return { ok: false, mode: 'skip' };
+  const redis = getRedis();
+  await redis.set(TG_START_PHOTO_FILE_ID_KEY, String(fileId));
+  return { ok: true, mode: 'kv' };
+}
+
+async function getStartPhotoFileId() {
+  if (!useKv) return null;
+  try {
+    const redis = getRedis();
+    const id = await redis.get(TG_START_PHOTO_FILE_ID_KEY);
+    return id != null ? String(id) : null;
+  } catch (e) {
+    console.error('⚠️  getStartPhotoFileId:', e.message);
+    return null;
+  }
+}
+
 // ── Лидерборды в Redis ZSET ──
 // score = метрика рейтинга, member = userId. Топ-N читается за O(log N + N)
 // без полного скана игроков (smembers + mget всех). Ключи: aob:lb:<board>.
@@ -2554,6 +2577,8 @@ module.exports = {
   setEmailIndex,
   getUserIdByEmail,
   deleteEmailIndex,
+  setStartPhotoFileId,
+  getStartPhotoFileId,
   loadUser,
   loadAllUsers,
   getAllUsersMeta,
