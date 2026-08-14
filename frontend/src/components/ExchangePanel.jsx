@@ -255,7 +255,15 @@ export default function ExchangePanel({ userId, resources, user, onUserUpdate })
           // gain и показывает его иконкой — новый лот не потребует правок здесь.
           const [gainKey, gainAmount] = Object.entries(r.gain || {})[0] || [];
           const affordable = affordableFor(r);
-          const blocked = r.left <= 0;
+          /**
+           * У лота два независимых ограничения (2.0.8): свой суточный лимит
+           * покупок и — у рубинов — общий дневной потолок НАЧИСЛЕНИЯ, который
+           * игрок мог выбрать в боях. Раньше показывали только первый, и лот с
+           * надписью «2 из 2 сегодня» молча отбивал крафт: со стороны это
+           * выглядело как чужой лимит, общий на всех игроков.
+           */
+          const capBlocked = !!r.gainCapBlocked;
+          const blocked = r.left <= 0 || capBlocked;
           return (
             <div className="xchg-recipe" key={r.id} data-testid={`exchange-recipe-${r.id}`}>
               <img className="xchg-recipe__img" src={RES_ICON_PATHS[gainKey] || RES_ICON_PATHS.summonCards} alt="" />
@@ -283,6 +291,16 @@ export default function ExchangePanel({ userId, resources, user, onUserUpdate })
                   {' · '}
                   {t('exchange.lotLeft', { left: r.left, cap: r.limit })}
                 </span>
+                {/* Остаток общего дневного потолка — только у лотов, которых он
+                    касается: иначе строка появилась бы у всех и запутала. */}
+                {r.gainCapTotal != null && (
+                  <span className={`xchg-recipe__cap${capBlocked ? ' xchg-recipe__cap--blocked' : ''}`}>
+                    {t('exchange.gainCapLeft', {
+                      left: money(r.gainCapLeft ?? 0),
+                      cap: money(r.gainCapTotal),
+                    })}
+                  </span>
+                )}
               </div>
               <button
                 type="button"

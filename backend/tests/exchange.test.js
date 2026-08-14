@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 
 const ex = require('../exchange');
 const { GOLD_SUMMON_COST } = require('../gold-altar');
+const { BLOOD_RUBY_DAILY_CAP } = require('../account-talents');
 
 const DAY = 86_400_000;
 const T0 = Date.UTC(2026, 7, 9, 12, 0, 0);
@@ -233,6 +234,45 @@ describe('конфиг для экрана', () => {
     assert.equal(c.daily.cap, ex.DAILY_CAP);
     assert.equal(c.recipes.length, ex.CARD_RECIPES.length);
     assert.ok(c.recipes.every((r) => r.id && r.cost && r.gain && r.limit));
+  });
+
+  /**
+   * Жалоба игрока (2.0.8): «лимит один на всех, а не на аккаунт». Лимиты как
+   * раз персональные — врал экран. Рубиновый лот писал «2 из 2 сегодня», то
+   * есть «бери», а крафт отбивался ДРУГИМ ограничением: дневным потолком
+   * начисления рубинов, который игрок уже выбрал в боях. Теперь лот несёт и
+   * этот остаток, чтобы причина была видна до нажатия.
+   */
+  it('рубиновый лот несёт остаток дневного потолка начисления', () => {
+    const u = player();
+    const c = ex.publicExchangeConfig(u, T0);
+    const ruby = c.recipes.find((r) => r.id === 'bloodRubies');
+    assert.equal(ruby.gainCapTotal, BLOOD_RUBY_DAILY_CAP);
+    assert.equal(ruby.gainCapLeft, BLOOD_RUBY_DAILY_CAP);
+    assert.equal(ruby.gainCapBlocked, false);
+  });
+
+  it('выбранный потолок помечает лот, даже когда покупки лота остались', () => {
+    const u = player();
+    u.rubyEarnDay = new Date(T0).toISOString().slice(0, 10);
+    u.rubyEarnToday = BLOOD_RUBY_DAILY_CAP;
+    const ruby = ex.publicExchangeConfig(u, T0).recipes.find((r) => r.id === 'bloodRubies');
+
+    assert.equal(ruby.left, 2, 'сам лот ещё не тронут — именно это и путало игрока');
+    assert.equal(ruby.gainCapLeft, 0);
+    assert.equal(ruby.gainCapBlocked, true);
+    // Сервер отобьёт крафт: экран обязан показать ту же причину заранее.
+    assert.equal(ex.planCardCraft(u, { recipeId: 'bloodRubies', now: T0 }).code, 'EXCHANGE_RUBY_CAP');
+  });
+
+  it('лоты без рубинов потолком не помечаются', () => {
+    const c = ex.publicExchangeConfig(player(), T0);
+    for (const id of ['gold', 'surplus', 'crystals']) {
+      const r = c.recipes.find((x) => x.id === id);
+      assert.equal(r.gainCapTotal, null, id);
+      assert.equal(r.gainCapLeft, null, id);
+      assert.equal(r.gainCapBlocked, false, id);
+    }
   });
 
   it('остатки уменьшаются после сделок', () => {

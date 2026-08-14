@@ -28,6 +28,21 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 const STORAGE_KEY = 'aob_alliance_layout_edit';
 
+/**
+ * Версия черновика правок (2.0.8).
+ *
+ * Черновик из localStorage ПЕРЕКРЫВАЕТ раскладку из кода — в этом весь смысл
+ * инструмента, пока рисуют. Но как только значения перенесены в
+ * allianceLayoutV3.js, старый черновик становится вредным: он продолжает
+ * перекрывать код у того, кто когда-то правил, и новые правки раскладки до
+ * него просто не доезжают. Кнопки «сбросить» на экране больше нет, руками
+ * localStorage игрок не чистит.
+ *
+ * Поэтому: перенёс правки в код — подними число. Черновики прошлых версий
+ * отбрасываются при первом же открытии альянса.
+ */
+const DRAFT_VERSION = 3;
+
 /** Служебные классы сцены: по ним нельзя опознать конкретный элемент. */
 const GENERIC = new Set(['al-stage__box', 'al-stage__hit', 'al-stage__cta', 'al-stage__scroll']);
 
@@ -44,7 +59,15 @@ export function useStageBox() {
 
 function readSaved() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+    // Черновик прошлой версии (значения уже в коде) — выбрасываем, иначе он
+    // навсегда перекрыл бы раскладку у того, кто когда-то её правил.
+    if (!raw || raw.__v !== DRAFT_VERSION) {
+      localStorage.removeItem(STORAGE_KEY);
+      return {};
+    }
+    const { __v, ...overrides } = raw;
+    return overrides;
   } catch {
     return {};
   }
@@ -109,7 +132,7 @@ export default function useStageEditor(screen = '') {
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(overrides));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...overrides, __v: DRAFT_VERSION }));
     } catch { /* приватный режим — просто не сохраняем */ }
   }, [overrides]);
 

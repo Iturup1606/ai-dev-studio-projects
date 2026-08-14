@@ -19,8 +19,17 @@ const CHAMPION_FRAME_ICON = assetUrl('/images/ui/cosmetics/world-boss-champion-f
 
 // «Досье» — четвёртая вкладка (2.0.4, просьба игроков): к кому босс уязвим и
 // кто выйдет завтра. Отряд под босса собирают ЗАРАНЕЕ, а не в час атаки.
-const SECTIONS = ['boss', 'dossier', 'rewards', 'ranking'];
-const SECTION_ICON = { boss: 'tab-boss', dossier: 'tab-boss', rewards: 'tab-rewards', ranking: 'tab-ranking' };
+/**
+ * Нижний ряд — РОВНО ТРИ ячейки: столько их нарисовано на фоне сцены
+ * (`.wb-tabs` — сетка repeat(3, 1fr) высотой в одну строку). Четвёртой
+ * вкладкой («Досье», 2.0.7) ряд переполнялся: лишняя кнопка переносилась на
+ * вторую строку и «Рейтинг» уезжал вниз, за пределы плиты.
+ *
+ * Досье живёт отдельной кнопкой-вопросом в шапке (см. `.wb-dossier-btn`): это
+ * справка о боссе, а не такой же раздел, как призы и рейтинг.
+ */
+const SECTIONS = ['boss', 'rewards', 'ranking'];
+const SECTION_ICON = { boss: 'tab-boss', rewards: 'tab-rewards', ranking: 'tab-ranking' };
 const MILESTONE_ICON = { 10: 'milestone-common', 25: 'milestone-rare', 50: 'milestone-epic', 75: 'milestone-epic', 100: 'milestone-legendary' };
 
 /** ч:мм:сс — окно длится час, до следующего бывает больше. */
@@ -310,6 +319,20 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
 
         {/* Кнопка возврата — часть сцены, а не плавающая плашка поверх арта */}
         <button type="button" className="wb-home" onClick={() => onHome?.()} aria-label={t('common.backHome')}>‹</button>
+
+        {/* Досье — вопрос в правом верхнем углу, зеркально кнопке возврата.
+            Повторным нажатием закрывается обратно в бой: отдельного «назад» у
+            справки быть не должно. */}
+        <button
+          type="button"
+          className={`wb-dossier-btn ${section === 'dossier' ? 'is-active' : ''}`}
+          onClick={() => setSection(section === 'dossier' ? 'boss' : 'dossier')}
+          aria-pressed={section === 'dossier'}
+          aria-label={t('worldBoss.tab.dossier')}
+          title={t('worldBoss.tab.dossier')}
+        >
+          ?
+        </button>
 
         {/* Заголовок — верхняя плита фона. «Призы» и «Рейтинг» открываются
             отдельными экранами, поэтому в плите стоит имя раздела. */}

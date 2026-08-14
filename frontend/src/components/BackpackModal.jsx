@@ -29,6 +29,8 @@ export default function BackpackModal({ backpack, onClose, onDestroy }) {
             const catalogHero = HEROES_CATALOG.find((c) => c.templateId === tid);
             const local = HERO_LOCAL[tid] || {};
             const canDestroy = catalogHero && !['epic', 'legendary', 'mythic', 'gold'].includes(normalizeHeroRarity(catalogHero.rarity));
+            // Значение из общего конфига — ровно то, что начислит сервер.
+            const dust = Number(catalogHero?.dustPerCard) || 0;
             return (
               <div key={tid} className="backpack-row">
                 <div className="backpack-row-img">
@@ -37,6 +39,15 @@ export default function BackpackModal({ backpack, onClose, onDestroy }) {
                 <div className="backpack-row-info">
                   <p className="backpack-row-name">{catalogHero?.name || tid}</p>
                   <p className="backpack-row-count">{t('heroCards.cardCount', { n: count })}</p>
+                  {/*
+                    Что именно даёт разрушение — рядом с картой, а не в кнопке.
+                    Раньше кнопка гласила «Разрушить (+15🧪)»: непонятно, сколько
+                    карт уйдёт и во что они превратятся, а число вдобавок было
+                    жёстко зашито и врало всем героям выше второго тира.
+                  */}
+                  {canDestroy && dust > 0 && (
+                    <p className="backpack-row-dust">{t('heroCards.destroyGain', { n: dust })}</p>
+                  )}
                 </div>
                 {canDestroy ? (
                   <button className="btn-tiny" onClick={() => onDestroy(tid, 1)}>{t('heroCards.destroy')}</button>

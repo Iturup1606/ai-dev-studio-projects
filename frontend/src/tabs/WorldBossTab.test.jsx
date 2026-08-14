@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 
 // Прод-баг 1.9.16: после атаки на мирового босса вкладка уходила в error
 // boundary («Раздел временно недоступен»), хотя урон на сервере уже засчитан.
@@ -60,6 +60,37 @@ describe('Мировой босс', () => {
   it('экран открывается и показывает босса', async () => {
     renderTab();
     await waitFor(() => expect(screen.getByText(/Вархан/)).toBeTruthy());
+  });
+
+  /**
+   * Баг 2.0.8: нижний ряд нарисован на фоне ровно на ТРИ ячейки, а вкладок
+   * стало четыре — «Рейтинг» переносился на вторую строку и уезжал вниз, за
+   * пределы плиты. Досье уехало в кнопку-вопрос в шапке, ряд снова из трёх.
+   */
+  it('в нижнем ряду ровно три вкладки, рейтинг среди них', async () => {
+    const { container } = renderTab();
+    await waitFor(() => expect(screen.getByText(/Вархан/)).toBeTruthy());
+
+    const tabs = [...container.querySelectorAll('.wb-tabs__btn')].map((b) => b.textContent.trim());
+    expect(tabs).toHaveLength(3);
+    expect(tabs.join(' ')).toMatch(/Рейтинг/);
+    expect(tabs.join(' ')).not.toMatch(/Досье/);
+  });
+
+  it('досье открывается вопросом в шапке и закрывается им же', async () => {
+    const { container } = renderTab();
+    await waitFor(() => expect(screen.getByText(/Вархан/)).toBeTruthy());
+
+    const btn = container.querySelector('.wb-dossier-btn');
+    expect(btn).toBeTruthy();
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(btn);
+    await waitFor(() => expect(container.querySelector('.wb-dossier-btn').getAttribute('aria-pressed')).toBe('true'));
+
+    // Повторное нажатие возвращает в бой: отдельной кнопки «назад» у справки нет.
+    fireEvent.click(container.querySelector('.wb-dossier-btn'));
+    await waitFor(() => expect(container.querySelector('.wb-dossier-btn').getAttribute('aria-pressed')).toBe('false'));
   });
 
   it('сцена боя не падает без каталога героев — раздел больше не уходит в ошибку', async () => {

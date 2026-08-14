@@ -20,7 +20,18 @@ import './AllianceStage.css';
  * переписка альянса живёт в почте.
  */
 
-const TREASURY_RES = ['gold', 'wood', 'stone', 'iron'];
+/**
+ * Казна в планке. Алмазы добавлены 2.0.8 (просьба владельца: «сверху, где
+ * ресурсы, добавь алмазы») — и по делу: высокие уровни зданий и технологий
+ * стоят ещё и алмазов (`buildingCrystalCost`, `crystalCost` в
+ * backend/alliance-config.js), а увидеть их запас в казне было негде.
+ *
+ * На фоне «Настроек» ячейки планки НАРИСОВАНЫ, и их ровно пять: четыре
+ * ресурса и активность. Дорисовать шестую нельзя, поэтому там планка остаётся
+ * прежней — иначе число алмазов встало бы под чужой значок.
+ */
+const TREASURY_RES = ['gold', 'wood', 'stone', 'iron', 'crystals'];
+const TREASURY_RES_PAINTED = ['gold', 'wood', 'stone', 'iron'];
 
 /** Ключ переключателя «пустой фон» — общий для всех экранов альянса. */
 export const BLANK_KEY = 'aob_alliance_blank_bg';
@@ -72,7 +83,7 @@ export default function AllianceStage({
         <span aria-hidden>‹</span>
         {shell.home.width >= 10 && <> {t('alliance.topBar.home')}</>}
       </button>
-      {TREASURY_RES.map((res, i) => (
+      {(shell.resIconsPainted ? TREASURY_RES_PAINTED : TREASURY_RES).map((res, i) => (
         <span
           key={res}
           className="al-stage__box al-stage__res"
@@ -85,8 +96,10 @@ export default function AllianceStage({
           {fmt(Math.floor(guild?.treasury?.[res] || 0))}
         </span>
       ))}
-      {/* Пятая нарисованная ячейка (фон «Настроек») — активность альянса. */}
-      {shell.res[4] && (
+      {/* Пятая нарисованная ячейка (фон «Настроек») — активность альянса. На
+          остальных экранах пятую занимают алмазы казны, поэтому условие — по
+          нарисованным значкам, а не по наличию пятой рамки. */}
+      {shell.resIconsPainted && shell.res[4] && (
         <span
           className="al-stage__box al-stage__res"
           data-edit-key={`${bgKey}.res4`}
@@ -147,8 +160,17 @@ export default function AllianceStage({
         {children}
       </StageEditContext.Provider>
 
-      {/* Служебные кнопки правки и пустого фона с экрана убраны (решение
-          владельца) — инструменты остались в коде. */}
+      {/*
+        Правка раскладки. Кнопку «✎» с экрана снова убрали (2.0.8): владелец
+        расставил ячейки казны и полосы вкладок, значения перенесены в
+        allianceLayoutV3.js — держать инструмент на боевом экране больше незачем.
+
+        Сам редактор оставлен в коде и включается одной строкой: вернуть кнопку,
+        дёргающую `editor.setEditing`. Тогда любой элемент экрана таскается
+        пальцем, правый нижний угол тянет размер (у надписей — кегль), «⧉»
+        копирует готовые проценты, «⟲» сбрасывает. Правки живут в localStorage
+        только у того, кто рисует: серверной части здесь нет и быть не должно.
+      */}
       <div className="al-stage__editor">
         {editor.editing && (
           <>

@@ -32,6 +32,11 @@ export const HEROES_CATALOG = heroesConfig.heroes.map((h) => ({
   combatProfile: h.combatProfile,
   skills: h.skills,
   mythicTrait: h.mythicTrait || null,
+  // Сколько пыли даст разрушение одного дубликата. Не считается на клиенте:
+  // значение приходит из того же shared/heroes-config.json, по которому платит
+  // сервер (backend/economy-features.js dustPerCard). Копия формулы здесь
+  // разошлась бы с сервером при первой же правке баланса.
+  dustPerCard: Number.isFinite(h.dustPerCard) ? h.dustPerCard : null,
 }));
 
 export const HERO_LOCAL = Object.fromEntries(

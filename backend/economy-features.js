@@ -72,8 +72,20 @@ function migrateMaterialKeys(user) {
   }
 }
 
+/**
+ * Пыль за ручное разрушение дубликата.
+ *
+ * Значение лежит в shared/heroes-config.json (поле dustPerCard) — том самом
+ * файле, из которого шаблоны героев строят и сервер, и клиент. Так кнопка
+ * «Разрушить» в интерфейсе показывает РОВНО то, что начислит сервер: до 2.0.8
+ * там стояло жёсткое «+15», хотя герои третьего тира и выше дают 20-40, и
+ * подпись врала большинству карт.
+ *
+ * Лестница ниже — фолбэк для шаблонов без поля (тесты, старые фикстуры).
+ */
 function dustPerCard(template) {
   if (!template) return 15;
+  if (Number.isFinite(template.dustPerCard)) return Math.max(0, template.dustPerCard);
   if (template.maxStars > 5) return 0;
   if (template.tier >= 6) return 40;
   if (template.tier >= 5) return 30;

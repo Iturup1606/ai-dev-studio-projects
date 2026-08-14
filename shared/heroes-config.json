@@ -102,7 +102,8 @@
         "agi": 9,
         "acc": 11
       },
-      "catalogId": 1
+      "catalogId": 1,
+      "dustPerCard": 15
     },
     {
       "heroId": "ash_village_archer",
@@ -192,7 +193,8 @@
         "agi": 12,
         "acc": 8
       },
-      "catalogId": 2
+      "catalogId": 2,
+      "dustPerCard": 15
     },
     {
       "heroId": "candle_acolyte",
@@ -290,7 +292,8 @@
         "agi": 10,
         "acc": 8
       },
-      "catalogId": 3
+      "catalogId": 3,
+      "dustPerCard": 15
     },
     {
       "heroId": "graveyard_brawler",
@@ -383,7 +386,8 @@
         "agi": 7,
         "acc": 9
       },
-      "catalogId": 4
+      "catalogId": 4,
+      "dustPerCard": 15
     },
     {
       "heroId": "rust_guard_recruit",
@@ -482,7 +486,8 @@
         "agi": 9,
         "acc": 12
       },
-      "catalogId": 5
+      "catalogId": 5,
+      "dustPerCard": 15
     },
     {
       "heroId": "iron_chapel_guard",
@@ -585,7 +590,8 @@
         "agi": 8,
         "acc": 10
       },
-      "catalogId": 6
+      "catalogId": 6,
+      "dustPerCard": 20
     },
     {
       "heroId": "blackwood_crossbowman",
@@ -679,7 +685,8 @@
         "agi": 13,
         "acc": 11
       },
-      "catalogId": 7
+      "catalogId": 7,
+      "dustPerCard": 20
     },
     {
       "heroId": "blood_candle_sister",
@@ -781,7 +788,8 @@
         "agi": 12,
         "acc": 10
       },
-      "catalogId": 8
+      "catalogId": 8,
+      "dustPerCard": 20
     },
     {
       "heroId": "grave_mist_adept",
@@ -873,7 +881,8 @@
         "agi": 12,
         "acc": 10
       },
-      "catalogId": 9
+      "catalogId": 9,
+      "dustPerCard": 20
     },
     {
       "heroId": "alley_bloodknife",
@@ -963,7 +972,8 @@
         "agi": 16,
         "acc": 12
       },
-      "catalogId": 10
+      "catalogId": 10,
+      "dustPerCard": 20
     },
     {
       "heroId": "red_anvil_veteran",
@@ -1058,7 +1068,8 @@
         "agi": 8,
         "acc": 10
       },
-      "catalogId": 11
+      "catalogId": 11,
+      "dustPerCard": 20
     },
     {
       "heroId": "frost_guard_knight",
@@ -1163,7 +1174,8 @@
         "agi": 9,
         "acc": 14
       },
-      "catalogId": 12
+      "catalogId": 12,
+      "dustPerCard": 25
     },
     {
       "heroId": "ember_battle_priest",
@@ -1260,7 +1272,8 @@
         "agi": 12,
         "acc": 10
       },
-      "catalogId": 13
+      "catalogId": 13,
+      "dustPerCard": 25
     },
     {
       "heroId": "crimson_rune_seer",
@@ -1355,7 +1368,8 @@
         "agi": 14,
         "acc": 12
       },
-      "catalogId": 14
+      "catalogId": 14,
+      "dustPerCard": 25
     },
     {
       "heroId": "silver_fang_ranger",
@@ -1449,7 +1463,8 @@
         "agi": 18,
         "acc": 12
       },
-      "catalogId": 15
+      "catalogId": 15,
+      "dustPerCard": 25
     },
     {
       "heroId": "veilblade_duelist",
@@ -1549,7 +1564,8 @@
         "agi": 20,
         "acc": 13
       },
-      "catalogId": 16
+      "catalogId": 16,
+      "dustPerCard": 25
     },
     {
       "heroId": "dusk_lancer",
@@ -1643,7 +1659,8 @@
         "agi": 16,
         "acc": 11
       },
-      "catalogId": 17
+      "catalogId": 17,
+      "dustPerCard": 25
     },
     {
       "heroId": "bone_choir_necromancer",
@@ -1738,7 +1755,8 @@
         "agi": 11,
         "acc": 11
       },
-      "catalogId": 18
+      "catalogId": 18,
+      "dustPerCard": 25
     },
     {
       "heroId": "cinder_axe_marauder",
@@ -1833,7 +1851,8 @@
         "agi": 11,
         "acc": 11
       },
-      "catalogId": 19
+      "catalogId": 19,
+      "dustPerCard": 25
     },
     {
       "heroId": "pale_frost_shaman",
@@ -1928,7 +1947,8 @@
         "acc": 12
       },
       "catalogId": 20,
-      "combatRole": "mage"
+      "combatRole": "mage",
+      "dustPerCard": 25
     },
     {
       "heroId": "plague_hex_witch",
@@ -2022,7 +2042,8 @@
         "agi": 13,
         "acc": 13
       },
-      "catalogId": 21
+      "catalogId": 21,
+      "dustPerCard": 0
     },
     {
       "heroId": "thunder_oath_rider",
@@ -2121,7 +2142,8 @@
         "agi": 20,
         "acc": 14
       },
-      "catalogId": 22
+      "catalogId": 22,
+      "dustPerCard": 0
     },
     {
       "heroId": "sanguine_bulwark",
@@ -2227,7 +2249,8 @@
         "agi": 8,
         "acc": 17
       },
-      "catalogId": 23
+      "catalogId": 23,
+      "dustPerCard": 0
     },
     {
       "heroId": "crimson_veil_assassin",
@@ -2321,7 +2344,8 @@
         "agi": 22,
         "acc": 15
       },
-      "catalogId": 24
+      "catalogId": 24,
+      "dustPerCard": 0
     },
     {
       "heroId": "bone_crown_herald",
@@ -2420,7 +2444,8 @@
         "agi": 12,
         "acc": 12
       },
-      "catalogId": 25
+      "catalogId": 25,
+      "dustPerCard": 0
     },
     {
       "heroId": "red_grail_saint",
@@ -2515,7 +2540,8 @@
         "agi": 16,
         "acc": 13
       },
-      "catalogId": 26
+      "catalogId": 26,
+      "dustPerCard": 0
     },
     {
       "heroId": "ashchain_pyromancer",
@@ -2610,7 +2636,8 @@
         "agi": 13,
         "acc": 12
       },
-      "catalogId": 27
+      "catalogId": 27,
+      "dustPerCard": 0
     },
     {
       "heroId": "bloodtide_corsair",
@@ -2702,7 +2729,8 @@
         "agi": 17,
         "acc": 13
       },
-      "catalogId": 28
+      "catalogId": 28,
+      "dustPerCard": 0
     },
     {
       "heroId": "crimson_totem_shaman",
@@ -2795,7 +2823,8 @@
         "agi": 12,
         "acc": 13
       },
-      "catalogId": 29
+      "catalogId": 29,
+      "dustPerCard": 0
     },
     {
       "heroId": "velvet_blood_oracle",
@@ -2894,7 +2923,8 @@
         "agi": 18,
         "acc": 14
       },
-      "catalogId": 30
+      "catalogId": 30,
+      "dustPerCard": 0
     },
     {
       "heroId": "mawborn_executioner",
@@ -2992,7 +3022,8 @@
         "agi": 8,
         "acc": 14
       },
-      "catalogId": 31
+      "catalogId": 31,
+      "dustPerCard": 0
     },
     {
       "heroId": "icebound_siren",
@@ -3087,7 +3118,8 @@
         "agi": 17,
         "acc": 13
       },
-      "catalogId": 32
+      "catalogId": 32,
+      "dustPerCard": 0
     },
     {
       "heroId": "frostmark_deadeye",
@@ -3179,7 +3211,8 @@
         "agi": 24,
         "acc": 17
       },
-      "catalogId": 51
+      "catalogId": 51,
+      "dustPerCard": 0
     },
     {
       "heroId": "rimehoof_vanguard",
@@ -3276,7 +3309,8 @@
         "agi": 17,
         "acc": 12
       },
-      "catalogId": 52
+      "catalogId": 52,
+      "dustPerCard": 0
     },
     {
       "heroId": "infernal_war_god",
@@ -3366,7 +3400,8 @@
         "agi": 15,
         "acc": 16
       },
-      "catalogId": 33
+      "catalogId": 33,
+      "dustPerCard": 0
     },
     {
       "heroId": "moon_crown_valkyrie",
@@ -3462,7 +3497,8 @@
         "agi": 18,
         "acc": 14
       },
-      "catalogId": 34
+      "catalogId": 34,
+      "dustPerCard": 0
     },
     {
       "heroId": "crimson_throne_queen",
@@ -3562,7 +3598,8 @@
         "agi": 18,
         "acc": 16
       },
-      "catalogId": 35
+      "catalogId": 35,
+      "dustPerCard": 0
     },
     {
       "heroId": "dragonblood_warden",
@@ -3672,7 +3709,8 @@
         "agi": 12,
         "acc": 7
       },
-      "catalogId": 36
+      "catalogId": 36,
+      "dustPerCard": 0
     },
     {
       "heroId": "grave_king_malachar",
@@ -3771,7 +3809,8 @@
         "agi": 13,
         "acc": 12
       },
-      "catalogId": 37
+      "catalogId": 37,
+      "dustPerCard": 0
     },
     {
       "heroId": "seraph_of_judgment",
@@ -3874,7 +3913,8 @@
         "agi": 17,
         "acc": 18
       },
-      "catalogId": 38
+      "catalogId": 38,
+      "dustPerCard": 0
     },
     {
       "heroId": "velvet_hellblade",
@@ -3967,7 +4007,8 @@
         "agi": 20,
         "acc": 24
       },
-      "catalogId": 39
+      "catalogId": 39,
+      "dustPerCard": 0
     },
     {
       "heroId": "blood_titan_arvok",
@@ -4068,7 +4109,8 @@
         "agi": 9,
         "acc": 9
       },
-      "catalogId": 40
+      "catalogId": 40,
+      "dustPerCard": 0
     },
     {
       "heroId": "lord_veyr_the_crimson",
@@ -4169,7 +4211,8 @@
         "agi": 19,
         "acc": 19
       },
-      "catalogId": 41
+      "catalogId": 41,
+      "dustPerCard": 0
     },
     {
       "heroId": "frostmourne_empress",
@@ -4262,7 +4305,8 @@
         "agi": 20,
         "acc": 14
       },
-      "catalogId": 42
+      "catalogId": 42,
+      "dustPerCard": 0
     },
     {
       "heroId": "bloodglass_chronomancer",
@@ -4356,7 +4400,8 @@
         "agi": 21,
         "acc": 13
       },
-      "catalogId": 43
+      "catalogId": 43,
+      "dustPerCard": 0
     },
     {
       "heroId": "ashen_dragon_hunter",
@@ -4451,7 +4496,8 @@
         "agi": 25,
         "acc": 21
       },
-      "catalogId": 44
+      "catalogId": 44,
+      "dustPerCard": 0
     },
     {
       "heroId": "widow_matriarch",
@@ -4551,7 +4597,8 @@
         "agi": 19,
         "acc": 23
       },
-      "catalogId": 45
+      "catalogId": 45,
+      "dustPerCard": 0
     },
     {
       "heroId": "ironblood_marshal",
@@ -4651,7 +4698,8 @@
         "agi": 14,
         "acc": 12
       },
-      "catalogId": 46
+      "catalogId": 46,
+      "dustPerCard": 0
     },
     {
       "heroId": "ravager_king_tharn",
@@ -4756,7 +4804,8 @@
         "agi": 13,
         "acc": 16
       },
-      "catalogId": 47
+      "catalogId": 47,
+      "dustPerCard": 0
     },
     {
       "heroId": "stormwrath_dreadknight",
@@ -4853,7 +4902,8 @@
         "agi": 21,
         "acc": 14
       },
-      "catalogId": 53
+      "catalogId": 53,
+      "dustPerCard": 0
     },
     {
       "heroId": "chronarch_of_the_void",
@@ -4959,7 +5009,8 @@
         "agi": 18,
         "acc": 12
       },
-      "catalogId": 48
+      "catalogId": 48,
+      "dustPerCard": 0
     },
     {
       "heroId": "first_blood_matriarch",
@@ -5065,7 +5116,8 @@
         "agi": 16,
         "acc": 15
       },
-      "catalogId": 49
+      "catalogId": 49,
+      "dustPerCard": 0
     },
     {
       "heroId": "abyssal_crown_leviathan",
@@ -5170,7 +5222,8 @@
         "agi": 12,
         "acc": 7
       },
-      "catalogId": 50
+      "catalogId": 50,
+      "dustPerCard": 0
     },
     {
       "heroId": "frozen_aegis_archon",
@@ -5271,7 +5324,8 @@
         "agi": 16,
         "acc": 13
       },
-      "catalogId": 54
+      "catalogId": 54,
+      "dustPerCard": 0
     }
   ]
 }

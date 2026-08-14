@@ -51,7 +51,7 @@ const { GOLD_SUMMON_COST } = require('./gold-altar');
  */
 const SUMMON_CRYSTALS_SINGLE = 100;
 
-const { bloodRubyDailyLeft } = require('./account-talents');
+const { bloodRubyDailyLeft, BLOOD_RUBY_DAILY_CAP } = require('./account-talents');
 
 /**
  * Источник начисления рубинов. НЕ 'shop_purchase': тот путь не ограничен
@@ -269,13 +269,34 @@ function publicExchangeConfig(user, now = Date.now()) {
       cap: dailyExchangeCap(),
       left: remainingToday(user, now),
     },
-    recipes: CARD_RECIPES.map((r) => ({
-      id: r.id,
-      cost: { ...r.cost },
-      gain: { ...r.gain },
-      limit: r.limit,
-      left: lotRemainingToday(user, r.id, now),
-    })),
+    recipes: CARD_RECIPES.map((r) => {
+      const rubies = Number(r.gain.bloodRubies) || 0;
+      /**
+       * ВТОРОЙ ПОТОЛОК (2.0.8).
+       *
+       * Жалоба игрока: «лимит один на всех, а не на аккаунт». Лимиты как раз
+       * персональные (user.exchangeDaily, user.rubyEarnToday) — обманывал
+       * экран. Рубиновый лот показывал «2 of 2 today», то есть «бери
+       * сколько хочешь», а крафт отбивался дневным потолком НАЧИСЛЕНИЯ рубинов
+       * (300 в сутки со всех источников), который игрок уже выбрал в боях.
+       * Со стороны это выглядело как чужой, общий лимит.
+       *
+       * Поэтому лот, который платит рубинами, несёт и остаток этого потолка:
+       * экран покажет настоящую причину до нажатия, а не после.
+       */
+      const capLeft = rubies > 0 ? bloodRubyDailyLeft(user, RUBY_SOURCE, now) : null;
+      return {
+        id: r.id,
+        cost: { ...r.cost },
+        gain: { ...r.gain },
+        limit: r.limit,
+        left: lotRemainingToday(user, r.id, now),
+        // null у лотов, которых потолок не касается — клиент их не помечает.
+        gainCapLeft: Number.isFinite(capLeft) ? capLeft : null,
+        gainCapTotal: rubies > 0 ? BLOOD_RUBY_DAILY_CAP : null,
+        gainCapBlocked: rubies > 0 && Number.isFinite(capLeft) ? capLeft < rubies : false,
+      };
+    }),
   };
 }
 

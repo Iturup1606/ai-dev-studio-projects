@@ -9335,6 +9335,8 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
 .backpack-row-name { margin: 0 0 1px; font-size: 11px; font-weight: 700; color: var(--text-main); }
 .backpack-row-count { margin: 0; font-size: 10px; color: var(--gold); }
 .backpack-locked-tag { font-size: 9px; color: var(--text-dim); flex-shrink: 0; max-width: 70px; text-align: right; }
+/* Что даст разрушение карты — строкой под счётчиком, тише названия героя. */
+.backpack-row-dust { margin: 2px 0 0; font-size: 10px; color: var(--text-dim); line-height: 1.25; }
 
 .star-up-wrap { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .fusion-panel {
@@ -13545,6 +13547,37 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 }
 /* Стихия квадратиком в углу карточки — видно прямо в списке. */
 .cdx-card-elem { top: 4px; right: 4px; }
+
+/**
+ * Редкость словом на карточке героя (2.0.8) — лента по низу портрета. Лежит
+ * поверх картинки, а не в подвале: подвал уже занят именем, звёздами и
+ * уровнем, и четвёртая строка растянула бы всю сетку.
+ */
+.cdx-card-rarity {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 3px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(10, 8, 6, 0) 0%, rgba(10, 8, 6, 0.85) 60%);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.95);
+  pointer-events: none;
+  color: #d7dde3;
+}
+.cdx-card-rarity--uncommon { color: #8ecbff; }
+.cdx-card-rarity--rare { color: #cfa8ff; }
+.cdx-card-rarity--epic,
+.cdx-card-rarity--gold { color: #f6cd5f; }
+.cdx-card-rarity--legendary { color: #ff9d8a; }
+.cdx-card-rarity--mythic { color: #ff6fae; }
+/* У закрытых карточек подпись гасим вместе с портретом — она подсказывала бы
+   редкость героя, которого игрок ещё не открыл. */
+.cdx-card--locked .cdx-card-rarity { opacity: 0.45; }
 
 /* Синергия одностихийного отряда — пометка прямо на строю (1.9.44). */
 .squads-panel__synergy {
