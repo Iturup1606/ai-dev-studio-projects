@@ -260,8 +260,13 @@ function registerBattleRoutes(app, deps) {
     }
   });
 
-  app.get('/api/battle/combat-report/:userId', (req, res) => {
-    const user = users[req.params.userId];
+  app.get('/api/battle/combat-report/:userId', guardAsync(async (req, res) => {
+    // fresh:true — как в /api/init: этот роут только читает (нет saveDataToDisk),
+    // поэтому лишний KV-read безопасен (не тянет CAS/запись), но зато не даёт
+    // отдать мощь из памяти инстанса, отставшей от последней ковки/перековки/
+    // экипировки, сохранённой другим инстансом (see: комментарий у /api/init
+    // про expected vX, got vY).
+    const user = await findUser(req.params.userId, { fresh: true });
     if (!user) return res.status(404).json({ error: 'not found' });
     // Единое число мощи в превью/профиле/на главной: снапшот всегда без
     // PvP-бонуса арены (isPvp:false), как heroPower. Параметр ?mode=pvp
@@ -273,7 +278,7 @@ function registerBattleRoutes(app, deps) {
     // accountPower — ПОЛНАЯ мощь игрока (весь ростер + все бонусы), показывается в
     // шапке панели; разбивка ниже остаётся по боевому отряду.
     res.json({ ...snapshot, accountPower: heroPower(user) });
-  });
+  }));
 
   /**
    * Паспорт боевых характеристик отряда — вкладка «Характеристики» в профиле
@@ -282,8 +287,12 @@ function registerBattleRoutes(app, deps) {
    * цифра, которой нет в сражении. Ресурсы, VIP и прочую экономику здесь
    * намеренно не отдаём — вкладка только про боевые характеристики.
    */
-  app.get('/api/hero/combat-summary/:userId', (req, res) => {
-    const user = req.gameUser || users[req.params.userId];
+  app.get('/api/hero/combat-summary/:userId', guardAsync(async (req, res) => {
+    // fresh:true — тот же риск и то же лекарство, что и у combat-report выше:
+    // роут read-only, лишний KV-read безопасен, а req.gameUser здесь мог прийти
+    // из preloadUserMiddleware с fresh:false (GET), то есть из памяти инстанса,
+    // отставшей от мутации, сохранённой на другом инстансе.
+    const user = await findUser(req.params.userId, { fresh: true });
     if (!user) return res.status(404).json({ error: 'not found' });
     const built = buildPlayerBattleTeam(user, { isPvp: false });
     if (!built.ok) return res.status(built.status || 400).json({ error: built.error, code: built.code });
@@ -326,7 +335,7 @@ function registerBattleRoutes(app, deps) {
         power: Math.round(estimateBattlerPower(h)),
       })),
     });
-  });
+  }));
 
   app.post('/api/battle/combat-report/simulate', (req, res) => {
     const { userId, seed, isPvp } = req.body || {};
