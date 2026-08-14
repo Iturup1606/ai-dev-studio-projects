@@ -34,6 +34,11 @@ function initWebApp() {
     WebApp.expand();
     if (WebApp.setHeaderColor) WebApp.setHeaderColor('#060a14');
     if (WebApp.setBackgroundColor) WebApp.setBackgroundColor('#060a14');
+    // Bot API 7.7+: без этого свайп вниз на скроллящихся экранах (карта мира
+    // и т.п.) перехватывается самим WebView как жест сворачивания — глобально,
+    // точечного per-screen переключения в коде нет и заводить его ради этого
+    // не стали.
+    if (WebApp.disableVerticalSwipes) WebApp.disableVerticalSwipes();
     webAppReady = true;
   } catch {
     /* outside Telegram — ignore */

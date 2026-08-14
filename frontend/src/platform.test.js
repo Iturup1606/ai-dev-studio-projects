@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { getUserId, setCanonicalUserId, startFreshGuest, getGuestSecret } from './platform';
 
 // The reported bug: an old local guest (Rut) is restored on load before the real
@@ -63,5 +63,54 @@ describe('startFreshGuest — explicit "play as guest"', () => {
 
   it('never returns the same id twice (a new account each time)', () => {
     expect(startFreshGuest()).not.toBe(startFreshGuest());
+  });
+});
+
+// initWebApp() и WebApp.disableVerticalSwipes() (Bot API 7.7+).
+//
+// Свайп вниз на скроллящихся экранах (карта мира и т.п.) внутри Telegram
+// перехватывался самим WebView как жест сворачивания — disableVerticalSwipes
+// закрывает этот разрыв. initWebApp срабатывает один раз, на module-load,
+// поэтому мокаем '@twa-dev/sdk' заново и переимпортируем модуль в каждом
+// тесте (vi.resetModules + динамический import) — иначе второй тест увидел
+// бы уже проинициализированный (webAppReady=true) модуль из кэша первого.
+describe('platform.js — initWebApp вызывает disableVerticalSwipes', () => {
+  beforeEach(() => {
+    vi.resetModules();
+  });
+
+  it('метод доступен в WebApp — вызывается ровно один раз', async () => {
+    const disableVerticalSwipes = vi.fn();
+    vi.doMock('@twa-dev/sdk', () => ({
+      default: { ready: vi.fn(), expand: vi.fn(), disableVerticalSwipes },
+    }));
+    await import('./platform');
+    expect(disableVerticalSwipes).toHaveBeenCalledTimes(1);
+  });
+
+  it('метода нет (клиент Telegram старше Bot API 7.7) — модуль не падает', async () => {
+    const ready = vi.fn();
+    const expand = vi.fn();
+    // Специально без disableVerticalSwipes — как в старых клиентах Telegram.
+    vi.doMock('@twa-dev/sdk', () => ({
+      default: { ready, expand },
+    }));
+    await expect(import('./platform')).resolves.toBeTruthy();
+    expect(ready).toHaveBeenCalledTimes(1);
+    expect(expand).toHaveBeenCalledTimes(1);
+  });
+
+  it('вызывается ПОСЛЕ ready/expand', async () => {
+    const calls = [];
+    vi.doMock('@twa-dev/sdk', () => ({
+      default: {
+        ready: vi.fn(() => calls.push('ready')),
+        expand: vi.fn(() => calls.push('expand')),
+        disableVerticalSwipes: vi.fn(() => calls.push('disableVerticalSwipes')),
+      },
+    }));
+    await import('./platform');
+    expect(calls.indexOf('ready')).toBeLessThan(calls.indexOf('disableVerticalSwipes'));
+    expect(calls.indexOf('expand')).toBeLessThan(calls.indexOf('disableVerticalSwipes'));
   });
 });
