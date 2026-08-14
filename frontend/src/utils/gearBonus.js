@@ -3,9 +3,38 @@
 // пуст, бонус предмета = процент props × боевые статы НОСИТЕЛЯ, поэтому
 // число считается только от конкретного героя — сервер отдаёт сырые роллы,
 // а дельту для карточки считаем здесь теми же формулами.
+//
+// Ковка (backend/gear-forging.js: applyForgeToBonus) — тоже зеркалим здесь.
+// Раньше карточка героя вообще не знала о forgeLevel: заковка предмета не
+// меняла показанные статы, хотя бой/мощь/combat-summary уже считали бонус
+// верно (сервер применяет forge ровно в одном месте — getHeroGearItems,
+// server.js). Держать множитель синхронным с бэком.
 
 /** Боевые ключи ролла (как COMBAT_STAT_KEYS на бэке). */
 const COMBAT_KEYS = ['hp', 'atk', 'def', 'spd', 'crit', 'int'];
+
+/** Как MAX_FORGE_LEVEL/FORGE_STAT_BONUS_PER_LEVEL в backend/gear-forging.js. */
+const MAX_FORGE_LEVEL = 10;
+const FORGE_STAT_BONUS_PER_LEVEL = 0.04;
+
+/** Множитель характеристик от ковки: +4% за уровень, как forgeStatMultiplier на бэке. */
+export function forgeStatMultiplier(forgeLevel) {
+  const lvl = Math.max(0, Math.min(MAX_FORGE_LEVEL, Math.floor(forgeLevel || 0)));
+  return 1 + lvl * FORGE_STAT_BONUS_PER_LEVEL;
+}
+
+/** Как applyForgeToBonus на бэке: масштабирует только числовые поля бонуса. */
+export function applyForgeToBonus(bonus, forgeLevel) {
+  const mult = forgeStatMultiplier(forgeLevel);
+  if (!bonus || typeof bonus !== 'object' || mult === 1) return bonus;
+  const out = {};
+  for (const [key, value] of Object.entries(bonus)) {
+    out[key] = typeof value === 'number' && Number.isFinite(value)
+      ? Math.round(value * mult)
+      : value;
+  }
+  return out;
+}
 
 function emptyBonus() {
   return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
@@ -63,16 +92,24 @@ export function rollBonusForWearer(roll, wearer = {}) {
  * Суммарная прибавка всех надетых предметов героя.
  * wearerBase — боевые значения героя БЕЗ шмота (серверный combatProfile;
  * проценты всех предметов считаются от одной базы, как на бэке).
+ * forgeLevels — user.forgeLevels с сервера, ключ ТОТ ЖЕ сырой gear[slot]
+ * (itemUid экземпляра), что и на бэке (server.js getHeroGearItems: id из
+ * hero.gear[slot] — ключ и в recipeOf/getRollData, и в user.forgeLevels[id]).
+ * Форджд-множитель применяется К КАЖДОМУ предмету ДО суммирования — ровно
+ * порядок бэка: rawBonus = gearBonusForWearer(...), bonus = applyForgeToBonus(rawBonus, forgeLevel).
  */
-export function gearCombatBonusForHero(hero, rolls, resolveRecipeId, wearerBase = {}) {
+export function gearCombatBonusForHero(hero, rolls, resolveRecipeId, wearerBase = {}, forgeLevels = {}) {
   const total = emptyBonus();
   const gear = hero?.gear || {};
   for (const slot of Object.keys(gear)) {
-    const recipeId = resolveRecipeId(gear[slot]);
+    const rawId = gear[slot];
+    const recipeId = resolveRecipeId(rawId);
     if (!recipeId) continue;
     const roll = rolls?.[recipeId];
     if (!roll) continue;
-    const b = rollBonusForWearer(roll, wearerBase);
+    const rawBonus = rollBonusForWearer(roll, wearerBase);
+    const forgeLevel = Math.floor(forgeLevels?.[rawId] || 0);
+    const b = applyForgeToBonus(rawBonus, forgeLevel);
     for (const key of COMBAT_KEYS) total[key] += b[key] || 0;
   }
   return total;
