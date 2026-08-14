@@ -51,6 +51,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Эпический старт',
     category: 'starter',
     priceUsd: 12,
+    starsPrice: 900,
     reward: { epicHero: true, epicEquipment: true },
     oneTime: true,
     tag: 'starter',
@@ -63,6 +64,9 @@ const REAL_SHOP_CATALOG = {
     category: 'starter',
     priceUsd: 10,
     discountPercent: 50,
+    // От ФИНАЛЬНОЙ цены со скидкой ($5), не от номинала $10 — в отличие от
+    // diamond-товаров, где starsPrice считается от priceUsd до скидки.
+    starsPrice: 400,
     reward: { summonCards: 10 },
     oneTime: true,
     tag: 'discount',
@@ -118,6 +122,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'Standard Battle Pass',
     category: 'season_pass',
     priceUsd: 10,
+    starsPrice: 750,
     // Раньше пропуск не выдавал НИЧЕГО сразу: премиальная линейка арены
     // открывается по мере набора очков, так что покупка за $10 первые дни
     // выглядела как оплата пустоты. Стартовые уровни сразу закрывают первый
@@ -141,6 +146,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'Elite Battle Pass',
     category: 'season_pass',
     priceUsd: 18,
+    starsPrice: 1400,
     // Owners of the standard pass pay only the difference; the standard premium
     // track is not re-granted (see battlePassState / canPurchaseProduct).
     upgradePriceUsd: 8,
@@ -190,6 +196,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'Gold Season Pass',
     category: 'season_pass',
     priceUsd: 10,
+    starsPrice: 750,
     // 1.6.0: vipCredit — пропуск за реальные деньги должен двигать VIP-лестницу
     // (по аналогии с vip_bundle/founder_pack), иначе покупка $10/$30 давала 0 VIP.
     reward: { seasonPassTier: 'gold', vipCredit: 500 },
@@ -204,6 +211,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'Diamond Season Pass',
     category: 'season_pass',
     priceUsd: 30,
+    starsPrice: 2300,
     // Владельцы Gold доплачивают только разницу.
     upgradePriceUsd: 20,
     upgradeFrom: 'season_pass_gold',
@@ -228,6 +236,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Эпический сундук босса',
     category: 'chests',
     priceUsd: 8,
+    starsPrice: 600,
     reward: { chests: { boss_epic_chest: 1 } },
     desc: '4–7 материалов кузницы, высокий шанс эпиков',
   },
@@ -236,6 +245,7 @@ const REAL_SHOP_CATALOG = {
     name: '3 редких сундука',
     category: 'chests',
     priceUsd: 9,
+    starsPrice: 700,
     reward: { chests: { boss_rare_chest: 3 } },
     desc: '3–5 материалов в каждом, хороший шанс редких',
   },
@@ -247,6 +257,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Кровавые рубины',
     category: 'resources',
     priceUsd: 9,
+    starsPrice: 700,
     reward: { bloodRubies: 1200 },
     desc: '1200 кровавых рубинов на вечные таланты — четыре дня дневного потолка',
   },
@@ -255,6 +266,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Набор мастера',
     category: 'resources',
     priceUsd: 12,
+    starsPrice: 900,
     reward: {
       heroDust: 800,
       materials: {
@@ -268,6 +280,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Стартовый набор ресурсов',
     category: 'resources',
     priceUsd: 4,
+    starsPrice: 300,
     // 1.9.38 (аудит экономики): наборы отстали от игры в 20 раз. Программа
     // сезона стоит ~400 млн ресурсов, а набор давал 200 тысяч — 0.05%, то есть
     // покупать его не было смысла ни при каких деньгах. Теперь набор = примерно
@@ -282,6 +295,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'War Chest of Resources',
     category: 'resources',
     priceUsd: 12,
+    starsPrice: 900,
     // 12 млн (4 × 3 млн) = 1 млн ресурсов на доллар, как и у стартового набора.
     // Лестница ценности сохранена: стартовый выгоден низкой ценой входа,
     // сундук докидывает алмазы.
@@ -295,6 +309,7 @@ const REAL_SHOP_CATALOG = {
     nameEn: 'Imperial Vault',
     category: 'resources',
     priceUsd: 30,
+    starsPrice: 2300,
     // Верхняя ступень: 40 млн (4 × 10 млн) = 1.33 млн на доллар. Чуть выгоднее
     // младших наборов — обычная лестница объёма, без ломающего преимущества.
     reward: { gold: 10000000, wood: 10000000, stone: 10000000, iron: 10000000, crystals: 200 },
@@ -306,6 +321,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Корона арены',
     category: 'cosmetics',
     priceUsd: 6,
+    starsPrice: 450,
     reward: { cosmeticId: 'arena_crown' },
     oneTime: true,
   },
@@ -314,6 +330,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Эксклюзивная рамка',
     category: 'cosmetics',
     priceUsd: 8,
+    starsPrice: 600,
     reward: { cosmeticId: 'founder_frame' },
     oneTime: true,
   },
@@ -322,6 +339,7 @@ const REAL_SHOP_CATALOG = {
     name: 'VIP-бандл',
     category: 'vip',
     priceUsd: 20,
+    starsPrice: 1550,
     reward: { crystals: 500, vipCredit: 2500 },
     desc: '+500 алмазов и прогресс VIP',
   },
@@ -330,6 +348,7 @@ const REAL_SHOP_CATALOG = {
     name: 'Founder Pack',
     category: 'founder',
     priceUsd: 40,
+    starsPrice: 3100,
     reward: {
       crystals: 2000,
       chests: { boss_epic_chest: 3, boss_rare_chest: 5 },
