@@ -66,15 +66,30 @@ function persistOrdersToDisk() {
   }
 }
 
-async function getOrder(orderId) {
+/**
+ * `fresh` mirrors findUser(userId, {fresh}) in server.js: the per-instance
+ * `ordersById` cache never expires on its own, so a warm instance that cached
+ * an order BEFORE another instance/request confirmed or fulfilled it would
+ * otherwise keep handing out that stale snapshot forever. That is exactly what
+ * let a heavy-recovery bookkeeping write (noteRecoveryAttempt) clobber a Stars
+ * order's already-'confirmed' state back to a stale 'pending' copy in
+ * production (see fix/order-consistency-guards). Orders carry no version
+ * counter (unlike user profiles' _storageVersion), so there is no gate to
+ * apply beyond "always re-read" — callers about to overwrite the WHOLE object
+ * must pass {fresh:true} first.
+ */
+async function getOrder(orderId, { fresh = false } = {}) {
   loadOrdersFromDisk();
-  if (ordersById.has(orderId)) return ordersById.get(orderId);
+  if (!fresh && ordersById.has(orderId)) return ordersById.get(orderId);
   // Cross-instance / cold-start recovery: orders live in KV (one key per order).
   const kvOrder = await loadShopOrder(orderId);
   if (kvOrder) {
     ordersById.set(orderId, kvOrder);
     return kvOrder;
   }
+  // KV has nothing (local/file mode, or a genuinely unknown id) — fall back to
+  // whatever this instance already cached rather than reporting a real order missing.
+  if (fresh && ordersById.has(orderId)) return ordersById.get(orderId);
   return null;
 }
 
@@ -138,18 +153,26 @@ const RECOVERY_MAX_AUTO_ATTEMPTS = 3;
  * payment that is found is always granted regardless of the attempt count.
  */
 async function noteRecoveryAttempt(order, errorCode, now = Date.now()) {
-  if (!order) return;
-  order.reconcileAttempts = (order.reconcileAttempts || 0) + 1;
-  order.lastReconcileAt = now;
-  order.lastReconcileErrorCode = errorCode || null;
-  const idx = Math.min(order.reconcileAttempts - 1, RECOVERY_BACKOFF_MS.length - 1);
-  order.nextReconcileAt = now + RECOVERY_BACKOFF_MS[idx];
-  order.recoveryStatus = order.reconcileAttempts >= RECOVERY_MAX_AUTO_ATTEMPTS
+  if (!order?.orderId) return;
+  // Freshness gate: this is a full-object overwrite (saveShopOrder replaces the
+  // whole KV record) — re-confirm against KV first so a status written by a
+  // different instance/request in the meantime (e.g. a webhook that just
+  // confirmed the same order) is never clobbered by this bookkeeping write.
+  const current = await getOrder(order.orderId, { fresh: true }) || order;
+  current.reconcileAttempts = (current.reconcileAttempts || 0) + 1;
+  current.lastReconcileAt = now;
+  current.lastReconcileErrorCode = errorCode || null;
+  const idx = Math.min(current.reconcileAttempts - 1, RECOVERY_BACKOFF_MS.length - 1);
+  current.nextReconcileAt = now + RECOVERY_BACKOFF_MS[idx];
+  current.recoveryStatus = current.reconcileAttempts >= RECOVERY_MAX_AUTO_ATTEMPTS
     ? 'needs_review'
     : 'searching';
-  ordersById.set(order.orderId, order);
+  ordersById.set(current.orderId, current);
   persistOrdersToDisk();
-  await saveShopOrder(order);
+  await saveShopOrder(current);
+  // Keep the caller's reference in sync — recoverPendingOrders reads
+  // order.reconcileAttempts/recoveryStatus off the same object right after this call.
+  if (current !== order) Object.assign(order, current);
 }
 
 /**
@@ -162,11 +185,17 @@ async function noteRecoveryAttempt(order, errorCode, now = Date.now()) {
  * брошенная корзина получала needs_review наравне с реальным спором.
  */
 async function markPlayerClaimed(order, now = Date.now()) {
-  if (!order || order.playerClaimedAt) return;
-  order.playerClaimedAt = now;
-  ordersById.set(order.orderId, order);
+  if (!order?.orderId) return;
+  const current = await getOrder(order.orderId, { fresh: true }) || order;
+  if (current.playerClaimedAt) {
+    if (current !== order) Object.assign(order, current);
+    return;
+  }
+  current.playerClaimedAt = now;
+  ordersById.set(current.orderId, current);
   persistOrdersToDisk();
-  await saveShopOrder(order);
+  await saveShopOrder(current);
+  if (current !== order) Object.assign(order, current);
 }
 
 /** True when an order is due for another automatic heavy recovery attempt. */
@@ -407,7 +436,7 @@ async function createStarsOrder({ userId, productId, now = Date.now() }) {
 }
 
 async function markOrderConfirmed(orderId, { txSignature, walletAddress, receivedAmount, force = false }) {
-  const order = await getOrder(orderId);
+  const order = await getOrder(orderId, { fresh: true });
   if (!order) return { ok: false, error: 'Заказ не найден' };
   if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
   // Recovery (force) confirms a genuine paid order even if 'expired'/'failed' —
@@ -444,7 +473,7 @@ async function markOrderConfirmed(orderId, { txSignature, walletAddress, receive
 }
 
 async function markOrderFulfilled(orderId) {
-  const order = await getOrder(orderId);
+  const order = await getOrder(orderId, { fresh: true });
   if (!order) return;
   order.status = 'fulfilled';
   order.fulfilledAt = Date.now();
@@ -459,7 +488,7 @@ async function markOrderFulfilled(orderId) {
  * анти-реплей — claimPaymentRef('tgcharge', …) в вебхуке, а не bindTxSignature.
  */
 async function markStarsOrderConfirmed(orderId, { chargeId, receivedAmount, buyerTgUserId }) {
-  const order = await getOrder(orderId);
+  const order = await getOrder(orderId, { fresh: true });
   if (!order) return { ok: false, error: 'Заказ не найден' };
   if (order.status === 'confirmed') return { ok: true, order, alreadyConfirmed: true };
   if (order.status !== 'pending') return { ok: false, error: `Заказ в статусе ${order.status}` };
@@ -473,7 +502,22 @@ async function markStarsOrderConfirmed(orderId, { chargeId, receivedAmount, buye
   order.confirmedAt = Date.now();
   ordersById.set(orderId, order);
   persistOrdersToDisk();
-  await saveShopOrder(order);
+  // Результат ОБЯЗАТЕЛЬНО проверяется: раньше он молча отбрасывался, вызывающий
+  // код (handleSuccessfulPayment) считал подтверждение устойчивым и шёл дальше
+  // к выдаче, хотя в KV по факту могла остаться прежняя ('pending') запись —
+  // ровно так застрял реальный заказ (см. fix/order-consistency-guards).
+  //
+  // saveShopOrder возвращает {ok:false} БЕЗ поля error и когда KV просто не
+  // настроен (локальный режим — источник истины там persistOrdersToDisk() выше,
+  // это штатно, не сбой) — эскалируем только genuine-ошибку записи (поле error
+  // ставится исключительно в catch-ветке saveShopOrder).
+  const saved = await saveShopOrder(order);
+  if (!saved.ok && saved.error) {
+    console.error('⚠️  markStarsOrderConfirmed: saveShopOrder failed', JSON.stringify({
+      orderId, error: saved.error,
+    }));
+    return { ok: false, error: 'Не удалось сохранить подтверждение заказа', code: 'ORDER_CONFIRM_SAVE_FAILED' };
+  }
   return { ok: true, order };
 }
 
@@ -482,7 +526,7 @@ async function markStarsOrderConfirmed(orderId, { chargeId, receivedAmount, buye
  * заказ НЕ failed (деньги получены), а помечен для ручного разбора/добивки.
  */
 async function markOrderNeedsReview(orderId, code) {
-  const order = await getOrder(orderId);
+  const order = await getOrder(orderId, { fresh: true });
   if (!order) return;
   order.recoveryStatus = 'needs_review';
   order.lastReconcileErrorCode = code || null;
@@ -494,7 +538,7 @@ async function markOrderNeedsReview(orderId, code) {
 
 /** Возврат завершён: алмазы списаны, Bot API принял refundStarPayment. */
 async function markOrderRefunded(orderId) {
-  const order = await getOrder(orderId);
+  const order = await getOrder(orderId, { fresh: true });
   if (!order) return;
   order.status = 'refunded';
   order.refundedAt = Date.now();
@@ -508,7 +552,7 @@ async function markOrderRefunded(orderId) {
  * деньги возвращаются вручную. Заказ НЕ refunded: саппорт должен его видеть.
  */
 async function markOrderRefundPending(orderId, reason) {
-  const order = await getOrder(orderId);
+  const order = await getOrder(orderId, { fresh: true });
   if (!order) return;
   order.status = 'refund_pending';
   order.refundPendingAt = Date.now();
@@ -519,7 +563,7 @@ async function markOrderRefundPending(orderId, reason) {
 }
 
 async function markOrderFailed(orderId, reason) {
-  const order = await getOrder(orderId);
+  const order = await getOrder(orderId, { fresh: true });
   if (!order) return;
   order.status = 'failed';
   order.failReason = reason;
