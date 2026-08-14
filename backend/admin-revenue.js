@@ -19,6 +19,41 @@ function dayKey(ts) {
   return new Date(ts).toISOString().slice(0, 10);
 }
 
+/**
+ * Способ оплаты покупки.
+ *
+ * По полю `provider` определять НЕЛЬЗЯ: recordFulfilledPurchase писал его
+ * жёстко как 'solana' независимо от того, чем платили, поэтому у всех старых
+ * записей о Stars там стоит крипто-провайдер. Единственный надёжный признак —
+ * валюта: XTR есть только у Telegram Stars.
+ */
+function emptyMethod() {
+  return {
+    count: 0, usd: 0, stars: 0, payerSet: new Set(),
+    windowCount: 0, windowUsd: 0, windowStars: 0,
+  };
+}
+
+/** Set платящих наружу не отдаём — панели нужно число. */
+function methodOut(m, round2) {
+  return {
+    count: m.count,
+    usd: round2(m.usd),
+    stars: m.stars,
+    payers: m.payerSet.size,
+    windowCount: m.windowCount,
+    windowUsd: round2(m.windowUsd),
+    windowStars: m.windowStars,
+  };
+}
+
+function payMethod(row) {
+  const cur = String(row?.currency || '').toUpperCase();
+  if (cur === 'XTR') return 'stars';
+  if (String(row?.provider || '') === 'telegram_stars') return 'stars';
+  return 'crypto';
+}
+
 /** Все оплаченные покупки всех игроков в плоском виде. */
 function paidPurchases(usersMap) {
   const rows = [];
@@ -27,7 +62,20 @@ function paidPurchases(usersMap) {
       if ((p?.status || '') !== 'fulfilled') continue;
       const usd = Number(p.finalPriceUsd ?? p.priceUsd) || 0;
       if (usd <= 0) continue;
-      rows.push({ userId: u.id, usd, at: Number(p.at || p.fulfilledAt || p.confirmedAt || 0), productId: p.productId || null });
+      const method = payMethod(p);
+      rows.push({
+        userId: u.id,
+        userName: displayLordName(u),
+        usd,
+        at: Number(p.at || p.fulfilledAt || p.confirmedAt || 0),
+        productId: p.productId || null,
+        productName: p.productName || null,
+        currency: p.currency || null,
+        method,
+        // Списанные звёзды. XTR без дробной части, поэтому paidAmount/amount —
+        // это целое число Stars, а не «сумма в валюте» как у крипты.
+        stars: method === 'stars' ? Math.round(Number(p.paidAmount ?? p.amount) || 0) : 0,
+      });
     }
   }
   return rows;
@@ -47,13 +95,89 @@ function paidPurchases(usersMap) {
  * Считаем такими заказы, по которым ЕСТЬ подпись транзакции (то есть деньги
  * ушли), но статус не fulfilled. Это ровно те случаи, где нужно вмешательство.
  */
+/**
+ * АУДИТОРИЯ TELEGRAM (2.0.8).
+ *
+ * Владелец: «надо, чтоб в админ-панели были показаны игроки, которые зашли
+ * через телеграм». Метку ставит /api/init при валидной initData (user.tgAuth),
+ * поэтому считаем ровно тех, кто реально открывал игру внутри Telegram, а не
+ * угадываем по форме userId.
+ *
+ * Старые профили метки не имеют: человек получит её при следующем входе, и до
+ * тех пор попадает в «остальные». Поэтому рядом с числом отдаём и признак
+ * «сколько всего игроков» — доля читается честно, без вида полного охвата.
+ */
+function telegramAudience(usersMap, { now = Date.now(), days = 30 } = {}) {
+  const since = now - days * DAY;
+  const week = now - 7 * DAY;
+  const players = Object.values(usersMap || {}).filter((u) => u && u.id);
+  const spendByUser = new Map();
+  for (const p of paidPurchases(usersMap)) {
+    const cur = spendByUser.get(p.userId) || { usd: 0, stars: 0, count: 0 };
+    cur.usd += p.usd;
+    cur.stars += p.stars || 0;
+    cur.count += 1;
+    spendByUser.set(p.userId, cur);
+  }
+
+  const rows = [];
+  let newInWindow = 0;
+  let activeWeek = 0;
+  let payers = 0;
+  let usd = 0;
+  let stars = 0;
+  for (const u of players) {
+    const tg = u.tgAuth;
+    if (!tg || !tg.id) continue;
+    const firstAt = Number(tg.firstAt) || 0;
+    const lastAt = Number(tg.lastAt) || 0;
+    if (firstAt && firstAt >= since) newInWindow += 1;
+    if (lastAt && lastAt >= week) activeWeek += 1;
+    const spend = spendByUser.get(u.id);
+    if (spend) { payers += 1; usd += spend.usd; stars += spend.stars; }
+    rows.push({
+      userId: u.id,
+      userName: displayLordName(u),
+      // Ник в Telegram: по нему владелец узнаёт человека, которого id не назовёт.
+      tgUsername: tg.username || null,
+      lang: tg.lang || null,
+      lordLevel: u.lordLevel ?? u.level ?? 1,
+      firstAt: firstAt || null,
+      lastAt: lastAt || null,
+      usd: Math.round((spend?.usd || 0) * 100) / 100,
+      stars: spend?.stars || 0,
+      purchases: spend?.count || 0,
+    });
+  }
+  rows.sort((a, b) => (b.lastAt || 0) - (a.lastAt || 0));
+
+  return {
+    players: players.length,
+    telegram: rows.length,
+    sharePct: players.length ? Math.round((rows.length / players.length) * 1000) / 10 : 0,
+    newInWindow,
+    activeWeek,
+    payers,
+    usd: Math.round(usd * 100) / 100,
+    stars,
+    conversionPct: rows.length ? Math.round((payers / rows.length) * 1000) / 10 : 0,
+    recent: rows.slice(0, 50),
+  };
+}
+
 function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
   const since = now - days * DAY;
   const rows = [];
   for (const o of orders || []) {
     if (!o) continue;
     if (o.status === 'fulfilled') continue;
-    const paid = !!(o.txSignature || o.transactionSignature);
+    // Признак «деньги получены» зависит от способа оплаты: у крипты это подпись
+    // транзакции, у Telegram Stars — telegram_payment_charge_id из
+    // successful_payment. Без второй половины оплаченный, но не выданный
+    // Stars-заказ попадал в «платёж не найден» и выглядел брошенной корзиной,
+    // хотя звёзды с игрока уже списаны.
+    const paid = !!(o.txSignature || o.transactionSignature
+      || o.telegramPaymentChargeId || o.paymentRef);
     // Второй случай, ради которого этот блок и нужен поддержке: игрок
     // утверждает, что заплатил, сервер искал платёж on-chain несколько раз и не
     // нашёл (recoveryStatus = needs_review).
@@ -81,6 +205,8 @@ function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
       attempts: Number(o.reconcileAttempts) || 0,
       usd: Number(o.finalPriceUsd ?? o.priceUsd) || 0,
       currency: o.currency || null,
+      method: payMethod(o),
+      stars: payMethod(o) === 'stars' ? Math.round(Number(o.amount) || 0) : 0,
       at,
     });
   }
@@ -133,6 +259,30 @@ function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } =
     byProduct.set(key, cur);
   }
 
+  /**
+   * РАЗБИВКА ПО СПОСОБУ ОПЛАТЫ (2.0.8).
+   *
+   * Владелец: «мы подключили телеграм-ап и оплату за Stars — надо, чтоб в
+   * админ-панели было показано». Деньги за Stars в выручку попадали и раньше
+   * (у заказа есть priceUsd для аудита), но отличить их было нельзя: сумма
+   * одна на всё, а провайдер в истории покупок у ВСЕХ записей стоял 'solana'.
+   * Считаем два потока раздельно и отдельно — сумму списанных звёзд, которую
+   * доллары не показывают вовсе.
+   */
+  const byMethod = { stars: emptyMethod(), crypto: emptyMethod() };
+  for (const p of purchases) {
+    const m = byMethod[p.method] || byMethod.crypto;
+    m.count += 1;
+    m.usd += p.usd;
+    m.stars += p.stars || 0;
+    m.payerSet.add(p.userId);
+    if (p.at && p.at >= since) {
+      m.windowCount += 1;
+      m.windowUsd += p.usd;
+      m.windowStars += p.stars || 0;
+    }
+  }
+
   const round2 = (n) => Math.round(n * 100) / 100;
   const undelivered = undeliveredOrders(orders, { now, days });
   // В деньги идут ТОЛЬКО заказы с подтверждённым платежом: спорные — это
@@ -152,6 +302,26 @@ function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } =
       // Полный userId нужен: по нему поддержка ищет игрока и добивает выдачу.
       orders: undelivered.slice(0, 100).map((r) => ({ ...r, usd: round2(r.usd) })),
     },
+    byMethod: {
+      stars: methodOut(byMethod.stars, round2),
+      crypto: methodOut(byMethod.crypto, round2),
+    },
+    // Последние покупки за звёзды: по ним видно, что именно берут в Telegram и
+    // кто платит. Полный userId — чтобы поддержка нашла игрока по нему.
+    starsRecent: purchases
+      .filter((p) => p.method === 'stars')
+      .sort((a, b) => (b.at || 0) - (a.at || 0))
+      .slice(0, 50)
+      .map((p) => ({
+        userId: p.userId,
+        userName: p.userName,
+        productId: p.productId,
+        productName: p.productName,
+        stars: p.stars,
+        usd: round2(p.usd),
+        at: p.at || null,
+      })),
+    telegramAudience: telegramAudience(usersMap, { now, days }),
     players: players.length,
     payers,
     // Конверсия в платящих и средний чек — ключевые метрики монетизации.
@@ -218,5 +388,6 @@ function closeTicket(user, ticketId, now = Date.now()) {
 
 module.exports = {
   buildRevenue, addTicket, listTickets, closeTicket, paidPurchases, undeliveredOrders,
+  telegramAudience, payMethod,
   TICKET_COOLDOWN_MS, MAX_TICKETS_PER_USER,
 };
