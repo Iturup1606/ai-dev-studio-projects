@@ -6,6 +6,14 @@
  * (set via setWebhook secret_token). The path is in PUBLIC_API_PATHS, so the
  * player auth middleware skips it; the secret header is the only gate.
  *
+ * Two bots, one URL: prod bot and preview's DevBot both point setWebhook at
+ * this same path, each with its OWN secret_token — TELEGRAM_WEBHOOK_SECRET /
+ * TELEGRAM_BOT_TOKEN for prod, _DEV variants for DevBot. An update carries no
+ * field naming which bot received it, so the secret header IS the bot
+ * selector: whichever pair's secret matches picks the token every handler
+ * replies with. On prod the _DEV vars are unset and the pair list collapses
+ * to one — behaviour unchanged from before this existed.
+ *
  * Update types:
  *  - pre_checkout_query   → validate the order, answerPreCheckoutQuery within
  *                           Telegram's 10 s window (Bot API call timeout is 5 s).
@@ -67,9 +75,11 @@ function registerTelegramWebhook(app, deps) {
    * file_id, кэшируем его на будущее) → голый текст с той же подписью и
    * кнопкой, если и URL не удалось отправить. Каждая ступень падает на
    * следующую, а не молчит: /start не должен оставлять бота немым.
+   *
+   * @param {string} botToken — токен ТОГО бота, что прислал апдейт (боевой
+   *   или dev), выбирается в роуте по совпавшему secret_token — см. ниже.
    */
-  async function handleStartCommand(message) {
-    const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
+  async function handleStartCommand(message, botToken) {
     const chatId = message.chat?.id;
     if (!botToken || !chatId) return;
 
@@ -107,8 +117,9 @@ function registerTelegramWebhook(app, deps) {
     }
   }
 
-  async function handlePreCheckout(q) {
-    const botToken = process.env.TELEGRAM_BOT_TOKEN || '';
+  // botToken — тот бот, что прислал апдейт (боевой или dev); выбирается в роуте
+  // по совпавшему secret_token (см. комментарий над app.post ниже).
+  async function handlePreCheckout(q, botToken) {
     const order = await getOrder(q.invoice_payload);
     let ok = false;
     let errorMessage = 'Заказ не найден — создайте его заново в магазине';
@@ -125,7 +136,11 @@ function registerTelegramWebhook(app, deps) {
     if (!r.ok) console.error('[telegram-webhook] answerPreCheckoutQuery failed:', r.error);
   }
 
-  async function handleSuccessfulPayment(message) {
+  // botToken не используется этим хендлером сегодня (выдача идёт через grant(),
+  // не через Bot API), но принимается для симметрии с остальными хендлерами —
+  // если когда-нибудь понадобится ответить покупателю сообщением (чек и т.п.),
+  // источник токена уже прокинут, а не читается заново из process.env.
+  async function handleSuccessfulPayment(message, botToken) {
     const sp = message.successful_payment;
     const order = await getOrder(sp.invoice_payload);
     if (!order) return; // чужой/просроченный payload — 200 и забыли
@@ -181,21 +196,32 @@ function registerTelegramWebhook(app, deps) {
   }
 
   app.post('/api/telegram/webhook', async (req, res) => {
-    // Секрет проверяется ДО любой обработки тела апдейта.
-    const secret = process.env.TELEGRAM_WEBHOOK_SECRET || '';
+    // Секрет проверяется ДО любой обработки тела апдейта. Preview обслуживает
+    // два бота (боевой и DevBot) на ОДНОМ URL вебхука: каждый настроен через
+    // свой secret_token (см. setWebhook), поэтому по совпавшему заголовку сразу
+    // известно, каким токеном отвечать — апдейт сам по себе бота не называет
+    // (в отличие от initData, там роль этого различителя играет hash). На проде
+    // DEV-пара не задана — filter(Boolean) схлопывает список к одной паре,
+    // поведение то же, что было до этой правки.
     const header = req.headers['x-telegram-bot-api-secret-token'] || '';
-    if (!secret || header !== secret) {
+    const botPairs = [
+      [process.env.TELEGRAM_WEBHOOK_SECRET || '', process.env.TELEGRAM_BOT_TOKEN || ''],
+      [process.env.TELEGRAM_WEBHOOK_SECRET_DEV || '', process.env.TELEGRAM_BOT_TOKEN_DEV || ''],
+    ].filter(([s, t]) => s && t);
+    const matched = header ? botPairs.find(([s]) => s === header) : null;
+    if (!matched) {
       return res.status(401).json({ ok: false });
     }
+    const botToken = matched[1];
 
     const update = req.body || {};
     try {
       if (update.pre_checkout_query) {
-        await handlePreCheckout(update.pre_checkout_query);
+        await handlePreCheckout(update.pre_checkout_query, botToken);
       } else if (update.message && update.message.successful_payment) {
-        await handleSuccessfulPayment(update.message);
+        await handleSuccessfulPayment(update.message, botToken);
       } else if (update.message && typeof update.message.text === 'string' && update.message.text.trim() === '/start') {
-        await handleStartCommand(update.message);
+        await handleStartCommand(update.message, botToken);
       }
       // Прочие типы апдейтов игнорируем — боту нужны только платёжные и /start.
     } catch (e) {

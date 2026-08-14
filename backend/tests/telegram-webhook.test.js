@@ -359,3 +359,189 @@ describe('POST /api/telegram/webhook — /start (гибридная достав
     }
   });
 });
+
+describe('POST /api/telegram/webhook — секрет выбирает бота (боевой/DevBot)', () => {
+  let server;
+  let base;
+  const realLog = console.log;
+  const realErr = console.error;
+  const savedEnv = {};
+
+  const PROD_SECRET = 'prod-secret-xyz';
+  const PROD_TOKEN = 'prod-bot-token';
+  const DEV_SECRET = 'dev-secret-abc';
+  const DEV_TOKEN = 'dev-bot-token';
+
+  // Ловим, каким botToken реально ушёл вызов sendPhoto — это и есть проверяемый факт.
+  const sendPhotoCalls = [];
+  const sendPhotoImpl = async ({ botToken, photo }) => {
+    sendPhotoCalls.push({ botToken, photo });
+    return { ok: true, fileId: null };
+  };
+
+  async function postStart(secret) {
+    const resp = await fetch(`${base}/api/telegram/webhook`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-telegram-bot-api-secret-token': secret,
+      },
+      body: JSON.stringify({ message: { chat: { id: 1 }, text: '/start' } }),
+    });
+    return { status: resp.status, body: await resp.json() };
+  }
+
+  before(async () => {
+    console.log = () => {};
+    console.error = () => {};
+    for (const k of [
+      'TELEGRAM_WEBHOOK_SECRET', 'TELEGRAM_BOT_TOKEN',
+      'TELEGRAM_WEBHOOK_SECRET_DEV', 'TELEGRAM_BOT_TOKEN_DEV',
+      'TELEGRAM_START_PHOTO_URL',
+    ]) {
+      savedEnv[k] = process.env[k];
+    }
+    process.env.TELEGRAM_WEBHOOK_SECRET = PROD_SECRET;
+    process.env.TELEGRAM_BOT_TOKEN = PROD_TOKEN;
+    process.env.TELEGRAM_WEBHOOK_SECRET_DEV = DEV_SECRET;
+    process.env.TELEGRAM_BOT_TOKEN_DEV = DEV_TOKEN;
+    process.env.TELEGRAM_START_PHOTO_URL = 'https://ageofblood.net/images/start-banner.jpg';
+
+    const app = express();
+    app.use(express.json());
+    registerTelegramWebhook(app, {
+      users: {},
+      findUser: async () => null,
+      answerPreCheckout: async () => ({ ok: true }),
+      claimPaymentRef: async () => ({ ok: true }),
+      grantPersistVerify: async () => ({ ok: true }),
+      sendPhoto: (...args) => sendPhotoImpl(...args),
+      sendMessage: async () => ({ ok: true }),
+      getStartPhotoFileId: async () => null,
+      setStartPhotoFileId: async () => ({ ok: true }),
+    });
+    await new Promise((r) => { server = app.listen(0, r); });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(() => new Promise((r) => {
+    console.log = realLog;
+    console.error = realErr;
+    for (const k of Object.keys(savedEnv)) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+    return server ? server.close(r) : r();
+  }));
+
+  it('секрет боевого бота → отвечаем токеном боевого бота', async () => {
+    sendPhotoCalls.length = 0;
+    const { status } = await postStart(PROD_SECRET);
+    assert.equal(status, 200);
+    assert.equal(sendPhotoCalls.length, 1);
+    assert.equal(sendPhotoCalls[0].botToken, PROD_TOKEN, 'ответили токеном того бота, что прислал апдейт');
+  });
+
+  it('секрет DevBot → отвечаем токеном DevBot, а не боевым', async () => {
+    sendPhotoCalls.length = 0;
+    const { status } = await postStart(DEV_SECRET);
+    assert.equal(status, 200);
+    assert.equal(sendPhotoCalls.length, 1);
+    assert.equal(sendPhotoCalls[0].botToken, DEV_TOKEN, 'DevBot получает ответ своим токеном, не боевым');
+  });
+
+  it('незнакомый секрет → 401, ни один бот не отвечает', async () => {
+    sendPhotoCalls.length = 0;
+    const { status } = await postStart('secret-nobody-has');
+    assert.equal(status, 401);
+    assert.equal(sendPhotoCalls.length, 0, 'до отправки не дошло');
+  });
+});
+
+describe('POST /api/telegram/webhook — DEV-пара не задана (прод-конфигурация)', () => {
+  let server;
+  let base;
+  const realLog = console.log;
+  const realErr = console.error;
+  const savedEnv = {};
+
+  const PROD_SECRET = 'only-prod-secret';
+  const PROD_TOKEN = 'only-prod-token';
+
+  const sendPhotoCalls = [];
+  const sendPhotoImpl = async ({ botToken, photo }) => {
+    sendPhotoCalls.push({ botToken, photo });
+    return { ok: true, fileId: null };
+  };
+
+  async function postStart(secret) {
+    const resp = await fetch(`${base}/api/telegram/webhook`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-telegram-bot-api-secret-token': secret,
+      },
+      body: JSON.stringify({ message: { chat: { id: 1 }, text: '/start' } }),
+    });
+    return { status: resp.status, body: await resp.json() };
+  }
+
+  before(async () => {
+    console.log = () => {};
+    console.error = () => {};
+    for (const k of [
+      'TELEGRAM_WEBHOOK_SECRET', 'TELEGRAM_BOT_TOKEN',
+      'TELEGRAM_WEBHOOK_SECRET_DEV', 'TELEGRAM_BOT_TOKEN_DEV',
+      'TELEGRAM_START_PHOTO_URL',
+    ]) {
+      savedEnv[k] = process.env[k];
+    }
+    process.env.TELEGRAM_WEBHOOK_SECRET = PROD_SECRET;
+    process.env.TELEGRAM_BOT_TOKEN = PROD_TOKEN;
+    // Как на проде: DEV-переменные вообще не заданы.
+    delete process.env.TELEGRAM_WEBHOOK_SECRET_DEV;
+    delete process.env.TELEGRAM_BOT_TOKEN_DEV;
+    process.env.TELEGRAM_START_PHOTO_URL = 'https://ageofblood.net/images/start-banner.jpg';
+
+    const app = express();
+    app.use(express.json());
+    registerTelegramWebhook(app, {
+      users: {},
+      findUser: async () => null,
+      answerPreCheckout: async () => ({ ok: true }),
+      claimPaymentRef: async () => ({ ok: true }),
+      grantPersistVerify: async () => ({ ok: true }),
+      sendPhoto: (...args) => sendPhotoImpl(...args),
+      sendMessage: async () => ({ ok: true }),
+      getStartPhotoFileId: async () => null,
+      setStartPhotoFileId: async () => ({ ok: true }),
+    });
+    await new Promise((r) => { server = app.listen(0, r); });
+    base = `http://127.0.0.1:${server.address().port}`;
+  });
+
+  after(() => new Promise((r) => {
+    console.log = realLog;
+    console.error = realErr;
+    for (const k of Object.keys(savedEnv)) {
+      if (savedEnv[k] === undefined) delete process.env[k];
+      else process.env[k] = savedEnv[k];
+    }
+    return server ? server.close(r) : r();
+  }));
+
+  it('список пар схлопывается к одной — боевой секрет работает как раньше', async () => {
+    sendPhotoCalls.length = 0;
+    const { status } = await postStart(PROD_SECRET);
+    assert.equal(status, 200);
+    assert.equal(sendPhotoCalls.length, 1);
+    assert.equal(sendPhotoCalls[0].botToken, PROD_TOKEN, 'единственная пара — поведение не изменилось');
+  });
+
+  it('без DEV-пары «дев-секрет» ничего не значит — 401, как любой чужой секрет', async () => {
+    sendPhotoCalls.length = 0;
+    const { status } = await postStart('secret-that-would-have-been-dev');
+    assert.equal(status, 401);
+    assert.equal(sendPhotoCalls.length, 0);
+  });
+});
