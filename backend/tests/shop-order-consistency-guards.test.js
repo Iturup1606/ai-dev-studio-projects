@@ -177,6 +177,54 @@ describe('noteRecoveryAttempt — не затирает confirmed устарев
   });
 });
 
+// Второй найденный по итогам поиска "getOrder без fresh → потом безусловная
+// перезапись целого объекта" случай (помимо noteRecoveryAttempt/markPlayerClaimed):
+// grantPersistVerify (shop-routes.js) на неудачной выдаче сам делает
+// storage.saveShopOrder(order) целиком, а order приходит от вызывающего кода —
+// например, reconcileUserOrders (лёгкий путь на /api/init) читает заказы через
+// getOrder(id) БЕЗ {fresh:true}.
+describe('grantPersistVerify — partial-grant save тоже не затирает confirmed устаревшей копией', () => {
+  beforeEach(() => installStorageStubs());
+
+  it('fulfillRealShopOrder падает (нет addHeroToUser) → partialGrant сохраняется, confirmed/остальные поля не затёрты', async () => {
+    const shopOrders = freshShopOrders();
+    delete require.cache[require.resolve('../shop-routes')];
+    const { grantPersistVerify } = require('../shop-routes');
+    const { getRealShopProduct } = require('../shop-catalog');
+
+    KV.ord_10 = {
+      orderId: 'ord_10', userId: 'u1', status: 'pending',
+      productId: 'starter_epic_bundle', reward: { epicHero: true, epicEquipment: true },
+    };
+    // Кандидатный цикл reconcileUserOrders читает БЕЗ fresh — воспроизводим это:
+    // инстанс закэшировал 'pending'-копию.
+    const staleOrderRef = await shopOrders.getOrder('ord_10');
+    assert.equal(staleOrderRef.status, 'pending');
+
+    // Другой инстанс/запрос подтвердил заказ, пока эта копия лежала в кэше.
+    KV.ord_10 = {
+      orderId: 'ord_10', userId: 'u1', status: 'confirmed', confirmedAt: 22222,
+      productId: 'starter_epic_bundle', reward: { epicHero: true, epicEquipment: true },
+    };
+
+    const product = getRealShopProduct('starter_epic_bundle');
+    const user = { id: 'u1' };
+    const ac = { applyResourceChange() {}, recordClaim() {} };
+    // rewardDeps: {} — намеренно без addHeroToUser, чтобы fulfillRealShopOrder
+    // детерминированно упал на epicHero-ветке (см. shop-fulfillment.js) и
+    // grantPersistVerify дошёл до своего saveShopOrder(order) на неудаче.
+    const done = await grantPersistVerify(
+      staleOrderRef, product, user,
+      { antiCheat: ac, saveDataToDisk: async () => {}, rewardDeps: {} },
+      {},
+    );
+
+    assert.equal(done.ok, false, 'fulfillRealShopOrder обязан упасть без addHeroToUser в rewardDeps');
+    assert.equal(KV.ord_10.status, 'confirmed', 'confirmed не затёрт устаревшей pending-копией через partialGrant-сохранение');
+    assert.equal(KV.ord_10.confirmedAt, 22222, 'остальные поля свежей записи тоже сохранены');
+  });
+});
+
 describe('markStarsOrderConfirmed — проверяет результат saveShopOrder, не отбрасывает молча', () => {
   beforeEach(() => installStorageStubs());
 
