@@ -50,10 +50,10 @@ const DEFAULT_START_PHOTO_URL = 'https://ageofblood.net/images/start-banner.jpg'
 
 const START_CAPTION = `⚔️ Age of Blood
 
-Тьма поглотила Эрадон. Собирай героев, строй замок, веди войну
-за территории и бей мировых боссов вместе с кланом.
+Darkness has consumed Eradon. Gather heroes, build your castle,
+wage war for territories, and fight world bosses with your clan.
 
-Врата открыты — войди в игру.`;
+The gates are open — enter the realm.`;
 
 const START_REPLY_MARKUP = {
   inline_keyboard: [[{ text: '▶️ Play', web_app: { url: 'https://ageofblood.net' } }]],
