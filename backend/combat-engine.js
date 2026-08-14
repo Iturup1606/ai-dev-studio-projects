@@ -792,6 +792,12 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
       applyStatusToTarget(t, 'evasion', duration, round, power);
       track({ type: 'evasion', target: t.name, duration }, t);
     }
+    // Ускорение (2.0.5): навыки вида «raises own SPD» / «grants SPD to allies»
+    // раньше не делали НИЧЕГО — статуса скорости в движке не было.
+    if (behavior.haste) {
+      applyStatusToTarget(t, 'haste', duration, round, power);
+      track({ type: 'haste', target: t.name, duration }, t);
+    }
     if (behavior.regen) {
       applyStatusToTarget(t, 'regen', duration, round, power);
       track({ type: 'regen', target: t.name, duration }, t);
@@ -1713,7 +1719,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
 
     function logBuffAction(skill, appliedStatuses = []) {
-      const priority = ['freeze', 'stun', 'silence', 'blind', 'curse', 'mark', 'anti_heal', 'slow', 'taunt', 'shield', 'evasion', 'buff_crit', 'buff', 'regen'];
+      const priority = ['freeze', 'stun', 'silence', 'blind', 'curse', 'mark', 'anti_heal', 'slow', 'taunt', 'shield', 'evasion', 'haste', 'buff_crit', 'buff', 'regen'];
       const primary = priority
         .map((t) => appliedStatuses.find((s) => s.type === t))
         .find(Boolean)
@@ -1722,7 +1728,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         || null;
       const fxMap = {
         slow: 'ice', freeze: 'arcane', stun: 'arcane', shield: 'shield', buff: 'buff', buff_crit: 'buff',
-        evasion: 'wind', taunt: 'shield', silence: 'dark', blind: 'dark', mark: 'physical', anti_heal: 'dark',
+        evasion: 'wind', haste: 'wind', taunt: 'shield', silence: 'dark', blind: 'dark', mark: 'physical', anti_heal: 'dark',
         curse: 'dark', regen: 'heal', thorns: 'shield',
       };
       log.push({
@@ -1753,7 +1759,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const behavior = resolveSkillBehavior(skill);
       if (!skillHasDamage(skill)) return null;
       if (!(behavior.shield || behavior.buffDef || behavior.buffAtk || behavior.buffCrit
-        || behavior.buffEvasion || behavior.taunt || behavior.cleanse || behavior.reflect)) {
+        || behavior.buffEvasion || behavior.haste || behavior.taunt || behavior.cleanse || behavior.reflect)) {
         return null;
       }
       return applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
@@ -1795,7 +1801,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // Saint's Light, Candle Benediction, Chain Drag, Matriarch's Claim, ...).
       // Ударные навыки (damagePct>0) баффаются в power/hybrid-ветках — не дублируем.
       const healUtility = !skillHasDamage(skill) && (behavior.shield || behavior.buffDef
-        || behavior.buffAtk || behavior.buffCrit || behavior.buffEvasion || behavior.regen
+        || behavior.buffAtk || behavior.buffCrit || behavior.buffEvasion || behavior.haste || behavior.regen
         || behavior.cleanse || behavior.selfCurse || behavior.taunt || behavior.reflect
         || behavior.slow || behavior.stun || behavior.freeze || behavior.silence
         || behavior.blind || behavior.mark || behavior.antiHeal || behavior.curse);
@@ -2022,7 +2028,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const order = [...aliveA(), ...aliveB()]
       .map((f) => {
         const slowPow = statusPower(f, 'slow', round);
-        const agiMult = slowPow > 0 ? Math.max(0.45, 1 - 0.18 * slowPow) : 1;
+        const hastePow = statusPower(f, 'haste', round);
+        // Скорость = agi. Замедление и ускорение симметричны (±18% за единицу
+        // силы статуса), каждое со своим потолком: подряд висящие баффы не
+        // должны выкручивать очередь до бесконечности.
+        const agiMult = (slowPow > 0 ? Math.max(0.45, 1 - 0.18 * slowPow) : 1)
+          * (hastePow > 0 ? Math.min(1.8, 1 + 0.18 * hastePow) : 1);
         return { f, roll: f.stats.agi * agiMult * (0.85 + rng() * 0.3) };
       })
       .sort((x, y) => y.roll - x.roll)

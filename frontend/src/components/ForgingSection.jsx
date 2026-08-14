@@ -6,6 +6,7 @@ import ResourceIcon from './ResourceIcon';
 import { materialAsset } from '../utils/imageAssets';
 import EquipSprite from './EquipSprite';
 import { equipImageSrc } from '../utils/backpackItems';
+import { gearOwnerMap, groupByOwner } from '../utils/gearOwners';
 
 /**
  * Раздел «Ковка» (1.9.38).
@@ -36,10 +37,13 @@ function costFor(level, rarity) {
   };
 }
 
-export default function ForgingSection({ userId, resources, ownedIds, recipes, equipmentRolls, forgeLevels, materials, onUserUpdate }) {
+export default function ForgingSection({ userId, resources, ownedIds, recipes, equipmentRolls, forgeLevels, materials, onUserUpdate, heroes = [] }) {
   const { t } = useI18n();
   const [busyId, setBusyId] = useState(null);
   const [msg, setMsg] = useState(null);
+  // Витрина по героям (2.0.5, просьба игрока): у кого что надето. По умолчанию
+  // включено — качают обычно то, что уже носят, а не то, что лежит в рюкзаке.
+  const [byHero, setByHero] = useState(true);
 
   // 1.9.71: куётся ЭКЗЕМПЛЯР, а не рецепт. Два одинаковых меча — две записи
   // со своими уровнями ковки, поэтому список строится по инвентарю, а рецепт
@@ -50,6 +54,12 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, e
     return recipe ? { ...recipe, itemUid } : null;
   }).filter(Boolean), [ownedIds, recipes, equipmentRolls]);
   const cores = Number(materials?.temper_core || 0);
+  const owners = useMemo(() => gearOwnerMap(heroes), [heroes]);
+  // Группы «герой → его предметы»; в конце — то, что лежит в рюкзаке.
+  const groups = useMemo(
+    () => (byHero ? groupByOwner(owned, heroes) : [{ hero: null, items: owned, plain: true }]),
+    [byHero, owned, heroes],
+  );
 
   async function forge(item) {
     const id = item.itemUid || item.id || item.outputId;
@@ -87,30 +97,66 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, e
 
       {/* Витрина выбора: что качать. */}
       {owned.length > 0 && (
-        <div className="forging-picker">
-          {owned.map((item) => {
-            const id = item.itemUid;
-            const lvl = Math.max(0, Math.floor(forgeLevels?.[id] || 0));
-            return (
-              <button
-                key={id}
-                type="button"
-                className={`forging-pick rarity-${item.rarity}${id === pickedId ? ' is-on' : ''}${lvl >= MAX_FORGE_LEVEL ? ' is-maxed' : ''}`}
-                onClick={() => { setPickedId(id === pickedId ? null : id); setMsg(null); }}
-              >
-                {/* 1.9.39 (жалоба владельца: «видны только надписи имеющихся
-                    шмоток, а надо и сами шмотки показывать»). Витрина выбора
-                    была текстовой — игрок опознаёт снаряжение по картинке, а
-                    не по названию. */}
-                <span className="forging-pick__art">
-                  <EquipSprite src={equipImageSrc(item)} alt="" variant="cell" />
-                </span>
-                <span className="forging-pick__name">{item.name}</span>
-                <span className="forging-pick__lvl">{lvl > 0 ? `+${lvl}` : '—'}</span>
-              </button>
-            );
-          })}
-        </div>
+        <>
+          <div className="forge-owner-switch" role="group" aria-label={t('forge.owner.sortAria')}>
+            <button
+              type="button"
+              className={`forge-owner-switch__btn${byHero ? ' is-on' : ''}`}
+              onClick={() => setByHero(true)}
+            >
+              {t('forge.owner.byHero')}
+            </button>
+            <button
+              type="button"
+              className={`forge-owner-switch__btn${byHero ? '' : ' is-on'}`}
+              onClick={() => setByHero(false)}
+            >
+              {t('forge.owner.all')}
+            </button>
+          </div>
+
+          {groups.map((group) => (
+            <div key={group.hero?.uid || 'loose'} className="forge-owner-group">
+              {!group.plain && (
+                <p className="forge-owner-group__title">
+                  {group.hero
+                    ? t('forge.owner.wornBy', { name: group.hero.name })
+                    : t('forge.owner.inBackpack')}
+                  <span className="forge-owner-group__count">{group.items.length}</span>
+                </p>
+              )}
+              <div className="forging-picker">
+                {group.items.map((item) => {
+                  const id = item.itemUid;
+                  const lvl = Math.max(0, Math.floor(forgeLevels?.[id] || 0));
+                  const owner = owners.get(id);
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`forging-pick rarity-${item.rarity}${id === pickedId ? ' is-on' : ''}${lvl >= MAX_FORGE_LEVEL ? ' is-maxed' : ''}`}
+                      onClick={() => { setPickedId(id === pickedId ? null : id); setMsg(null); }}
+                    >
+                      {/* 1.9.39 (жалоба владельца: «видны только надписи имеющихся
+                          шмоток, а надо и сами шмотки показывать»). Витрина выбора
+                          была текстовой — игрок опознаёт снаряжение по картинке, а
+                          не по названию. */}
+                      <span className="forging-pick__art">
+                        <EquipSprite src={equipImageSrc(item)} alt="" variant="cell" />
+                      </span>
+                      <span className="forging-pick__name">{item.name}</span>
+                      {/* В режиме «Все» заголовков групп нет, а «надет или лежит» —
+                          первое, что нужно знать перед ковкой. Внутри групп имя
+                          не повторяем: оно уже стоит заголовком. */}
+                      {!byHero && owner && <span className="forging-pick__owner">{owner.name}</span>}
+                      <span className="forging-pick__lvl">{lvl > 0 ? `+${lvl}` : '—'}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </>
       )}
 
       {owned.length > 0 && !picked && (

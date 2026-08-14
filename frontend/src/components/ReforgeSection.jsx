@@ -5,6 +5,7 @@ import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { materialAsset, forgeAsset } from '../utils/imageAssets';
 import EquipSprite from './EquipSprite';
 import { equipImageSrc, EQUIP_STAT_LABELS } from '../utils/backpackItems';
+import { gearOwnerMap, sortByOwner } from '../utils/gearOwners';
 
 /**
  * Раздел «Перековка» (1.9.71).
@@ -72,7 +73,7 @@ function PropRow({
 }
 
 export default function ReforgeSection({
-  userId, ownedIds, recipes, equipmentRolls, materials, craftConfig, onUserUpdate,
+  userId, ownedIds, recipes, equipmentRolls, materials, craftConfig, onUserUpdate, heroes = [],
 }) {
   const { t } = useI18n();
   const [pickedId, setPickedId] = useState(null);
@@ -95,6 +96,11 @@ export default function ReforgeSection({
     if (!recipe || !rarities.includes(recipe.rarity)) return null;
     return { itemUid, recipe, roll };
   }).filter(Boolean), [ownedIds, recipes, equipmentRolls, rarities]);
+
+  // Кто носит предмет (2.0.5): в перековке список ещё короче, чем в ковке, но
+  // вопрос тот же — «это меч, который сейчас на бойце, или запасной».
+  const owners = useMemo(() => gearOwnerMap(heroes), [heroes]);
+  const sortedItems = useMemo(() => sortByOwner(items, heroes), [items, heroes]);
 
   const picked = items.find((i) => i.itemUid === pickedId) || null;
   const props = picked?.roll?.props || [];
@@ -157,7 +163,7 @@ export default function ReforgeSection({
 
       {items.length > 0 && (
         <div className="reforge-picker">
-          {items.map(({ itemUid, recipe, roll }) => (
+          {sortedItems.map(({ itemUid, recipe, roll }) => (
             <button
               key={itemUid}
               type="button"
@@ -168,6 +174,9 @@ export default function ReforgeSection({
                 <EquipSprite src={equipImageSrc(recipe)} alt="" variant="cell" />
               </span>
               <span className="reforge-pick__name">{recipe.name}</span>
+              {owners.get(itemUid) && (
+                <span className="reforge-pick__owner">{owners.get(itemUid).name}</span>
+              )}
               <span className="reforge-pick__power">{fmt(roll?.power || 0)}</span>
             </button>
           ))}

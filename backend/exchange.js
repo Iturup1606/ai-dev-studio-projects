@@ -66,8 +66,12 @@ const EXCHANGEABLE = Object.freeze(['gold', 'wood', 'stone', 'iron']);
 /** Отдать две единицы — получить одну. Плата за то, что копил не то. */
 const EXCHANGE_RATE = 2;
 
-/** Сколько единиц ресурсов можно обменять за сутки (решение владельца). */
-const DAILY_CAP = 500_000;
+/**
+ * Сколько единиц ресурсов можно обменять за сутки (решение владельца).
+ * 500K → 1.5M: на высоких уровнях прежний потолок покрывал доли постройки,
+ * и обмен переставал быть инструментом.
+ */
+const DAILY_CAP = 1_500_000;
 
 /** Сколько раз в сутки можно взять один лот лавки — потолок, а не норма. */
 const DAILY_CARD_LIMIT = 3;
@@ -81,13 +85,17 @@ const DAILY_CARD_LIMIT = 3;
 const CARD_RECIPES = Object.freeze([
   Object.freeze({
     id: 'gold',
-    cost: Object.freeze({ gold: GOLD_SUMMON_COST.single }),
+    // Карта за золото — 1M (решение владельца): цена золотого призыва отстала
+    // от того, сколько золота приносит развитый замок.
+    cost: Object.freeze({ gold: 1_000_000 }),
     gain: Object.freeze({ summonCards: 1 }),
     limit: DAILY_CARD_LIMIT,
   }),
   Object.freeze({
     id: 'surplus',
-    cost: Object.freeze({ wood: 60_000, stone: 60_000, iron: 60_000 }),
+    // Цена лота поднята вместе с суточным потолком (решение владельца):
+    // 60K на ресурс были ценой ранней игры и обесценивали карту.
+    cost: Object.freeze({ wood: 300_000, stone: 300_000, iron: 300_000 }),
     gain: Object.freeze({ summonCards: 1 }),
     limit: DAILY_CARD_LIMIT,
   }),

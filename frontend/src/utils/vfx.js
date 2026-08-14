@@ -126,7 +126,16 @@ export const VFX = {
   debuff_down: { file: 'fx_debuff_down.webp', size: 160, dur: 1000, cls: 'vfx-fall', layer: 'front' },
 };
 
-const VFX_Z = { ground: 10, back: 20, front: 30 };
+/**
+ * Слои эффектов. Значения СОЗНАТЕЛЬНО ниже 34 — на этой отметке начинается
+ * информационный слой боя (полосы HP 34, статусы 35, цифры урона 36).
+ *
+ * Раньше было 10/20/30, а вспышка — 40, и оверлей висел СОСЕДОМ арены: любой
+ * эффект оказывался выше всего её содержимого, включая здоровье и числа. Хуже
+ * всего это било по криту и ульте — именно там вспышка на пол-секунды закрывала
+ * самую крупную цифру, ради которой игрок и смотрит бой.
+ */
+const VFX_Z = { ground: 6, back: 12, front: 16 };
 
 // The overlay lives inside the current battle arena. On a fresh battle mount the
 // arena element changes, so we track the latest overlay module-side.
@@ -276,7 +285,7 @@ export function playVfxFlash(opts = {}) {
   const el = document.createElement('div');
   el.className = 'vfx-flash';
   if (opts.color) el.style.background = `radial-gradient(ellipse at center, ${opts.color}, transparent 70%)`;
-  el.style.zIndex = 40;
+  el.style.zIndex = 18;   // ниже HP (34) и цифр урона (36)
   const dur = Math.round((opts.duration || 260) * DUR_SCALE);
   el.style.animationDuration = `${dur}ms`;
   overlay.appendChild(el);

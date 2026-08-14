@@ -3,10 +3,10 @@ import ResourceIcon from './ResourceIcon';
 import {
   rewardEntries,
   computeBattleStats,
-  outcomeModeLabel,
   computeHeroDamageStats,
   squadBattleTotals,
   buildLossHint,
+  buildLossReasons,
   damageDealtPct,
   enemyHpLeftPct,
   combatSideMetricRows,
@@ -284,6 +284,100 @@ function BattleStatsStrip({ stats, fmt, isWin, battleResult }) {
   );
 }
 
+/**
+ * Разбор поражения: три конкретные причины вместо одной общей фразы.
+ * Если разобрать бой не удалось (короткий лог, нет combatReport) — падаем на
+ * старую одну строку, чтобы экран не оставался вовсе без подсказки.
+ */
+function LossReasons({ reasons, fallback }) {
+  const { t } = useI18n();
+  if (!reasons?.length) {
+    return fallback ? <p className="battle-outcome-panel__loss-hint">{fallback}</p> : null;
+  }
+
+  return (
+    <div className="battle-loss-reasons">
+      <p className="battle-loss-reasons__title">{t('battleReport.reasonsTitle')}</p>
+      {reasons.map((r) => (
+        <div key={r.key} className="battle-loss-reason">
+          <span className="battle-loss-reason__icon" aria-hidden>{r.icon}</span>
+          <span className="battle-loss-reason__text">
+            <b className="battle-loss-reason__head">{r.head}</b>
+            <span className="battle-loss-reason__body">{r.body}</span>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Лучший в бою — отдельной карточкой, а не звёздочкой в строке таблицы.
+ * Победа должна кем-то запоминаться; звезда в списке из трёх строк этого не
+ * делает. Показываем только при победе и только когда лидер действительно
+ * есть (в бою был нанесён урон).
+ */
+function BattleMvpCard({ rows, fmt }) {
+  const { t } = useI18n();
+  const mvp = (rows || []).find((r) => r.isMvp);
+  if (!mvp || mvp.damage <= 0) return null;
+
+  return (
+    <div className="battle-mvp-card">
+      <span className="battle-mvp-card__medal" aria-hidden>🏅</span>
+      <span className="battle-mvp-card__body">
+        <span className="battle-mvp-card__head">
+          <b className="battle-mvp-card__badge">MVP</b>
+          <b className="battle-mvp-card__name">{mvp.name}</b>
+        </span>
+        <span className="battle-mvp-card__line">
+          {t('battleReport.mvpLine', { dmg: fmt(mvp.damage), pct: mvp.damagePct })}
+          {mvp.crits > 0 && ` · ${t('battleReport.mvpCrits', { n: mvp.crits })}`}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Итог атаки по мировому боссу.
+ *
+ * Победить босса нельзя — смысл боя в том, СКОЛЬКО с него снято. Поэтому
+ * обычная лента «Победа/Поражение» тут ничего не значит, а значат четыре
+ * числа: снято за этот заход, личный рекорд, сколько накопилось за сутки и
+ * какая это доля личной нормы (от неё считаются пороги наград).
+ */
+function BossDamageBlock({ boss, fmt }) {
+  const { t } = useI18n();
+  if (!boss || !(boss.dealt > 0 || boss.dayDamage > 0)) return null;
+
+  return (
+    <div className="battle-boss-damage">
+      <p className="battle-boss-damage__title">{t('battleReport.bossDamageTitle')}</p>
+      <div className="battle-boss-damage__hero">
+        <b>{fmt(boss.dealt)}</b>
+        {boss.isBest && <span className="battle-boss-damage__best">{t('battleReport.bossNewBest')}</span>}
+      </div>
+      <div className="battle-boss-damage__rows">
+        <span className="battle-boss-damage__row">
+          <small>{t('battleReport.bossBest')}</small><b>{fmt(boss.best)}</b>
+        </span>
+        <span className="battle-boss-damage__row">
+          <small>{t('battleReport.bossDay')}</small><b>{fmt(boss.dayDamage)}</b>
+        </span>
+        <span className="battle-boss-damage__row">
+          <small>{t('battleReport.bossNorm')}</small><b>{Math.round(boss.normPct || 0)}%</b>
+        </span>
+        {boss.rank > 0 && (
+          <span className="battle-boss-damage__row">
+            <small>{t('battleReport.bossRank')}</small><b>#{boss.rank}</b>
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function VictorySparkles({ show }) {
   if (!show) return null;
   return (
@@ -311,16 +405,14 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
   const stats = computeBattleStats(battleResult);
   const heroDamage = computeHeroDamageStats(battleResult);
   const lossHint = buildLossHint(battleResult, ctx, t);
+  const lossReasons = buildLossReasons(battleResult, ctx, t, fmt);
   const rewards = ctx.rewards;
   const showRewards = rewards && rewardEntries(rewards).length > 0;
-  const rewardTitle = isWin
-    ? t('common.reward')
-    : ctx.mode === 'pvp'
-      ? t('battleReport.consolationReward')
-      : null;
+  // Утешительная награда подписывается в ЛЮБОМ проигранном бою, а не только в
+  // PvP: без заголовка добыча за поражение читалась как награда за победу.
+  const rewardTitle = isWin ? t('common.reward') : t('battleReport.consolationReward');
 
   const fullLog = battleResult?.log || [];
-  const modeLabel = outcomeModeLabel(ctx.mode, ctx.floor, ctx.isBoss, ctx, t);
   // Имена юнитов в строках лога (монстры/боссы/стражи) — по nameKey с бэка.
   const resolveBattleName = buildBattleNameResolver(battleResult, t);
 
@@ -328,9 +420,18 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
     <>
       <VictorySparkles show={isWin} />
 
-      <p className="battle-outcome-panel__mode">{modeLabel}</p>
-
       <BattleStatsStrip stats={stats} fmt={fmt} isWin={isWin} battleResult={battleResult} />
+
+      <BossDamageBlock boss={ctx.bossDamage} fmt={fmt} />
+
+      {isWin && <BattleMvpCard rows={heroDamage} fmt={fmt} />}
+
+      {/* Разбор — сразу под сводкой, а не в подвале: при проигрыше это главное,
+          ради чего экран вообще открывают. У мирового босса разбора нет: его
+          нельзя победить, и «почему не хватило» было бы советом ни о чём. */}
+      {!isWin && !isDraw && ctx.mode !== 'worldBoss' && (
+        <LossReasons reasons={lossReasons} fallback={lossHint} />
+      )}
 
       <BattleHeroDamageTable rows={heroDamage} fmt={fmt} />
 
@@ -359,6 +460,13 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
               {ctx.pvpOutcome.ratingDelta > 0 ? `+${ctx.pvpOutcome.ratingDelta}` : ctx.pvpOutcome.ratingDelta}
             </span>
           </p>
+          {/* Серия побед — крючок, ради которого делают ещё один бой. Со второй
+              победы: «серия из 1» смысла не несёт. */}
+          {isWin && ctx.pvpOutcome.winStreak >= 2 && (
+            <p className="battle-outcome-panel__streak">
+              🔥 {t('battleReport.winStreak', { n: ctx.pvpOutcome.winStreak })}
+            </p>
+          )}
           {ctx.pvpOutcome.gloryGained > 0 && (
             <p className="battle-outcome-panel__pvp-glory">
               <img src={assetUrl('/images/alliance/v4/icons/glory.webp')} alt="" aria-hidden />
@@ -366,7 +474,13 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
             </p>
           )}
           <p className="battle-outcome-panel__pvp-points">
-            {t('battleReport.seasonPointsDelta', { n: ctx.pvpOutcome.seasonPointsDelta })}
+            {/* Знак ставим здесь, а не в строке перевода: при минусе получалось
+                «Сезон: +-4 очк.». */}
+            {t('battleReport.seasonPointsDelta', {
+              n: ctx.pvpOutcome.seasonPointsDelta > 0
+                ? `+${ctx.pvpOutcome.seasonPointsDelta}`
+                : ctx.pvpOutcome.seasonPointsDelta,
+            })}
             {ctx.pvpOutcome.tierPromoted && (
               <span className="battle-outcome-panel__badge battle-outcome-panel__badge--new-floor">
                 {' '}{t('battleReport.newSeasonTier')}
@@ -404,12 +518,6 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
           🎁 {ctx.chestDrop.id && t(`chest.name.${ctx.chestDrop.id}`) !== `chest.name.${ctx.chestDrop.id}` ? t(`chest.name.${ctx.chestDrop.id}`) : ctx.chestDrop.name}
           {ctx.chestDrop.count > 1 ? ` ×${ctx.chestDrop.count}` : ''}
           <span className="battle-outcome-panel__chest-hint"> {t('battleReport.chestHint')}</span>
-        </p>
-      )}
-
-      {!isWin && !isDraw && lossHint && (
-        <p className="battle-outcome-panel__loss-hint">
-          {lossHint}
         </p>
       )}
 

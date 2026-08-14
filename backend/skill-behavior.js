@@ -16,6 +16,18 @@ const CLEANSE_RE = /clear|cleanse|purif|dispell|очищ|снят.*дебафф|
 const SHIELD_RE = /shield|ward|aegis|wall|barrier|bastion|bulwark|щит|покров|барьер|оплот/i;
 // Avoid bare "bind" (matches Binding Rune); keep Glacial Bind via \bbinds?\b
 const SLOW_RE = /slow|chill|freeze|snare|web|glacial|winter|\bbinds?\b|bloodbind|замедл|пут|сковыв/i;
+/**
+ * Скорость (2.0.5). Порядок хода в бою считается от stats.agi, и статус slow
+ * его уже понижает — а вот описания «reduces SPD» / «SPD down» под SLOW_RE не
+ * подходили: навык обещал замедление и не делал ничего. Зеркальный ему haste
+ * (ускорение) в движке появился этой же правкой.
+ *
+ * Отдельные регулярки, а не расширение SLOW_RE: «SPD» встречается и в описании
+ * билда («average speed» у Hellsplitter), где это характеристика героя, а не
+ * эффект навыка. Здесь ловим только глагольные обороты.
+ */
+const SPD_DOWN_RE = /(?:reduces?|lowers?|drops?|drains?)\s+(?:the\s+)?(?:enemy\s+|their\s+|its\s+)?spd|spd\s+down|снижа\w*\s+скорост/i;
+const SPD_UP_RE = /(?:raises?|grants?|gains?|boosts?)\s+(?:own\s+|all\s+)?(?:allies?\s+|ally\s+)?spd|spd\s+spike|повыша\w*\s+скорост/i;
 const FREEZE_RE = /freeze|freezes|мерзлот|ледян.*пут|action\s+gauge/i;
 const SILENCE_RE = /silence|lull|mute|молчан|немот/i;
 const BLIND_RE = /blind|lower(?:s)?\s+enemy\s+acc|reduces?\s+(?:enemy\s+)?acc|ослеп|метк.*точн/i;
@@ -89,7 +101,10 @@ function resolveSkillBehavior(skill) {
     buffEvasion: BUFF_EVASION_RE.test(text),
     shield: SHIELD_RE.test(text),
     cleanse: CLEANSE_RE.test(text),
-    slow: SLOW_RE.test(text) && !FREEZE_RE.test(text),
+    slow: (SLOW_RE.test(text) || SPD_DOWN_RE.test(text)) && !FREEZE_RE.test(text),
+    // Ускорение — только себе/союзникам: применяется в applyUtilityBuffEffects
+    // по тем же целям, что и остальные баффы.
+    haste: SPD_UP_RE.test(text),
     freeze: FREEZE_RE.test(text),
     silence: SILENCE_RE.test(text),
     blind: BLIND_RE.test(text),

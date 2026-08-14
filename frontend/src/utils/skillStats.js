@@ -12,12 +12,48 @@ const SILENCE_RE = /silence|lull|mute|молчан|немот/i;
 const BLIND_RE = /blind|lower(?:s)?\s+enemy\s+acc|reduces?\s+(?:enemy\s+)?acc|ослеп|метк.*точн/i;
 const CURSE_RE = /curse|hex|lower(?:s)?\s+enemy\s+def|reduces?\s+(?:enemy\s+)?def|проклят/i;
 const STUN_RE = /stun|оглуш|обездвиж|delays?\s+(?:one\s+)?enem(?:y|ies)?(?:'s)?\s+(?:next\s+)?action|delays?\s+all\s+enem|time\s+collapse|time\s+fracture/i;
-// Зеркало LEGACY_BEHAVIOR из backend/skill-behavior.js — только CC-флаги
-// (каталожные навыки без явного behavior, текстовый вывод для них ненадёжен).
+// Баффы — зеркало backend/skill-behavior.js. Правки — в оба файла: карточка
+// обязана показывать то, что вешает бой, а не то, что написано в описании.
+const BUFF_ATK_RE = /\batk\b|attack|empower|ярост|\+\s*%?\s*(atk|attack|урон)|повыш\w*\s+(атак|урон)|increases?\s+(?:ally'?s?\s+)?(?:atk|attack)/i;
+const BUFF_DEF_RE = /def|defense|armor|brace|guard|hold the line|защит|брон|стойк|щит|wall|bastion|barrier/i;
+const BUFF_CRIT_RE = /crit|foresight|aim|метк.*крит|крит/i;
+const BUFF_EVASION_RE = /evas|dodge|camouflage|veil|mirage|уклон|скрыт|камуфл|мираж/i;
+const SHIELD_RE = /shield|ward|aegis|wall|barrier|bastion|bulwark|щит|покров|барьер|оплот/i;
+const REGEN_RE = /regen|restore|renew|mend|реген|восстанов|исцеляет.*кажд/i;
+// Скорость — зеркало backend/skill-behavior.js (2.0.5). Порядок хода считается
+// от agi: slow его понижает, haste повышает. Отдельные регулярки, а не общее
+// слово «speed»: в описаниях билдов оно означает темп героя, а не эффект.
+const SPD_DOWN_RE = /(?:reduces?|lowers?|drops?|drains?)\s+(?:the\s+)?(?:enemy\s+|their\s+|its\s+)?spd|spd\s+down|снижа\w*\s+скорост/i;
+const SPD_UP_RE = /(?:raises?|grants?|gains?|boosts?)\s+(?:own\s+|all\s+)?(?:allies?\s+|ally\s+)?spd|spd\s+spike|повыша\w*\s+скорост/i;
+
+// Зеркало LEGACY_BEHAVIOR из backend/skill-behavior.js — CC и баффы каталожных
+// навыков без явного behavior: для них текстовый вывод ненадёжен.
 const LEGACY_CC = {
-  'Heavy Swing': { curse: true }, 'Piercing Pin': { curse: true },
-  'Hammer Break': { curse: true }, 'Legion of the Crypt': { slow: true },
-  'Titan Rupture': { slow: true, curse: true }, 'Throne of Ice': { freeze: true },
+  'Hunter Focus': { buffAtk: true },
+  'Heavy Swing': { curse: true, buffDef: true }, 'Bone Crush': { buffDef: true },
+  'Blood Frenzy': { buffAtk: true }, 'Graveyard Smash': { buffEvasion: true },
+  'Rusty Counter': { buffAtk: true }, 'Piercing Bolt': { buffDef: true },
+  'Piercing Pin': { curse: true, buffDef: true }, 'Blackwood Barrage': { buffCrit: true },
+  'Deep Cut': { buffAtk: true },
+  'Hammer Break': { curse: true, buffDef: true }, 'Blood Rune': { buffAtk: true },
+  'Moonlit Volley': { buffCrit: true }, 'Veil Riposte': { buffEvasion: true },
+  'Dusk Charge': { buffAtk: true },
+  'Raid Fury': { buffAtk: true }, 'Iron Vein': { buffDef: true },
+  'Veil Execution': { buffAtk: true, buffEvasion: true },
+  'Veil Strike': { buffCrit: true, buffEvasion: true },
+  'Totem of Hunger': { buffAtk: true },
+  'Chain Cleaver': { buffDef: true }, 'Ash Brand': { buffCrit: true },
+  'Molten Awakening': { buffAtk: true },
+  'Cataclysm Roar': { buffAtk: true, buffDef: true },
+  'Lunar Judgment': { buffAtk: true }, 'Moonblade Arc': { buffAtk: true },
+  'Legion of the Crypt': { slow: true }, 'Crypt Aura': { buffAtk: true },
+  'Infernal Kiss': { buffAtk: true }, 'Seduction Feint': { buffDef: true },
+  'Titan Rupture': { slow: true, curse: true, buffDef: true }, 'Titan Blood': { buffAtk: true },
+  'Throne of Ice': { freeze: true }, 'Seeking Bolt': { buffDef: true },
+  "Hunter's Breath": { buffCrit: true },
+  'War Banner of Blood': { buffAtk: true, buffDef: true },
+  'Lockstep March': { buffDef: true }, "Beast King's Fury": { buffAtk: true },
+  'Blade Orbit': { buffAtk: true },
 };
 
 export function inferSkillBehavior(skill) {
@@ -30,12 +66,19 @@ export function inferSkillBehavior(skill) {
     lifesteal: LIFESTEAL_RE.test(text),
     taunt: TAUNT_RE.test(text),
     antiHeal: ANTI_HEAL_RE.test(text),
-    slow: legacy.slow || (SLOW_RE.test(text) && !FREEZE_RE.test(text)),
+    slow: legacy.slow || ((SLOW_RE.test(text) || SPD_DOWN_RE.test(text)) && !FREEZE_RE.test(text)),
+    haste: SPD_UP_RE.test(text),
     freeze: legacy.freeze || FREEZE_RE.test(text),
     silence: SILENCE_RE.test(text),
     blind: BLIND_RE.test(text),
     stun: STUN_RE.test(text),
     curse: legacy.curse || (CURSE_RE.test(text) && !MARK_RE.test(text)),
+    buffAtk: legacy.buffAtk || BUFF_ATK_RE.test(text),
+    buffDef: legacy.buffDef || BUFF_DEF_RE.test(text) || SHIELD_RE.test(text),
+    buffCrit: legacy.buffCrit || BUFF_CRIT_RE.test(text),
+    buffEvasion: legacy.buffEvasion || BUFF_EVASION_RE.test(text),
+    shield: SHIELD_RE.test(text),
+    regen: REGEN_RE.test(text),
   };
   const explicit = skill.behavior || skill.skillBehavior;
   if (typeof explicit === 'string') return { ...inferred, actionType: explicit };
@@ -204,6 +247,56 @@ export function skillCcChips(skill) {
 }
 
 /**
+ * Числовые чипы БАФФОВ. Зеркало боевых формул combat-engine.js:
+ *   buff (атака)   урон ×(1 + pow×0.08)          → «Атака +8%»
+ *   buff_crit      крит +pow×0.10                → «Крит +10%»
+ *   evasion        уклонение +pow×0.08           → «Уклонение +8%»
+ *   shield         поглощение min(0.35, 0.15×pow) → «Щит −15% урона»
+ *   regen          2% макс. HP за ход × pow      → «Реген 2%/ход»
+ * pow = skillLevelScale(skill, SKILL_STEP_HERO) — та же шкала, что и у контроля.
+ *
+ * Зачем. На карточке навыка вида «Huge SPD spike for 1 turn» не было НИ ОДНОГО
+ * числа, кроме урона и КД: игрок не мог понять, что даёт бафф и стоит ли его
+ * качать. Проценты берём из боя, а не из описания, — описание врёт (у части
+ * навыков в тексте «SPD», а движок вешает уклонение).
+ */
+export function skillBuffChips(skill) {
+  const b = inferSkillBehavior(skill);
+  const lv = Math.max(0, Number(skill?.level) || 0);
+  const powCur = skillLevelScale({ level: lv }, SKILL_STEP_HERO);
+  const powMax = skillLevelScale({ level: SKILL_MAX_LEVEL }, SKILL_STEP_HERO);
+  const pct = (base, cap = 999) => {
+    const cur = Math.min(cap, Math.round(base * powCur));
+    const max = Math.min(cap, Math.round(base * powMax));
+    return [cur, Math.max(cur, max)];
+  };
+
+  const chips = [];
+  const push = (key, icon, labelKey, labelKeyMax, [cur, max], ru) => {
+    chips.push({
+      key, icon,
+      label: ru(cur, max),
+      labelKey: max > cur ? labelKey : labelKeyMax,
+      labelParams: { a: cur, b: max },
+      value: cur,
+      valueMax: max,
+    });
+  };
+  const ruPct = (name, sign = '+') => (a, c) => (c > a ? `${name} ${sign}${a}% → ${sign}${c}%` : `${name} ${sign}${a}%`);
+
+  if (b.buffAtk) push('buffAtk', '⚡', 'skillChip.buffAtkPct', 'skillChip.buffAtkPctMax', pct(8), ruPct('Атака'));
+  if (b.buffCrit) push('buffCrit', '💥', 'skillChip.buffCritPct', 'skillChip.buffCritPctMax', pct(10), ruPct('Крит'));
+  if (b.buffEvasion) push('buffEvasion', '💨', 'skillChip.buffEvaPct', 'skillChip.buffEvaPctMax', pct(8), ruPct('Уклонение'));
+  // Щит и «защита» вешают один и тот же статус shield — показываем один чип.
+  if (b.shield || b.buffDef) push('shield', '🛡️', 'skillChip.shieldPct', 'skillChip.shieldPctMax', pct(15, 35), ruPct('Щит', '−'));
+  if (b.regen) push('regen', '💚', 'skillChip.regenPct', 'skillChip.regenPctMax', pct(2), ruPct('Реген'));
+  // Ускорение: +18% к скорости за единицу силы статуса — столько же, сколько
+  // отнимает замедление. Порядок хода в бою считается от неё.
+  if (b.haste) push('haste', '💨', 'skillChip.hastePct', 'skillChip.hastePctMax', pct(18, 80), ruPct('Скорость'));
+  return chips;
+}
+
+/**
  * Что даст следующий уровень — подпись на кнопке улучшения. Для навыков,
  * где растёт только длительность контроля (нет ни урона/хила, ни силового
  * CC), процент силы был бы враньём: показываем прирост в ходах, а если на
@@ -262,14 +355,15 @@ export function skillStatChips(skill, context) {
   // Контроль с числами (1.9.60): у замедляющих/глушащих навыков теперь видно,
   // что именно растёт с уровнем — сила эффекта или длительность в ходах.
   const ccChips = skillCcChips(skill);
-  const ccKeys = new Set(ccChips.map((c) => c.key));
-  chips.push(...ccChips);
+  const buffChips = skillBuffChips(skill);
+  const ccKeys = new Set([...ccChips, ...buffChips].map((c) => c.key));
+  chips.push(...ccChips, ...buffChips);
   // У навыков контроля (замедление, молчание, метка) нет ни урона, ни хила —
   // до 1.9.11 на карточке вообще не было числа, которое меняется от уровня, и
   // прокачка выглядела бесполезной. Показываем прирост силы эффекта: он растёт
   // ровно на столько, на сколько усиливается статус в бою. С 1.9.60 — только
   // если нет конкретных CC-чипов: они честнее общего процента.
-  if (s.damagePct <= 0 && s.healPct <= 0 && ccChips.length === 0) {
+  if (s.damagePct <= 0 && s.healPct <= 0 && ccChips.length === 0 && buffChips.length === 0) {
     const bonus = skillEffectBonusPct(skill);
     chips.push({
       key: 'effect',

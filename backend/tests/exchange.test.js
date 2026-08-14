@@ -84,18 +84,18 @@ describe('курс обмена', () => {
 });
 
 describe('дневной лимит', () => {
-  it('500 000 отданных единиц в сутки — решение владельца', () => {
-    assert.equal(ex.DAILY_CAP, 500_000);
-    assert.equal(ex.dailyExchangeCap(), 500_000);
+  it('1 500 000 отданных единиц в сутки — решение владельца', () => {
+    assert.equal(ex.DAILY_CAP, 1_500_000);
+    assert.equal(ex.dailyExchangeCap(), 1_500_000);
   });
 
   it('лимит одинаковый для всех — и новичку, и ветерану', () => {
     // Привязка к добыче делала бы обменник для новичка бесполезным, а разбор
     // «почему у соседа больше» — вечным вопросом в чате.
-    assert.equal(ex.dailyExchangeCap(player({ buildings: {} })), 500_000);
+    assert.equal(ex.dailyExchangeCap(player({ buildings: {} })), 1_500_000);
     assert.equal(ex.dailyExchangeCap(player({
       buildings: { gold_mine: { level: 15 }, sawmill: { level: 15 } },
-    })), 500_000);
+    })), 1_500_000);
   });
 
   it('исчерпанный лимит закрывает обмен, а не режет его молча', () => {
@@ -122,9 +122,9 @@ describe('дневной лимит', () => {
 });
 
 describe('лавка: карты, алмазы и рубины', () => {
-  it('золотой рецепт стоит ровно как золотой призыв', () => {
+  it('золотой рецепт стоит 1M золота (решение владельца)', () => {
     // Дешевле алтаря быть нельзя — иначе алтарь можно закрывать.
-    assert.equal(ex.cardRecipe('gold').cost.gold, GOLD_SUMMON_COST.single);
+    assert.equal(ex.cardRecipe('gold').cost.gold, 1_000_000);
   });
 
   it('сборный рецепт берёт то, что иначе лежит мёртвым грузом', () => {
@@ -216,7 +216,7 @@ describe('лавка: карты, алмазы и рубины', () => {
   });
 
   it('не хватает ресурсов — отказ до списания', () => {
-    const poor = player({ resources: { wood: 60_000, stone: 60_000, iron: 10 } });
+    const poor = player({ resources: { wood: 300_000, stone: 300_000, iron: 10 } });
     assert.equal(ex.planCardCraft(poor, { recipeId: 'surplus', now: T0 }).code, 'EXCHANGE_NOT_ENOUGH');
   });
 
@@ -248,6 +248,6 @@ describe('конфиг для экрана', () => {
   it('рецепты отдаются копией — экран не может испортить таблицу', () => {
     const c = ex.publicExchangeConfig(player(), T0);
     c.recipes[0].cost.gold = 1;
-    assert.equal(ex.cardRecipe('gold').cost.gold, GOLD_SUMMON_COST.single);
+    assert.equal(ex.cardRecipe('gold').cost.gold, 1_000_000);
   });
 });

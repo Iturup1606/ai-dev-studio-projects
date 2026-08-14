@@ -2095,9 +2095,16 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         onUserUpdate={onUserUpdate}
       />
 
+      {/* Галерея портретов сворачивается (2.0.6, просьба игрока): у собравшего
+          коллекцию это сорок с лишним аватаров, и они отодвигали всё остальное
+          в профиле на экран вниз. Аватар выбирают редко — по умолчанию закрыто. */}
       {heroes?.length > 0 && (
+        <CollapsibleSection
+          icon="🖼"
+          title={t('profile.avatarTitle')}
+          badge={heroes.length}
+        >
         <div className="profile-avatar-picker">
-          <h3 className="section-title">{t('profile.avatarTitle')}</h3>
           <p className="profile-avatar-picker__hint">{t('profile.avatarHint')}</p>
           <div className="profile-avatar-picker__grid">
             {heroes.map((h) => (
@@ -2114,6 +2121,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             ))}
           </div>
         </div>
+        </CollapsibleSection>
       )}
 
       <CollapsibleSection icon="🎨" title={t('profile.cosmetics.title')}>
@@ -2254,6 +2262,20 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
         {combatRating != null && combatRating !== totalPower && (
           <p className="power-breakdown-combat-rating">
             {t('profile.combatRating')}: <strong>{fmt(combatRating)}</strong>
+          </p>
+        )}
+        {/*
+          Жалоба игрока: «мощь падает сама по себе, улучшения теряются».
+          Разгадка в том, что крафт-бусты входят в мощь и сгорают за 3–5 боёв:
+          число падает без единого действия игрока, и это выглядит как откат
+          прогресса. Предупреждаем прямо в панели мощи — там, где человек видит
+          цифру, а не в рюкзаке, куда он не заглядывает после боя.
+        */}
+        {craftBuffs?.length > 0 && (
+          <p className="power-breakdown-temp">
+            ⏳ {t('profile.powerTemporary', {
+              n: Math.min(...craftBuffs.map((b) => b.battlesLeft || 0)),
+            })}
           </p>
         )}
         <div className="power-breakdown-bars">

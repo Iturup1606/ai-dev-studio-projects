@@ -106,6 +106,7 @@ export default function GameTabContent(props) {
         >
           <p className="castle-room__hint">{t('castle.forgeHint')}</p>
           <ForgeTab
+            heroes={user.heroes}
             forgeLevels={user.forgeLevels}
             embedded
             recipes={activeEquipmentCatalog}
@@ -286,6 +287,7 @@ export default function GameTabContent(props) {
         onClearTowerFightError={() => setTowerFightError(null)}
         battleMode={battleMode}
         onBattleModeChange={setBattleMode}
+        onNavigateHeroes={() => navigate('heroes')}
         fightBusy={fightBusy}
       />
       </Suspense>
@@ -363,6 +365,7 @@ export default function GameTabContent(props) {
   } else if (activeTab === 'forge') {
     content = (
       <ForgeTab
+        heroes={user.heroes}
         resources={displayResources}
         materials={user.materials}
         craftConfig={craftConfig}
@@ -453,6 +456,7 @@ export default function GameTabContent(props) {
           battleMeta={territoryBattleMeta}
           onDone={resetTerritoryBattle}
           onBackToArena={resetTerritoryBattle}
+          onUpgradeTeam={() => navigate('heroes')}
           backLabel={t('territory.backToTerritory')}
           outcomeContext={{
             mode: 'territory',

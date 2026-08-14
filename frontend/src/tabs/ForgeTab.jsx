@@ -277,7 +277,7 @@ const SUB_TAB_LABEL = {
 };
 const SWIPE_MIN_PX = 48;
 
-export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, ownedIds = [], onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, forgeLevels = {}, equipmentRolls = {}, embedded = false }) {
+export default function ForgeTab({ heroes = [], resources, recipes, onCraftRandom, onReveal, ownedIds = [], onMaterialCraft, materials, craftConfig, kuznitsaLevel, userId, onUserUpdate, lordLevel, heroDust, craftBuffs, forgeLevels = {}, equipmentRolls = {}, embedded = false }) {
   const { t } = useI18n();
   const [craftMsg,   setCraftMsg]   = useState('');
   const [subTab, setSubTab]         = useState('gear');
@@ -346,6 +346,7 @@ export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, 
 
       {subTab === 'forging' ? (
         <ForgingSection
+          heroes={heroes}
           userId={userId}
           resources={resources}
           ownedIds={ownedIds}
@@ -357,6 +358,7 @@ export default function ForgeTab({ resources, recipes, onCraftRandom, onReveal, 
         />
       ) : subTab === 'reforge' ? (
         <ReforgeSection
+          heroes={heroes}
           userId={userId}
           ownedIds={ownedIds}
           recipes={recipes}

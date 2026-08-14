@@ -339,8 +339,64 @@ export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTi
 }
 
 // История боёв арены: кого атаковал / кто атаковал меня.
-function PvpHistoryPanel({ pvpLog, t }) {
+//
+// 2.0.2: вместо строки «победил X» — карточка отчёта: составы обеих сторон с
+// портретами, звёздами и силой, исход между ними. Сервер кладёт в запись снимок
+// команд на момент боя (pvp-history.js), поэтому отчёт остаётся отчётом о ТОМ
+// бою, даже если состав с тех пор поменялся.
+
+/** Портрет бойца в карточке отчёта: рамка по редкости, звёзды, сила снизу. */
+function ReportHero({ hero, t }) {
+  if (!hero) return <span className="pvp-report__hero pvp-report__hero--empty" aria-hidden />;
+  const name = hero.nameKey ? t(hero.nameKey) : hero.name;
+  const rarity = (hero.rarity || 'common').toLowerCase();
+  return (
+    <span className={`pvp-report__hero pvp-report__hero--${rarity}`} title={name}>
+      <img
+        className="pvp-report__portrait"
+        src={heroThumbSrc(hero.templateId)}
+        alt=""
+        loading="lazy"
+        onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
+      />
+      {hero.stars > 0 && (
+        <span className="pvp-report__stars">{'★'.repeat(Math.min(5, hero.stars))}</span>
+      )}
+      {hero.power > 0 && <span className="pvp-report__power">{fmt(hero.power)}</span>}
+    </span>
+  );
+}
+
+/** Сумма силы отряда — фолбэк для записей, сделанных до появления myPower. */
+function teamPowerOf(team) {
+  return (team || []).reduce((sum, h) => sum + (Number(h?.power) || 0), 0);
+}
+
+/** Состав стороны построчно — раскрывается по нажатию на запись. */
+function ReportRoster({ title, team, t }) {
+  const members = (team || []).filter(Boolean);
+  if (!members.length) return null;
+  return (
+    <div className="pvp-report__roster">
+      <p className="pvp-report__roster-title">{title}</p>
+      {members.map((h, i) => (
+        <span key={i} className="pvp-report__member">
+          <span className="pvp-report__member-name">{h.nameKey ? t(h.nameKey) : h.name}</span>
+          {h.stars > 0 && (
+            <span className="pvp-report__member-stars">{'★'.repeat(Math.min(5, h.stars))}</span>
+          )}
+          {h.power > 0 && <span className="pvp-report__member-power">{fmt(h.power)}</span>}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function PvpHistoryPanel({ pvpLog, t }) {
   const [tab, setTab] = useState('attack'); // 'attack' | 'defense'
+  // Раскрыта одна запись за раз: список длинный, а развёрнутых подряд читать
+  // невозможно — они перестают отличаться друг от друга.
+  const [openKey, setOpenKey] = useState(null);
   const log = Array.isArray(pvpLog) ? pvpLog : [];
   const rows = log.filter((e) => e.dir === tab);
 
@@ -367,23 +423,76 @@ function PvpHistoryPanel({ pvpLog, t }) {
       {rows.length === 0 ? (
         <p className="pvp-history__empty">{t('pvpHistory.empty')}</p>
       ) : (
-        <ul className="pvp-history__list">
-          {rows.map((e, i) => (
-            <li key={i} className={`pvp-history__row ${e.won ? 'pvp-history__row--win' : 'pvp-history__row--loss'}`}>
-              <span className="pvp-history__res" aria-hidden>{e.won ? '🏆' : '💀'}</span>
-              <span className="pvp-history__text">
-                {tab === 'attack'
-                  ? t(e.won ? 'pvpHistory.attackWin' : 'pvpHistory.attackLoss', { name: e.name })
-                  : t(e.won ? 'pvpHistory.defenseWin' : 'pvpHistory.defenseLoss', { name: e.name })}
-              </span>
-              {typeof e.ratingDelta === 'number' && e.ratingDelta !== 0 && (
-                <span className={`pvp-history__rt ${e.ratingDelta > 0 ? 'is-up' : 'is-down'}`}>
-                  {e.ratingDelta > 0 ? '+' : ''}{e.ratingDelta}
-                </span>
-              )}
-              <span className="pvp-history__ago">{fmtAgo(e.ts)}</span>
-            </li>
-          ))}
+        <ul className="pvp-report-list">
+          {rows.map((e, i) => {
+            const my = Array.isArray(e.myTeam) ? e.myTeam : [];
+            const foe = Array.isArray(e.foeTeam) ? e.foeTeam : [];
+            // Старые записи (до 2.0.2) составов не знают — для них остаётся
+            // прежняя строка, иначе история обрывалась бы на дате обновления.
+            const hasTeams = my.length > 0 || foe.length > 0;
+            const key = `${e.ts}-${i}`;
+            const isOpen = openKey === key;
+            const meFirst = tab === 'attack';
+            return (
+              <li key={i} className={`pvp-report ${e.won ? 'pvp-report--win' : 'pvp-report--loss'}`}>
+                <button
+                  type="button"
+                  className="pvp-report__open"
+                  aria-expanded={isOpen}
+                  onClick={() => setOpenKey(isOpen ? null : key)}
+                >
+                  <div className="pvp-report__head">
+                    <span className="pvp-report__who">
+                      {meFirst ? t('pvpHistory.you') : e.name}
+                    </span>
+                    <span className="pvp-report__vs" aria-hidden>⚔</span>
+                    <span className="pvp-report__who pvp-report__who--foe">
+                      {meFirst ? e.name : t('pvpHistory.you')}
+                    </span>
+                    <span className="pvp-report__ago">{fmtAgo(e.ts)}</span>
+                    <span className="pvp-report__chevron" aria-hidden>{isOpen ? '▲' : '▼'}</span>
+                  </div>
+
+                  {hasTeams ? (
+                    <div className="pvp-report__body">
+                      <div className="pvp-report__side">
+                        {[0, 1, 2].map((n) => <ReportHero key={n} hero={my[n]} t={t} />)}
+                      </div>
+                      <div className="pvp-report__verdict">
+                        <b>{e.won ? t('pvpHistory.win') : t('pvpHistory.lose')}</b>
+                        {typeof e.ratingDelta === 'number' && e.ratingDelta !== 0 && (
+                          <span className={`pvp-report__rt ${e.ratingDelta > 0 ? 'is-up' : 'is-down'}`}>
+                            {e.ratingDelta > 0 ? '+' : ''}{e.ratingDelta}
+                          </span>
+                        )}
+                      </div>
+                      <div className="pvp-report__side pvp-report__side--foe">
+                        {[0, 1, 2].map((n) => <ReportHero key={n} hero={foe[n]} t={t} />)}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="pvp-report__legacy">
+                      {meFirst
+                        ? t(e.won ? 'pvpHistory.attackWin' : 'pvpHistory.attackLoss', { name: e.name })
+                        : t(e.won ? 'pvpHistory.defenseWin' : 'pvpHistory.defenseLoss', { name: e.name })}
+                    </p>
+                  )}
+                </button>
+
+                {isOpen && hasTeams && (
+                  <div className="pvp-report__details">
+                    <div className="pvp-report__totals">
+                      <span>{t('pvpHistory.yourPower', { n: fmt(e.myPower || teamPowerOf(my)) })}</span>
+                      <span className="pvp-report__totals-mid">{t('pvpHistory.vs')}</span>
+                      <span>{t('pvpHistory.foePower', { n: fmt(e.foePower || teamPowerOf(foe)) })}</span>
+                    </div>
+                    <ReportRoster title={t('pvpHistory.yourSquad')} team={my} t={t} />
+                    <ReportRoster title={t('pvpHistory.foeSquad', { name: e.name })} team={foe} t={t} />
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
@@ -403,6 +512,9 @@ export default function BattleTab({
   towerFloor, onTowerFight, towerResult, onResetTowerResult,
   towerFightError, onClearTowerFightError,
   battleMode, onBattleModeChange,
+  // Уход к героям с экрана поражения: «усилить отряд» — единственное действие,
+  // которое меняет исход следующей попытки.
+  onNavigateHeroes,
   lordLevel = 1,
   fightBusy = false,
 }) {
@@ -497,6 +609,8 @@ export default function BattleTab({
         onBattleModeChange={setBattleMode}
         towerFloor={towerFloor}
         pveTier={pveTier}
+        lordLevel={lordLevel}
+        onNavigateHeroes={onNavigateHeroes}
       />
     );
   }
@@ -523,6 +637,7 @@ export default function BattleTab({
         fightBusy={fightBusy}
         territorySquads={territorySquads}
         freeSquads={freeSquads}
+        onNavigateHeroes={onNavigateHeroes}
       />
     );
   }
@@ -705,6 +820,7 @@ export default function BattleTab({
           onBackToArena={handleBackToArena}
           onNext={battleResult?.winner === 'A' && !opponentName ? handleNextFloor : undefined}
           onRepeat={battleResult?.winner === 'A' && !opponentName ? handleRepeatFloor : undefined}
+          onUpgradeTeam={onNavigateHeroes}
           outcomeContext={{
             mode: opponentName ? 'pvp' : 'pve',
             myPower,
@@ -995,7 +1111,7 @@ function MapBattleRewardInfo({ battleResult, meta, t }) {
   );
 }
 
-export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempts, onBattle, onBack, battleResult, battleMeta, onResetBattle }) {
+export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempts, onBattle, onBack, battleResult, battleMeta, onResetBattle, onNavigateHeroes }) {
   const { t } = useI18n();
   const [selected, setSelected] = useState(null);
   const [stagePreview, setStagePreview] = useState(null);
@@ -1167,6 +1283,7 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
             battleMeta={battleMeta}
             extraResultInfo={<MapBattleRewardInfo battleResult={battleResult} meta={battleMeta} t={t} />}
             onDone={() => { setSelected(null); onResetBattle(); }}
+            onUpgradeTeam={onNavigateHeroes}
             nextLabel={t('battleScene.nextStage')}
             onNext={
               // Повтора у карты быть не может — этап проходится раз в сутки.
@@ -1212,6 +1329,7 @@ export function TowerTab({
   // ссылалась на необъявленные переменные и вкладка падала в ошибку.
   territorySquads,
   freeSquads,
+  onNavigateHeroes,
 }) {
   const { t } = useI18n();
   const [selectedFloor, setSelectedFloor] = useState(null);
@@ -1463,6 +1581,7 @@ export function TowerTab({
             onResetResult();
             setSelectedFloor(f + 1);
           } : undefined}
+          onUpgradeTeam={onNavigateHeroes}
           outcomeContext={{
             mode: 'tower',
             myPower,
@@ -1481,7 +1600,14 @@ export function TowerTab({
   );
 }
 
-export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttempts, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0 }) {
+/**
+ * lordLevel обязателен: переключатель режимов сам решает, открыта ли арена
+ * (с 6 уровня лорда). Без него он берёт значение по умолчанию — 1 — и считает
+ * PvP закрытым НАВСЕГДА. Из-за этого с карты нельзя было уйти на арену
+ * напрямую: приходилось сперва зайти в подземелье или башню, где уровень
+ * передавался, и уже оттуда переключаться.
+ */
+export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttempts, onBattle, mapBattleResult, mapBattleMeta, onResetMapBattle, battleMode, onBattleModeChange, towerFloor, pveTier = 0, lordLevel = 1, onNavigateHeroes }) {
   const { t } = useI18n();
   const [openWorld, setOpenWorld] = useState(null);
 
@@ -1498,6 +1624,7 @@ export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttem
         battleResult={mapBattleResult}
         battleMeta={mapBattleMeta}
         onResetBattle={onResetMapBattle}
+        onNavigateHeroes={onNavigateHeroes}
       />
     );
   }
@@ -1505,7 +1632,7 @@ export function WorldMapTab({ userId, mapProgress, mapWorldUnlock, mapDailyAttem
   return (
     <div className="tab-content">
       {!mapBattleResult && onBattleModeChange && (
-        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} pveTier={pveTier} compact />
+        <BattleModeSwitcher battleMode={battleMode} onChange={onBattleModeChange} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} compact />
       )}
       <TabTitleRow titleImg={TAB_ICONS.map} title={t('battle.world.title')} helpId="tabs.map" />
       <p className="altar-desc">{t('battle.world.subtitle')}</p>

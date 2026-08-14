@@ -3842,11 +3842,23 @@ html, body, #root {
   margin: 10px 14px 14px;
 }
 .battle-result-actions__back,
-.battle-result-actions__next {
+.battle-result-actions__next,
+.battle-result-actions__upgrade {
   width: 100%;
 }
 .battle-result-actions__next {
   font-weight: 800;
+}
+/* «Усилить отряд» — главное действие после поражения, поэтому оно первое в
+   колонке и заметнее «Назад». Багровое, а не золотое: золото на этом экране
+   означает победу. */
+.battle-result-actions__upgrade {
+  order: -1;
+  font-weight: 800;
+  color: #fff0ec;
+  background: linear-gradient(180deg, #b83c38 0%, #731c1c 100%);
+  border: 1.5px solid rgba(243, 158, 128, 0.85);
+  box-shadow: 0 4px 14px rgba(179, 51, 38, 0.45);
 }
 .battle-result--immersive .battle-result-actions {
   margin-bottom: calc(12px + env(safe-area-inset-bottom));
@@ -3975,6 +3987,66 @@ html, body, #root {
   animation: banner-pop 0.4s ease;
 }
 .battle-banner { font-size: 26px; margin: 0; }
+
+/* ── Лента исхода (2.0.3) ───────────────────────────────────────────────
+   Слово «Победа» мелкой строкой не отличалось от подписи режима под ней:
+   итог боя приходилось вычитывать. Лента даёт исходу вес, а --outcome-*
+   красит через неё весь экран — победа тёплая, поражение пепельное. */
+.battle-banner-wrap--win {
+  --outcome-line: rgba(232, 185, 77, 0.55);
+  --outcome-tint: rgba(232, 185, 77, 0.12);
+  --outcome-text: #ffe8ae;
+}
+.battle-banner-wrap--lose {
+  --outcome-line: rgba(168, 160, 178, 0.45);
+  --outcome-tint: rgba(120, 112, 130, 0.12);
+  --outcome-text: #c8c2cc;
+}
+.battle-banner-wrap--draw {
+  --outcome-line: rgba(150, 160, 175, 0.45);
+  --outcome-tint: rgba(120, 130, 145, 0.12);
+  --outcome-text: #ccd2da;
+}
+
+.battle-ribbon {
+  position: relative;
+  padding: 10px 20px 8px;
+  border-radius: 8px;
+  border: 2px solid var(--outcome-line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 235, 200, 0.28);
+}
+.battle-banner-wrap--win .battle-ribbon {
+  background: linear-gradient(180deg, #9e2422 0%, #731414 52%, #470c0c 100%);
+}
+.battle-banner-wrap--lose .battle-ribbon,
+.battle-banner-wrap--draw .battle-ribbon {
+  background: linear-gradient(180deg, #3d3844 0%, #262230 52%, #17141d 100%);
+}
+.battle-ribbon .battle-banner {
+  font-size: 34px;
+  line-height: 1.1;
+}
+.battle-ribbon__mode {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--outcome-text);
+  opacity: 0.85;
+}
+
+/* Панели итога подхватывают палитру исхода — на проигрыше золото уходит. */
+.battle-banner-wrap--lose .battle-stats-strip__chip,
+.battle-banner-wrap--draw .battle-stats-strip__chip {
+  border-color: rgba(168, 160, 178, 0.28);
+  color: #c8c2cc;
+}
+.battle-banner-wrap--win .battle-stats-strip__chip {
+  border-color: rgba(232, 185, 77, 0.32);
+  background: rgba(232, 185, 77, 0.08);
+  color: #f0e0c0;
+}
 @keyframes banner-pop {
   0% { opacity: 0; transform: scale(0.7); }
   60% { opacity: 1; transform: scale(1.08); }
@@ -12967,6 +13039,60 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .forging-row__btn { margin-left: auto; }
 .forging-row__maxed { margin: 6px 0 0; font-size: 12px; color: #8fbf7a; }
 
+/* ── Кузница: чей это предмет (2.0.5) ──────────────────────────────────
+   Просьба игрока: «удобно сортировать при ковке предметы по героям, на
+   которых они надеты». Витрина была плоским списком инвентаря: у кого что
+   надето — не видно, и нужный меч искали по памяти. */
+.forge-owner-switch {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.forge-owner-switch__btn {
+  flex: 1 1 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(150, 116, 62, 0.45);
+  background: rgba(18, 13, 11, 0.85);
+  color: #b9a68a;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.forge-owner-switch__btn.is-on {
+  border-color: var(--border-gold, #e8b94d);
+  background: linear-gradient(180deg, rgba(232, 185, 77, 0.22), rgba(120, 88, 30, 0.28));
+  color: #ffe6ad;
+}
+.forge-owner-group { margin-bottom: 6px; }
+.forge-owner-group__title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 5px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #e8b94d;
+}
+.forge-owner-group__count {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  font-size: 10px;
+  color: #a2937f;
+}
+/* Имя носителя на самой плитке — нужно и в общем списке, где заголовков нет. */
+.forging-pick__owner,
+.reforge-pick__owner {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9.5px;
+  color: #8fd2a0;
+}
+
 /* Витрина выбора предмета в ковке (1.9.38): сначала «что качать», потом ковка. */
 .forging-picker { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 /* 1.9.39: витрина ковки была текстовой — «видны только надписи имеющихся
@@ -13587,3 +13713,192 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .cds-total { margin-top: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid rgba(120,92,44,.65); background: rgba(16,13,9,.94); }
 .cds-total-title { margin: 0 0 6px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim,#9b8d7a); }
 .cds-total-row { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; padding: 2px 0; }
+
+
+/* ── Отчёты о боях PvP (2.0.2) ─────────────────────────────────────────────
+   Карточка вместо строки: составы обеих сторон с портретами, звёздами и силой,
+   исход между ними. Раньше история умещалась в «🏆 Победа над X» — по ней
+   нельзя было понять ни кем выиграно, ни чем отвечал соперник. */
+.pvp-report-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pvp-report {
+  border-radius: 12px;
+  border: 1px solid var(--border-silver);
+  background: linear-gradient(180deg, rgba(26, 20, 15, 0.92), rgba(16, 12, 10, 0.94));
+  overflow: hidden;
+}
+/* Исход виден по левой грани — цветом, до чтения текста. */
+.pvp-report--win { border-left: 3px solid #5fcb7c; }
+.pvp-report--loss { border-left: 3px solid #ff8a72; }
+
+.pvp-report__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgba(0, 0, 0, 0.32);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e6d6c8;
+}
+.pvp-report__who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 38%; }
+.pvp-report__who--foe { color: #ffb9a8; }
+.pvp-report__vs { color: #d0483a; font-size: 12px; }
+.pvp-report__ago { margin-left: auto; color: var(--text-dim); font-size: 10.5px; font-weight: 600; }
+
+.pvp-report__body {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px 10px;
+  width: 100%;
+}
+/* Стороны и карты РЕЗИНОВЫЕ. При фиксированных 46px ряд занимал 390px на
+   экране 355px: правая сторона с justify-content: flex-end уезжала влево,
+   карты наезжали друг на друга, а «Победа» в центре пряталась под ними. */
+.pvp-report__side {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.pvp-report__side--foe { justify-content: flex-end; }
+
+.pvp-report__hero {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 48px;
+  aspect-ratio: 3 / 4;
+  border-radius: 8px;
+  border: 2px solid #6b5a48;
+  background: #0e0a08;
+  overflow: hidden;
+}
+.pvp-report__hero--empty { opacity: 0.25; }
+/* Рамка по редкости — она же читается на портретах в бою и в коллекции. */
+.pvp-report__hero--rare { border-color: #4f8fd4; }
+.pvp-report__hero--epic { border-color: #a86fdc; }
+.pvp-report__hero--legendary { border-color: #e0a53c; }
+.pvp-report__hero--mythic { border-color: #e05a5a; }
+
+.pvp-report__portrait { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pvp-report__stars {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 11px;
+  text-align: center;
+  font-size: 7px;
+  letter-spacing: -0.5px;
+  color: #ffd97a;
+  text-shadow: 0 1px 2px #000;
+}
+.pvp-report__power {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1px 0;
+  background: rgba(0, 0, 0, 0.72);
+  text-align: center;
+  font-size: 8px;
+  font-weight: 800;
+  color: #f4ce84;
+}
+
+/* Исход — в центре ряда, как в эталонных отчётах жанра. flex: none и запас по
+   ширине: центр не должен ужиматься первым, он и есть ответ на вопрос экрана. */
+.pvp-report__verdict {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  /* Ширина — под самое длинное слово («ПОРАЖЕНИЕ»): центр не переносится и не
+     сжимается, ужимаются карты по бокам (они резиновые). */
+  min-width: 66px;
+  padding: 0 2px;
+}
+.pvp-report__verdict b {
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.pvp-report--win .pvp-report__verdict b { color: #5fcb7c; }
+.pvp-report--loss .pvp-report__verdict b { color: #ff8a72; }
+.pvp-report__rt { font-size: 10px; font-weight: 800; }
+.pvp-report__rt.is-up { color: #5fcb7c; }
+.pvp-report__rt.is-down { color: #ff8a72; }
+
+/* Вся запись — кнопка: тап раскрывает подробности боя. */
+.pvp-report__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  text-align: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pvp-report__chevron {
+  margin-left: 6px;
+  font-size: 9px;
+  color: var(--text-dim);
+}
+.pvp-report__details {
+  padding: 0 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pvp-report__totals {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.3);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #e6d6c8;
+}
+.pvp-report__totals-mid { color: var(--text-dim); font-size: 10.5px; font-weight: 600; }
+.pvp-report__roster {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px 10px;
+}
+.pvp-report__roster-title {
+  grid-column: span 2;
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.pvp-report__member {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  font-size: 11px;
+  color: #d8cabb;
+}
+.pvp-report__member-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pvp-report__member-stars { color: #ffd97a; font-size: 9px; flex: none; }
+.pvp-report__member-power { margin-left: auto; color: #f4ce84; font-weight: 800; flex: none; }
+
+/* Записи, сделанные до появления составов, показываем прежней строкой. */
+.pvp-report__legacy { margin: 0; padding: 8px 10px 10px; font-size: 12px; color: var(--text-dim); }

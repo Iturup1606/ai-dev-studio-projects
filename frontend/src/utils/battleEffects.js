@@ -32,6 +32,8 @@ export const STATUS_META = {
   taunt:  { icon: '📢', label: 'Провокация', labelKey: 'statusFx.taunt', color: '#f6cd5f', isDebuff: false },
   anti_heal: { icon: '💔', label: 'Антихил', labelKey: 'statusFx.anti_heal', color: '#c0392b', isDebuff: true },
   evasion:{ icon: '💨', label: 'Уклонение', labelKey: 'statusFx.evasion', color: '#7ec8e8', isDebuff: false },
+  // Ускорение (2.0.5) — зеркало замедления: двигает очередь хода в свою сторону.
+  haste:  { icon: '🌀', label: 'Ускорение', labelKey: 'statusFx.haste', color: '#8fe3c8', isDebuff: false },
   dot:    { icon: '🔥', label: 'DoT', labelKey: 'statusFx.dot', color: '#ff6b35', isDebuff: true },
   thorns: { icon: '🛡️', label: 'Шипы', labelKey: 'statusFx.thorns', color: '#8fd6a0', isDebuff: false },
 };

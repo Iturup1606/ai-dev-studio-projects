@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   skillStatChips, skillCcChips, skillLevelScale, skillEffectBonusPct, skillNextLevelGainPct,
   skillNextLevelHint, skillCombatStats, effectiveSkillDamage,
-  SKILL_MAX_LEVEL, SKILL_STEP_HERO, SKILL_DAMAGE_CAP_PCT,
+  SKILL_MAX_LEVEL, SKILL_STEP_HERO, SKILL_DAMAGE_CAP_PCT, skillBuffChips,
 } from './skillStats';
 
 // Жалоба владельца: «улучшил навык до 3, а там нет процентов — ничего не
@@ -148,5 +148,93 @@ describe('прирост за уровень', () => {
     expect(skillNextLevelHint(silenceSkill(0))).toBeNull();
     expect(skillNextLevelHint(silenceSkill(2))).toEqual({ kind: 'turns', n: 1 });
     expect(skillNextLevelHint(silenceSkill(SKILL_MAX_LEVEL))).toBeNull();
+  });
+});
+
+// 2.0.4 (просьба игрока): «хотелось бы видеть всё в процентах — сколько
+// скорости даёт навык». У баффов на карточке не было НИ ОДНОГО числа, кроме
+// урона и КД: «Huge SPD spike for 1 turn» не отвечает, что делает навык и
+// стоит ли его качать. Проценты ниже — зеркало combat-engine.js; если формулы
+// боя поменяются, эти тесты обязаны покраснеть.
+describe('чипы баффов — числа как в бою', () => {
+  const chip = (skill, key) => skillBuffChips(skill).find((c) => c.key === key);
+
+  it('атака: +8% на 0 уровне, растёт со шкалой навыка', () => {
+    const c0 = chip({ name: 'Blood Frenzy', level: 0 }, 'buffAtk');
+    expect(c0.value).toBe(8);            // 8 × pow(1.0)
+    const c5 = chip({ name: 'Blood Frenzy', level: 5 }, 'buffAtk');
+    expect(c5.value).toBe(11);           // 8 × pow(1.4) = 11.2 → 11
+    expect(c0.valueMax).toBe(11);        // на карточке видно, куда растёт
+  });
+
+  it('крит: +10% → +14%', () => {
+    expect(chip({ name: 'Ash Brand', level: 0 }, 'buffCrit').value).toBe(10);
+    expect(chip({ name: 'Ash Brand', level: 5 }, 'buffCrit').value).toBe(14);
+  });
+
+  it('уклонение: +8% → +11%', () => {
+    expect(chip({ name: 'Veil Riposte', level: 0 }, 'buffEvasion').value).toBe(8);
+    expect(chip({ name: 'Veil Riposte', level: 5 }, 'buffEvasion').value).toBe(11);
+  });
+
+  it('щит зажат потолком поглощения 35%, как в бою', () => {
+    const c = chip({ name: 'Iron Vein', level: 5 }, 'shield');
+    expect(c.value).toBe(21);            // 15 × 1.4
+    expect(c.valueMax).toBeLessThanOrEqual(35);
+  });
+
+  it('щит и «защита» дают ОДИН чип — в бою это один статус shield', () => {
+    const chips = skillBuffChips({ name: 'Bone Crush', desc: 'Raises DEF and shields the ally', level: 0 });
+    expect(chips.filter((c) => c.key === 'shield').length).toBe(1);
+  });
+
+  it('каталожный навык без описания опознаётся по имени (LEGACY)', () => {
+    // «Seduction Feint» из жалобы игрока: описание про DEF/ACC врага, а бой
+    // вешает щит на себя — определять по тексту нельзя.
+    expect(chip({ name: 'Seduction Feint', level: 0 }, 'shield')).toBeTruthy();
+  });
+
+  it('у навыка без баффов чипов нет', () => {
+    expect(skillBuffChips({ name: 'Просто удар', desc: 'Бьёт врага', damagePct: 200 })).toEqual([]);
+  });
+
+  it('чипы баффов попадают на карточку навыка', () => {
+    const keys = skillStatChips({ name: 'Veil Riposte', desc: 'Counter stance that raises evasion.', damagePct: 180, cooldown: 3, level: 0 })
+      .map((c) => c.key);
+    expect(keys).toContain('buffEvasion');
+    expect(keys).toContain('dmg');
+    expect(keys).toContain('cd');
+  });
+
+  // 2.0.5: раньше этот навык не давал в бою НИЧЕГО, кроме урона — статуса
+  // скорости в движке не было, и карточка честно молчала. Теперь ускорение
+  // существует (combat-engine: очередь хода считается от agi), и процент на
+  // карточке — тот самый, что применяет бой.
+  it('обещанный в описании SPD стал настоящим процентом', () => {
+    const chips = skillStatChips({ name: 'Hellblade Rush', desc: 'Huge SPD spike for 1 turn', damagePct: 316, cooldown: 4, level: 0 });
+    const haste = chips.find((c) => c.key === 'haste');
+    expect(haste.value).toBe(18);       // +18% к скорости — столько же, сколько отнимает slow
+    expect(haste.valueMax).toBe(25);    // на 5 уровне навыка
+    expect(chips.map((c) => c.key)).toEqual(['dmg', 'haste', 'cd']);
+  });
+
+  it('«average speed» в описании билда процентом не становится', () => {
+    const keys = skillStatChips({
+      name: 'Hellsplitter',
+      desc: 'Deals heavy damage to all enemies and applies burn. Massive area damage and burn pressure; expensive ultimate, average speed.',
+      damagePct: 400, cooldown: 5, level: 0,
+    }).map((c) => c.key);
+    expect(keys).not.toContain('haste');
+  });
+
+  it('«lowers enemy SPD» опознаётся как замедление', () => {
+    const chips = skillStatChips({ name: 'Icebrand Strike', desc: 'Cold damage that lowers enemy SPD.', damagePct: 200, cooldown: 3, level: 0 });
+    expect(chips.find((c) => c.key === 'slow').value).toBe(18);
+  });
+
+  it('чипы баффов вытесняют бессодержательный «Эффект +N%»', () => {
+    const keys = skillStatChips({ name: 'Hunter Focus', damagePct: 0, healPct: 0, level: 3 }).map((c) => c.key);
+    expect(keys).toContain('buffAtk');
+    expect(keys).not.toContain('effect');
   });
 });

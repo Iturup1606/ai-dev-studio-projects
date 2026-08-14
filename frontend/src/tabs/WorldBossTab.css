@@ -498,3 +498,170 @@
 .wb-outcome { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .wb-outcome__kicker { font-size: 11px; color: #b3a690; }
 .wb-outcome strong { font-size: 16px; color: #ffd9b0; }
+
+/* ── Досье босса (2.0.4) ───────────────────────────────────────────────
+   Отвечает на вопрос «кого брать в отряд» ДО окна атаки. Проценты приходят
+   с сервера (они завязаны на боевые константы) — вёрстка их только рисует. */
+.wb-panel--dossier {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+
+.wb-dossier__head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.wb-dossier__tag {
+  padding: 4px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #d9cbb6;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(232, 185, 77, 0.28);
+}
+/* Слабость — главное, что игрок сюда пришёл узнать: зелёная, первой строкой. */
+.wb-dossier__tag--weak {
+  color: #8fe0a0;
+  border-color: rgba(95, 203, 124, 0.6);
+  background: rgba(30, 62, 38, 0.55);
+}
+.wb-dossier__tag--danger {
+  color: #ffab93;
+  border-color: rgba(214, 110, 74, 0.5);
+  background: rgba(70, 28, 22, 0.5);
+}
+
+.wb-dossier__grid {
+  display: flex;
+  gap: 6px;
+}
+.wb-dossier__cell {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.wb-dossier__cell small { font-size: 9px; color: #a2937f; }
+.wb-dossier__cell b { font-size: 12.5px; color: #f0e0c4; }
+
+.wb-dossier__title {
+  margin: 2px 0 0;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #e8b94d;
+}
+
+.wb-dossier__traits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wb-dossier__trait {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.28);
+  border-left: 3px solid rgba(232, 185, 77, 0.5);
+}
+.wb-dossier__trait b { font-size: 12px; color: #f0e0c4; }
+.wb-dossier__trait span { font-size: 10.5px; line-height: 1.35; color: #a2937f; }
+
+.wb-dossier__next {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.wb-dossier__next-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+}
+/* object-position: top — арты боссов вертикальные, по центру у них тёмный
+   балахон, и миниатюра выглядела пустой рамкой. */
+.wb-dossier__next-row img {
+  width: 38px;
+  height: 38px;
+  object-fit: cover;
+  object-position: top center;
+  background: rgba(255, 255, 255, 0.04);
+  border-radius: 8px;
+  border: 1px solid rgba(232, 185, 77, 0.35);
+  flex: none;
+}
+.wb-dossier__next-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+.wb-dossier__next-body b {
+  font-size: 12px;
+  color: #f0e0c4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wb-dossier__next-body small { font-size: 10px; color: #8fe0a0; }
+.wb-dossier__next-date { font-size: 11px; font-weight: 700; color: #a2937f; flex: none; }
+
+/* Навыки босса в досье (2.0.5): что именно он делает отряду. */
+.wb-dossier__skills {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.wb-dossier__skill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.3);
+  border-left: 3px solid rgba(214, 110, 74, 0.7);
+}
+.wb-dossier__skill-head {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+.wb-dossier__skill-head b { font-size: 12.5px; color: #f0e0c4; flex: 1 1 auto; }
+.wb-dossier__skill-dmg { font-size: 11px; font-weight: 800; color: #ffab93; flex: none; }
+.wb-dossier__skill-cd { font-size: 10px; color: #8b7c6a; flex: none; }
+.wb-dossier__skill-desc { font-size: 10.5px; line-height: 1.35; color: #a2937f; }
+.wb-dossier__skill-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+.wb-dossier__skill-tag {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-style: normal;
+  font-size: 9.5px;
+  color: #e0b3a0;
+  background: rgba(70, 30, 24, 0.6);
+  border: 1px solid rgba(160, 80, 60, 0.5);
+}

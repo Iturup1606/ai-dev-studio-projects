@@ -59,6 +59,22 @@ if (devStand === 'alliance') {
   import('./dev/MarketStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
   });
+} else if (devStand === 'outcome') {
+  import('./dev/BattleOutcomeStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
+} else if (devStand === 'pvp') {
+  import('./dev/PvpHistoryStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
+} else if (devStand === 'dossier') {
+  import('./dev/WorldBossDossierStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
+} else if (devStand === 'forge') {
+  import('./dev/ForgeOwnerStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
 } else if (devStand === 'backpack') {
   import('./dev/BackpackStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
