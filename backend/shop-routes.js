@@ -87,7 +87,25 @@ async function grantPersistVerify(order, product, user, deps, log) {
     if (log) log.grantResult = 'failed';
     // Заказ несёт пометки частичной выдачи (partialGrant) — сохраняем их, чтобы
     // после cold start ретрай добил ТОЛЬКО остаток, а не выдал награду заново.
-    try { await storage.saveShopOrder(order); } catch { /* best-effort */ }
+    //
+    // Тот же класс бага, что noteRecoveryAttempt/markPlayerClaimed
+    // (fix/order-consistency-guards): это полная перезапись объекта заказа, а
+    // `order` сюда мог прийти из НЕfresh-чтения вызывающего кода (например,
+    // reconcileUserOrders — лёгкий путь на /api/init читает заказы через
+    // getOrder(id) без {fresh:true}). Перечитываем актуальную копию из KV перед
+    // записью и переносим на неё ТОЛЬКО partialGrant (единственное, что реально
+    // изменил fulfillRealShopOrder выше) — так более свежий статус, записанный
+    // другим инстансом/запросом, не затирается устаревшей локальной копией.
+    try {
+      const current = await getOrder(order.orderId, { fresh: true });
+      if (current) {
+        current.partialGrant = order.partialGrant;
+        await storage.saveShopOrder(current);
+        Object.assign(order, current);
+      } else {
+        await storage.saveShopOrder(order);
+      }
+    } catch { /* best-effort */ }
     return { ok: false, stage: 'granting', reason: fulfill.error, code: fulfill.code || null };
   }
   if (log) {

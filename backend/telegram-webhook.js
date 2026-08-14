@@ -169,7 +169,17 @@ function registerTelegramWebhook(app, deps) {
     const conf = await markStarsOrderConfirmed(order.orderId, {
       chargeId, receivedAmount: sp.total_amount, buyerTgUserId: message.from?.id,
     });
-    if (!conf.ok) return; // например заказ уже confirmed параллельной доставкой
+    if (!conf.ok) {
+      // ORDER_CONFIRM_SAVE_FAILED — деньги списаны (мы дошли до этой точки),
+      // но сама запись подтверждения в KV не устояла: заказ иначе молча остаётся
+      // 'pending', неотличимым от невыполненной оплаты. Остальные !ok-случаи
+      // (заказ уже в другом статусе и т.п.) — доставленный повторно апдейт,
+      // ничего делать не нужно.
+      if (conf.code === 'ORDER_CONFIRM_SAVE_FAILED') {
+        await markOrderNeedsReview(order.orderId, conf.code);
+      }
+      return;
+    }
 
     // Профиль вне запроса игрока: findUser(fresh) — тот же фикс race, что в
     // /api/init (KV новее in-memory на serverless), иначе storage.loadUser.
