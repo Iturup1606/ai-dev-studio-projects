@@ -56,7 +56,7 @@ const START_CAPTION = `⚔️ Age of Blood
 Врата открыты — войди в игру.`;
 
 const START_REPLY_MARKUP = {
-  inline_keyboard: [[{ text: '▶️ Играть', web_app: { url: 'https://ageofblood.net' } }]],
+  inline_keyboard: [[{ text: '▶️ Play', web_app: { url: 'https://ageofblood.net' } }]],
 };
 
 function registerTelegramWebhook(app, deps) {

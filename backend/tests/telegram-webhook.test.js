@@ -321,7 +321,7 @@ describe('POST /api/telegram/webhook — /start (гибридная достав
     assert.equal(photoCalls[0].photo, START_PHOTO_URL, 'первый раз шлём по прямому URL');
     assert.match(photoCalls[0].caption, /Age of Blood/);
     assert.deepEqual(photoCalls[0].replyMarkup, {
-      inline_keyboard: [[{ text: '▶️ Играть', web_app: { url: 'https://ageofblood.net' } }]],
+      inline_keyboard: [[{ text: '▶️ Play', web_app: { url: 'https://ageofblood.net' } }]],
     });
     assert.equal(storedFileId, 'file_from_telegram_biggest_size', 'file_id из ответа Telegram сохранён в KV');
   });
@@ -351,7 +351,7 @@ describe('POST /api/telegram/webhook — /start (гибридная достав
       assert.equal(textCalls.length, 1, 'ушёл текстовый fallback');
       assert.match(textCalls[0].text, /Age of Blood/);
       assert.deepEqual(textCalls[0].replyMarkup, {
-        inline_keyboard: [[{ text: '▶️ Играть', web_app: { url: 'https://ageofblood.net' } }]],
+        inline_keyboard: [[{ text: '▶️ Play', web_app: { url: 'https://ageofblood.net' } }]],
       });
       assert.equal(storedFileId, null, 'file_id не сохраняется — успешной отправки картинки не было');
     } finally {
