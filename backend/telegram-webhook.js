@@ -45,8 +45,12 @@ const { sendPhoto: sendPhotoApi, sendMessage: sendMessageApi } = require('./tele
 const { grantPersistVerify } = require('./shop-routes');
 const storage = require('./storage');
 
-// Заглушка-путь — владелец подтвердит боевой URL картинки отдельно.
-const DEFAULT_START_PHOTO_URL = 'https://ageofblood.net/images/start-banner.jpg';
+// ?v=2 — cache-bust: первая попытка sendPhoto ушла ДО того, как файл стал
+// доступен на проде (HTML вместо JPG), и Telegram закэшировал этот URL как
+// "не изображение" на своей стороне — с тех пор переспрашивать его отказывался
+// даже после того, как файл стал валиден. Новый query делает URL для Telegram
+// незнакомым, обходя этот кэш неудачных попыток.
+const DEFAULT_START_PHOTO_URL = 'https://ageofblood.net/images/start-banner.jpg?v=2';
 
 const START_CAPTION = `⚔️ Age of Blood
 
