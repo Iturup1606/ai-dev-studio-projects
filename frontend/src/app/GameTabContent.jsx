@@ -10,6 +10,7 @@ import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
 import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab, LazyBossShopTab } from './lazyTabs';
+import BuildersPanel from '../components/BuildersPanel';
 import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
 import ChestTab from '../tabs/ChestTab';
@@ -150,6 +151,25 @@ export default function GameTabContent(props) {
               try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
             }}
             onGoCastleUpgrade={goToCastleUpgrade}
+          />
+        </CastleRoomShell>
+      );
+    } else if (castleSubView === 'builders') {
+      // Комната строителей (2.0.9): кто чем занят и как открыть следующего.
+      content = (
+        <CastleRoomShell
+          titleImg={TAB_ICONS.upgrades}
+          title={t('builders.title')}
+          bg={castleRoomBg('builders')}
+          roomKey="builders"
+          onBack={backToHub}
+        >
+          <BuildersPanel
+            user={user}
+            userId={userId}
+            onUserUpdate={setUser}
+            resources={displayResources}
+            onNavigateBuildings={() => setCastleSubView('upgrades')}
           />
         </CastleRoomShell>
       );

@@ -20,18 +20,45 @@
 /** Базовое время первого улучшения, секунды. */
 const BUILD_BASE_SECONDS = 60;
 
-/** Полосы роста времени за уровень. Растут быстрее цен — время обгоняет ресурсы. */
+/**
+ * Полосы роста времени за уровень. Растут быстрее цен — время обгоняет ресурсы.
+ *
+ * 2.0.9: верхняя полоса снижена 1.55 → 1.45 (жалобы игроков на сроки высоких
+ * уровней). Хвост кривой был запретительным: здание 20-го уровня строилось
+ * 5 дней 11 часов, замок — 27 дней 9 часов, то есть дольше самого сезона.
+ * Теперь здание 3 дня 5 часов, замок 16 дней — верх остаётся долгим, но
+ * помещается в горизонт планирования игрока.
+ */
 const BUILD_TIME_BANDS = [
   { upTo: 5, rate: 1.55 },   // 1→5: минуты, новичка не тормозим
   { upTo: 12, rate: 1.70 },  // 6→12: часы, появляется планирование
-  { upTo: Infinity, rate: 1.55 }, // 13+: сутки и больше, но без бесконечности
+  { upTo: Infinity, rate: 1.45 }, // 13+: сутки и больше, но без бесконечности
 ];
 
-/** Множитель времени для улучшения ДО уровня level+1 (level — текущий). */
-function buildTimeMultiplier(level) {
+/**
+ * ПОЛОСЫ ЗАМКА (2.0.9). Отдельные от зданий — иначе замок не помещается в сезон.
+ *
+ * Замок стоит впятеро дороже здания по времени, и на общей кривой 1.45 его
+ * лестница 13→20 занимала 33 дня при сезоне в 30: полностью отстроить замок
+ * было невозможно в принципе, даже держа под него слот безвылазно. После 13-го
+ * уровня рост снижен до 1.25 — теперь весь путь 1→20 укладывается в 20 дней,
+ * то есть две трети сезона, и остаётся запас на здания в других слотах.
+ *
+ * Верх намеренно остаётся тяжёлым (19→20 — 4.5 дня): замок открывает всё
+ * остальное, и мгновенным он быть не должен.
+ */
+const CASTLE_TIME_BANDS = [
+  { upTo: 5, rate: 1.55 },
+  { upTo: 12, rate: 1.70 },
+  { upTo: 13, rate: 1.45 },
+  { upTo: Infinity, rate: 1.25 },
+];
+
+/** Множитель по произвольной таблице полос. */
+function multiplierFor(level, bands) {
   let mult = 1;
   let prev = 1;
-  for (const band of BUILD_TIME_BANDS) {
+  for (const band of bands) {
     const top = Math.min(level, band.upTo);
     if (top <= prev) continue;
     mult *= Math.pow(band.rate, top - prev);
@@ -41,6 +68,11 @@ function buildTimeMultiplier(level) {
   return mult;
 }
 
+/** Множитель времени для улучшения ДО уровня level+1 (level — текущий). */
+function buildTimeMultiplier(level) {
+  return multiplierFor(level, BUILD_TIME_BANDS);
+}
+
 /** Секунды на улучшение здания с уровня level до level+1. */
 function buildingUpgradeDuration(level) {
   return Math.round(BUILD_BASE_SECONDS * buildTimeMultiplier(Math.max(1, level)));
@@ -48,12 +80,13 @@ function buildingUpgradeDuration(level) {
 
 /** Замок дороже по времени в пять раз — он открывает всё остальное. */
 function castleUpgradeDuration(castleLevel) {
-  return Math.round(5 * BUILD_BASE_SECONDS * buildTimeMultiplier(Math.max(1, castleLevel)));
+  return Math.round(5 * BUILD_BASE_SECONDS * multiplierFor(Math.max(1, castleLevel), CASTLE_TIME_BANDS));
 }
 
 module.exports = {
   BUILD_BASE_SECONDS,
   BUILD_TIME_BANDS,
+  CASTLE_TIME_BANDS,
   buildTimeMultiplier,
   buildingUpgradeDuration,
   castleUpgradeDuration,

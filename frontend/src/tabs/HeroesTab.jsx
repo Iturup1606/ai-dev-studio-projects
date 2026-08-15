@@ -969,6 +969,26 @@ export default function HeroesTab({
     const cost = owned.progression?.levelUpCost;
     return cost != null && (resources?.gold ?? 0) >= cost;
   };
+
+  /**
+   * «Есть дубли на звезду» (2.0.9, просьба игрока: «было бы здорово видеть в
+   * списке героев, к которым из них есть повторные карты и можно улучшить
+   * звёзды»).
+   *
+   * Карты копятся в рюкзаке молча, и узнать, на кого их уже хватает, можно было
+   * только открыв каждого героя по очереди — а героев в списке полсотни.
+   *
+   * Считаем ровно то же, что проверит сервер при слиянии: нужно stars+1 карт
+   * того же шаблона (fusionCardsNeeded в backend/server.js:3381), и звёзды не
+   * должны быть на максимуме. Пыль для эпиков+ здесь НЕ учитываем намеренно:
+   * метка отвечает на вопрос «есть ли дубли», а не «хватит ли всего сразу», —
+   * иначе она гасла бы при пустой пыли и игрок не знал бы, что карты уже есть.
+   */
+  const starCardsReady = (owned) => {
+    if (!owned || owned.stars >= owned.maxStars) return false;
+    const have = Number(cardBackpack?.[owned.templateId] || 0);
+    return have >= owned.stars + 1;
+  };
   const searchQuery = search.trim().toLowerCase();
   const catalogList = HEROES_CATALOG.filter((catalogHero) => (
     heroMatchesCodexFilter(catalogHero, filter)
@@ -1458,6 +1478,14 @@ export default function HeroesTab({
               )}
               {canUpgrade(owned) && (
                 <span className="heroes-upgrade-badge" title={t('heroes.canUpgrade')}>⬆</span>
+              )}
+              {starCardsReady(owned) && (
+                <span
+                  className="heroes-star-badge"
+                  title={t('heroes.starCardsReady', { n: owned.stars + 1 })}
+                >
+                  ★{cardBackpack[owned.templateId]}
+                </span>
               )}
               <CodexCard
                 hero={displayHero}

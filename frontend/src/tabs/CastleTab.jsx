@@ -356,6 +356,20 @@ export function CastleHubScreen({
             </button>
           );
         })()}
+        {/* Строители (2.0.9): жалоба «строителей мало». Слоты стройки были в
+            коде с 1.9.38, но экрана у них не существовало — третьего строителя
+            нельзя было ни увидеть, ни купить. Кнопка в хабе, рядом со стройкой. */}
+        <button
+          type="button"
+          className="castle-hub__side-btn"
+          onClick={() => onNavigateTo?.('castle', 'builders')}
+          data-testid="hub-builders-btn"
+        >
+          <span className="castle-hub__side-icon-wrap castle-hub__side-icon-wrap--builders">
+            <span className="castle-hub__side-emoji" aria-hidden>🔨</span>
+          </span>
+          <span className="castle-hub__side-label">{t('builders.title')}</span>
+        </button>
         {/* Обменник осколков (1.9.65) — под мировым боссом: осколки падают там,
             тратятся здесь, и путь между ними должен быть в один шаг. */}
         <button
@@ -536,8 +550,13 @@ const MOVED_TO_TOWN_MAP = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine'
  * совпадение проверяет backend/tests/speedup-cost-mirror.test.js.
  */
 function speedupCostFor(secondsRemaining) {
+  // 2.0.9: кривая насыщается к мягкому потолку — самое долгое улучшение в игре
+  // стоит 4 999💎 вместо прежних 15 583. Константа обязана совпадать с
+  // SPEEDUP_SOFT_CAP в backend/economy.js (паритет стережёт тест).
+  const SOFT_CAP = 6100;
   const hours = Math.max(0, Number(secondsRemaining) || 0) / 3600;
-  return Math.max(10, Math.round(120 * Math.pow(hours, 0.75)));
+  const raw = 120 * Math.pow(hours, 0.75);
+  return Math.max(10, Math.round(SOFT_CAP * (1 - Math.exp(-raw / SOFT_CAP))));
 }
 
 // 1.9.39: своей копии формулы времени здесь БОЛЬШЕ НЕТ. Была

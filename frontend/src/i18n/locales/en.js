@@ -311,6 +311,7 @@ export default {
     sortLevel: 'By level',
     sortStars: 'By stars',
     sortName: 'By name',
+    starCardsReady: 'Cards for a star ready: {n} needed',
     canUpgrade: 'Can upgrade',
   },
   resources: {
@@ -2251,6 +2252,24 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     backToAltar: 'Back to Altar',
     again: 'Again',
   },
+  builders: {
+    title: 'Builders',
+    hint: 'Each builder runs one construction. More builders — more upgrades in the same time.',
+    slotN: 'Builder {n}',
+    free: 'Free — ready for a new build',
+    busyBuilding: 'Building',
+    busyCastle: 'Upgrading the castle',
+    toLevel: 'to lv. {n}',
+    daysLeft: '{d}d {h}h left',
+    hoursLeft: '{h}h {m}m left',
+    minutesLeft: '{m}m left',
+    needCastle: 'Unlocks at castle level {n} (now {cur})',
+    hireHint: 'Third builder — for diamonds, until the season ends',
+    hireTitle: 'Hire a third builder?',
+    hireMsg: '{n} diamonds will be charged. The builder works until the season ends.',
+    hire: 'Hire',
+    toBuildings: 'To buildings',
+  },
   heroCards: {
     title: 'Hero Cards',
     dupForMerge: 'Duplicates for merging: {n}',
@@ -2542,7 +2561,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     upgradeTeam: 'Strengthen squad',
   },
   ui: {
-    room: { upgrades: 'Upgrades', display: 'Display', institute: 'Institute', altar: 'Altar', forge: 'Forge', shop: 'Shop', market: 'Market' },
+    room: { builders: 'Builders', upgrades: 'Upgrades', display: 'Display', institute: 'Institute', altar: 'Altar', forge: 'Forge', shop: 'Shop', market: 'Market' },
     slot: {
       slot_str: { name: 'Warrior Strength', desc: 'Strength to the whole battle squad' },
       slot_int: { name: 'Mage Wisdom', desc: 'Intellect to the whole battle squad' },
