@@ -309,19 +309,38 @@ function checkReferralMilestones(user, applyReward) {
  * референсах и продаётся за премиум-валюту.
  */
 /**
- * 2.0.9: цена третьего слота 2500 → 5000 (решение владельца). Заодно у слотов
- * наконец появился экран — вкладка «Строители» в замке: роут /api/building/buy-slot
- * существовал с 1.9.38, но купить слот было НЕГДЕ, и жалоба «строителей мало»
- * шла ровно отсюда — игроки видели два слота и не знали про третий.
+ * 2.0.9: цена третьего слота 2500 → 3000 (решение владельца; сперва ставили
+ * 5000, снизили до 3000). Заодно у слотов наконец появился экран — вкладка
+ * «Строители» в замке: роут /api/building/buy-slot существовал с 1.9.38, но
+ * купить слот было НЕГДЕ, и жалоба «строителей мало» шла ровно отсюда —
+ * игроки видели два слота и не знали про третий.
  */
-const THIRD_SLOT_CRYSTALS = 5000;
+const THIRD_SLOT_CRYSTALS = 3000;
 
 /** Уровень замка, с которого открывается второй строитель. */
 const SECOND_SLOT_CASTLE_LEVEL = 5;
 
+/**
+ * КАКИЕ слоты открыты, а не сколько их (2.0.9, баг «купил третьего строителя,
+ * но не даёт строить»).
+ *
+ * Раньше считалось количество: 1 + (замок ≥ 5) + (куплен третий). У игрока с
+ * замком ниже пятого купленный слот молча подменял собой ВТОРОЙ — он платил за
+ * третьего строителя и получал два слота вместо трёх, а панель продолжала
+ * показывать третьего некупленным.
+ *
+ * Слоты независимы: первый есть всегда, второй открывает уровень замка, третий
+ * — покупка. Купленный работает сразу, даже если второй ещё закрыт.
+ */
+function openConstructionSlots(user) {
+  const slots = ['constructionQueue'];
+  if ((user.castleLevel || 1) >= SECOND_SLOT_CASTLE_LEVEL) slots.push('constructionQueue2');
+  if (user.thirdBuildSlot) slots.push('constructionQueue3');
+  return slots;
+}
+
 function maxConstructionSlots(user) {
-  const base = (user.castleLevel || 1) >= SECOND_SLOT_CASTLE_LEVEL ? 2 : 1;
-  return base + (user.thirdBuildSlot ? 1 : 0);
+  return openConstructionSlots(user).length;
 }
 
 function activeConstructionQueues(user) {
@@ -333,11 +352,7 @@ function activeConstructionQueues(user) {
 }
 
 function freeConstructionSlot(user) {
-  const max = maxConstructionSlots(user);
-  if (!user.constructionQueue) return 'constructionQueue';
-  if (!user.constructionQueue2 && max >= 2) return 'constructionQueue2';
-  if (!user.constructionQueue3 && max >= 3) return 'constructionQueue3';
-  return null;
+  return openConstructionSlots(user).find((key) => !user[key]) || null;
 }
 
 function territoryCollectBonus(user, caps) {
@@ -415,6 +430,7 @@ module.exports = {
   publicCastleInvestment,
   checkReferralMilestones,
   maxConstructionSlots,
+  openConstructionSlots,
   activeConstructionQueues,
   freeConstructionSlot,
   THIRD_SLOT_CRYSTALS,

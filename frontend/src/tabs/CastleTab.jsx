@@ -356,20 +356,9 @@ export function CastleHubScreen({
             </button>
           );
         })()}
-        {/* Строители (2.0.9): жалоба «строителей мало». Слоты стройки были в
-            коде с 1.9.38, но экрана у них не существовало — третьего строителя
-            нельзя было ни увидеть, ни купить. Кнопка в хабе, рядом со стройкой. */}
-        <button
-          type="button"
-          className="castle-hub__side-btn"
-          onClick={() => onNavigateTo?.('castle', 'builders')}
-          data-testid="hub-builders-btn"
-        >
-          <span className="castle-hub__side-icon-wrap castle-hub__side-icon-wrap--builders">
-            <span className="castle-hub__side-emoji" aria-hidden>🔨</span>
-          </span>
-          <span className="castle-hub__side-label">{t('builders.title')}</span>
-        </button>
+        {/* Строителей в боковой колонке хаба НЕТ (решение владельца 2.0.9):
+            комната открывается вкладкой изнутри замка, рядом с Витриной, и
+            дублировать вход на главной незачем — колонка и так плотная. */}
         {/* Обменник осколков (1.9.65) — под мировым боссом: осколки падают там,
             тратятся здесь, и путь между ними должен быть в один шаг. */}
         <button
@@ -1062,8 +1051,32 @@ export function InstituteSection({ userId, resources, onUserUpdate, researchQueu
   );
 }
 
-export function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpId, helpTitle, helpChildren, children }) {
+/**
+ * Оболочка комнаты замка.
+ *
+ * 2.0.9: сверху появилась ПОЛОСА ВКЛАДОК по комнатам (замечание владельца:
+ * «надо было сюда строителей добавить вкладку»). Раньше комнаты открывались
+ * только поштучно с карты города: чтобы из Витрины попасть к Строителям, надо
+ * было выйти в замок и снова искать вход. Теперь соседняя комната — в один тап.
+ *
+ * В полосе только настоящие комнаты: «Магазин» и «Рынок» из CASTLE_ROOMS ведут
+ * в отдельные вкладки игры (у них поле navigate), и мешать их сюда нельзя —
+ * переход выкинул бы игрока из замка без предупреждения.
+ *
+ * @param onRoom (key) => void — переключение комнаты; без него полоса не
+ *   рисуется вовсе, и старые вызовы CastleRoomShell работают как прежде.
+ */
+export function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, onRoom, castleLevel = 1, helpId, helpTitle, helpChildren, children }) {
   const { t } = useI18n();
+  /**
+   * В полосе ровно ДВЕ комнаты — «Витрина» и «Строители» (решение владельца).
+   * Полный список из шести пунктов не влезал в ширину телефона и превращался в
+   * прокручиваемую ленту, где текущая вкладка тонула среди остальных.
+   */
+  const ROOM_TABS = ['display', 'builders'];
+  const rooms = onRoom
+    ? ROOM_TABS.map((key) => CASTLE_ROOMS.find((r) => r.key === key)).filter(Boolean)
+    : [];
   return (
     <div className={`castle-room${roomKey ? ` castle-room--${roomKey}` : ''}`}>
       <div className="castle-room__bg" style={layeredSceneBgStyle(bg)} aria-hidden />
@@ -1075,6 +1088,28 @@ export function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, helpId, 
           <TabTitleRow titleImg={titleImg} title={title} helpId={helpId} helpTitle={helpTitle || title}>
             {helpChildren}
           </TabTitleRow>
+        )}
+        {rooms.length > 0 && (
+          <nav className="castle-room__tabs" aria-label={t('castle.roomsNav')}>
+            {rooms.map((room) => {
+              const locked = (room.unlockCastleLevel || 1) > (castleLevel || 1);
+              const label = room.labelKey ? t(room.labelKey) : room.label;
+              return (
+                <button
+                  key={room.key}
+                  type="button"
+                  className={`castle-room__tab${room.key === roomKey ? ' is-active' : ''}${locked ? ' is-locked' : ''}`}
+                  onClick={() => !locked && room.key !== roomKey && onRoom(room.key)}
+                  disabled={locked}
+                  aria-current={room.key === roomKey ? 'page' : undefined}
+                  title={locked ? t('castle.roomLocked', { label, n: room.unlockCastleLevel }) : label}
+                >
+                  <NavIcon src={room.img} alt="" className="castle-room__tab-icon" />
+                  <span className="castle-room__tab-label">{locked ? `🔒 ${label}` : label}</span>
+                </button>
+              );
+            })}
+          </nav>
         )}
         <div className="castle-room__panel">{children}</div>
       </div>

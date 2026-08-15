@@ -150,7 +150,9 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
   }, []);
   // Очередь этого здания: castle — по типу, остальные — по ключу постройки.
   const queueFor = (b) => {
-    const queues = [user?.constructionQueue, user?.constructionQueue2].filter(Boolean);
+    // Третья очередь равноправна: без неё стройка купленного строителя не
+    // показывала таймер на здании и её нельзя было ускорить (2.0.9).
+    const queues = [user?.constructionQueue, user?.constructionQueue2, user?.constructionQueue3].filter(Boolean);
     if (b.upgrade?.kind === 'castle') return queues.find((q) => q.type === 'castle') || null;
     const key = b.upgrade?.key;
     return key ? queues.find((q) => q.type === 'building' && q.key === key) || null : null;
@@ -390,9 +392,19 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
     }
   };
 
-  // Занято только когда ОБА строительных слота заняты — иначе второй апгрейд
-  // блокировался, хотя слот свободен.
-  const queueBusy = !!(user?.constructionQueue && user?.constructionQueue2);
+  /**
+   * Занято, только когда заняты ВСЕ открытые слоты (2.0.9, баг «купил третьего
+   * строителя, но не даёт строить»). Здесь стояла жёсткая проверка двух
+   * очередей, и у игрока с купленным третьим слотом кнопка улучшения гасла,
+   * хотя строитель стоял без дела.
+   *
+   * Сколько слотов открыто, знает сервер (constructionSlotsMax) — считать это
+   * на клиенте нельзя: условие завязано на уровень замка и покупку.
+   */
+  const openSlots = user?.constructionSlotsMax || 1;
+  const busySlots = [user?.constructionQueue, user?.constructionQueue2, user?.constructionQueue3]
+    .filter(Boolean).length;
+  const queueBusy = busySlots >= openSlots;
   const selBld = selected?.kind === 'bld' ? selected.data : null;
 
   return (
@@ -549,9 +561,16 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
         const q = queueFor(speedupFor);
         if (!q?.finishAt || q.finishAt <= Date.now()) { setSpeedupFor(null); return null; }
         const leftSec = Math.max(1, Math.ceil((q.finishAt - Date.now()) / 1000));
-        // Зеркало backend speedupCost: 2💎/мин, минимум 5.
-        const cost = Math.max(5, Math.ceil(leftSec / 30));
-        const slot = q === user?.constructionQueue2 ? 2 : 1;
+        /**
+         * Цена ускорения — зеркало backend/economy.js speedupCost. Прежняя
+         * формула «2💎/мин, минимум 5» отстала от сервера на две переработки и
+         * врала в разы; совпадение стережёт backend/tests/speedup-cost-mirror.test.js.
+         */
+        const SPEEDUP_SOFT_CAP = 6100;
+        const rawCost = 120 * Math.pow(leftSec / 3600, 0.75);
+        const cost = Math.max(10, Math.round(SPEEDUP_SOFT_CAP * (1 - Math.exp(-rawCost / SPEEDUP_SOFT_CAP))));
+        // Номер слота для роута: третий тоже должен ускоряться (2.0.9).
+        const slot = q === user?.constructionQueue3 ? 3 : q === user?.constructionQueue2 ? 2 : 1;
         return (
           <div className="iso-town__info-backdrop" onClick={() => setSpeedupFor(null)}>
             <div className="iso-town__info" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">

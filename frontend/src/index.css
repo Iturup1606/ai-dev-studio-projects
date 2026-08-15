@@ -7177,6 +7177,43 @@ html, body, #root {
   flex: 1 1 auto;
   min-height: 0;
 }
+/**
+ * Полоса вкладок комнат замка (2.0.9). Прокручивается по горизонтали: комнат
+ * шесть, в ширину телефона они не влезают, а переносить их в две строки нельзя
+ * — полоса съела бы половину экрана над содержимым комнаты.
+ */
+.castle-room__tabs {
+  display: flex;
+  gap: 6px;
+  margin: 0 0 10px;
+  padding-bottom: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.castle-room__tabs::-webkit-scrollbar { display: none; }
+.castle-room__tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid rgba(196, 155, 74, 0.35);
+  border-radius: 18px;
+  background: rgba(14, 10, 8, 0.82);
+  color: #b3a68c;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.castle-room__tab.is-active {
+  border-color: rgba(246, 205, 95, 0.85);
+  background: linear-gradient(180deg, rgba(120, 84, 30, 0.95), rgba(64, 44, 16, 0.95));
+  color: #f6e2b0;
+}
+.castle-room__tab.is-locked { opacity: 0.45; cursor: default; }
+.castle-room__tab-icon { width: 16px; height: 16px; object-fit: contain; }
+
 .castle-room__back {
   align-self: flex-start;
   display: inline-flex;

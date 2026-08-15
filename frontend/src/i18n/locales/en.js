@@ -1107,6 +1107,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     upgrade: 'Upgrade',
     upgradeDot: 'Upgrade ·',
     tierShort: 'Lv.{level}/{max}',
+    roomsNav: 'Castle rooms',
     roomLocked: '🔒 {label} · Castle {n}',
     seasonPass: { day: 'Day {current}/{total}', rewards: 'Season rewards' },
     queue: { ready: 'Done!', speedup: '⚡ Speed up for {n}' },
@@ -2255,6 +2256,9 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   builders: {
     title: 'Builders',
     hint: 'Each builder runs one construction. More builders — more upgrades in the same time.',
+    name1: 'Ash Apprentice',
+    name2: 'Master of the Red Anvil',
+    name3: 'Amethyst Hireling',
     slotN: 'Builder {n}',
     free: 'Free — ready for a new build',
     busyBuilding: 'Building',

@@ -102,7 +102,7 @@ export default function GameTabContent(props) {
           title={t('forge.title')}
           bg={castleRoomBg('forge')}
           roomKey="forge"
-          onBack={backToHub}
+          onBack={backToHub} onRoom={setCastleSubView} castleLevel={user.castleLevel}
           helpId="tabs.forge"
         >
           <p className="castle-room__hint">{t('castle.forgeHint')}</p>
@@ -130,7 +130,7 @@ export default function GameTabContent(props) {
       );
     } else if (castleSubView === 'upgrades') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.upgrades} title={t('castle.roomUpgrades')} bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} helpId="tabs.upgrades">
+        <CastleRoomShell titleImg={TAB_ICONS.upgrades} title={t('castle.roomUpgrades')} bg={castleRoomBg('upgrades')} roomKey="upgrades" onBack={backToHub} onRoom={setCastleSubView} castleLevel={user.castleLevel} helpId="tabs.upgrades">
           <p className="castle-room__hint">{t('castle.upgradesHint')}</p>
           {user.constructionQueue?.type === 'castle' && (
             <QueueTimer finishAt={user.constructionQueue.finishAt} label={t('castle.castleUpgradeLabel')} onSpeedup={async () => {
@@ -162,26 +162,28 @@ export default function GameTabContent(props) {
           title={t('builders.title')}
           bg={castleRoomBg('builders')}
           roomKey="builders"
-          onBack={backToHub}
+          onBack={backToHub} onRoom={setCastleSubView} castleLevel={user.castleLevel}
         >
           <BuildersPanel
             user={user}
             userId={userId}
             onUserUpdate={setUser}
             resources={displayResources}
-            onNavigateBuildings={() => setCastleSubView('upgrades')}
+            // Стройка ставится с карты города, поэтому кнопка ведёт на главную,
+            // а не в комнату улучшений (решение владельца).
+            onNavigateBuildings={backToHub}
           />
         </CastleRoomShell>
       );
     } else if (castleSubView === 'display') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.display} title={t('castle.roomDisplay')} bg={castleRoomBg('display')} roomKey="display" onBack={backToHub} helpId="tabs.display">
+        <CastleRoomShell titleImg={TAB_ICONS.display} title={t('castle.roomDisplay')} bg={castleRoomBg('display')} roomKey="display" onBack={backToHub} onRoom={setCastleSubView} castleLevel={user.castleLevel} helpId="tabs.display">
           <CastleDisplaySection heroes={user.heroes} displaySlots={user.displaySlots || {}} onAssign={(slotId, heroUid) => handleDisplayAssign(slotId, heroUid)} castleLevel={user.castleLevel} displayInfo={user.displayInfo} />
         </CastleRoomShell>
       );
     } else if (castleSubView === 'institute') {
       content = (
-        <CastleRoomShell titleImg={TAB_ICONS.institute} title={t('castle.roomInstitute')} bg={castleRoomBg('institute')} roomKey="institute" onBack={backToHub} helpId="tabs.institute">
+        <CastleRoomShell titleImg={TAB_ICONS.institute} title={t('castle.roomInstitute')} bg={castleRoomBg('institute')} roomKey="institute" onBack={backToHub} onRoom={setCastleSubView} castleLevel={user.castleLevel} helpId="tabs.institute">
           <InstituteSection userId={userId} resources={displayResources} onUserUpdate={setUser} researchQueue={user.researchQueue} onSpeedupResearch={async () => {
             try { const data = await api('/api/research/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }
           }} onGoCastleUpgrade={goToCastleUpgrade} />
