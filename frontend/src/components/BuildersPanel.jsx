@@ -43,6 +43,11 @@ export default function BuildersPanel({
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  /**
+   * Портреты, которые не загрузились. Значок-заглушка рисуется ТОЛЬКО для них:
+   * пока он висел поверх всегда, готовый арт перечёркивался молотком по центру.
+   */
+  const [artFailed, setArtFailed] = useState(() => new Set());
 
   const maxSlots = user?.constructionSlotsMax || 1;
   const thirdCost = user?.thirdSlotCost || 0;
@@ -127,9 +132,11 @@ export default function BuildersPanel({
                 <img
                   src={BUILDER_ART[i]}
                   alt=""
-                  onError={(e) => { e.target.style.display = 'none'; }}
+                  onError={() => setArtFailed((prev) => new Set(prev).add(i))}
                 />
-                <span className="builders__avatar-fallback">{locked ? '🔒' : '🔨'}</span>
+                {artFailed.has(i) && (
+                  <span className="builders__avatar-fallback">{locked ? '🔒' : '🔨'}</span>
+                )}
               </div>
 
               <div className="builders__body">
