@@ -4,7 +4,18 @@ import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
 import { useConfirm } from './ConfirmDialog';
+import { uiAsset } from '../utils/imageAssets';
 import './BuildersPanel.css';
+
+/**
+ * Портреты строителей. Файлы генерируются по docs/BUILDERS-ART-PROMPTS.md;
+ * пока их нет, панель показывает эмодзи-заглушку и не ломается.
+ */
+const BUILDER_ART = [
+  uiAsset('/images/ui/builders/builder-1.webp'),
+  uiAsset('/images/ui/builders/builder-2.webp'),
+  uiAsset('/images/ui/builders/builder-3.webp'),
+];
 
 /**
  * СТРОИТЕЛИ (2.0.9, жалоба игроков «строителей мало»).
@@ -46,9 +57,23 @@ export default function BuildersPanel({
     user?.constructionQueue3 || null,
   ];
 
+  /**
+   * Состояние слота (2.0.9, исправление).
+   *
+   * Считать «открыт, если номер меньше количества» нельзя: слоты независимы.
+   * Первый есть всегда, второй открывает уровень замка, третий — покупка. У
+   * игрока с замком ниже пятого и купленным третьим слотом старая проверка
+   * показывала купленного строителя всё ещё запертым, а второго — доступным,
+   * хотя всё ровно наоборот.
+   */
+  const slotOpen = (i) => {
+    if (i === 0) return true;
+    if (i === 1) return castleLevel >= secondLevel;
+    return !!user?.thirdBuildSlot;
+  };
+
   const slotState = (i) => {
-    if (i < maxSlots) return queues[i] ? 'busy' : 'free';
-    // Второй слот открывает уровень замка, третий — покупка.
+    if (slotOpen(i)) return queues[i] ? 'busy' : 'free';
     return i === 1 ? 'locked-level' : 'locked-buy';
   };
 
@@ -89,14 +114,32 @@ export default function BuildersPanel({
         {[0, 1, 2].map((i) => {
           const state = slotState(i);
           const q = queues[i];
+          const locked = state === 'locked-level' || state === 'locked-buy';
           return (
             <article key={i} className={`builders__slot is-${state}`} data-testid={`builder-slot-${i + 1}`}>
-              <div className="builders__avatar" aria-hidden>
-                {state === 'locked-level' || state === 'locked-buy' ? '🔒' : '🔨'}
+              {/*
+                Портрет строителя. Пока арта нет — эмодзи-заглушка: панель
+                должна работать до того, как приедут картинки. Как только файл
+                появится по адресу из BUILDER_ART, он подхватится сам
+                (промты — docs/BUILDERS-ART-PROMPTS.md).
+              */}
+              <div className={`builders__avatar${locked ? ' is-locked' : ''}`} aria-hidden>
+                <img
+                  src={BUILDER_ART[i]}
+                  alt=""
+                  onError={(e) => { e.target.style.display = 'none'; }}
+                />
+                <span className="builders__avatar-fallback">{locked ? '🔒' : '🔨'}</span>
               </div>
 
               <div className="builders__body">
-                <p className="builders__name">{t('builders.slotN', { n: i + 1 })}</p>
+                {/* Имя, а под ним номер слота мелким: имя опознаётся быстрее,
+                    но порядок слотов игроку тоже нужен — по нему он понимает,
+                    какой из трёх откроется следующим. */}
+                <p className="builders__name">
+                  {t(`builders.name${i + 1}`)}
+                  <span className="builders__slot-no">{t('builders.slotN', { n: i + 1 })}</span>
+                </p>
 
                 {state === 'free' && <p className="builders__status is-free">{t('builders.free')}</p>}
 

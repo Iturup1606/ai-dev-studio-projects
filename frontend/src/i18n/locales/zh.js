@@ -1107,6 +1107,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     upgrade: '升级',
     upgradeDot: '升级 ·',
     tierShort: '{level}/{max}级',
+    roomsNav: '城堡房间',
     roomLocked: '🔒 {label} · 城堡{n}级',
     seasonPass: { day: '第{current}/{total}天', rewards: '赛季奖励' },
     queue: { ready: '完成！', speedup: '⚡ 花费{n}加速' },
@@ -2254,6 +2255,9 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   builders: {
     title: '建筑工',
     hint: '每位建筑工负责一项施工。工人越多，同样时间内的升级越多。',
+    name1: '灰烬学徒',
+    name2: '红砧大师',
+    name3: '紫晶佣兵',
     slotN: '建筑工 {n}',
     free: '空闲——可以开始施工',
     busyBuilding: '正在建造',
