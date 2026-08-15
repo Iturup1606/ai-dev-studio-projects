@@ -10338,6 +10338,10 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
 .castle-hub__side-icon-wrap--wallet {
   background: linear-gradient(160deg, rgba(80, 52, 120, 0.95) 0%, rgba(40, 24, 70, 0.98) 55%, rgba(18, 12, 32, 1) 100%);
 }
+/* Строители (2.0.9) — тёплый охристый оттенок под молоток. */
+.castle-hub__side-icon-wrap--builders {
+  background: linear-gradient(160deg, rgba(126, 88, 40, 0.95) 0%, rgba(74, 50, 22, 0.98) 55%, rgba(32, 21, 10, 1) 100%);
+}
 .castle-hub__side-emoji { font-size: 30px; line-height: 1; filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.6)); }
 .castle-hub__side-label {
   font-size: 11px;
@@ -12189,6 +12193,18 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   font-size: 11px; font-weight: 700; color: #1a1226;
   background: linear-gradient(135deg, #6fcf97, #4bb377); border-radius: 6px; padding: 1px 5px;
   box-shadow: 0 0 6px rgba(111,207,151,0.6);
+}
+/**
+ * «Есть дубли на звезду» (2.0.9). Стоит под меткой левелапа и золотая, а не
+ * зелёная: это разные поводы открыть героя — там хватает золота на уровень,
+ * здесь накопились карты. Рядом с ★ печатается число карт в рюкзаке, чтобы
+ * не открывать героя ради одной цифры.
+ */
+.heroes-star-badge {
+  position: absolute; top: 24px; left: 4px; z-index: 3;
+  font-size: 11px; font-weight: 800; color: #2a1c08;
+  background: linear-gradient(135deg, #f6cd5f, #c9992b); border-radius: 6px; padding: 1px 5px;
+  box-shadow: 0 0 6px rgba(246, 205, 95, 0.55);
 }
 
 /* ── Шапка хаба v2: сырьё сверху, круглый профиль, премиум-валюты справа ── */

@@ -8,6 +8,9 @@ export const CASTLE_ROOMS = [
   { key: 'upgrades', label: 'Улучшения', labelKey: 'ui.room.upgrades', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
   { key: 'display', label: 'Витрина', labelKey: 'ui.room.display', img: TAB_ICONS.display, bg: uiAsset('/images/backgrounds/display-throne-room-bg.png'), unlockCastleLevel: 2 },
   { key: 'institute', label: 'Институт', labelKey: 'ui.room.institute', img: TAB_ICONS.institute, bg: uiAsset('/images/backgrounds/institute-library-bg.png'), unlockCastleLevel: 3 },
+  // Строители (2.0.9): слоты стройки были в коде, но открыть третий было негде.
+  // Фон общий с «Улучшениями» до появления своего арта.
+  { key: 'builders', label: 'Строители', labelKey: 'ui.room.builders', img: TAB_ICONS.upgrades, bg: uiAsset('/images/backgrounds/upgrades-war-room-bg.png') },
   { key: 'altar', label: 'Алтарь', labelKey: 'ui.room.altar', img: TAB_ICONS.altar, bg: uiAsset('/images/backgrounds/altar-summoning-bg.png') },
   { key: 'forge', label: 'Кузница', labelKey: 'ui.room.forge', img: TAB_ICONS.forge, bg: uiAsset('/images/backgrounds/forge-room-bg-v2.png') },
   { key: 'shop', label: 'Магазин', labelKey: 'ui.room.shop', img: TAB_ICONS.shop, navigate: 'shop' },

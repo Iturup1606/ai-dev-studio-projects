@@ -308,10 +308,19 @@ function checkReferralMilestones(user, applyReward) {
  * очередь оставалась той же. Третий строитель — ровно тот рычаг, который в
  * референсах и продаётся за премиум-валюту.
  */
-const THIRD_SLOT_CRYSTALS = 2500;
+/**
+ * 2.0.9: цена третьего слота 2500 → 5000 (решение владельца). Заодно у слотов
+ * наконец появился экран — вкладка «Строители» в замке: роут /api/building/buy-slot
+ * существовал с 1.9.38, но купить слот было НЕГДЕ, и жалоба «строителей мало»
+ * шла ровно отсюда — игроки видели два слота и не знали про третий.
+ */
+const THIRD_SLOT_CRYSTALS = 5000;
+
+/** Уровень замка, с которого открывается второй строитель. */
+const SECOND_SLOT_CASTLE_LEVEL = 5;
 
 function maxConstructionSlots(user) {
-  const base = (user.castleLevel || 1) >= 5 ? 2 : 1;
+  const base = (user.castleLevel || 1) >= SECOND_SLOT_CASTLE_LEVEL ? 2 : 1;
   return base + (user.thirdBuildSlot ? 1 : 0);
 }
 
@@ -409,6 +418,7 @@ module.exports = {
   activeConstructionQueues,
   freeConstructionSlot,
   THIRD_SLOT_CRYSTALS,
+  SECOND_SLOT_CASTLE_LEVEL,
   territoryCollectBonus,
   territoryIncomeComparison,
   simulateEconomyDays,

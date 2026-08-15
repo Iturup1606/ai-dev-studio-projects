@@ -398,6 +398,8 @@ const {
   castleInvestmentBonus,
   publicCastleInvestment,
   maxConstructionSlots,
+  THIRD_SLOT_CRYSTALS,
+  SECOND_SLOT_CASTLE_LEVEL,
   activeConstructionQueues,
   freeConstructionSlot,
   dustPerCard,
@@ -3188,6 +3190,10 @@ function publicState(user, { lite = false } = {}) {
     constructionQueue3: user.constructionQueue3 || null,
     thirdBuildSlot: !!user.thirdBuildSlot,
     constructionSlotsMax: maxConstructionSlots(user),
+    // Комната «Строители» печатает цену и условие открытия ПРИСЛАННЫЕ, а не
+    // свои: копия этих чисел на клиенте разъехалась бы с балансом (2.0.9).
+    thirdSlotCost: THIRD_SLOT_CRYSTALS,
+    secondSlotCastleLevel: SECOND_SLOT_CASTLE_LEVEL,
     researchQueue: user.researchQueue || null,
     summonPity: user.summonPity || 0,
     summonLog: Array.isArray(user.summonLog) ? user.summonLog.slice(0, 20) : [],

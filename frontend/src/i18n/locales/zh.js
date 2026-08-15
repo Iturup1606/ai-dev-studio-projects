@@ -311,6 +311,7 @@ export default {
     sortLevel: '按等级',
     sortStars: '按星级',
     sortName: '按名称',
+    starCardsReady: '可升星：需要 {n} 张',
     canUpgrade: '可升级',
   },
   resources: {
@@ -2250,6 +2251,24 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     backToAltar: '返回祭坛',
     again: '再来一次',
   },
+  builders: {
+    title: '建筑工',
+    hint: '每位建筑工负责一项施工。工人越多，同样时间内的升级越多。',
+    slotN: '建筑工 {n}',
+    free: '空闲——可以开始施工',
+    busyBuilding: '正在建造',
+    busyCastle: '正在升级城堡',
+    toLevel: '至 {n} 级',
+    daysLeft: '剩余 {d} 天 {h} 小时',
+    hoursLeft: '剩余 {h} 小时 {m} 分',
+    minutesLeft: '剩余 {m} 分',
+    needCastle: '城堡 {n} 级解锁（当前 {cur}）',
+    hireHint: '第三位建筑工——钻石雇佣，持续到赛季结束',
+    hireTitle: '雇佣第三位建筑工？',
+    hireMsg: '将扣除 {n} 钻石。该建筑工工作至赛季结束。',
+    hire: '雇佣',
+    toBuildings: '前往建筑',
+  },
   heroCards: {
     title: '英雄卡',
     dupForMerge: '可合成的重复卡：{n}',
@@ -2541,7 +2560,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     upgradeTeam: '强化队伍',
   },
   ui: {
-    room: { upgrades: '升级', display: '展示', institute: '研究院', altar: '祭坛', forge: '铁匠铺', shop: '商店', market: '市场' },
+    room: { builders: '建筑工', upgrades: '升级', display: '展示', institute: '研究院', altar: '祭坛', forge: '铁匠铺', shop: '商店', market: '市场' },
     slot: {
       slot_str: { name: '战士之力', desc: '全队力量' },
       slot_int: { name: '法师智慧', desc: '全队智力' },
