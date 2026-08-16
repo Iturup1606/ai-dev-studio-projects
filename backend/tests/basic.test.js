@@ -1025,12 +1025,15 @@ describe('tower win-rate simulator', () => {
   it('F10 boss HP is in target band (~5× общей шкалы)', () => {
     // 2.0.19: коридор задан относительно общей шкалы боевых чисел, а не числом.
     // Прежние 20k–26k были записаны для ×3 и разъезжались при каждом подъёме.
-    // Верх коридора поднят с 26k до 31k: HP-бюджет босса считается от силы
-    // отряда, а герои получили +20% к характеристикам (2.0.19). Замер: 29399.
+    // 2.0.20: коридор поднят до 45k–75k. HP-бюджет босса считается ОТ СИЛЫ
+    // ОТРЯДА, а живучесть героев выросла с 40 до 260 за единицу стойкости
+    // (решение владельца «бои должны идти двадцать раундов»). Сам босс от этого
+    // не стал толще относительно игрока — вырос масштаб обеих сторон.
+    // Замер: 60699.
     const SCALE = require('../combat-scale').MONSTER_STAT_SCALE / 3;
     const boss = buildSuperMonsterTeam(10, 10, NEUTRAL_BOSS_WEEK_NOW)[0];
-    assert.ok(boss.maxHp >= 20000 * SCALE, `boss HP too low: ${boss.maxHp}`);
-    assert.ok(boss.maxHp <= 31000 * SCALE, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.maxHp >= 45000 * SCALE, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 75000 * SCALE, `boss HP too high: ${boss.maxHp}`);
     assert.ok(boss.weeklyModifier?.id);
   });
 

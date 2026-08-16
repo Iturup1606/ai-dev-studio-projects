@@ -1935,7 +1935,7 @@ function tierCombatMult(hero) {
 // pve-bosses), поэтому сложность PvE не меняется — растут только цифры.
 // Общая шкала боевых чисел живёт в combat-scale.js — там же объяснено, почему
 // у монстров множитель выше (герои получили +20%, PvE компенсировано).
-const { HERO_STAT_SCALE } = require('./combat-scale');
+const { HERO_STAT_SCALE, HP_PER_STA } = require('./combat-scale');
 
 /** Общий подъём боевых чисел героя. Применяется последним, поверх всего. */
 function scaleHeroStats(stats) {
@@ -2211,7 +2211,7 @@ function heroMaxHp(hero, kazarmaLvl, user = null) {
   const s = statsAtLevel(hero, user);
   // 1.9.1: плоское слагаемое поднято вместе со статами (×3), иначе подъём даёт
   // перекос на низких уровнях, где 600 весит больше самой выносливости.
-  const base = Math.round((s.sta * 40 + 600 * HERO_STAT_SCALE) * (1 + kazarmaLvl * 0.05));
+  const base = Math.round((s.sta * HP_PER_STA + 600 * HERO_STAT_SCALE) * (1 + kazarmaLvl * 0.05));
   return base + healthBonusFromLevels(hero.statLevels);
 }
 

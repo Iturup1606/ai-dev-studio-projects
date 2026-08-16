@@ -223,7 +223,7 @@ function calculateFinalHeroStats(hero, playerExpertise, kazarmaLvl, baseStatsFn)
   const rawStats = baseStatsFn(hero);
   const stats = applyAccountTalentsToStats(rawStats, playerExpertise);
   const sta = stats.sta || 0;
-  const baseHp = Math.round((sta * 40 + 600) * (1 + (kazarmaLvl || 1) * 0.05));
+  const baseHp = Math.round((sta * require('./combat-scale').HP_PER_STA + 600) * (1 + (kazarmaLvl || 1) * 0.05));
   return {
     stats,
     maxHp: baseHp,

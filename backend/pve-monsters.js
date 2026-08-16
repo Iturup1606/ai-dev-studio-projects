@@ -794,7 +794,7 @@ const DUNGEON_DIFFICULTY_BUMP = 1.15;
 
 // 1.9.1: герои подняты ×3 (scaleHeroStats в server.js). Монстры идут тем же
 // множителем — сложность PvE от подъёма не меняется, растут только числа.
-const { MONSTER_STAT_SCALE } = require('./combat-scale');
+const { MONSTER_STAT_SCALE, MONSTER_HP_PER_STA } = require('./combat-scale');
 function dungeonScaling(floor) {
   const dd = dungeonEffectiveDifficulty(floor);
   const easyDd = Math.min(dd, DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE);
@@ -890,7 +890,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
     const monsterSkills = pveMonsterSkills(monsterId);
     const typeMods = getMonsterTypeMods(monsterId);
-    const maxHp = Math.round((stats.sta * 40 + 600 * MONSTER_STAT_SCALE) * waveMult * (typeMods?.hpMult || 1));
+    const maxHp = Math.round((stats.sta * MONSTER_HP_PER_STA + 600 * MONSTER_STAT_SCALE) * waveMult * (typeMods?.hpMult || 1));
     return {
       templateId: monsterId,
       monsterId,
@@ -923,6 +923,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
 
 module.exports = {
   MONSTER_STAT_SCALE,
+  MONSTER_HP_PER_STA,
   DUNGEON_DIFFICULTY_BUMP,
   MONSTER_WEAKNESS,
   monsterWeakness,

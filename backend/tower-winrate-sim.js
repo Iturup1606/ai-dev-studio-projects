@@ -46,6 +46,7 @@ const REFERENCE_HEROES = [
 // 2.0.19: берём число из pve-monsters, а не дублируем — зеркало уже разъезжалось
 // с сервером при каждом подъёме шкалы.
 const SIM_STAT_SCALE = require('./combat-scale').HERO_STAT_SCALE;
+const { HP_PER_STA } = require('./combat-scale');
 
 function statsAtLevel(hero, level, stars = 1) {
   // 2.0.10: звёзды растут мультипликативно (×1.20 за звезду) — берём ту же
@@ -119,7 +120,7 @@ function buildReferencePlayerTeam(level = 10, options = {}) {
       agi: Math.round(stats.agi * combatMult),
       acc: Math.round(stats.acc * combatMult),
     };
-    const maxHp = Math.round((buffed.sta * 40 + 600 * SIM_STAT_SCALE) * (1 + kazarma * 0.05) * defMult);
+    const maxHp = Math.round((buffed.sta * HP_PER_STA + 600 * SIM_STAT_SCALE) * (1 + kazarma * 0.05) * defMult);
     return {
       templateId: tpl.id,
       name: tpl.name,

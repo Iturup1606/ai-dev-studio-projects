@@ -1,3 +1,6 @@
+// Зеркало backend/combat-scale.js — во сколько раз стойкость превращается в HP.
+export const HP_PER_STA = 260;
+
 /** Отображаемое максимальное HP героя (с сервера, combatProfile или оценка по выносливости). */
 export function heroMaxHpDisplay(hero) {
   if (!hero) return 0;
@@ -6,7 +9,9 @@ export function heroMaxHpDisplay(hero) {
   const fromProfile = Number(hero.combatProfile?.hp);
   if (Number.isFinite(fromProfile) && fromProfile > 0) return Math.round(fromProfile);
   const sta = Number(hero.stats?.sta ?? hero.base?.sta ?? 10);
-  return Math.round(sta * 40 + 600);
+  // Запасной расчёт, когда сервер не прислал HP. Коэффициент — зеркало
+  // backend/combat-scale.js (HP_PER_STA): разойдётся — карточка соврёт про бой.
+  return Math.round(sta * HP_PER_STA + 600);
 }
 
 export function formatHeroHp(value) {
