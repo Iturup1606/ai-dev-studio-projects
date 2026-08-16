@@ -233,6 +233,23 @@ describe('дополнительный слот', () => {
     assert.equal(again.roll.props[idx].bonusSlot, true, 'и оставаться дополнительным');
   });
 
+  it('перекованные свойства — ЗНАЧЕНИЯ, а не проценты', () => {
+    // Баг игрока (2.0.20): «после изменения параметров показывает их как
+    // процент» — на карточке стояло «+508%» вместо «+508». Снаряжение перевели
+    // в значения ещё в 2.0.18, но перековка осталась с жёстким isPercent: true,
+    // и предмет после неё врал про самого себя.
+    const roll = freshRoll(LEGENDARY_RECIPE);
+    const out = r.reforgeItemRoll(roll, LEGENDARY_RECIPE, { locks: [] });
+    for (const p of out.roll.props) {
+      if (p.key === 'bossDamage') {
+        assert.equal(p.isPercent, true, 'урон по боссу и правда считается в процентах');
+        continue;
+      }
+      assert.equal(p.isPercent, false, `${p.key}: свойство снова стало процентным`);
+      assert.ok(!/%/.test(String(p.display)), `${p.key}: в подписи остался процент — ${p.display}`);
+    }
+  });
+
   it('урон по боссу катается по своему диапазону, а не по диапазону статов', () => {
     const epic = r.slotRange('epic', 'bossDamage', false);
     const legendary = r.slotRange('legendary', 'bossDamage', false);

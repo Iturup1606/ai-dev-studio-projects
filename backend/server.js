@@ -2493,6 +2493,78 @@ app.get('/api/admin/revenue', adminAuth, guardAsync(async (req, res) => {
   res.json({ ...buildRevenue(src.map, { days, orders }), dataQuality: dataQuality(src) });
 }));
 
+/**
+ * Состояние интеграции с Telegram: бот, Stars, вебхук (2.0.20).
+ *
+ * Заказ владельца: «в панели добавь информацию про телеграм-бот и Stars — а то
+ * неправильно отображаются». Касса по звёздам в панели была, но по ней нельзя
+ * было понять главного: работает ли приём платежей вообще. Если токен бота не
+ * задан, счёт на оплату не создаётся — покупка падает у КАЖДОГО игрока, а в
+ * отчёте это выглядит просто как ноль продаж, неотличимый от «никто не купил».
+ *
+ * Токен наружу не отдаём никогда — только факт его наличия и хвост из четырёх
+ * знаков, чтобы владелец мог отличить боевой токен от тестового.
+ */
+app.get('/api/admin/telegram', adminAuth, guardAsync(async (_req, res) => {
+  const token = String(process.env.TELEGRAM_BOT_TOKEN || '');
+  const devToken = String(process.env.TELEGRAM_BOT_TOKEN_DEV || '');
+  const configured = !!token;
+  const tail = token ? token.slice(-4) : null;
+  const botId = token.includes(':') ? token.split(':')[0] : null;
+
+  let bot = null;
+  let error = null;
+  if (configured) {
+    // getMe — единственный способ отличить «токен задан» от «токен рабочий».
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 5000);
+      const r = await fetch(`https://api.telegram.org/bot${token}/getMe`, { signal: ctrl.signal });
+      clearTimeout(timer);
+      const data = await r.json().catch(() => null);
+      if (data?.ok && data.result) {
+        bot = {
+          id: data.result.id,
+          username: data.result.username || null,
+          name: data.result.first_name || null,
+          canJoinGroups: !!data.result.can_join_groups,
+        };
+      } else {
+        error = data?.description || `Telegram ответил ${r.status}`;
+      }
+    } catch (e) {
+      // Сеть недоступна — это не то же самое, что «токен неверный».
+      error = e.name === 'AbortError' ? 'Telegram не ответил за 5 секунд' : e.message;
+    }
+  }
+
+  res.json({
+    bot: {
+      configured,
+      tokenTail: tail,
+      botId,
+      devTokenConfigured: !!devToken,
+      info: bot,
+      error,
+      // Живой ответ getMe — единственное доказательство, что бот рабочий.
+      alive: !!bot,
+    },
+    stars: {
+      // Приём Stars возможен ровно тогда, когда есть рабочий токен: счёт
+      // создаётся через createInvoiceLink того же бота.
+      enabled: !!bot,
+      currency: 'XTR',
+      note: configured
+        ? null
+        : 'TELEGRAM_BOT_TOKEN не задан — счета на оплату Stars не создаются, покупка падает у всех игроков',
+    },
+    miniApp: {
+      url: process.env.TELEGRAM_MINIAPP_URL || null,
+      allowGuest: process.env.AUTH_ALLOW_GUEST === '1',
+    },
+  });
+}));
+
 // Статистика призывов: сколько призвано за алмазы и золото, сколько выпало
 // легендарок и мификов. Реальный процент рядом с заявленным — по нему видно,
 // расходится ли таблица шансов с тем, что игроки получают на самом деле.

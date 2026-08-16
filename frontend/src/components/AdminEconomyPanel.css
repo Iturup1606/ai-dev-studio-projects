@@ -268,3 +268,47 @@
 .admin-summon__altar h3 { margin: 0 0 6px; font-size: 13px; color: #e0c08a; }
 .admin-summon__declared { margin: 6px 0 0; font-size: 11px; color: #9a8c76; }
 .admin-summon__meta { margin: 4px 0 0; font-size: 11px; color: #b3a68c; }
+
+/* Состояние интеграции с Telegram (2.0.20). Стоит выше кассы: пустая выручка
+   по Stars ничего не значит, пока не видно, жив ли бот — без токена счёт не
+   создаётся ни у одного игрока, и это выглядит как «никто не купил». */
+.admin-tg { margin: 14px 0 6px; }
+.admin-tg h3 { margin: 0 0 8px; font-size: 13px; letter-spacing: .04em; text-transform: uppercase; opacity: .8; }
+.admin-tg--ok { color: #6fcf7f; }
+.admin-tg--bad { color: #e07a5f; }
+.admin-tg__warn {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: rgba(224, 122, 95, .12);
+  border: 1px solid rgba(224, 122, 95, .35);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Выдача героев поимённо (2.0.20). Список длинный, поэтому он прокручивается
+   внутри себя: иначе карточка игрока растягивается на три экрана. */
+.admin-grant__heroes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin: 8px 0;
+  padding: 8px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, .2);
+}
+.admin-grant__hero {
+  padding: 5px 9px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, .14);
+  background: rgba(255, 255, 255, .04);
+  cursor: pointer;
+}
+.admin-grant__hero.is-picked { border-color: #d4af37; background: rgba(212, 175, 55, .18); }
+.admin-grant__row { display: flex; align-items: flex-end; gap: 14px; flex-wrap: wrap; }
+.admin-grant__check { display: flex; align-items: center; gap: 6px; }
+.admin-grant__check input { width: auto; }
+.admin-grant__materials label { font-size: 11px; }

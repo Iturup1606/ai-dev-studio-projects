@@ -145,7 +145,9 @@ function slotRange(rarity, key, primary) {
     const [min, max] = BOSS_DAMAGE_PCT_RANGE[rarity] || BOSS_DAMAGE_PCT_RANGE.epic;
     return { min, max };
   }
-  return pctRange(rarity, primary);
+  // Ключ стата важен: у здоровья он свой масштаб (сейчас общий, но функция
+  // обязана получать его — иначе перековка снова разойдётся с крафтом).
+  return pctRange(rarity, primary, key);
 }
 
 function labelForKey(key) {
@@ -156,6 +158,14 @@ function labelForKey(key) {
 function makeProp(key, rarity, { primary = false, bonusSlot = false } = {}, rng = Math.random) {
   const { min, max } = slotRange(rarity, key, primary);
   const value = rollWeightedValue(min, max, rng);
+  // 2.0.20 (баг игрока: «после перековки характеристики показывает процентами»).
+  // Перековка осталась единственным местом, где свойства помечались как
+  // процентные: снаряжение перевели в значения ещё в 2.0.18, а здесь стояло
+  // жёсткое isPercent: true. Игрок видел «+508%» вместо «+508», а в бою
+  // работало значение — карточка врала про собственный предмет.
+  //
+  // Исключение одно и настоящее: урон по боссу и правда считается в процентах.
+  const isPercent = key === BOSS_DAMAGE_KEY;
   return {
     key,
     label: labelForKey(key),
@@ -163,11 +173,11 @@ function makeProp(key, rarity, { primary = false, bonusSlot = false } = {}, rng 
     min,
     max,
     quality: rollQuality(value, min, max),
-    isPercent: true,
+    isPercent,
     primary,
     tier: bonusSlot ? 'bonus' : 'normal',
     bonusSlot: bonusSlot || undefined,
-    display: `+${value}%`,
+    display: isPercent ? `+${value}%` : `+${value}`,
   };
 }
 

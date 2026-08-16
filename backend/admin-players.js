@@ -9,6 +9,8 @@ const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
 const { loadAdminUsers, loadAdminCards, dataQuality } = require('./admin-users-source');
 const { REWARD_LIMITS } = require('./mail-system');
+const { MATERIAL_KEYS } = require('./craft-config');
+const { ensureUserMaterials } = require('./materials');
 
 // Списки админки читают либо карточки (компактный индекс), либо полные профили —
 // эти три хелпера принимают обе формы, чтобы фолбэк на профили не менял ответ.
@@ -75,6 +77,17 @@ function payerRow(u) {
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
 // Full set of grantable / reportable resource keys (heroDust and bloodRubies live at the top level).
 const GRANT_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'bloodRubies', 'summonCards', 'heroDust'];
+
+/**
+ * Материалы выдаются ОТДЕЛЬНЫМ полем (2.0.20, заказ владельца «в отправке
+ * игрокам добавь и материалы»).
+ *
+ * Их нельзя было просто дописать в GRANT_KEYS: ресурсы живут в user.resources и
+ * проходят через журнал экономики, а материалы — в user.materials и кладутся
+ * через addMaterial. Та же путаница уже стоила игрокам скрафченных камней,
+ * которые списывали материалы и не начислялись никуда.
+ */
+const MATERIAL_MAX_DELTA = 100_000;
 
 // Sanity bound for a single admin delta — reject anything larger in magnitude.
 const MAX_DELTA = 10_000_000;
@@ -444,12 +457,16 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
 
     if (!reason) return res.status(400).json({ error: 'reason обязателен' });
-    if (!resources || typeof resources !== 'object' || Array.isArray(resources)) {
-      return res.status(400).json({ error: 'resources обязателен' });
+    // 2.0.20: выдача может состоять из ОДНИХ материалов — тогда resources
+    // законно отсутствует. Проверка «хоть что-то указано» ниже, после разбора
+    // обоих блоков; иначе роут отвергал бы корректный запрос с материалами.
+    const hasResources = resources && typeof resources === 'object' && !Array.isArray(resources);
+    if (!hasResources && !(body.materials && typeof body.materials === 'object')) {
+      return res.status(400).json({ error: 'Укажите resources или materials' });
     }
 
     const deltas = {};
-    for (const key of GRANT_KEYS) {
+    for (const key of (hasResources ? GRANT_KEYS : [])) {
       if (!(key in resources)) continue; // ignore keys not provided
       const value = Number(resources[key]);
       if (!Number.isFinite(value)) {
@@ -460,9 +477,25 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       }
       deltas[key] = value;
     }
+    // Материалы: свой список ключей и свой предел, начисление — через addMaterial.
+    const materials = (body.materials && typeof body.materials === 'object' && !Array.isArray(body.materials))
+      ? body.materials : {};
+    const materialDeltas = {};
+    for (const [key, raw] of Object.entries(materials)) {
+      if (!MATERIAL_KEYS.includes(key)) continue;      // неизвестные молча игнорируем, как и ресурсы
+      const value = Number(raw);
+      if (!Number.isFinite(value)) {
+        return res.status(400).json({ error: `Некорректное значение для материала ${key}` });
+      }
+      if (Math.abs(value) > MATERIAL_MAX_DELTA) {
+        return res.status(400).json({ error: `Значение ${key} превышает допустимый предел` });
+      }
+      if (value !== 0) materialDeltas[key] = value;
+    }
+
     // Unknown keys are silently ignored; require at least one recognized delta.
-    if (Object.keys(deltas).length === 0) {
-      return res.status(400).json({ error: 'Не указано ни одного допустимого ресурса' });
+    if (Object.keys(deltas).length === 0 && Object.keys(materialDeltas).length === 0) {
+      return res.status(400).json({ error: 'Не указано ни одного допустимого ресурса или материала' });
     }
 
     // bloodRubies is NOT tracked by the resource ledger — it lives at the top
@@ -520,10 +553,22 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
         meta: { adminReason: reason, viaMailFallback: true },
       });
     }
+    // Материалы начисляем напрямую: письмо-награда их формат не поддерживает,
+    // а терять выдачу из-за этого нельзя.
+    const materialsApplied = {};
+    if (Object.keys(materialDeltas).length > 0) {
+      ensureUserMaterials(user);
+      for (const [key, value] of Object.entries(materialDeltas)) {
+        const before = Number(user.materials[key]) || 0;
+        user.materials[key] = Math.max(0, before + value);
+        materialsApplied[key] = user.materials[key] - before;
+      }
+    }
+
     saveDataToDisk(user.id);
 
     audit(req, 'player.grant', user.id, {
-      applied: deltas, reason, mailed, direct: fallbackDeltas,
+      applied: deltas, materials: materialsApplied, reason, mailed, direct: fallbackDeltas,
     });
     return res.json({
       ok: true,
@@ -603,8 +648,18 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     return res.json({ ok: true, ban: status });
   });
 
-  // Выдать героев игроку (для теста). { rarity?: 'legendary'|'mythic'|..., heroIds?: [...] }
-  // По умолчанию — все легендарки. Уже имеющиеся пропускаем (не плодим дубли-карты).
+  /**
+   * Выдать героев игроку. { rarity?, heroIds?: [...], copies?, allowDuplicates? }
+   *
+   * По умолчанию — все легендарки, уже имеющихся пропускаем.
+   *
+   * 2.0.20 (заказ владельца: «возможность отправить героев различных, а не всех
+   * сразу, и возможность дублировать их»):
+   *   heroIds        — выдать поимённо выбранных, а не всю редкость целиком;
+   *   allowDuplicates — не пропускать уже имеющихся (нужно для проверки звёзд:
+   *                     второй экземпляр героя идёт в прокачку звёзд);
+   *   copies         — сколько экземпляров каждого выдать (1…10).
+   */
   app.post('/api/admin/players/:userId/grant-heroes', adminAuth, gate('support'), async (req, res) => {
     if (typeof addHeroToUser !== 'function') {
       return res.status(500).json({ error: 'grant-heroes недоступен' });
@@ -615,30 +670,54 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
 
     const body = req.body || {};
     const rarity = typeof body.rarity === 'string' ? body.rarity : 'legendary';
-    const wantIds = Array.isArray(body.heroIds) ? body.heroIds.map(String) : null;
+    const wantIds = Array.isArray(body.heroIds) && body.heroIds.length
+      ? body.heroIds.map(String) : null;
+    const allowDuplicates = body.allowDuplicates === true;
+    // Потолок в десять экземпляров — не формальность: каждый герой это запись в
+    // профиле, и «выдать 500 копий» превратило бы отладочную кнопку в способ
+    // раздуть сохранение до неподъёмного.
+    const copies = Math.max(1, Math.min(10, Math.floor(Number(body.copies) || 1)));
 
     let pool = heroTemplates;
-    if (wantIds) pool = pool.filter((t) => wantIds.includes(String(t.id)));
-    else pool = pool.filter((t) => (t.rarity || 'common') === rarity);
+    if (wantIds) {
+      // Порядок задаёт админ, а не каталог: выдаём ровно в том порядке, как выбрали.
+      pool = wantIds.map((id) => heroTemplates.find((x) => String(x.id) === id)).filter(Boolean);
+    } else {
+      pool = pool.filter((x) => (x.rarity || 'common') === rarity);
+    }
+    if (!pool.length) {
+      return res.status(400).json({ error: 'Не нашлось ни одного героя по запросу', code: 'HEROES_EMPTY' });
+    }
 
     const owned = new Set(user.heroes.map((h) => h.templateId));
     const granted = [];
     const skipped = [];
     for (const tpl of pool) {
-      if (owned.has(tpl.id)) { skipped.push(tpl.id); continue; }
-      try {
-        addHeroToUser(user, tpl);
-        owned.add(tpl.id);
-        granted.push({ id: tpl.id, name: tpl.name });
-      } catch (e) {
-        skipped.push(tpl.id);
+      for (let i = 0; i < copies; i += 1) {
+        if (owned.has(tpl.id) && !allowDuplicates) { skipped.push(tpl.id); break; }
+        try {
+          addHeroToUser(user, tpl);
+          owned.add(tpl.id);
+          granted.push({ id: tpl.id, name: tpl.name });
+        } catch (e) {
+          skipped.push(tpl.id);
+          break;
+        }
       }
     }
     saveDataToDisk(user.id);
-    audit(req, 'player.grant_heroes', user.id, { count: granted.length, rarity: wantIds ? null : rarity });
+    audit(req, 'player.grant_heroes', user.id, {
+      count: granted.length,
+      rarity: wantIds ? null : rarity,
+      heroIds: wantIds,
+      copies,
+      allowDuplicates,
+    });
     return res.json({
       ok: true,
       rarity: wantIds ? null : rarity,
+      copies,
+      allowDuplicates,
       grantedCount: granted.length,
       granted,
       skipped,

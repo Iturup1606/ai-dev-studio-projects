@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { adminGet, adminSend, AdminAuthError } from '../utils/adminApi';
 import { fmt } from '../app/gameUiShared';
+import { CRAFT_MATERIALS } from '../utils/backpackItems';
+import { HEROES_CATALOG } from '../data/heroesCatalog';
 import './AdminEconomyPanel.css';
 
 const RESOURCE_LABELS = {
@@ -47,7 +49,11 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // Section 3 — player management
   const [playerId, setPlayerId] = useState('');
   const [player, setPlayer] = useState(null);
-  const [grant, setGrant] = useState({ resources: emptyGrant(), reason: '' });
+  const [grant, setGrant] = useState({ resources: emptyGrant(), materials: {}, reason: '' });
+  // Выдача героев (2.0.20): поимённый выбор, дубли и число экземпляров. Раньше
+  // кнопка выдавала ВСЮ редкость разом и молча пропускала уже имеющихся —
+  // проверить конкретного героя или прокачку звёзд было нечем.
+  const [heroGrant, setHeroGrant] = useState({ ids: [], copies: 1, duplicates: false, query: '' });
   const [grantResult, setGrantResult] = useState(null);
   const [playerQuery, setPlayerQuery] = useState('');
   const [playerList, setPlayerList] = useState(null);
@@ -63,6 +69,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [alliances, setAlliances] = useState(null);
   const [segments, setSegments] = useState(null);
   const [revenue, setRevenue] = useState(null);
+  const [telegram, setTelegram] = useState(null);
   const [summonStats, setSummonStats] = useState(null);
   const [tickets, setTickets] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
@@ -194,6 +201,10 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   async function loadRevenue() {
     setBusy(true); setError('');
     try { setRevenue(await adminGet('/api/admin/revenue?days=30')); } catch (e) { fail(e); }
+    // Состояние бота грузим тем же нажатием: без него касса по Stars читается
+    // неверно — ноль продаж выглядит одинаково и при «никто не купил», и при
+    // «токен не задан, счёт не создаётся ни у кого».
+    try { setTelegram(await adminGet('/api/admin/telegram')); } catch { setTelegram(null); }
     setBusy(false);
   }
 
@@ -360,6 +371,30 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
+  /** Выдать ВЫБРАННЫХ героев — по одному или несколькими экземплярами (2.0.20). */
+  async function grantPickedHeroes() {
+    if (!player || !heroGrant.ids.length) return;
+    const names = heroGrant.ids
+      .map((id) => (HEROES_CATALOG.find((h) => h.templateId === id) || {}).name || id);
+    const copiesText = heroGrant.copies > 1 ? ` ×${heroGrant.copies}` : '';
+    const dupText = heroGrant.duplicates ? '\nДубли: разрешены (второй экземпляр идёт в звёзды)' : '';
+    if (!window.confirm(
+      `Выдать героев игроку ${player.lordName || player.id}?\n\n${names.join(', ')}${copiesText}${dupText}`,
+    )) return;
+    setBusy(true); setError('');
+    try {
+      const d = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant-heroes`, {
+        heroIds: heroGrant.ids,
+        copies: heroGrant.copies,
+        allowDuplicates: heroGrant.duplicates,
+      });
+      window.alert(`Выдано: ${d.grantedCount}. Пропущено (уже есть): ${d.skipped?.length || 0}. Всего героев: ${d.heroesTotal}.`);
+      setHeroGrant((c) => ({ ...c, ids: [] }));
+      await loadPlayer();
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
   async function resetSeason() {
     if (!window.confirm(
       'ПОЛНЫЙ ВАЙП ВСЕХ ИГРОКОВ.\n\n'
@@ -402,20 +437,32 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setGrantResult(null);
   }
 
+  function changeGrantMaterial(key, value) {
+    const n = Math.trunc(Number(value) || 0);
+    setGrant((current) => {
+      const next = { ...current.materials };
+      if (n === 0) delete next[key]; else next[key] = n;
+      return { ...current, materials: next };
+    });
+    setGrantResult(null);
+  }
+
   async function submitGrant() {
     if (!player || !grant.reason.trim()) return;
     const resources = Object.fromEntries(Object.entries(grant.resources).filter(([, amount]) => amount !== 0));
-    if (Object.keys(resources).length === 0) return;
+    const materials = Object.fromEntries(Object.entries(grant.materials || {}).filter(([, amount]) => amount !== 0));
+    if (Object.keys(resources).length === 0 && Object.keys(materials).length === 0) return;
     // Confirm before any change — show WHO (id + name) and WHAT (signed deltas).
-    const deltas = Object.entries(resources).map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(', ');
+    const deltas = [...Object.entries(resources), ...Object.entries(materials)]
+      .map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(', ');
     if (!window.confirm(`Изменить ресурсы игрока?\n\nID: ${player.id}\nИмя: ${player.lordName || '—'}\n\nИзменение: ${deltas}\nПричина: ${grant.reason.trim()}`)) return;
     setBusy(true); setError('');
     try {
       const data = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant`, {
-        resources, reason: grant.reason.trim(),
+        resources, materials, reason: grant.reason.trim(),
       });
       setGrantResult(data.resources || data.result?.resources || data);
-      setGrant({ resources: emptyGrant(), reason: '' });
+      setGrant({ resources: emptyGrant(), materials: {}, reason: '' });
       await loadPlayer();
     } catch (e) { fail(e); }
     setBusy(false);
@@ -593,6 +640,42 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <article><span>ARPU</span><strong>${revenue.arpu}</strong></article>
               <article><span>ARPPU</span><strong>${revenue.arppu}</strong></article>
             </div>
+
+            {/* 2.0.20: состояние интеграции ПЕРЕД цифрами кассы. Пустая касса по
+                Stars ничего не значит сама по себе — сначала надо знать, жив ли
+                бот: без токена счёт не создаётся ни у одного игрока. */}
+            {telegram && (
+              <div className="admin-tg">
+                <h3>Telegram и Stars</h3>
+                <div className="admin-economy__cards admin-retention__cards">
+                  <article>
+                    <span>Бот</span>
+                    <strong className={telegram.bot.alive ? 'admin-tg--ok' : 'admin-tg--bad'}>
+                      {telegram.bot.alive
+                        ? `@${telegram.bot.info?.username || '—'}`
+                        : (telegram.bot.configured ? 'не отвечает' : 'токен не задан')}
+                    </strong>
+                  </article>
+                  <article>
+                    <span>Приём Stars</span>
+                    <strong className={telegram.stars.enabled ? 'admin-tg--ok' : 'admin-tg--bad'}>
+                      {telegram.stars.enabled ? 'работает' : 'не работает'}
+                    </strong>
+                  </article>
+                  <article>
+                    <span>Токен</span>
+                    <strong>{telegram.bot.configured ? `…${telegram.bot.tokenTail}` : '—'}</strong>
+                  </article>
+                  <article>
+                    <span>Гостевой вход</span>
+                    <strong>{telegram.miniApp.allowGuest ? 'разрешён' : 'выключен'}</strong>
+                  </article>
+                </div>
+                {(telegram.stars.note || telegram.bot.error) && (
+                  <p className="admin-tg__warn">⚠️ {telegram.stars.note || telegram.bot.error}</p>
+                )}
+              </div>
+            )}
 
             {/* 2.0.8: чем именно платят. Раньше обе кассы — Telegram Stars и
                 ончейн — складывались в одну сумму в долларах, и понять, что
@@ -1481,6 +1564,25 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                   <label key={key}>{PLAYER_RESOURCE_LABELS[key] || key}<input type="number" value={grant.resources[key]} onChange={(e) => changeGrant(key, e.target.value)} /></label>
                 ))}
               </div>
+              {/* 2.0.20 (заказ владельца «в отправке игрокам добавь и материалы»).
+                  Материалы живут отдельно от ресурсов — и в профиле игрока, и в
+                  выдаче: у них свой список ключей и своё начисление. */}
+              <h3 style={{ marginTop: 14 }}>Материалы</h3>
+              <p className="admin-player__hint">
+                Начисляются напрямую, без письма: формат письма-награды материалы не поддерживает.
+              </p>
+              <div className="admin-mail__rewards admin-grant__materials">
+                {Object.entries(CRAFT_MATERIALS).map(([key, meta]) => (
+                  <label key={key} title={meta.description || key}>
+                    {meta.icon} {meta.name}
+                    <input
+                      type="number"
+                      value={grant.materials?.[key] ?? 0}
+                      onChange={(e) => changeGrantMaterial(key, e.target.value)}
+                    />
+                  </label>
+                ))}
+              </div>
               <label>Причина<input value={grant.reason} onChange={(e) => { setGrant((c) => ({ ...c, reason: e.target.value })); setGrantResult(null); }} placeholder="Обязательно" /></label>
               <button type="button" disabled={busy || !grant.reason.trim()} onClick={submitGrant}>Начислить</button>
               {grantResult && (
@@ -1489,6 +1591,72 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                   <div className="admin-player__grant-result">{Object.entries(grantResult).map(([key, value]) => <span key={key}>{PLAYER_RESOURCE_LABELS[key] || key}: {fmt(value)}</span>)}</div>
                 </div>
               )}
+            </div>
+
+            <div className="admin-player__grant">
+              {/* 2.0.20: выдача КОНКРЕТНЫХ героев вместо «всей редкости разом».
+                  Дубли разрешаются отдельным флажком: второй экземпляр героя
+                  идёт в прокачку звёзд, и без него эту ветку не проверить. */}
+              <h3>Выдать героев поимённо</h3>
+              <input
+                value={heroGrant.query}
+                onChange={(e) => setHeroGrant((c) => ({ ...c, query: e.target.value }))}
+                placeholder="Поиск по имени героя"
+              />
+              <div className="admin-grant__heroes">
+                {HEROES_CATALOG
+                  .filter((h) => !heroGrant.query.trim()
+                    || (h.name || '').toLowerCase().includes(heroGrant.query.trim().toLowerCase()))
+                  .slice(0, 60)
+                  .map((h) => {
+                    const picked = heroGrant.ids.includes(h.templateId);
+                    return (
+                      <button
+                        type="button"
+                        key={h.templateId}
+                        className={`admin-grant__hero rarity-${h.rarity}${picked ? ' is-picked' : ''}`}
+                        onClick={() => setHeroGrant((c) => ({
+                          ...c,
+                          ids: picked
+                            ? c.ids.filter((x) => x !== h.templateId)
+                            : [...c.ids, h.templateId],
+                        }))}
+                      >
+                        {h.name}
+                      </button>
+                    );
+                  })}
+              </div>
+              <div className="admin-grant__row">
+                <label>
+                  Экземпляров
+                  <input
+                    type="number"
+                    min="1"
+                    max="10"
+                    value={heroGrant.copies}
+                    onChange={(e) => setHeroGrant((c) => ({
+                      ...c, copies: Math.max(1, Math.min(10, Math.trunc(Number(e.target.value) || 1))),
+                    }))}
+                  />
+                </label>
+                <label className="admin-grant__check">
+                  <input
+                    type="checkbox"
+                    checked={heroGrant.duplicates}
+                    onChange={(e) => setHeroGrant((c) => ({ ...c, duplicates: e.target.checked }))}
+                  />
+                  Разрешить дубли
+                </label>
+              </div>
+              <p className="admin-player__hint">
+                Без флажка уже имеющиеся герои пропускаются. С флажком второй и следующие
+                экземпляры приходят игроку картами в рюкзак — как из призыва: он сам решает,
+                слить их в звезду или разобрать на пыль.
+              </p>
+              <button type="button" disabled={busy || !heroGrant.ids.length} onClick={grantPickedHeroes}>
+                Выдать выбранных ({heroGrant.ids.length})
+              </button>
             </div>
 
             <div className="admin-player__grant">
