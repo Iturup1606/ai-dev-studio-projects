@@ -215,8 +215,11 @@ const {
   getPvpLeaderboardZset,
   getPvpNeighbours,
   getZsetLeaderboard,
+  backfillLeaderboards,
   updateUserLeaderboards,
 } = require('./leaderboards');
+// Версия баланса: рейтинг пересчитывается всем при смене боевых формул.
+const { syncBalanceVersion, balanceVersion } = require('./balance-version');
 const { registerAntiCheat, createGameSecurityState, adminAuth, requireRole, ROLES, ADMIN_KEY } = require('./anti-cheat');
 const { createAdminAudit } = require('./admin-audit');
 const { loadAdminUsers, loadAdminCards, dataQuality } = require('./admin-users-source');
@@ -251,7 +254,7 @@ const {
 const { ensureSecurityProfile, appendBattleLog, getDailyCounter } = require('./anti-cheat/security-profile');
 const { registerHealthRoutes } = require('./routes/health');
 const { registerPreregisterRoutes } = require('./routes/preregister');
-const { registerLeaderboardRoutes } = require('./routes/leaderboard');
+const { registerLeaderboardRoutes, leaderboardResponseCache } = require('./routes/leaderboard');
 const { registerQuestRoutes } = require('./routes/quests');
 const { registerBuildingRoutes } = require('./routes/buildings');
 const { registerBattleRoutes } = require('./routes/battle');
@@ -7789,6 +7792,22 @@ if (IS_VERCEL) {
 
   ensureDataLoaded().then(() => {
     afterStorageReady();
+    // Рейтинг после правки баланса (2.0.14). Очки в ZSET пишутся только когда
+    // игрока СОХРАНЯЮТ, то есть когда он зашёл. После смены формул мощи это
+    // давало расколотую таблицу: у зашедших мощь новая, у остальных старая.
+    // Здесь сверяем версию баланса (хеш файла героев и формул) и, если она
+    // изменилась, пересчитываем рейтинг всем сразу — в фоне, чтобы не держать
+    // старт, и best-effort: не вышло — попробуем при следующем запуске.
+    syncBalanceVersion({
+      storage,
+      loadAllUsers: async () => (storage?.loadAllUsers ? { ...(await storage.loadAllUsers()), ...users } : users),
+      heroPowerFn: heroPower,
+      backfillLeaderboards,
+      onDone: () => leaderboardResponseCache.clear(),
+    }).then((r) => {
+      if (r.changed) console.log(`🏆  Рейтинг пересчитан под новый баланс (${r.version}): игроков ${r.users}`);
+      else if (r.reason) console.log(`🏆  Пересчёт рейтинга пропущен (${r.version}): ${r.reason}`);
+    }).catch((e) => console.error('⚠️  syncBalanceVersion:', e.message));
     app.listen(PORT, () => {
       const sol = getSolanaConfig();
       console.log(`⚔️  Age of Blood — сервер запущен на порту ${PORT}`);

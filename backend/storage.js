@@ -1435,6 +1435,54 @@ async function claimGuildChestSpawn(key, opts) {
 // ── Режим обслуживания — общий флаг на все инстансы. На Vercel процессы не
 // разделяют память, поэтому состояние живёт в KV; без KV (локально) хватает
 // процессной переменной. ──
+/**
+ * Служебные значения сервера (не игровые данные): версия баланса и подобное.
+ * Отдельный ключ, чтобы миграции не лезли в профили игроков.
+ */
+const META_KEY = 'aob:meta';
+const META_FILE = path.join(path.dirname(LOCAL_DATA_FILE), 'server-meta.json');
+let localMeta = null;
+
+function readLocalMeta() {
+  if (localMeta) return localMeta;
+  try {
+    localMeta = JSON.parse(fs.readFileSync(META_FILE, 'utf8'));
+  } catch { localMeta = {}; }
+  return localMeta;
+}
+
+async function loadMeta(key) {
+  if (!useKv) return readLocalMeta()[key] ?? null;
+  try {
+    const data = await getRedis().hget(META_KEY, key);
+    return data ?? null;
+  } catch (e) {
+    console.error('⚠️  loadMeta:', e.message);
+    return null;
+  }
+}
+
+async function saveMeta(key, value) {
+  if (!useKv) {
+    const meta = { ...readLocalMeta(), [key]: value };
+    localMeta = meta;
+    try {
+      fs.writeFileSync(META_FILE, JSON.stringify(meta));
+      return { ok: true, mode: 'local' };
+    } catch (e) {
+      console.error('⚠️  saveMeta:', e.message);
+      return { ok: false, mode: 'local' };
+    }
+  }
+  try {
+    await getRedis().hset(META_KEY, { [key]: value });
+    return { ok: true, mode: 'kv' };
+  } catch (e) {
+    console.error('⚠️  saveMeta:', e.message);
+    return { ok: false, mode: 'kv' };
+  }
+}
+
 const MAINTENANCE_KEY = 'aob:maintenance';
 const MAINTENANCE_FILE = path.join(path.dirname(LOCAL_DATA_FILE), 'maintenance.json');
 let localMaintenance = null;
@@ -2620,6 +2668,8 @@ module.exports = {
   SECURITY_BLOB_WARN_BYTES,
   loadMaintenanceBlob,
   saveMaintenanceBlob,
+  loadMeta,
+  saveMeta,
   loadShopOrder,
   saveShopOrder,
   listUserOrderIds,
