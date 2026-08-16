@@ -92,6 +92,9 @@ export const SKILL_MAX_LEVEL = 5;
 export const SKILL_STEP_HERO = 0.08; // сила эффекта и урон, за уровень игрока
 export const SKILL_STEP_SOFT = 0.05; // хил и длительность
 export const SKILL_STEP_DEEP = 0.03; // «уровни» монстров выше пятого
+// Шаг ПАССИВНОГО навыка за уровень — зеркало combat-engine.js. Больше, чем у
+// активных: проценты пассивки невелики, и при шаге 8% прокачка была незаметна.
+export const PASSIVE_LEVEL_STEP = 0.15;
 
 export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
   const lv = Math.max(0, Number(skill?.level) || 0);
@@ -339,11 +342,27 @@ export function skillNextLevelHint(skill) {
 export function skillPassiveChips(skill) {
   const b = inferSkillBehavior(skill);
   if (!b.passive) return [];
+  // Уровень навыка усиливает пассивку той же шкалой, что и активные умения
+  // (зеркало combat-engine applyPassives). Показываем «сейчас → на 5 уровне»,
+  // иначе улучшение за алмазы выглядит так, будто ничего не меняет.
+  const lv = Math.max(0, Number(skill?.level) || 0);
+  const powCur = skillLevelScale({ level: lv }, PASSIVE_LEVEL_STEP);
+  const powMax = skillLevelScale({ level: SKILL_MAX_LEVEL }, PASSIVE_LEVEL_STEP);
   const chips = [];
   const push = (key, icon, labelKey, ru, value) => {
-    const n = Math.round(value * 100);
-    if (n <= 0) return;
-    chips.push({ key, icon, label: ru(n), labelKey, labelParams: { n }, value: n });
+    const base = Number(value) || 0;
+    const cur = Math.round(base * powCur * 100);
+    const max = Math.round(base * powMax * 100);
+    if (cur <= 0) return;
+    chips.push({
+      key,
+      icon,
+      label: max > cur ? `${ru(cur)} → +${max}%` : ru(cur),
+      labelKey: max > cur ? `${labelKey}Grow` : labelKey,
+      labelParams: { n: cur, b: max },
+      value: cur,
+      valueMax: max,
+    });
   };
   push('passiveAtk', '⚔️', 'skillChip.passiveAtk', (n) => `Атака +${n}%`, Number(b.passiveAtk) || 0);
   push('passiveDef', '🛡️', 'skillChip.passiveDef', (n) => `Защита +${n}%`, Number(b.passiveDef) || 0);

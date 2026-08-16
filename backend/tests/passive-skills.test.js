@@ -322,3 +322,44 @@ test('описания навыков не обещают того, чего н�
     }
   }
 });
+
+test('улучшение пассивки реально усиливает героя', () => {
+  // Жалоба владельца: «при улучшении пассивных навыков не добавляется
+  // процент». Так и было: applyPassives читал behavior напрямую, мимо уровня
+  // навыка, — игрок платил алмазы (навыки качаются только за них), уровень
+  // рос, а бонус стоял на месте.
+  for (const id of PASSIVE_HEROES) {
+    const hero = byId(id);
+    const atLevel = (lvl) => {
+      const f = fighter(hero);
+      return { ...f, skills: f.skills.map((s) => (s.passive ? { ...s, level: lvl } : s)) };
+    };
+    // Меряем УРОН, а не винрейт: при скромных процентах разница в исходах
+    // тонет в дисперсии, а средний удар отвечает на вопрос прямо.
+    const avgHit = (lvl) => {
+      let sum = 0;
+      let n = 0;
+      for (let i = 0; i < 60; i += 1) {
+        const r = simulateBattle([atLevel(lvl)], [fighter(byId('velvet_hellblade'))], null, { seed: `up${i}`, maxRounds: 6 });
+        for (const e of r.log || []) {
+          if (e.attacker === hero.name && e.damage > 0) { sum += e.damage; n += 1; }
+        }
+      }
+      return n ? sum / n : 0;
+    };
+    const fresh = avgHit(0);
+    const maxed = avgHit(5);
+    assert.ok(maxed > fresh * 1.02,
+      `${id}: удар с пассивкой 5 уровня ${Math.round(maxed)} против ${Math.round(fresh)} на 0 — прокачка ничего не даёт`);
+  }
+});
+
+test('карточка показывает рост пассивки от уровня', () => {
+  const src = require('node:fs').readFileSync(
+    require('node:path').join(__dirname, '..', '..', 'frontend', 'src', 'utils', 'skillStats.js'), 'utf8',
+  );
+  const fn = src.slice(src.indexOf('export function skillPassiveChips'));
+  const body = fn.slice(0, fn.indexOf('\n}'));
+  assert.match(body, /skillLevelScale\(\{ level: lv \}/, 'чипы пассивки не смотрят на уровень навыка');
+  assert.match(body, /SKILL_MAX_LEVEL/, 'не показывается значение на максимальном уровне');
+});

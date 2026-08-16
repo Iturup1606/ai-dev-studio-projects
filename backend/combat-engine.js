@@ -229,6 +229,9 @@ function statDefenseMitigation(defender, attacker) {
   return Math.min(STAT_DEF_MAX, def / (def + atk));
 }
 
+/** Шаг усиления ПАССИВНОГО навыка за уровень (у активных — SKILL_STEP_HERO). */
+const PASSIVE_LEVEL_STEP = 0.15;
+
 const RARITY_CRIT_MULT = {
   common: 1.55,
   uncommon: 1.62,
@@ -1218,17 +1221,28 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const unlock = Number(skill.unlockLevel) || 1;
       if ((Number(fighter.level) || 1) < unlock) continue;
       const bh = resolveSkillBehavior(skill) || {};
+      // Уровень навыка усиливает пассивку (2.0.13). Раньше он не учитывался
+      // вовсе: игрок платил алмазы за улучшение, уровень рос, а проценты
+      // стояли на месте.
+      //
+      // Шаг больше, чем у активных умений (15% против 8% за уровень): у
+      // активного навыка прокачка двигает крупное число урона, а у пассивки —
+      // проценты в районе десяти, и при шаге 8% пять уровней меняли силу героя
+      // меньше чем на 4%. Такую прибавку за алмазы никто не заметит.
+      const lvlScale = skillLevelScale(skill, PASSIVE_LEVEL_STEP);
+      const gain = (v) => (Number(v) || 0) * lvlScale;
       if (bh.passiveAtk) {
-        fighter.stats.str = Math.round(fighter.stats.str * (1 + bh.passiveAtk));
-        fighter.stats.int = Math.round(fighter.stats.int * (1 + bh.passiveAtk));
+        const atk = gain(bh.passiveAtk);
+        fighter.stats.str = Math.round(fighter.stats.str * (1 + atk));
+        fighter.stats.int = Math.round(fighter.stats.int * (1 + atk));
       }
       // Защита — процент снижения входящего урона, а НЕ прибавка к sta: в бою
       // sta не участвует вовсе (живучесть приходит готовым maxHp), и «+10% к
       // защите» через неё было бы пустышкой — замер показал ровно это.
-      if (bh.passiveDef) fighter.passiveDefPct = (fighter.passiveDefPct || 0) + bh.passiveDef;
-      if (bh.passiveSpd) fighter.stats.agi = Math.round(fighter.stats.agi * (1 + bh.passiveSpd));
-      if (bh.passiveCrit) fighter.critChanceBonus = (fighter.critChanceBonus || 0) + bh.passiveCrit;
-      if (bh.passiveHp) hpMult *= 1 + bh.passiveHp;
+      if (bh.passiveDef) fighter.passiveDefPct = (fighter.passiveDefPct || 0) + gain(bh.passiveDef);
+      if (bh.passiveSpd) fighter.stats.agi = Math.round(fighter.stats.agi * (1 + gain(bh.passiveSpd)));
+      if (bh.passiveCrit) fighter.critChanceBonus = (fighter.critChanceBonus || 0) + gain(bh.passiveCrit);
+      if (bh.passiveHp) hpMult *= 1 + gain(bh.passiveHp);
     }
     if (hpMult !== 1) {
       // Живучесть поднимаем и у максимума, и у текущего HP: иначе боец начинал
@@ -2391,6 +2405,7 @@ module.exports = {
   accCritDamageBonus,
   RARITY_CRIT_MULT,
   baseCritMultiplier,
+  PASSIVE_LEVEL_STEP,
   intShare,
   intHealFactor,
   intCcFactor,

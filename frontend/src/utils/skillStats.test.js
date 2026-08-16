@@ -253,9 +253,21 @@ describe('пассивные навыки', () => {
   it('показывает проценты из behavior, а не выдуманные по описанию', () => {
     const keys = skillStatChips(vigil).map((c) => c.key);
     expect(keys).toEqual(['passiveAtk', 'passiveDef', 'passive']);
+    // Уровень навыка усиливает пассивку шагом 15% за уровень: на 5-м база 12%
+    // читается как 21%, база 10% — как 18%. Шаг крупнее, чем у активных
+    // умений: проценты пассивки малы, и +8% за уровень были незаметны.
+    // Раньше здесь стояли голые числа из behavior, и прокачка за алмазы
+    // выглядела так, будто ничего не меняет.
     const chips = skillStatChips(vigil);
-    expect(chips[0].labelParams.n).toBe(12);
-    expect(chips[1].labelParams.n).toBe(10);
+    expect(chips[0].labelParams.n).toBe(21);
+    expect(chips[1].labelParams.n).toBe(18);
+  });
+
+  it('на первом уровне показывает базовые проценты и запас роста', () => {
+    const fresh = skillStatChips({ ...vigil, level: 0 });
+    expect(fresh[0].labelParams.n).toBe(12);
+    expect(fresh[0].valueMax).toBe(21);
+    expect(fresh[0].label).toContain('→');
   });
 
   it('не показывает КД: пассивка не тратит ход', () => {

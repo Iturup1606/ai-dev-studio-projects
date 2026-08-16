@@ -4973,19 +4973,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 665,
-        "int": 1985,
-        "sta": 849,
-        "agi": 416,
-        "acc": 405
+        "str": 629,
+        "int": 1877,
+        "sta": 803,
+        "agi": 393,
+        "acc": 383
       },
       "combatProfile": {
-        "hp": 34602,
-        "atk": 4305,
-        "def": 583,
-        "spd": 416,
+        "hp": 32713,
+        "atk": 4071,
+        "def": 551,
+        "spd": 393,
         "crit": 14,
-        "int": 1985,
+        "int": 1877,
         "critDmg": 1.86
       },
       "element": "⏳",
@@ -5063,11 +5063,11 @@
       "tier": 6,
       "backendElement": "lightning",
       "base": {
-        "str": 13,
-        "int": 27,
-        "sta": 71,
-        "agi": 19,
-        "acc": 13
+        "str": 12,
+        "int": 26,
+        "sta": 67,
+        "agi": 18,
+        "acc": 12
       },
       "catalogId": 48,
       "dustPerCard": 0
@@ -5081,19 +5081,19 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 686,
-        "int": 1997,
-        "sta": 828,
-        "agi": 403,
-        "acc": 425
+        "str": 658,
+        "int": 1916,
+        "sta": 795,
+        "agi": 387,
+        "acc": 408
       },
       "combatProfile": {
-        "hp": 33765,
-        "atk": 4349,
-        "def": 586,
-        "spd": 403,
+        "hp": 32403,
+        "atk": 4173,
+        "def": 563,
+        "spd": 387,
         "crit": 18,
-        "int": 1997,
+        "int": 1916,
         "critDmg": 1.86
       },
       "element": "🩸",
@@ -5171,11 +5171,11 @@
       "tier": 6,
       "backendElement": "fire",
       "base": {
-        "str": 13,
-        "int": 27,
-        "sta": 64,
-        "agi": 17,
-        "acc": 16
+        "str": 12,
+        "int": 26,
+        "sta": 61,
+        "agi": 16,
+        "acc": 15
       },
       "catalogId": 49,
       "dustPerCard": 0
@@ -5189,19 +5189,19 @@
       "class": "танк",
       "rarity": "mythic",
       "stats": {
-        "str": 1250,
-        "int": 472,
-        "sta": 1900,
-        "agi": 315,
-        "acc": 346
+        "str": 1207,
+        "int": 456,
+        "sta": 1834,
+        "agi": 304,
+        "acc": 334
       },
       "combatProfile": {
-        "hp": 76727,
-        "atk": 2769,
-        "def": 968,
-        "spd": 315,
+        "hp": 74070,
+        "atk": 2674,
+        "def": 934,
+        "spd": 304,
         "crit": 8,
-        "int": 472,
+        "int": 456,
         "critDmg": 1.86
       },
       "element": "🌊",
@@ -5278,9 +5278,9 @@
       "tier": 6,
       "backendElement": "ice",
       "base": {
-        "str": 21,
+        "str": 20,
         "int": 9,
-        "sta": 110,
+        "sta": 106,
         "agi": 12,
         "acc": 7
       },
@@ -5399,17 +5399,17 @@
       "class": "лучник",
       "rarity": "legendary",
       "stats": {
-        "str": 1419,
+        "str": 1282,
         "int": 688,
         "sta": 649,
-        "agi": 855,
+        "agi": 792,
         "acc": 830
       },
       "combatProfile": {
         "hp": 26627,
-        "atk": 3311,
+        "atk": 3064,
         "def": 758,
-        "spd": 855,
+        "spd": 792,
         "crit": 22,
         "int": 688,
         "critDmg": 1.8
@@ -5424,7 +5424,7 @@
           "name": "Splitting Frost",
           "desc": "Frost-tipped shot that punches through cover and chills the target.",
           "unlockLevel": 1,
-          "damagePct": 318,
+          "damagePct": 450,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -5439,7 +5439,7 @@
           "name": "Winter's Mark",
           "desc": "Marks the target for the kill and freezes it in place.",
           "unlockLevel": 1,
-          "damagePct": 232,
+          "damagePct": 380,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
@@ -5454,7 +5454,7 @@
           "name": "Blizzard Volley",
           "desc": "Hail of frozen shafts hits all enemies and chills their ranks.",
           "unlockLevel": 5,
-          "damagePct": 264,
+          "damagePct": 400,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 5,
@@ -5468,7 +5468,7 @@
           "icon": "🩸",
           "name": "Widow's Vigil",
           "passive": true,
-          "desc": "PASSIVE: the widow’s cold sustains her — +24% ATK and +17% damage reduction for the whole battle.",
+          "desc": "PASSIVE: the widow’s cold sustains her — +10% ATK and +7% damage reduction, growing with skill level.",
           "unlockLevel": 10,
           "damagePct": 0,
           "healPct": 0,
@@ -5476,8 +5476,8 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveAtk": 0.24,
-            "passiveDef": 0.17
+            "passiveAtk": 0.1,
+            "passiveDef": 0.07
           }
         }
       ],
@@ -5485,10 +5485,10 @@
       "tier": 5,
       "backendElement": "ice",
       "base": {
-        "str": 31,
+        "str": 28,
         "int": 13,
         "sta": 50,
-        "agi": 27,
+        "agi": 25,
         "acc": 23
       },
       "catalogId": 55,
@@ -5573,7 +5573,7 @@
           "icon": "⚡",
           "name": "Storm in the Veins",
           "passive": true,
-          "desc": "PASSIVE: storm in the blood — +22% ATK, +12% SPD, +14% damage reduction and +6% crit for the whole battle.",
+          "desc": "PASSIVE: storm in the blood — +16% ATK, +9% SPD, +10% damage reduction and +4% crit, growing with skill level.",
           "unlockLevel": 10,
           "damagePct": 0,
           "healPct": 0,
@@ -5581,10 +5581,10 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveAtk": 0.22,
-            "passiveSpd": 0.12,
-            "passiveCrit": 0.06,
-            "passiveDef": 0.14
+            "passiveAtk": 0.16,
+            "passiveSpd": 0.09,
+            "passiveCrit": 0.04,
+            "passiveDef": 0.1
           }
         }
       ],
