@@ -126,10 +126,11 @@ describe('maxHpScale', () => {
     assert.ok(plainHit && scaledHit, 'expected skill hits in both runs');
     assert.ok(scaledHit.damage > plainHit.damage,
       `maxHpScale should add damage (${scaledHit.damage} vs ${plainHit.damage})`);
-    // 1.9.64: добавка ограничена тройным собственным ударом героя, поэтому
-    // жёсткого «не меньше 6% от maxHp» больше нет — см. следующий тест.
-    assert.ok(scaledHit.damage - plainHit.damage <= plainHit.damage * 3 + 1,
-      'добавка не должна превышать тройной обычный удар');
+    // 1.9.64: добавка ограничена собственным ударом героя, поэтому жёсткого
+    // «не меньше 6% от maxHp» больше нет — см. следующий тест.
+    // 2.0.20: потолок снижен с тройного удара до одинарного.
+    assert.ok(scaledHit.damage - plainHit.damage <= plainHit.damage + 1,
+      'добавка не должна превышать обычный удар героя');
   });
 
   it('против цели с ОГРОМНЫМ здоровьем добавка не взрывается', () => {
@@ -150,7 +151,10 @@ describe('maxHpScale', () => {
     const p = firstSkillHit(plain, 'Scale Test');
     const sc = firstSkillHit(scaled, 'Scale Test');
     assert.ok(p && sc, 'expected skill hits in both runs');
-    assert.ok(sc.damage <= p.damage * 4,
+    // 2.0.20 (жалоба «слабые наносят по боссу больше сильных»): потолок добавки
+    // снижен до одного удара, поэтому удар по боссу не может стать даже вдвое
+    // больше обычного. При тройном потолке один герой решал рейтинг в одиночку.
+    assert.ok(sc.damage <= p.damage * 2,
       `удар по боссу вырос в ${(sc.damage / p.damage).toFixed(1)} раза — добавка снова не ограничена`);
   });
 });

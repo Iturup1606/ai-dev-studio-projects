@@ -1489,8 +1489,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       //
       // Против героев ограничение не срабатывает (там добавка и так меньше
       // обычного удара) — анти-танковая роль навыка сохранена.
+      // 2.0.20: потолок добавки снижен с тройного удара до ОДНОГО. Жалоба
+      // владельца — «слабые игроки наносят по мировому боссу больше сильных».
+      // Разбор показал: доля от здоровья цели почти не зависит от вложений
+      // игрока, поэтому у босса с огромным запасом HP она превращалась в
+      // премию за наличие конкретного героя. При тройном потолке Ashen Dragon
+      // Hunter выбивал 49 тыс. урона на 1000 мощи против 33 тыс. у следующего
+      // за ним — то есть решал не отряд, а один навык. С одинарным потолком
+      // разброс между героями упал с ×6.1 до ×4.5, а сам навык остался
+      // анти-танковым: против героев ограничение по-прежнему не срабатывает.
       const pct = Math.max(0, Math.min(0.15, Number(skillBehavior.maxHpScale) || 0));
-      dmg += Math.min(Math.round(target.maxHp * pct), Math.round(dmg * 3));
+      dmg += Math.min(Math.round(target.maxHp * pct), Math.round(dmg * 1));
     }
     // Front-line cover: a bypass attacker (mage/archer/assassin) reaching past a
     // still-living tank at a non-tank target loses part of the hit — the tank
