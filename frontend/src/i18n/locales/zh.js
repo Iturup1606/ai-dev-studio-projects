@@ -109,6 +109,7 @@ export default {
     descCant: '首次登录后出现奖励。',
     day: '第 {n} 天',
     claimDay: '领取第 {streak} 天奖励',
+    weekLine: '第 {week} 周 · 连续 {streak} 天——奖励持续增长',
     ok: '知道了',
   },
   offline: {
@@ -2234,7 +2235,6 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     hint: '基于属性的粗略估算——不预测胜者。',
     loadError: '加载报告失败',
     elementSynergy: '三名同属性：伤害与生命 +{pct}%',
-    mythicRivalry: '王冠相斥：队伍中有 {count} 名神话英雄——各自失去特性并损失 {pct}% 生命',
     synergy: '协同：+{pct}% 力量/智力',
     partBase: '基础',
     partLevel: '等级加成',
@@ -2388,6 +2388,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     regenPct: '回复 {a}%/回合 → {b}%/回合', regenPctMax: '回复 {a}%/回合',
     hastePct: '速度 +{a}% → +{b}%', hastePctMax: '速度 +{a}%',
     dur1: '1 回合', durN: '{n} 回合', noCd: '无冷却', cd: '冷却 {n}',
+    passive: '被动', passiveAtk: '攻击 +{n}%', passiveDef: '防御 +{n}%',
+    passiveHp: '生命 +{n}%', passiveSpd: '速度 +{n}%', passiveCrit: '暴击 +{n}%',
   },
   expertiseStat: { str: '攻击', int: '智力', sta: '生命', agi: '速度', acc: '暴击' },
   statUpgrade: {

@@ -26,12 +26,17 @@ export default function VestnikNews({ userId, onOpenWorldBoss }) {
   const [category, setCategory] = useState('main');
   const [boss, setBoss] = useState(null);
   const [letters, setLetters] = useState([]);
-  const [, setTick] = useState(0);
+  const [tick, setTick] = useState(0);
+  // Момент, когда пришёл ответ сервера. Сервер отдаёт остаток окна ОДНИМ
+  // числом, поэтому без точки отсчёта таймер стоял на месте: секундный тик
+  // перерисовывал компонент, но msUntilNext оставался тем же значением, и
+  // игрок видел застывшие часы.
+  const [fetchedAt, setFetchedAt] = useState(0);
 
   useEffect(() => {
     let active = true;
     api(`/api/world-boss/state/${userId}`, null, { method: 'GET' })
-      .then((d) => { if (active) setBoss(d); })
+      .then((d) => { if (active) { setBoss(d); setFetchedAt(Date.now()); } })
       .catch(() => { /* событие может быть закрыто — карточки просто не будет */ });
     api(`/api/mail/${userId}`)
       .then((d) => { if (active) setLetters((d.messages || []).filter((m) => m.type === 'news')); })
@@ -55,13 +60,16 @@ export default function VestnikNews({ userId, onOpenWorldBoss }) {
       banner: NEWS_BANNER.worldBoss,
       title: t('vestnik.news.worldBossTitle'),
       text: t('vestnik.news.worldBossText', { name }),
-      countdown: boss.window.active ? boss.window.msLeft : boss.window.msUntilNext,
+      // Остаток считаем от момента ответа — иначе часы стоят.
+      countdown: Math.max(0, (boss.window.active ? boss.window.msLeft : boss.window.msUntilNext)
+        - (fetchedAt ? Date.now() - fetchedAt : 0)),
       countdownLabel: boss.window.active ? t('vestnik.news.endsIn') : t('vestnik.news.startsIn'),
       cta: t('vestnik.news.go'),
       onCta: onOpenWorldBoss,
       pinned: true,
     };
-  }, [boss, t, onOpenWorldBoss]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [boss, fetchedAt, tick, t, onOpenWorldBoss]);
 
   const letterCards = useMemo(() => letters.map((m) => ({
     id: m.id,

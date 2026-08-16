@@ -143,11 +143,11 @@ const SKILL_OVERRIDES = {
 
 const ICE_RE = /лед|мороз|замороз|мерзлот|вьюг|снеж|холод|ice|frost|frozen|glaci|tundra|winter|hail|chill|shatter|pale\s+storm/i;
 const FIRE_RE = /огн|плам|изверж|дыхан|горнил|раскал|пыла|fire|ember|cinder|infernal|molten|pyre|scorch|blaze|burn|hell|ash\b|anvil/i;
-const POISON_RE = /яд|отрав|зелье смерти|poison|venom|plague|toxic|miasma|rotten|rot\s+cloud|brood/i;
+const POISON_RE = /(?<![а-яёa-z])яд|отрав|зелье смерти|poison|venom|plague|toxic|miasma|rotten|rot\s+cloud|brood/i;
 const LIGHTNING_RE = /молн|гром|торнадо|гроз|элект|thunder|lightning|volt|spark|chain\s+lightning|(?<!pale\s)\bstorm\b/i;
 const HEAL_RE = /исцел|живая вода|лечит|восстан|благослов|heal|blessing|benediction|litany|prayer|restor|purif/i;
 const HOLY_RE = /свет|луч|ореол|небесн|священ|божеств|holy|seraph|celestial|judgment|saint|lunar|moon/i;
-const SHIELD_RE = /щит|барьер|панцир|оплот|наковальн|guard|wall|armor|barrier|bulwark|bastion|stand|oath/i;
+const SHIELD_RE = /(?<![а-яёa-z])щит|барьер|панцир|оплот|наковальн|guard|wall|armor|barrier|bulwark|bastion|stand|oath/i;
 const STUN_RE = /оглуш|обездвиж|сбивает|пропуск|stun|delays?\s+(?:one\s+)?enem|delays?\s+all\s+enem|time\s+collapse|time\s+fracture/i;
 const SILENCE_RE = /молчан|немот|запрет.*маг|блок.*скил|silence|lull|mute/i;
 const DARK_RE = /тьм|проклят|бездн|сглаз|ночь|тенев|поглощ|void|abyss|crypt|widow|hellblade|grave.?mist|dark/i;

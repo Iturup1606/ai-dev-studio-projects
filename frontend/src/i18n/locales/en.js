@@ -109,6 +109,7 @@ export default {
     descCant: 'The reward appears after your first login.',
     day: 'Day {n}',
     claimDay: 'Claim day {streak} reward',
+    weekLine: 'Week {week} · {streak}-day streak — rewards keep growing',
     ok: 'Got it',
   },
   offline: {
@@ -2235,7 +2236,6 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     hint: 'Approximate estimate based on stats — does not predict the winner.',
     loadError: 'Failed to load the report',
     elementSynergy: 'All three share one element: +{pct}% damage and health',
-    mythicRivalry: 'Rival crowns: {count} mythics in the squad — each loses its trait and {pct}% health',
     synergy: 'Synergy: +{pct}% to STR/INT',
     partBase: 'base',
     partLevel: 'from level',
@@ -2389,6 +2389,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     regenPct: 'Regen {a}%/turn → {b}%/turn', regenPctMax: 'Regen {a}%/turn',
     hastePct: 'Speed +{a}% → +{b}%', hastePctMax: 'Speed +{a}%',
     dur1: '1 turn', durN: '{n} turns', noCd: 'No CD', cd: 'CD {n}',
+    passive: 'Passive', passiveAtk: 'ATK +{n}%', passiveDef: 'DEF +{n}%',
+    passiveHp: 'HP +{n}%', passiveSpd: 'SPD +{n}%', passiveCrit: 'Crit +{n}%',
   },
   expertiseStat: { str: 'ATK', int: 'INT', sta: 'HP', agi: 'SPD', acc: 'CRIT' },
   statUpgrade: {

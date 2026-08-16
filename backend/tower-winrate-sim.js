@@ -46,7 +46,10 @@ const REFERENCE_HEROES = [
 const SIM_STAT_SCALE = 3;
 
 function statsAtLevel(hero, level, stars = 1) {
-  const mult = (1 + (level - 1) * 0.06) * (1 + (stars - 1) * 0.12) * SIM_STAT_SCALE;
+  // 2.0.10: звёзды растут мультипликативно (×1.20 за звезду) — берём ту же
+  // формулу, что в server.js starStatMultiplier, иначе симулятор башни начнёт
+  // считать игрока слабее, чем он есть, и прогноз винрейта поедет.
+  const mult = (1 + (level - 1) * 0.06) * Math.pow(1.20, Math.max(1, stars) - 1) * SIM_STAT_SCALE;
   const b = hero.base;
   return {
     str: Math.round(b.str * mult),

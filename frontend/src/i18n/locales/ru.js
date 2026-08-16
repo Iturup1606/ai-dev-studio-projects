@@ -109,6 +109,7 @@ export default {
     descCant: 'Награда появится после первого входа.',
     day: 'День {n}',
     claimDay: 'Забрать награду за день {streak}',
+    weekLine: 'Неделя {week} · серия {streak} дн. — награды растут',
     ok: 'Понятно',
   },
   offline: {
@@ -2239,7 +2240,6 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     hint: 'Приблизительная оценка по характеристикам — не предсказывает победителя.',
     loadError: 'Не удалось загрузить отчёт',
     elementSynergy: 'Одна стихия у всех троих: +{pct}% к урону и здоровью',
-    mythicRivalry: 'Соперничество корон: мификов в отряде {count} — каждый теряет свою черту и {pct}% здоровья',
     synergy: 'Синергия: +{pct}% к STR/INT',
     partBase: 'база',
     partLevel: 'за уровень',
@@ -2395,6 +2395,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     regenPct: 'Реген {a}%/ход → {b}%/ход', regenPctMax: 'Реген {a}%/ход',
     hastePct: 'Скорость +{a}% → +{b}%', hastePctMax: 'Скорость +{a}%',
     dur1: '1 ход', durN: '{n} хода', noCd: 'Без КД', cd: 'КД {n}',
+    passive: 'Пассивно', passiveAtk: 'Атака +{n}%', passiveDef: 'Защита +{n}%',
+    passiveHp: 'Здоровье +{n}%', passiveSpd: 'Скорость +{n}%', passiveCrit: 'Крит +{n}%',
   },
   expertiseStat: { str: 'Атака', int: 'Интеллект', sta: 'Здоровье', agi: 'Скорость', acc: 'Крит' },
   statUpgrade: {

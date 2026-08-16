@@ -120,13 +120,16 @@ export function gearCombatBonusForHero(hero, rolls, resolveRecipeId, wearerBase 
  * combatBonusToFighterMods на бэке. Дальше HeroDetailPage прогоняет эти
  * дельты через боевые формулы (atk = str×1.8 + int×1.1 и т.д.).
  */
+// Зеркало combatBonusToFighterMods на бэке (2.0.11): каждое свойство ложится
+// на свой стат один в один, без развесовки — иначе интерфейс покажет одну
+// прибавку, а бой применит другую.
 export function combatBonusToStatDelta(bonus = {}) {
   return {
     str: Math.round(bonus.atk || 0),
     int: Math.round(bonus.int || 0),
-    sta: Math.round((bonus.hp || 0) / 35) + Math.round((bonus.def || 0) * 0.4),
+    sta: Math.round(bonus.def || 0),
     agi: Math.round(bonus.spd || 0),
-    acc: Math.round((bonus.crit || 0) * 2.5) + Math.round((bonus.def || 0) * 0.5),
+    acc: Math.round(bonus.crit || 0),
     hp: Math.round(bonus.hp || 0),
   };
 }

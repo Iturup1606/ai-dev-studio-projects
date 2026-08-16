@@ -157,7 +157,8 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     // Регрессия: каталожный combatProfile перекрывал серверный, поэтому уровни,
     // звёзды, экспертиза и прокачка характеристик не меняли ATK/DEF/SPD —
     // игрок вкладывал ресурсы, а цифры на карточке стояли на месте.
-    const serverCp = { hp: 1600, atk: 43, def: 18, spd: 10, crit: 6, int: 10 };
+    // critDmg — сила крита: с 2.0.11 в клетке стоит она, а не шанс.
+    const serverCp = { hp: 1600, atk: 43, def: 18, mitigationPct: 12, spd: 10, crit: 6, critDmg: 2.15, int: 10 };
     const hero = makeOwnedHero({ maxHp: 1600, combatProfile: serverCp });
     wrap(<HeroDetailPage hero={hero} />);
     const stats = screen.getByTestId('hero-stats');
@@ -167,7 +168,7 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
       String(serverCp.int),
       String(serverCp.def),
       String(serverCp.spd),
-      `${serverCp.crit}%`,
+      `${Math.round(serverCp.critDmg * 100)}%`,
       formatHeroHp(serverCp.hp),
     ]);
   });
@@ -192,13 +193,15 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     );
     const stats = screen.getByTestId('hero-stats');
     const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
-    // Δatk=5*1.8+2*1.1→11, Δint=2, Δdef=4*0.6+1*0.4→3, Δspd=3, Δcrit=4*0.4→2, Δhp=350
+    // Δatk=5*1.8+2*1.1→11, Δint=2, Δdef=4*0.6+1*0.4→3, Δspd=3, Δhp=350.
+    // Сила крита дельтой от экипировки не считается: её отдаёт сервер целиком,
+    // копии формулы в интерфейсе нет — у каталожного фолбэка это базовые ×1.80.
     expect(values).toEqual([
       String(catalogCp.atk + 11),
       String(catalogCp.int + 2),
       String(catalogCp.def + 3),
       String(catalogCp.spd + 3),
-      `${Math.min(50, catalogCp.crit + 2)}%`,
+      `${Math.round((catalogCp.critDmg || 1.8) * 100)}%`,
       formatHeroHp(catalogCp.hp + 350),
     ]);
   });

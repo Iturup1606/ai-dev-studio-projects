@@ -41,7 +41,7 @@ export const DAILY_REWARDS_UI = [
   { day: 4, iconType: 'stone', reward: { gold: 5000, wood: 3000, stone: 2000 } },
   { day: 5, iconType: 'crystals', reward: { gold: 6000, crystals: 2 } },
   { day: 6, iconType: 'crystals', reward: { gold: 8000, wood: 4000, stone: 3000, crystals: 2 } },
-  { day: 7, crown: true, reward: { gold: 12000, wood: 6000, stone: 5000, crystals: 6 } },
+  { day: 7, crown: true, reward: { gold: 12000, wood: 6000, stone: 5000, crystals: 6, summonCards: 2 } },
 ];
 
 export function canShowDailyLogin(user) {

@@ -238,3 +238,37 @@ describe('чипы баффов — числа как в бою', () => {
     expect(keys).not.toContain('effect');
   });
 });
+
+// Пассивные навыки (2.0.10). Карточка обязана показывать то, что применяет бой,
+// а общий разбор ориентируется на ТЕКСТ: «Widow's Vigil» с описанием про защиту
+// получал чип «Щит −15% урона», хотя щита нет — есть постоянные +10% защиты.
+describe('пассивные навыки', () => {
+  const vigil = {
+    slot: 4, name: "Widow's Vigil", passive: true, level: 5,
+    desc: 'ПАССИВНО: холод вдовы бережёт хозяйку — +12% к атаке и +10% к защите на весь бой.',
+    damagePct: 0, cooldown: 0,
+    behavior: { passive: true, passiveAtk: 0.12, passiveDef: 0.1 },
+  };
+
+  it('показывает проценты из behavior, а не выдуманные по описанию', () => {
+    const keys = skillStatChips(vigil).map((c) => c.key);
+    expect(keys).toEqual(['passiveAtk', 'passiveDef', 'passive']);
+    const chips = skillStatChips(vigil);
+    expect(chips[0].labelParams.n).toBe(12);
+    expect(chips[1].labelParams.n).toBe(10);
+  });
+
+  it('не показывает КД: пассивка не тратит ход', () => {
+    expect(skillStatChips(vigil).some((c) => c.key === 'cd')).toBe(false);
+  });
+
+  it('не приписывает щит из-за слова «защита» в описании', () => {
+    expect(skillStatChips(vigil).some((c) => c.key === 'shield')).toBe(false);
+  });
+
+  it('обычные навыки идут прежним путём', () => {
+    const keys = skillStatChips(dmgSkill(3)).map((c) => c.key);
+    expect(keys).toContain('dmg');
+    expect(keys).toContain('cd');
+  });
+});

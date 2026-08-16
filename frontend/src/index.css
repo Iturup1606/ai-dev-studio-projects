@@ -8190,6 +8190,21 @@ html, body, #root {
   font-size: 18px;
   margin: 0 0 6px;
 }
+/* Строка серии со второй недели: показывает, что календарь не начался заново,
+   а идёт дальше, и во сколько раз выросла награда. */
+.daily-streak-line {
+  margin: 2px 0 10px;
+  text-align: center;
+  font-size: 12.5px;
+  letter-spacing: .01em;
+  color: rgba(232, 220, 192, .78);
+}
+
+.daily-streak-mult {
+  color: #ffd76a;
+  font-weight: 700;
+}
+
 .daily-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

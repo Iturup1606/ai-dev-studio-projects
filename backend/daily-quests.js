@@ -12,7 +12,10 @@ const DAILY_REWARDS = [
   { day: 4, gold: 250 * S, wood: 150 * S, stone: 100 * S, crystals: 0 },
   { day: 5, gold: 300 * S, wood: 0, stone: 0, crystals: 2 },
   { day: 6, gold: 400 * S, wood: 200 * S, stone: 150 * S, crystals: 2 },
-  { day: 7, gold: 600 * S, wood: 300 * S, stone: 250 * S, crystals: 6 },
+  // День 7 — вершина недели: к ресурсам добавлены две карты призыва (решение
+  // владельца). Карты НЕ множатся на серию: множитель растёт до ×2, и на
+  // длинной серии это превратилось бы в 4 карты за вход.
+  { day: 7, gold: 600 * S, wood: 300 * S, stone: 250 * S, crystals: 6, summonCards: 2 },
 ];
 
 const DAILY_QUEST_DEFS = [

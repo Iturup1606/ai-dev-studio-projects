@@ -147,6 +147,8 @@ function registerQuestRoutes(app, deps) {
       wood: Math.round(base.wood * streakMult),
       stone: Math.round(base.stone * streakMult),
       crystals: Math.round(base.crystals * streakMult),
+      // Карты призыва идут фиксированным числом, без множителя серии.
+      ...(base.summonCards ? { summonCards: base.summonCards } : {}),
     };
     const fortuneBonus = getResearchEffect(user, 'fortune');
     const bonusCrystals = Math.round(reward.crystals * (1 + fortuneBonus));
@@ -159,6 +161,8 @@ function registerQuestRoutes(app, deps) {
       stone: reward.stone,
       crystals: bonusCrystals,
     }, user.expertise);
+    // Карты добавляем ПОСЛЕ талантов: таланты множат ресурсы, а не предметы.
+    if (reward.summonCards) scaledDailyReward.summonCards = reward.summonCards;
     if (scaledDailyReward.crystals) {
       scaledDailyReward.crystals = scaledDailyReward.crystals;
     }

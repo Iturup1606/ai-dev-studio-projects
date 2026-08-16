@@ -69,7 +69,13 @@ export default function GameLayout(props) {
       )}
 
       {!starterPulls && !offlineIncome && showDaily && user && canShowDailyLogin(user) && (
-        <DailyLoginModal streak={user.loginStreak || 1} onClaim={handleDailyClaim} onClose={() => setShowDaily(false)} claiming={dailyClaimBusy} />
+        <DailyLoginModal
+          streak={user.loginStreak || 1}
+          multiplier={user.dailyStreak?.multiplier || 1}
+          onClaim={handleDailyClaim}
+          onClose={() => setShowDaily(false)}
+          claiming={dailyClaimBusy}
+        />
       )}
 
       {shardResult && (

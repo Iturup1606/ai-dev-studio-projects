@@ -22,7 +22,8 @@
         "def": 293,
         "spd": 150,
         "crit": 4,
-        "int": 99
+        "int": 99,
+        "critDmg": 1.55
       },
       "element": "⛰️",
       "elementLabel": "Earth",
@@ -126,7 +127,8 @@
         "def": 191,
         "spd": 288,
         "crit": 12,
-        "int": 126
+        "int": 126,
+        "critDmg": 1.55
       },
       "element": "🍃",
       "elementLabel": "Wind",
@@ -216,7 +218,8 @@
         "def": 190,
         "spd": 180,
         "crit": 6,
-        "int": 201
+        "int": 201,
+        "critDmg": 1.55
       },
       "element": "💧",
       "elementLabel": "Water",
@@ -316,7 +319,8 @@
         "def": 194,
         "spd": 150,
         "crit": 10,
-        "int": 111
+        "int": 111,
+        "critDmg": 1.55
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -410,7 +414,8 @@
         "def": 307,
         "spd": 159,
         "crit": 4,
-        "int": 96
+        "int": 96,
+        "critDmg": 1.55
       },
       "element": "⛰️",
       "elementLabel": "Earth",
@@ -457,7 +462,11 @@
           "durationTurns": 0,
           "cooldown": 2,
           "behavior": {
-            "shield": true
+            "shield": true,
+            "reflect": {
+              "duration": 2,
+              "power": 1.2
+            }
           }
         },
         {
@@ -510,7 +519,8 @@
         "def": 368,
         "spd": 156,
         "crit": 4,
-        "int": 111
+        "int": 111,
+        "critDmg": 1.62
       },
       "element": "⛰️",
       "elementLabel": "Earth",
@@ -614,7 +624,8 @@
         "def": 260,
         "spd": 324,
         "crit": 14,
-        "int": 150
+        "int": 150,
+        "critDmg": 1.62
       },
       "element": "🍃",
       "elementLabel": "Wind",
@@ -639,7 +650,7 @@
           "slot": 2,
           "icon": "📌",
           "name": "Piercing Pin",
-          "desc": "Shot that reduces enemy DEF for 1 turn.",
+          "desc": "Bolt to the leg that lowers enemy DEF for 1 turn.",
           "unlockLevel": 1,
           "damagePct": 88,
           "healPct": 0,
@@ -666,7 +677,7 @@
           "slot": 4,
           "icon": "🎯",
           "name": "Blackwood Barrage",
-          "desc": "Piercing shot with high CRIT potential.",
+          "desc": "Rapid volley with high CRIT potential.",
           "unlockLevel": 10,
           "damagePct": 171,
           "healPct": 0,
@@ -708,7 +719,8 @@
         "def": 250,
         "spd": 219,
         "crit": 8,
-        "int": 270
+        "int": 270,
+        "critDmg": 1.62
       },
       "element": "💧",
       "elementLabel": "Water",
@@ -812,7 +824,8 @@
         "def": 237,
         "spd": 213,
         "crit": 10,
-        "int": 570
+        "int": 570,
+        "critDmg": 1.62
       },
       "element": "🌑",
       "elementLabel": "Shadow",
@@ -824,7 +837,7 @@
           "name": "Grave Mist",
           "desc": "Damages all enemies slightly and has a chance to reduce SPD.",
           "unlockLevel": 1,
-          "damagePct": 58,
+          "damagePct": 81,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -836,7 +849,7 @@
           "name": "Mist Veil",
           "desc": "Lowers enemy ACC for 1 turn.",
           "unlockLevel": 1,
-          "damagePct": 80,
+          "damagePct": 112,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 2,
@@ -850,7 +863,7 @@
           "name": "Grave Whisper",
           "desc": "Poisons a single enemy.",
           "unlockLevel": 5,
-          "damagePct": 108,
+          "damagePct": 151,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
@@ -862,7 +875,7 @@
           "name": "Mist Apocalypse",
           "desc": "AoE mist that damages all enemies.",
           "unlockLevel": 10,
-          "damagePct": 74,
+          "damagePct": 104,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -905,7 +918,8 @@
         "def": 206,
         "spd": 390,
         "crit": 16,
-        "int": 117
+        "int": 117,
+        "critDmg": 1.62
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -953,7 +967,7 @@
           "slot": 4,
           "icon": "🗡️",
           "name": "Alley Execution",
-          "desc": "Assassinates the weakest foe with a lethal strike.",
+          "desc": "Strikes the weakest foe with a lethal cut.",
           "unlockLevel": 10,
           "damagePct": 192,
           "healPct": 0,
@@ -996,7 +1010,8 @@
         "def": 244,
         "spd": 174,
         "crit": 12,
-        "int": 135
+        "int": 135,
+        "critDmg": 1.62
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1092,7 +1107,8 @@
         "def": 479,
         "spd": 190,
         "crit": 6,
-        "int": 159
+        "int": 159,
+        "critDmg": 1.68
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -1197,7 +1213,8 @@
         "def": 279,
         "spd": 226,
         "crit": 14,
-        "int": 222
+        "int": 222,
+        "critDmg": 1.68
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1296,7 +1313,8 @@
         "def": 269,
         "spd": 251,
         "crit": 12,
-        "int": 729
+        "int": 729,
+        "critDmg": 1.68
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -1308,7 +1326,7 @@
           "name": "Binding Rune",
           "desc": "Damages one enemy and has a chance to silence them for 1 turn.",
           "unlockLevel": 1,
-          "damagePct": 145,
+          "damagePct": 203,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 2,
@@ -1322,7 +1340,7 @@
           "name": "Rune Flare",
           "desc": "Magic damage based on INT.",
           "unlockLevel": 1,
-          "damagePct": 123,
+          "damagePct": 172,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -1334,7 +1352,7 @@
           "name": "Blood Rune",
           "desc": "Sacrifices HP to empower next spell.",
           "unlockLevel": 5,
-          "damagePct": 100,
+          "damagePct": 140,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3,
@@ -1392,7 +1410,8 @@
         "def": 313,
         "spd": 437,
         "crit": 16,
-        "int": 244
+        "int": 244,
+        "critDmg": 1.68
       },
       "element": "🌙",
       "elementLabel": "Moon",
@@ -1487,7 +1506,8 @@
         "def": 223,
         "spd": 468,
         "crit": 18,
-        "int": 217
+        "int": 217,
+        "critDmg": 1.68
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -1588,7 +1608,8 @@
         "def": 302,
         "spd": 388,
         "crit": 14,
-        "int": 206
+        "int": 206,
+        "critDmg": 1.68
       },
       "element": "🌑",
       "elementLabel": "Dusk",
@@ -1612,7 +1633,7 @@
           "slot": 2,
           "icon": "🗡️",
           "name": "Dusk Lunge",
-          "desc": "Piercing lunge; bonus vs tanks.",
+          "desc": "Lunge that hits harder against tanks.",
           "unlockLevel": 1,
           "damagePct": 163,
           "healPct": 0,
@@ -1683,7 +1704,8 @@
         "def": 267,
         "spd": 218,
         "crit": 12,
-        "int": 697
+        "int": 697,
+        "critDmg": 1.68
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -1695,7 +1717,7 @@
           "name": "Bone Servant",
           "desc": "Hurls jagged bone shards, marking the target so allies deal extra damage to it.",
           "unlockLevel": 1,
-          "damagePct": 97,
+          "damagePct": 136,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -1710,7 +1732,7 @@
           "name": "Bone Chant",
           "desc": "A death-dirge that curses an enemy, weakening its strikes for 2 turns.",
           "unlockLevel": 1,
-          "damagePct": 137,
+          "damagePct": 192,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -1738,7 +1760,7 @@
           "name": "Choir of the Dead",
           "desc": "AoE dark damage.",
           "unlockLevel": 10,
-          "damagePct": 144,
+          "damagePct": 202,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -1779,7 +1801,8 @@
         "def": 306,
         "spd": 248,
         "crit": 14,
-        "int": 234
+        "int": 234,
+        "critDmg": 1.68
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -1874,7 +1897,8 @@
         "def": 272,
         "spd": 239,
         "crit": 12,
-        "int": 661
+        "int": 661,
+        "critDmg": 1.68
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -1886,7 +1910,7 @@
           "name": "Frost Chant",
           "desc": "Damages all enemies slightly and has a chance to reduce SPD.",
           "unlockLevel": 1,
-          "damagePct": 61,
+          "damagePct": 85,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -1900,7 +1924,7 @@
           "name": "Pale Storm",
           "desc": "AoE frost damage.",
           "unlockLevel": 1,
-          "damagePct": 87,
+          "damagePct": 122,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -1971,7 +1995,8 @@
         "def": 369,
         "spd": 279,
         "crit": 14,
-        "int": 1006
+        "int": 1006,
+        "critDmg": 1.74
       },
       "element": "☠️",
       "elementLabel": "Plague",
@@ -2066,7 +2091,8 @@
         "def": 385,
         "spd": 486,
         "crit": 16,
-        "int": 301
+        "int": 301,
+        "critDmg": 1.74
       },
       "element": "⚡",
       "elementLabel": "Storm",
@@ -2166,7 +2192,8 @@
         "def": 886,
         "spd": 254,
         "crit": 10,
-        "int": 232
+        "int": 232,
+        "critDmg": 1.8
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2273,7 +2300,8 @@
         "def": 305,
         "spd": 602,
         "crit": 20,
-        "int": 313
+        "int": 313,
+        "critDmg": 1.74
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2368,7 +2396,8 @@
         "def": 377,
         "spd": 263,
         "crit": 14,
-        "int": 956
+        "int": 956,
+        "critDmg": 1.74
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -2380,7 +2409,7 @@
           "name": "Crown of the Fallen",
           "desc": "Crowns the fallen with dark power — strikes all enemies and rallies the team ATK.",
           "unlockLevel": 1,
-          "damagePct": 224,
+          "damagePct": 314,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 2,
@@ -2424,7 +2453,7 @@
           "name": "Herald's Curse",
           "desc": "Marks an enemy for increased damage.",
           "unlockLevel": 10,
-          "damagePct": 194,
+          "damagePct": 272,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -2468,7 +2497,8 @@
         "def": 389,
         "spd": 305,
         "crit": 12,
-        "int": 276
+        "int": 276,
+        "critDmg": 1.74
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2526,7 +2556,8 @@
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true
+            "aoe": true,
+            "lifesteal": true
           }
         }
       ],
@@ -2564,7 +2595,8 @@
         "def": 386,
         "spd": 293,
         "crit": 14,
-        "int": 1194
+        "int": 1194,
+        "critDmg": 1.74
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -2576,7 +2608,7 @@
           "name": "Burning Chains",
           "desc": "Damages all enemies and applies burn; burning enemies have reduced DEF.",
           "unlockLevel": 1,
-          "damagePct": 141,
+          "damagePct": 197,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -2588,7 +2620,7 @@
           "name": "Ash Chains",
           "desc": "Binds enemies and deals burn over time.",
           "unlockLevel": 1,
-          "damagePct": 118,
+          "damagePct": 165,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -2603,7 +2635,7 @@
           "name": "Pyre Surge",
           "desc": "AoE fire burst.",
           "unlockLevel": 5,
-          "damagePct": 163,
+          "damagePct": 228,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3,
@@ -2660,7 +2692,8 @@
         "def": 382,
         "spd": 335,
         "crit": 20,
-        "int": 318
+        "int": 318,
+        "critDmg": 1.74
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2676,7 +2709,9 @@
           "healPct": 70,
           "durationTurns": 1,
           "cooldown": 2,
-          "behavior": {}
+          "behavior": {
+            "lifesteal": true
+          }
         },
         {
           "slot": 2,
@@ -2753,7 +2788,8 @@
         "def": 404,
         "spd": 270,
         "crit": 14,
-        "int": 918
+        "int": 918,
+        "critDmg": 1.74
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2765,7 +2801,7 @@
           "name": "Totem of Hunger",
           "desc": "Raises a totem that boosts ally ATK and saps enemy ATK for 2 turns.",
           "unlockLevel": 1,
-          "damagePct": 73,
+          "damagePct": 102,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -2779,7 +2815,7 @@
           "name": "Blood Totem",
           "desc": "Places a totem that heals allies over time.",
           "unlockLevel": 1,
-          "damagePct": 62,
+          "damagePct": 87,
           "healPct": 70,
           "durationTurns": 2,
           "cooldown": 2,
@@ -2791,7 +2827,7 @@
           "name": "Spirit Link",
           "desc": "Binds the enemy to hungering spirits — heavy damage and a curse that deepens its wounds.",
           "unlockLevel": 5,
-          "damagePct": 50,
+          "damagePct": 70,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 3,
@@ -2806,7 +2842,7 @@
           "name": "Crimson Pulse",
           "desc": "AoE blood magic.",
           "unlockLevel": 10,
-          "damagePct": 65,
+          "damagePct": 91,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -2847,7 +2883,8 @@
         "def": 379,
         "spd": 328,
         "crit": 14,
-        "int": 1118
+        "int": 1118,
+        "critDmg": 1.74
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -2859,7 +2896,7 @@
           "name": "Blood Mirror",
           "desc": "Marks one enemy; marked enemies take more damage and have a chance to miss.",
           "unlockLevel": 1,
-          "damagePct": 136,
+          "damagePct": 190,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 2,
@@ -2874,7 +2911,7 @@
           "name": "Blood Prophecy",
           "desc": "Marks a foe and boosts next ally hit.",
           "unlockLevel": 1,
-          "damagePct": 192,
+          "damagePct": 269,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -2947,7 +2984,8 @@
         "def": 462,
         "spd": 253,
         "crit": 16,
-        "int": 319
+        "int": 319,
+        "critDmg": 1.74
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -3046,7 +3084,8 @@
         "def": 385,
         "spd": 314,
         "crit": 14,
-        "int": 1058
+        "int": 1058,
+        "critDmg": 1.74
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3058,7 +3097,7 @@
           "name": "Frozen Lure",
           "desc": "Damages all enemies and has a chance to freeze or reduce SPD.",
           "unlockLevel": 1,
-          "damagePct": 181,
+          "damagePct": 253,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 2,
@@ -3075,7 +3114,9 @@
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "slow": true
+            "slow": true,
+            "aoe": true,
+            "freeze": true
           }
         },
         {
@@ -3099,7 +3140,7 @@
           "name": "Shatter Note",
           "desc": "Bonus damage to frozen targets.",
           "unlockLevel": 10,
-          "damagePct": 258,
+          "damagePct": 361,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -3142,7 +3183,8 @@
         "def": 358,
         "spd": 620,
         "crit": 18,
-        "int": 284
+        "int": 284,
+        "critDmg": 1.74
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3235,7 +3277,8 @@
         "def": 357,
         "spd": 425,
         "crit": 14,
-        "int": 248
+        "int": 248,
+        "critDmg": 1.74
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -3333,7 +3376,8 @@
         "def": 541,
         "spd": 417,
         "crit": 14,
-        "int": 603
+        "int": 603,
+        "critDmg": 1.8
       },
       "element": "🔥",
       "elementLabel": "Fire",
@@ -3424,7 +3468,8 @@
         "def": 533,
         "spd": 427,
         "crit": 12,
-        "int": 1000
+        "int": 1000,
+        "critDmg": 1.8
       },
       "element": "🌙",
       "elementLabel": "Light",
@@ -3521,7 +3566,8 @@
         "def": 544,
         "spd": 421,
         "crit": 13,
-        "int": 1820
+        "int": 1820,
+        "critDmg": 1.8
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -3550,7 +3596,7 @@
           "name": "Blood Mark Brand",
           "desc": "Applies Blood Mark to one foe.",
           "unlockLevel": 1,
-          "damagePct": 202,
+          "damagePct": 283,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -3564,7 +3610,7 @@
           "name": "Throne Siphon",
           "desc": "Damages marked enemies and heals herself.",
           "unlockLevel": 5,
-          "damagePct": 273,
+          "damagePct": 382,
           "healPct": 35,
           "durationTurns": 2,
           "cooldown": 5,
@@ -3578,7 +3624,7 @@
           "name": "Royal Decree",
           "desc": "Marked foes deal less damage for 1 turn.",
           "unlockLevel": 10,
-          "damagePct": 207,
+          "damagePct": 290,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 6,
@@ -3622,7 +3668,8 @@
         "def": 846,
         "spd": 306,
         "crit": 6,
-        "int": 386
+        "int": 386,
+        "critDmg": 1.8
       },
       "element": "🐉",
       "elementLabel": "Dragon",
@@ -3733,7 +3780,8 @@
         "def": 525,
         "spd": 357,
         "crit": 10,
-        "int": 1717
+        "int": 1717,
+        "critDmg": 1.8
       },
       "element": "💀",
       "elementLabel": "Death",
@@ -3745,7 +3793,7 @@
           "name": "Legion of the Crypt",
           "desc": "The crypt legion rises — strikes all enemies and steadily empowers the team ATK for 3 turns; stronger the longer the fight lasts.",
           "unlockLevel": 1,
-          "damagePct": 240,
+          "damagePct": 336,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 3,
@@ -3760,7 +3808,7 @@
           "name": "Bone Levy",
           "desc": "Raises a wall of bone spears, striking all enemies.",
           "unlockLevel": 1,
-          "damagePct": 300,
+          "damagePct": 420,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -3774,7 +3822,7 @@
           "name": "Crypt Aura",
           "desc": "A necrotic aura saps the enemy and hardens the team ATK for 2 turns.",
           "unlockLevel": 5,
-          "damagePct": 260,
+          "damagePct": 364,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
@@ -3790,7 +3838,7 @@
           "name": "King's Miasma",
           "desc": "AoE poison that grows each turn.",
           "unlockLevel": 10,
-          "damagePct": 139,
+          "damagePct": 195,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -3833,7 +3881,8 @@
         "def": 544,
         "spd": 440,
         "crit": 16,
-        "int": 617
+        "int": 617,
+        "critDmg": 1.8
       },
       "element": "✨",
       "elementLabel": "Holy",
@@ -3937,7 +3986,8 @@
         "def": 504,
         "spd": 907,
         "crit": 22,
-        "int": 587
+        "int": 587,
+        "critDmg": 1.8
       },
       "element": "🔥",
       "elementLabel": "Hellfire",
@@ -4031,7 +4081,8 @@
         "def": 910,
         "spd": 290,
         "crit": 8,
-        "int": 484
+        "int": 484,
+        "critDmg": 1.8
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -4133,7 +4184,8 @@
         "def": 482,
         "spd": 834,
         "crit": 18,
-        "int": 513
+        "int": 513,
+        "critDmg": 1.8
       },
       "element": "🔴",
       "elementLabel": "Blood",
@@ -4235,7 +4287,8 @@
         "def": 528,
         "spd": 426,
         "crit": 12,
-        "int": 1773
+        "int": 1773,
+        "critDmg": 1.8
       },
       "element": "❄️",
       "elementLabel": "Ice",
@@ -4247,7 +4300,7 @@
           "name": "Imperial Frost",
           "desc": "Damages all enemies and has a chance to freeze them. Strong freeze and speed control; weaker vs control resistance.",
           "unlockLevel": 1,
-          "damagePct": 194,
+          "damagePct": 272,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 3,
@@ -4261,7 +4314,7 @@
           "name": "Empress Hail",
           "desc": "AoE frost with freeze chance.",
           "unlockLevel": 1,
-          "damagePct": 193,
+          "damagePct": 270,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4273,7 +4326,7 @@
           "name": "Throne of Ice",
           "desc": "Freezes the fastest enemy.",
           "unlockLevel": 5,
-          "damagePct": 238,
+          "damagePct": 333,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
@@ -4329,7 +4382,8 @@
         "def": 513,
         "spd": 439,
         "crit": 11,
-        "int": 1701
+        "int": 1701,
+        "critDmg": 1.8
       },
       "element": "⏳",
       "elementLabel": "Time",
@@ -4341,7 +4395,7 @@
           "name": "Bloodglass Reversal",
           "desc": "Delays enemy turns and grants SPD to allies. Manipulates turn order; lower raw damage than other legendary mages.",
           "unlockLevel": 1,
-          "damagePct": 171,
+          "damagePct": 239,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -4355,7 +4409,7 @@
           "name": "Time Fracture",
           "desc": "Delays one enemy's next action.",
           "unlockLevel": 1,
-          "damagePct": 208,
+          "damagePct": 291,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4369,7 +4423,7 @@
           "name": "Glass Mirror",
           "desc": "Copies a buff from an ally or strips one from a foe.",
           "unlockLevel": 5,
-          "damagePct": 196,
+          "damagePct": 274,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
@@ -4381,7 +4435,7 @@
           "name": "Chrono Gift",
           "desc": "Grants SPD to all allies.",
           "unlockLevel": 10,
-          "damagePct": 157,
+          "damagePct": 220,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -4424,7 +4478,8 @@
         "def": 688,
         "spd": 792,
         "crit": 20,
-        "int": 688
+        "int": 688,
+        "critDmg": 1.8
       },
       "element": "🐉",
       "elementLabel": "Ash",
@@ -4520,7 +4575,8 @@
         "def": 481,
         "spd": 851,
         "crit": 21,
-        "int": 522
+        "int": 522,
+        "critDmg": 1.8
       },
       "element": "🌑",
       "elementLabel": "Shadow",
@@ -4621,7 +4677,8 @@
         "def": 680,
         "spd": 383,
         "crit": 10,
-        "int": 569
+        "int": 569,
+        "critDmg": 1.8
       },
       "element": "🩸",
       "elementLabel": "Ironblood",
@@ -4722,7 +4779,8 @@
         "def": 557,
         "spd": 398,
         "crit": 14,
-        "int": 579
+        "int": 579,
+        "critDmg": 1.8
       },
       "element": "🐺",
       "elementLabel": "Beast",
@@ -4828,7 +4886,8 @@
         "def": 522,
         "spd": 627,
         "crit": 16,
-        "int": 348
+        "int": 348,
+        "critDmg": 1.8
       },
       "element": "⚡",
       "elementLabel": "Storm",
@@ -4914,19 +4973,20 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 619,
-        "int": 1847,
-        "sta": 790,
-        "agi": 387,
-        "acc": 377
+        "str": 665,
+        "int": 1985,
+        "sta": 849,
+        "agi": 416,
+        "acc": 405
       },
       "combatProfile": {
-        "hp": 32200,
-        "atk": 4006,
-        "def": 542,
-        "spd": 387,
+        "hp": 34602,
+        "atk": 4305,
+        "def": 583,
+        "spd": 416,
         "crit": 14,
-        "int": 1847
+        "int": 1985,
+        "critDmg": 1.86
       },
       "element": "⏳",
       "elementLabel": "Void Time",
@@ -4938,7 +4998,7 @@
           "name": "Time Collapse",
           "desc": "Delays all enemy turns and grants allies a short SPD boost. Bosses receive a reduced effect.",
           "unlockLevel": 1,
-          "damagePct": 273,
+          "damagePct": 366,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -4954,7 +5014,7 @@
           "name": "Hourglass Bind",
           "desc": "Freezes one enemy's action gauge and lowers their SPD for 2 turns.",
           "unlockLevel": 1,
-          "damagePct": 273,
+          "damagePct": 366,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -4969,7 +5029,7 @@
           "name": "Void Distortion",
           "desc": "AoE void damage; enemies hit act last next round.",
           "unlockLevel": 5,
-          "damagePct": 309,
+          "damagePct": 414,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
@@ -4983,7 +5043,7 @@
           "name": "Eternal Moment",
           "desc": "Ally SPD and ACC boost; Chronarch gains charge toward Void Clock.",
           "unlockLevel": 10,
-          "damagePct": 273,
+          "damagePct": 366,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 5,
@@ -5003,11 +5063,11 @@
       "tier": 6,
       "backendElement": "lightning",
       "base": {
-        "str": 12,
-        "int": 25,
-        "sta": 66,
-        "agi": 18,
-        "acc": 12
+        "str": 13,
+        "int": 27,
+        "sta": 71,
+        "agi": 19,
+        "acc": 13
       },
       "catalogId": 48,
       "dustPerCard": 0
@@ -5021,19 +5081,20 @@
       "class": "маг",
       "rarity": "mythic",
       "stats": {
-        "str": 628,
-        "int": 1829,
-        "sta": 758,
-        "agi": 369,
-        "acc": 389
+        "str": 686,
+        "int": 1997,
+        "sta": 828,
+        "agi": 403,
+        "acc": 425
       },
       "combatProfile": {
-        "hp": 30920,
-        "atk": 3983,
-        "def": 537,
-        "spd": 369,
+        "hp": 33765,
+        "atk": 4349,
+        "def": 586,
+        "spd": 403,
         "crit": 18,
-        "int": 1829
+        "int": 1997,
+        "critDmg": 1.86
       },
       "element": "🩸",
       "elementLabel": "Primordial Blood",
@@ -5045,7 +5106,7 @@
           "name": "Primordial Bloodstorm",
           "desc": "Damages all enemies, applies Blood Mark, and heals allies for part of the damage dealt.",
           "unlockLevel": 1,
-          "damagePct": 387,
+          "damagePct": 450,
           "healPct": 24,
           "durationTurns": 2,
           "cooldown": 4,
@@ -5066,7 +5127,7 @@
           },
           "desc": "Command floating blood blades to strike the highest-ATK foe twice.",
           "unlockLevel": 1,
-          "damagePct": 298,
+          "damagePct": 409,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2
@@ -5077,7 +5138,7 @@
           "name": "Vein Sever",
           "desc": "Marked enemies heal less and take bonus damage for 2 turns.",
           "unlockLevel": 5,
-          "damagePct": 221,
+          "damagePct": 304,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
@@ -5093,7 +5154,7 @@
           "name": "Matriarch's Claim",
           "desc": "Self heal and ATK buff that scales with number of Blood Marks.",
           "unlockLevel": 10,
-          "damagePct": 221,
+          "damagePct": 304,
           "healPct": 16,
           "durationTurns": 2,
           "cooldown": 4,
@@ -5110,11 +5171,11 @@
       "tier": 6,
       "backendElement": "fire",
       "base": {
-        "str": 12,
-        "int": 25,
-        "sta": 59,
-        "agi": 16,
-        "acc": 15
+        "str": 13,
+        "int": 27,
+        "sta": 64,
+        "agi": 17,
+        "acc": 16
       },
       "catalogId": 49,
       "dustPerCard": 0
@@ -5140,7 +5201,8 @@
         "def": 968,
         "spd": 315,
         "crit": 8,
-        "int": 472
+        "int": 472,
+        "critDmg": 1.86
       },
       "element": "🌊",
       "elementLabel": "Abyss",
@@ -5246,7 +5308,8 @@
         "def": 561,
         "spd": 430,
         "crit": 12,
-        "int": 1300
+        "int": 1300,
+        "critDmg": 1.8
       },
       "element": "❄️",
       "elementLabel": "Eternal Ice",
@@ -5325,6 +5388,217 @@
         "acc": 13
       },
       "catalogId": 54,
+      "dustPerCard": 0
+    },
+    {
+      "heroId": "hoarfrost_widowshot",
+      "combatRole": "archer",
+      "name": "Hoarfrost Widowshot",
+      "portrait": "/images/heroes/hoarfrost_widowshot.webp",
+      "battleSide": "/images/heroes/battle-stance/hoarfrost_widowshot.webp",
+      "class": "лучник",
+      "rarity": "legendary",
+      "stats": {
+        "str": 1419,
+        "int": 688,
+        "sta": 649,
+        "agi": 855,
+        "acc": 830
+      },
+      "combatProfile": {
+        "hp": 26627,
+        "atk": 3311,
+        "def": 758,
+        "spd": 855,
+        "crit": 22,
+        "int": 688,
+        "critDmg": 1.8
+      },
+      "element": "❄️",
+      "elementLabel": "Frost",
+      "role": "Archer",
+      "skills": [
+        {
+          "slot": 1,
+          "icon": "🏹",
+          "name": "Splitting Frost",
+          "desc": "Frost-tipped shot that punches through cover and chills the target.",
+          "unlockLevel": 1,
+          "damagePct": 318,
+          "healPct": 0,
+          "durationTurns": 2,
+          "cooldown": 4,
+          "behavior": {
+            "pierce": true,
+            "slow": true
+          }
+        },
+        {
+          "slot": 2,
+          "icon": "❄️",
+          "name": "Winter's Mark",
+          "desc": "Marks the target for the kill and freezes it in place.",
+          "unlockLevel": 1,
+          "damagePct": 232,
+          "healPct": 0,
+          "durationTurns": 2,
+          "cooldown": 3,
+          "behavior": {
+            "mark": true,
+            "freeze": true
+          }
+        },
+        {
+          "slot": 3,
+          "icon": "🌨",
+          "name": "Blizzard Volley",
+          "desc": "Hail of frozen shafts hits all enemies and chills their ranks.",
+          "unlockLevel": 5,
+          "damagePct": 264,
+          "healPct": 0,
+          "durationTurns": 2,
+          "cooldown": 5,
+          "behavior": {
+            "aoe": true,
+            "slow": true
+          }
+        },
+        {
+          "slot": 4,
+          "icon": "🩸",
+          "name": "Widow's Vigil",
+          "passive": true,
+          "desc": "PASSIVE: the widow’s cold sustains her — +24% ATK and +17% damage reduction for the whole battle.",
+          "unlockLevel": 10,
+          "damagePct": 0,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 0,
+          "behavior": {
+            "passive": true,
+            "passiveAtk": 0.24,
+            "passiveDef": 0.17
+          }
+        }
+      ],
+      "maxStars": 10,
+      "tier": 5,
+      "backendElement": "ice",
+      "base": {
+        "str": 31,
+        "int": 13,
+        "sta": 50,
+        "agi": 27,
+        "acc": 23
+      },
+      "catalogId": 55,
+      "dustPerCard": 0
+    },
+    {
+      "heroId": "levinfang_stalker",
+      "combatRole": "assassin",
+      "name": "Levinfang Stalker",
+      "portrait": "/images/heroes/levinfang_stalker.webp",
+      "battleSide": "/images/heroes/battle-stance/levinfang_stalker.webp",
+      "class": "ассасин",
+      "rarity": "legendary",
+      "stats": {
+        "str": 1637,
+        "int": 572,
+        "sta": 709,
+        "agi": 938,
+        "acc": 430
+      },
+      "combatProfile": {
+        "hp": 29028,
+        "atk": 3576,
+        "def": 542,
+        "spd": 938,
+        "crit": 23,
+        "int": 572,
+        "critDmg": 1.8
+      },
+      "element": "⚡",
+      "elementLabel": "Storm",
+      "role": "Assassin",
+      "skills": [
+        {
+          "slot": 1,
+          "icon": "⚡",
+          "name": "Twin Levin",
+          "desc": "Two swift lightning strikes on a single foe.",
+          "unlockLevel": 1,
+          "damagePct": 329,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 3,
+          "behavior": {
+            "doubleHit": true
+          }
+        },
+        {
+          "slot": 2,
+          "icon": "💀",
+          "name": "Cull the Fallen",
+          "desc": "Storm-charged finisher: the lower the enemy HP, the harder it hits.",
+          "unlockLevel": 1,
+          "damagePct": 450,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 4,
+          "behavior": {
+            "execute": {
+              "threshold": 0.35,
+              "mult": 1.35
+            }
+          }
+        },
+        {
+          "slot": 3,
+          "icon": "🌩",
+          "name": "Thunderclap",
+          "desc": "Thunder blast stuns the target and raises own evasion.",
+          "unlockLevel": 5,
+          "damagePct": 450,
+          "healPct": 0,
+          "durationTurns": 1,
+          "cooldown": 5,
+          "behavior": {
+            "stun": true,
+            "buffEvasion": true
+          }
+        },
+        {
+          "slot": 4,
+          "icon": "⚡",
+          "name": "Storm in the Veins",
+          "passive": true,
+          "desc": "PASSIVE: storm in the blood — +22% ATK, +12% SPD, +14% damage reduction and +6% crit for the whole battle.",
+          "unlockLevel": 10,
+          "damagePct": 0,
+          "healPct": 0,
+          "durationTurns": 0,
+          "cooldown": 0,
+          "behavior": {
+            "passive": true,
+            "passiveAtk": 0.22,
+            "passiveSpd": 0.12,
+            "passiveCrit": 0.06,
+            "passiveDef": 0.14
+          }
+        }
+      ],
+      "maxStars": 10,
+      "tier": 5,
+      "backendElement": "lightning",
+      "base": {
+        "str": 26,
+        "int": 12,
+        "sta": 56,
+        "agi": 21,
+        "acc": 24
+      },
+      "catalogId": 56,
       "dustPerCard": 0
     }
   ]

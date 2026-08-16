@@ -80,17 +80,6 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
           {snapshot?.bonuses?.sameElement > 0 && (
             <p className="battle-team-power__hint">🔥 {t('teamPower.elementSynergy', { pct: snapshot.bonuses.sameElement })}</p>
           )}
-          {/* Соперничество корон (1.9.56): два мифика в одном отряде глушат друг
-              друга. Показываем прямо в панели силы — иначе игрок увидит
-              просевшее число и решит, что это ошибка. */}
-          {snapshot?.bonuses?.mythicRivalry && (
-            <p className="battle-team-power__hint battle-team-power__hint--warn">
-              👑 {t('teamPower.mythicRivalry', {
-                count: snapshot.bonuses.mythicRivalry.count,
-                pct: snapshot.bonuses.mythicRivalry.hpPenaltyPct,
-              })}
-            </p>
-          )}
           {snapshot?.bonuses?.synergyPct > 0 && (
             <p className="battle-team-power__hint">🔗 {t('teamPower.synergy', { pct: snapshot.bonuses.synergyPct })}</p>
           )}

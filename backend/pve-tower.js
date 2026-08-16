@@ -138,8 +138,31 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
     const src = candidatePool.filter((t) => !used.has(t.id));
     const finalSrc = src.length ? src : pool.filter((t) => !used.has(t.id));
     if (!finalSrc.length) break;
+    /**
+     * Выбор монстра — по ХЕШУ ШАБЛОНА, а не по остатку от длины пула (2.0.10).
+     *
+     * Было `finalSrc[seed % finalSrc.length]`. Длина пула входила в формулу,
+     * поэтому добавление ОДНОГО героя в каталог перетасовывало башню целиком:
+     * при вводе двух легендарок худшая боссовая ступень подскочила с ×1.55 до
+     * ×1.68, причём на этаже, где новых героев нет вовсе — просто сместились
+     * все остальные.
+     *
+     * Rendezvous-хеш (highest random weight) от пары «шаблон + этаж» этим не
+     * страдает: новый герой занимает те этажи, где его вес оказался старшим, а
+     * остальные остаются на своих местах. Порядок элементов в массиве тоже
+     * перестаёт влиять — сортировка каталога больше не меняет содержимое башни.
+     */
     const seed = Math.abs(difficulty * 17 + i * 31 + floor * 7);
-    const tpl = finalSrc[seed % finalSrc.length];
+    let tpl = null;
+    let best = -1;
+    for (const cand of finalSrc) {
+      let h = seed >>> 0;
+      const id = String(cand.id);
+      for (let k = 0; k < id.length; k += 1) {
+        h = Math.imul(h ^ id.charCodeAt(k), 2654435761) >>> 0;
+      }
+      if (h > best) { best = h; tpl = cand; }
+    }
     chosen.push(tpl);
     used.add(tpl.id);
   }

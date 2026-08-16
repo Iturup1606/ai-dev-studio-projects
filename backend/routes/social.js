@@ -1,5 +1,5 @@
 ﻿/**
- * Social API routes вЂ” world chat, friends, friend requests, direct messages
+ * Social API routes — world chat, friends, friend requests, direct messages
  * and player search. Domain logic lives in ../social.js; world chat lives in
  * the storage layer (shared Redis list). All reads are the caller's own user
  * object (no cross-instance fan-out) except player search + name resolution,
@@ -40,10 +40,10 @@ function registerSocialRoutes(app, deps) {
     return users;
   }
 
-  // РЎРїРёСЃРєСѓ РґСЂСѓР·РµР№ Рё РїРѕРёСЃРєСѓ РЅСѓР¶РЅС‹ С‚РѕР»СЊРєРѕ id/РЅРёРє/Р°РІР°С‚Р°СЂ/РјРѕС‰СЊ вЂ” СЌС‚Рѕ РєР°СЂС‚РѕС‡РєР°
-  // (~350 Р‘ РїСЂРѕС‚РёРІ ~85 РљР‘ РїСЂРѕС„РёР»СЏ). РџСЂРё РѕС‚СЃСѓС‚СЃС‚РІРёРё РёРЅРґРµРєСЃР° РєР°СЂС‚РѕС‡РµРє РїР°РґР°РµРј РЅР°
-  // РїРѕР»РЅС‹Рµ РїСЂРѕС„РёР»Рё: РєР°СЂС‚РѕС‡РєР° РїСЂРѕРёР·РІРѕРґРЅР°СЏ, РїРѕС‚РµСЂСЏС‚СЊ РёРіСЂРѕРєР° РѕРЅР° РЅРµ РјРѕР¶РµС‚.
-  // РЎРІРµР¶РёРµ in-memory РїСЂРѕС„РёР»Рё РЅР°РєСЂС‹РІР°РµРј СЃРІРµСЂС…Сѓ вЂ” РёС… РґР°РЅРЅС‹Рµ РЅРѕРІРµРµ РєР°СЂС‚РѕС‡РєРё.
+  // Списку друзей Рё поиску нужны только id/ник/аватар/мощь — это карточка
+  // (~350 Р‘ против ~85 КБ профиля). При отсутствии индекса карточек падаем на
+  // полные профили: карточка производная, потерять игрока она не может.
+  // Свежие in-memory профили накрываем сверху — их данные новее карточки.
   async function playerDirectory() {
     const cards = await loadPlayerCards(storage);
     if (!cards) return allUsers();
@@ -52,9 +52,9 @@ function registerSocialRoutes(app, deps) {
 
   // Load a target that may not be in this instance's memory (KV), and cache it
   // into `users` so saveDataToDisk(...) persists the mutation.
-  // 1.5.8 (Р±Р°Рі В«РЅРµ РґРѕР±Р°РІР»СЏСЋС‚СЃСЏ РґСЂСѓР·СЊСЏВ»): Р’РЎР•Р“Р”Рђ РїРµСЂРµР·Р°РіСЂСѓР¶Р°РµРј С†РµР»СЊ РёР· KV, Р° РЅРµ
-  // РѕС‚РґР°С‘Рј Р·Р°РєСЌС€РёСЂРѕРІР°РЅРЅС‹Р№ users[id] СЃРѕ СѓСЃС‚Р°СЂРµРІС€РµР№ РІРµСЂСЃРёРµР№ вЂ” РёРЅР°С‡Рµ CAS-СЃРѕС…СЂР°РЅРµРЅРёРµ
-  // С†РµР»Рё (saveUser РїРѕ _storageVersion) РєРѕРЅС„Р»РёРєС‚СѓРµС‚ Рё Р·Р°РїСЂРѕСЃ РґСЂСѓР¶Р±С‹ РїР°РґР°РµС‚.
+  // 1.5.8 (баг «не добавляются друзья»): ВСЕГДА перезагружаем цель из KV, Р° не
+  // отдаём закэшированный users[id] со устаревшей версией — иначе CAS-сохранение
+  // цели (saveUser по _storageVersion) конфликтует Рё запрос дружбы падает.
   async function loadTarget(id) {
     if (!id) return null;
     if (storage && storage.loadUser) {
@@ -68,8 +68,8 @@ function registerSocialRoutes(app, deps) {
     return users[id] || null;
   }
 
-  // РљР°СЂС‚РѕС‡РєР° (РєРѕРјРїР°РєС‚РЅС‹Р№ РёРЅРґРµРєСЃ) РёР»Рё РїРѕР»РЅС‹Р№ РїСЂРѕС„РёР»СЊ вЂ” РѕР±Р° РІР°СЂРёР°РЅС‚Р° РїРѕРїР°РґР°СЋС‚ РІ
-  // publicPlayer/РїРѕРёСЃРє, РїРѕСЌС‚РѕРјСѓ С‡РёС‚Р°РµРј РїРѕР»СЏ С‡РµСЂРµР· СЌС‚Рё Р°РґР°РїС‚РµСЂС‹.
+  // Карточка (компактный индекс) или полный профиль — оба варианта попадают РІ
+  // publicPlayer/поиск, поэтому читаем поля через эти адаптеры.
   const isCard = (u) => !!u && u.heroesCount !== undefined && u.name !== undefined;
   const powerOf = (u) => {
     if (isCard(u)) return Number(u.power || 0);
@@ -92,7 +92,7 @@ function registerSocialRoutes(app, deps) {
   function friendsPayload(user, all) {
     const toPub = (id) => {
       const u = all[id] || users[id];
-      return u ? publicPlayer(u) : { id, firstName: 'Р›РѕСЂРґ', lordAvatarTemplateId: null, power: 0 };
+      return u ? publicPlayer(u) : { id, firstName: 'Лорд', lordAvatarTemplateId: null, power: 0 };
     };
     const s = social.ensureSocial(user);
     return {
@@ -117,9 +117,9 @@ function registerSocialRoutes(app, deps) {
   app.post('/api/world-chat/send', async (req, res) => {
     const user = caller(req);
     if (!user) return res.status(404).json({ error: 'not found' });
-    if (tooFast('world', user.id)) return res.status(429).json({ error: 'РЎР»РёС€РєРѕРј С‡Р°СЃС‚Рѕ вЂ” РїРѕРґРѕР¶РґРёС‚Рµ РїР°СЂСѓ СЃРµРєСѓРЅРґ' });
+    if (tooFast('world', user.id)) return res.status(429).json({ error: 'Слишком часто — подождите пару секунд' });
     const text = social.cleanChatText(req.body?.text);
-    if (!text) return res.status(400).json({ error: 'РџСѓСЃС‚РѕРµ СЃРѕРѕР±С‰РµРЅРёРµ' });
+    if (!text) return res.status(400).json({ error: 'Пустое сообщение' });
     const msg = {
       id: `w_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
       userId: user.id,
@@ -187,7 +187,7 @@ function registerSocialRoutes(app, deps) {
     const selfId = String(req.query.userId || '');
     if (q.length < 2) return res.json({ players: [] });
     const all = await playerDirectory();
-    // РЎРІРѕС‘ СЃРѕС†-СЃРѕСЃС‚РѕСЏРЅРёРµ Р±РµСЂС‘Рј РёР· РџР РћР¤РР›РЇ (РІ РєР°СЂС‚РѕС‡РєРµ РµРіРѕ РЅРµС‚).
+    // Своё соц-состояние берём из ПРОФИ?ЛЯ (РІ карточке его нет).
     const self = users[selfId] || (await loadTarget(selfId));
     const s = self ? social.ensureSocial(self) : { friends: [], reqIn: [], reqOut: [] };
     const rel = (id) => {
@@ -219,7 +219,7 @@ function registerSocialRoutes(app, deps) {
     const user = caller(req);
     if (!user) return res.status(404).json({ error: 'not found' });
     const target = await loadTarget(req.body?.targetId);
-    if (!target || isTestAccount(target.id)) return res.status(404).json({ error: 'РРіСЂРѕРє РЅРµ РЅР°Р№РґРµРЅ' });
+    if (!target || isTestAccount(target.id)) return res.status(404).json({ error: 'Игрок не найден' });
     const r = social.sendFriendRequest(user, target);
     if (!r.ok) return res.status(400).json({ error: r.error });
     saveDataToDisk(user.id, target.id);
@@ -276,16 +276,16 @@ function registerSocialRoutes(app, deps) {
     const ou = all[otherId] || users[otherId];
     res.json({
       messages: social.publicDmMessages(user, otherId),
-      other: ou ? publicPlayer(ou) : { id: otherId, firstName: 'Р›РѕСЂРґ', lordAvatarTemplateId: null, power: 0 },
+      other: ou ? publicPlayer(ou) : { id: otherId, firstName: 'Лорд', lordAvatarTemplateId: null, power: 0 },
     });
   });
 
   app.post('/api/dm/send', async (req, res) => {
     const user = caller(req);
     if (!user) return res.status(404).json({ error: 'not found' });
-    if (tooFast('dm', user.id)) return res.status(429).json({ error: 'РЎР»РёС€РєРѕРј С‡Р°СЃС‚Рѕ вЂ” РїРѕРґРѕР¶РґРёС‚Рµ' });
+    if (tooFast('dm', user.id)) return res.status(429).json({ error: 'Слишком часто — подождите' });
     const target = await loadTarget(req.body?.targetId);
-    if (!target || isTestAccount(target.id)) return res.status(404).json({ error: 'РРіСЂРѕРє РЅРµ РЅР°Р№РґРµРЅ' });
+    if (!target || isTestAccount(target.id)) return res.status(404).json({ error: 'Игрок не найден' });
     const r = social.appendDm(user, target, req.body?.text, {
       fromMeta: metaOf(user),
       toMeta: metaOf(target),

@@ -7,10 +7,19 @@ import ResourceRewardLine from './ResourceRewardLine';
 import { fmt } from '../app/gameUiShared';
 
 // ── modals/DailyLoginModal.jsx ──
-export default function DailyLoginModal({ streak, onClaim, onClose, claiming = false }) {
+export default function DailyLoginModal({ streak, onClaim, onClose, claiming = false, multiplier = 1 }) {
   const { t } = useI18n();
   useBodyScrollLock(true);
   const canClaim = streak >= 1;
+  // День НЕДЕЛЬНОЙ таблицы, а не порядковый день серии. Раньше ячейки
+  // сравнивались напрямую со streak, а он с 1.9.40 не сбрасывается на седьмом
+  // дне: с восьмого дня «сегодня» не подсвечивалось вовсе, а все семь ячеек
+  // получали галочку «пройдено» — отсюда жалоба «награды не обновляются».
+  // Зеркало backend/daily-streak.js cycleDay.
+  const days = Math.max(1, Math.floor(Number(streak) || 1));
+  const cycleDay = ((days - 1) % 7) + 1;
+  const week = Math.floor((days - 1) / 7) + 1;
+  const mult = Number(multiplier) || 1;
   return (
     <div className="sheet-overlay daily-login-overlay" onClick={onClose}>
       <div className="sheet daily-modal" onClick={e => e.stopPropagation()}>
@@ -21,10 +30,18 @@ export default function DailyLoginModal({ streak, onClaim, onClose, claiming = f
         <p className="sheet-desc" style={{textAlign:'center'}}>
           {canClaim ? t('daily.descCan') : t('daily.descCant')}
         </p>
+        {/* Со второй недели показываем, что серия продолжается и во что она
+            превращается: без этого экран выглядит начатым заново. */}
+        {canClaim && week > 1 && (
+          <p className="daily-streak-line">
+            {t('daily.weekLine', { week, streak: days })}
+            {mult > 1 && <b className="daily-streak-mult"> ×{mult.toFixed(2)}</b>}
+          </p>
+        )}
         <div className="daily-grid">
           {DAILY_REWARDS_UI.map(d => {
-            const isToday = d.day === streak;
-            const past    = d.day < streak;
+            const isToday = d.day === cycleDay;
+            const past    = d.day < cycleDay;
             return (
               <div key={d.day} className={`daily-cell ${past?'daily-cell-past':''} ${isToday?'daily-cell-today':''}`}>
                 <span className="daily-cell-icon">

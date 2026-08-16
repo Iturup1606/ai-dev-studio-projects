@@ -6,7 +6,7 @@ const LIFESTEAL_RE = /вампир|похищ|lifesteal|кровопий|выс�
 const TAUNT_RE = /провок|taunt|агро|защит.*команд|прикрыт/i;
 const ANTI_HEAL_RE = /anti.?heal|запрет.*леч|проклят.*исцел|reduces?\s+(?:their\s+)?healing|reduce(?:s)?\s+.*\bhealing\b/i;
 // CC-регулярки — зеркало backend/skill-behavior.js. Правки — в оба файла.
-const SLOW_RE = /slow|chill|freeze|snare|web|glacial|winter|\bbinds?\b|bloodbind|замедл|пут|сковыв/i;
+const SLOW_RE = /slow|chill|freeze|snare|web|glacial|winter|\bbinds?\b|bloodbind|замедл|(?<![а-яёa-z])путы|сковыв/i;
 const FREEZE_RE = /freeze|freezes|мерзлот|ледян.*пут|action\s+gauge/i;
 const SILENCE_RE = /silence|lull|mute|молчан|немот/i;
 const BLIND_RE = /blind|lower(?:s)?\s+enemy\s+acc|reduces?\s+(?:enemy\s+)?acc|ослеп|метк.*точн/i;
@@ -18,7 +18,7 @@ const BUFF_ATK_RE = /\batk\b|attack|empower|ярост|\+\s*%?\s*(atk|attack|у�
 const BUFF_DEF_RE = /def|defense|armor|brace|guard|hold the line|защит|брон|стойк|щит|wall|bastion|barrier/i;
 const BUFF_CRIT_RE = /crit|foresight|aim|метк.*крит|крит/i;
 const BUFF_EVASION_RE = /evas|dodge|camouflage|veil|mirage|уклон|скрыт|камуфл|мираж/i;
-const SHIELD_RE = /shield|ward|aegis|wall|barrier|bastion|bulwark|щит|покров|барьер|оплот/i;
+const SHIELD_RE = /shield|ward|aegis|wall|barrier|bastion|bulwark|(?<![а-яёa-z])щит|покров|барьер|оплот/i;
 const REGEN_RE = /regen|restore|renew|mend|реген|восстанов|исцеляет.*кажд/i;
 // Скорость — зеркало backend/skill-behavior.js (2.0.5). Порядок хода считается
 // от agi: slow его понижает, haste повышает. Отдельные регулярки, а не общее
@@ -328,7 +328,35 @@ export function skillNextLevelHint(skill) {
  * Если передан контекст с атакой героя (герой/combatProfile/число), урон
  * показывается как эффективное значение (атк-масштабированное), иначе — как %.
  */
+/**
+ * Чипы ПАССИВНОГО навыка (2.0.10). Пассивка не тратит ход и не имеет КД: бой
+ * применяет её множители к статам один раз, на старте (combat-engine applyPassives).
+ *
+ * Свой путь нужен потому, что общий разбор ориентируется на текст: «Widow's Vigil»
+ * с описанием про защиту получил бы чип «Щит −15% урона», хотя никакого щита нет —
+ * есть +10% к защите навсегда. Проценты берём прямо из behavior, а не из описания.
+ */
+export function skillPassiveChips(skill) {
+  const b = inferSkillBehavior(skill);
+  if (!b.passive) return [];
+  const chips = [];
+  const push = (key, icon, labelKey, ru, value) => {
+    const n = Math.round(value * 100);
+    if (n <= 0) return;
+    chips.push({ key, icon, label: ru(n), labelKey, labelParams: { n }, value: n });
+  };
+  push('passiveAtk', '⚔️', 'skillChip.passiveAtk', (n) => `Атака +${n}%`, Number(b.passiveAtk) || 0);
+  push('passiveDef', '🛡️', 'skillChip.passiveDef', (n) => `Защита +${n}%`, Number(b.passiveDef) || 0);
+  push('passiveHp', '❤️', 'skillChip.passiveHp', (n) => `Здоровье +${n}%`, Number(b.passiveHp) || 0);
+  push('passiveSpd', '💨', 'skillChip.passiveSpd', (n) => `Скорость +${n}%`, Number(b.passiveSpd) || 0);
+  push('passiveCrit', '💥', 'skillChip.passiveCrit', (n) => `Крит +${n}%`, Number(b.passiveCrit) || 0);
+  chips.push({ key: 'passive', icon: '♾️', label: 'Пассивно', labelKey: 'skillChip.passive', dim: true });
+  return chips;
+}
+
 export function skillStatChips(skill, context) {
+  const passive = skillPassiveChips(skill);
+  if (passive.length) return passive;
   const s = skillCombatStats(skill);
   const chips = [];
   if (s.damagePct > 0) {

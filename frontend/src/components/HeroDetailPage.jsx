@@ -22,7 +22,9 @@ import './HeroDetailPage.css';
 
 // Клетки статов в карточке показывают БОЕВЫЕ значения, а порядок берут от
 // экспертизы (str/int/sta/agi/acc) — здесь перевод одного в другое.
-const EXPERTISE_TO_COMBAT = { str: 'atk', int: 'int', sta: 'def', agi: 'spd', acc: 'crit' };
+// Точность показывается силой крита, а не шансом (2.0.11, решение владельца):
+// шанс упирается в потолок уже к 20 уровню и всю игру стоит на месте.
+const EXPERTISE_TO_COMBAT = { str: 'atk', int: 'int', sta: 'def', agi: 'spd', acc: 'critDmg' };
 
 const HERO_DETAIL_BACKGROUND = assetUrl('/images/backgrounds/hero-detail-chamber-bg-v1.webp');
 
@@ -151,7 +153,10 @@ export default function HeroDetailPage({
     int: combat.int + gearAdd.int,
     sta: combat.def + Math.round(gearAdd.acc * 0.6 + gearAdd.sta * 0.4),
     agi: combat.spd + gearAdd.agi,
-    acc: Math.min(50, combat.crit + Math.round(gearAdd.acc * 0.4)),
+    // Сила крита приходит с сервера готовой (combatProfile.critDmg) — своей
+    // копии формулы здесь нет намеренно, расхождение витрины и боя уже дважды
+    // оборачивалось жалобами «купленные проценты ничего не дают».
+    acc: combat.critDmg,
   };
   const displayMaxHp = combat.hp + (gearAdd.hp || 0);
   // Активная вкладка-страница нижней навигации.
@@ -307,7 +312,9 @@ export default function HeroDetailPage({
                 return (
                   <span key={k} className="hdp-stat">
                     <StatIcon icon={meta?.icon} />
-                    <b>{k === 'acc' ? formatCombatStat('crit', combatStats.acc) : combatStats[k]}</b>
+                    {/* Формат берём по БОЕВОМУ ключу: DEF рисуется как «−24%»
+                        снижения урона, крит — силой удара в процентах. */}
+                    <b>{formatCombatStat(combatKey, combatStats[k])}</b>
                     <small>{meta?.label}</small>
                   </span>
                 );

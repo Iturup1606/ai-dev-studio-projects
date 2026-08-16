@@ -217,6 +217,9 @@ export function CodexDetail({ hero, onClose, owned = true }) {
                   </div>
                   <span className="cdx-stat-val" style={{ color: meta.color }}>
                     {formatCombatStat(k, v)}
+                    {/* Рядом с числом защиты — сколько урона она реально
+                        снимает: само число теперь работает в бою, но игроку
+                        полезно видеть результат в процентах. */}
                     {k === 'def' && combat.mitigationPct > 0 && (
                       <small style={{ opacity: 0.75, marginLeft: 4 }}>−{combat.mitigationPct}%</small>
                     )}
@@ -346,7 +349,7 @@ export function CodexCard({ hero, onClick, locked = false, selected = false, dis
           const combat = resolveCombatProfile(hero);
           return (
             <p className="cdx-card-role">
-              ❤️{formatCombatStat('hp', combat.hp)} · ⚔️{combat.atk} · 💥{combat.crit}%
+              ❤️{formatCombatStat('hp', combat.hp)} · ⚔️{combat.atk} · 💥{formatCombatStat('critDmg', combat.critDmg)}
             </p>
           );
         })()}
@@ -1107,13 +1110,21 @@ export default function HeroesTab({
     // statsAtLevel до экипировки, как heroCombatBase на бэке). Каталог — фолбэк.
     const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
     const cp = { ...catalogCp, ...hero.combatProfile };
+    // Проценты снаряжения считаются от НАЧАЛЬНЫХ параметров героя (уровень,
+    // звёзды, редкость) — эту базу присылает сервер в combatProfile.gearBase,
+    // чтобы предпросмотр и бой считали от одного числа. Старые профили без
+    // поля падают на полные статы, как было раньше.
+    const gb = cp.gearBase || {};
     const wearer = {
       hp: Number(hero.maxHp ?? cp.hp) || 0,
-      atk: Number(cp.atk) || 0,
-      def: Number(cp.def) || 0,
-      spd: Number(cp.spd) || 0,
-      int: Number(cp.int) || 0,
-      crit: 0,
+      atk: Number(gb.atk ?? cp.atk) || 0,
+      def: Number(gb.def ?? cp.def) || 0,
+      spd: Number(gb.spd ?? cp.spd) || 0,
+      int: Number(gb.int ?? cp.int) || 0,
+      // Крит носителя, а не ноль: проценты снаряжения считаются ОТ собственного
+      // стата, и при нуле свойство «крит-шанс» пропадало — предмет надевался, а
+      // прибавки не было ни здесь, ни в бою (зеркало heroCombatBase на бэке).
+      crit: Number(cp.crit) || 0,
     };
     const bonus = gearCombatBonusForHero(hero, equipmentRolls, resolveGearRecipeId, wearer, forgeLevels);
     return combatBonusToStatDelta(bonus);

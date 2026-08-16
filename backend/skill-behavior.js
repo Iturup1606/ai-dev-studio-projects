@@ -2,20 +2,20 @@
  * Skill combat behavior — explicit config or inference from name/stats.
  */
 
-const SUPPORT_SKILL_RE = /heal|bless|ward|shield|regen|restore|cure|purify|aegis|support|исцел|леч|благослов|щит|реген|восстанов|очищ|бафф|клич|аура|покров/i;
+const SUPPORT_SKILL_RE = /heal|bless|ward|shield|regen|restore|cure|purify|aegis|support|исцел|леч|благослов|(?<![а-яёa-z])щит|реген|восстанов|очищ|бафф|клич|аура|покров/i;
 const TEAM_HEAL_RE = /аур|команд|всех|союзник|ally|allies|team|party|отряд/i;
 const MARK_RE = /метк|печат|mark|охот|слабост/i;
 const LIFESTEAL_RE = /вампир|похищ|lifesteal|кровопий|высасыв/i;
 const TAUNT_RE = /провок|taunt|агро|threat|agro|draw.*aggro|защит.*команд|прикрыт|draws?\s+(slight\s+)?threat/i;
 const ANTI_HEAL_RE = /anti.?heal|запрет.*леч|проклят.*исцел|reduces?\s+(?:their\s+)?healing|reduce(?:s)?\s+.*\bhealing\b/i;
 const BUFF_ATK_RE = /\batk\b|attack|empower|ярост|\+\s*%?\s*(atk|attack|урон)|повыш\w*\s+(атак|урон)|increases?\s+(?:ally'?s?\s+)?(?:atk|attack)/i;
-const BUFF_DEF_RE = /def|defense|armor|brace|guard|hold the line|защит|брон|стойк|щит|wall|bastion|barrier/i;
+const BUFF_DEF_RE = /def|defense|armor|brace|guard|hold the line|защит|брон|стойк|(?<![а-яёa-z])щит|wall|bastion|barrier/i;
 const BUFF_CRIT_RE = /crit|foresight|aim|метк.*крит|крит/i;
 const BUFF_EVASION_RE = /evas|dodge|camouflage|veil|mirage|уклон|скрыт|камуфл|мираж/i;
 const CLEANSE_RE = /clear|cleanse|purif|dispell|очищ|снят.*дебафф|снимает/i;
-const SHIELD_RE = /shield|ward|aegis|wall|barrier|bastion|bulwark|щит|покров|барьер|оплот/i;
+const SHIELD_RE = /shield|ward|aegis|wall|barrier|bastion|bulwark|(?<![а-яёa-z])щит|покров|барьер|оплот/i;
 // Avoid bare "bind" (matches Binding Rune); keep Glacial Bind via \bbinds?\b
-const SLOW_RE = /slow|chill|freeze|snare|web|glacial|winter|\bbinds?\b|bloodbind|замедл|пут|сковыв/i;
+const SLOW_RE = /slow|chill|freeze|snare|web|glacial|winter|\bbinds?\b|bloodbind|замедл|(?<![а-яёa-z])путы|сковыв/i;
 /**
  * Скорость (2.0.5). Порядок хода в бою считается от stats.agi, и статус slow
  * его уже понижает — а вот описания «reduces SPD» / «SPD down» под SLOW_RE не

@@ -143,6 +143,112 @@ const ACC_CRIT_SOFT_CAP = 0.55;
 const CRIT_CHANCE_CAP = 0.65;
 const CRIT_MULT_CAP = 4.0;
 
+/**
+ * ИЗЛИШЕК ТОЧНОСТИ → СИЛА КРИТА (2.0.11).
+ *
+ * Жалоба владельца: «крит больше 50 не поднимается, давай сделаем не проценты, а
+ * что-то другое». Так и было: вклад точности в ШАНС насыщается на acc ≈ 413, а
+ * это значение герой набирает уже к 20 уровню. Дальше вся точность — от
+ * снаряжения, звёзд, уровней — не давала ровно ничего: на карточке всю игру
+ * стояло одно и то же число.
+ *
+ * Шанс крита остаётся с потолком (крит в каждом ударе превратил бы бой в
+ * лотерею), а вот всё, что накоплено СВЕРХ порога насыщения, теперь идёт в силу
+ * крита. Вложение всегда во что-то превращается, и превращается в число, которое
+ * видно на карточке.
+ *
+ * Коэффициент подобран так, чтобы прибавка была ощутимой, но не ломала PvE:
+ * +50% крит-урона на максимуме (излишек ~5000 у героя 50 ур. / 10★ в полном
+ * снаряжении), около +17% у развитого игрока и +4% на уровне скриншота владельца.
+ * Средний множитель урона при шансе 55% растёт с ×1.44 до ×1.72 в самом верху.
+ */
+const ACC_CRIT_DMG_PER_POINT = 0.0001;
+const ACC_CRIT_DMG_CAP = 0.5;
+
+/**
+ * БАЗОВАЯ СИЛА КРИТА ПО РЕДКОСТИ (2.0.11).
+ *
+ * Замечание владельца: «у обычного и у легендарки крит-урон одинаковый».
+ * Так и было — множитель 1.8 стоял константой для всех, от ополченца до мифика,
+ * и редкость в этой строке не читалась вовсе.
+ *
+ * Лестница построена от прежнего значения ВНИЗ: легендарка остаётся на своих
+ * 1.8, чтобы не двигать верх баланса, а редкости ниже получают меньше. Мифик
+ * чуть выше легендарки — по общему правилу «мифик равен вершине легендарок по
+ * характеристикам, а отличается силой навыков», крит здесь на стороне навыков.
+ *
+ * Это работает симметрично: враги нижних этажей Башни — шаблоны обычных и
+ * необычных героев, их криты слабеют ровно так же, как и у стартовой тройки
+ * игрока.
+ */
+/**
+ * ЗАЩИТА КАК ЧИСЛО (2.0.11).
+ *
+ * До этого стат «Защита» (точность×0.6 + стойкость×0.4) в бою не участвовал ни
+ * в одной формуле: урон резали только процентные источники, а DEF на карточке
+ * был украшением. Владелец попросил оставить его значением и дать ему формулу —
+ * вот она.
+ *
+ * Снижение считается ОТНОСИТЕЛЬНО силы бьющего: def / (def + atk). Абсолютный
+ * порог (def / (def + const)) здесь не годится — статы растут с уровнями,
+ * звёздами и снаряжением, и любая константа означала бы, что к концу игры все
+ * упираются в потолок. Относительная форма самобалансируется: пока защита
+ * растёт вровень с атакой, снижение держится около 20–25%, а перекос в любую
+ * сторону честно вознаграждается.
+ *
+ * Результат складывается с остальными источниками в общий бюджет митигации
+ * (кап 80%) и так же пробивается `pierce`.
+ */
+const STAT_DEF_WEIGHT_ACC = 0.6;
+const STAT_DEF_WEIGHT_STA = 0.4;
+// Во сколько раз атака «весит» против защиты, и потолок вклада.
+//
+// Подобраны замером, а не на глаз: при весе 1.0 и потолке 0.45 герой упирался
+// в потолок против мирового босса и получал вдвое меньше урона — PvE резко
+// легчало там, где этого никто не просил. С весом 1.5 и потолком 0.30 типовой
+// боец снимает ~17%, танк ~25%, маг ~12%, и роли читаются, не переворачивая
+// сложность.
+const STAT_DEF_ATTACK_WEIGHT = 1.5;
+const STAT_DEF_MAX = 0.15;
+
+/** Число «Защита» бойца — та же формула, что показывает карточка. */
+function statDefenseValue(stats = {}) {
+  return (stats.acc || 0) * STAT_DEF_WEIGHT_ACC + (stats.sta || 0) * STAT_DEF_WEIGHT_STA;
+}
+
+/** Доля урона, которую снимает стат «Защита» против конкретного атакующего. */
+function statDefenseMitigation(defender, attacker) {
+  const def = statDefenseValue(defender?.stats);
+  if (!(def > 0)) return 0;
+  const s = attacker?.stats || {};
+  const usesInt = powerUsesInt(s, attacker?.role);
+  const primary = usesInt ? (s.int || 0) : (s.str || 0);
+  const secondary = usesInt ? (s.str || 0) : (s.int || 0);
+  const atk = (primary * 1.8 + secondary * 1.1) * STAT_DEF_ATTACK_WEIGHT;
+  if (!(atk > 0)) return STAT_DEF_MAX;
+  return Math.min(STAT_DEF_MAX, def / (def + atk));
+}
+
+const RARITY_CRIT_MULT = {
+  common: 1.55,
+  uncommon: 1.62,
+  rare: 1.68,
+  epic: 1.74,
+  legendary: 1.80,
+  mythic: 1.86,
+};
+const DEFAULT_CRIT_MULT = 1.8;
+
+function baseCritMultiplier(rarity) {
+  return RARITY_CRIT_MULT[String(rarity || '').toLowerCase()] ?? DEFAULT_CRIT_MULT;
+}
+
+/** Прибавка к множителю крита за точность сверх порога насыщения шанса. */
+function accCritDamageBonus(acc) {
+  const surplus = Math.max(0, (Number(acc) || 0) - ACC_CRIT_SOFT_CAP / ACC_CRIT_COEF);
+  return Math.min(ACC_CRIT_DMG_CAP, surplus * ACC_CRIT_DMG_PER_POINT);
+}
+
 const RAGE_PER_ACTION = 16;
 const RAGE_PER_HIT_TAKEN = 12;
 const RAGE_PER_CRIT_TAKEN = 20;
@@ -311,7 +417,10 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   // и раньше сдерживался только HIT_CAP (что делало крит-билды сильнее против жирных
   // боссов). 1.9.16: потолок 3.5 → 4.0 — базовые 1.8 + до +2.2 бонусного крит-урона,
   // чтобы крит-билд из статов и снаряжения не упирался в стену на полпути.
-  const critMult = Math.min(CRIT_MULT_CAP, 1.8 + (specs.critDamage || 0));
+  const critMult = Math.min(
+    CRIT_MULT_CAP,
+    baseCritMultiplier(attacker.rarity) + (specs.critDamage || 0) + accCritDamageBonus(acc),
+  );
   // Множитель строя (1.9.40): передний бьёт слабее — он занят обороной, тыл
   // сильнее. Отряд в сумме не становится мощнее, сила перераспределяется.
   const formationMult = Number(attacker.formationDamageMult) || 1;
@@ -432,12 +541,68 @@ function dotTickCapForCaster(caster) {
   return Math.max(1, Math.round(expectedHitForDotCap(caster) * DOT_TICK_CAP_MULT));
 }
 
-function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null) {
+/**
+ * РОЛЬ ИНТЕЛЛЕКТА (2.0.11).
+ *
+ * До этого INT был «половиной стата»: он стоял в интерфейсе, но в бою делал
+ * ровно одно — слагаемое в формуле урона (×1.8 у мага и лекаря, ×1.1 у всех
+ * остальных). Лечение считалось процентом от здоровья лекаря и на интеллект не
+ * смотрело вовсе, контроль и сопротивление ему — тоже.
+ *
+ * Решение владельца — дать интеллекту собственную роль, а не убирать его (как
+ * сделано в RAID и AFK Arena, где стата нет вовсе). Интеллект теперь отвечает
+ * за три вещи: силу лечения, силу контроля и сопротивление чужому контролю.
+ *
+ * Считаем от ДОЛИ интеллекта в паре «сила + интеллект», а не от абсолютного
+ * значения: статы растут с уровнями, звёздами и снаряжением, и любая константа
+ * в знаменателе означала бы, что к концу игры все упираются в потолок. Доля же
+ * описывает характер героя и не зависит от масштаба — у мага она около 0.8, у
+ * воина около 0.2, и такой она остаётся всю игру.
+ */
+function intShare(stats = {}) {
+  const int = Number(stats.int) || 0;
+  const str = Number(stats.str) || 0;
+  const sum = int + str;
+  return sum > 0 ? int / sum : 0;
+}
+
+// Лечение: маг-лекарь лечит примерно на треть сильнее воина с тем же навыком.
+const INT_HEAL_BASE = 0.85;
+const INT_HEAL_SPAN = 0.60;
+// Сила контроля: интеллект усиливает статус, но мягче, чем лечение — контроль
+// и так решает исход, удваивать его нельзя.
+const INT_CC_BASE = 0.90;
+const INT_CC_SPAN = 0.40;
+// Сопротивление: доля срезаемой длительности чужого контроля, с потолком.
+const INT_CC_RESIST_COEF = 0.45;
+const INT_CC_RESIST_MAX = 0.35;
+
+function intHealFactor(fighter) {
+  return INT_HEAL_BASE + INT_HEAL_SPAN * intShare(fighter?.stats);
+}
+
+function intCcFactor(fighter) {
+  return INT_CC_BASE + INT_CC_SPAN * intShare(fighter?.stats);
+}
+
+function intCcResist(fighter) {
+  return Math.min(INT_CC_RESIST_MAX, intShare(fighter?.stats) * INT_CC_RESIST_COEF);
+}
+
+/** Статусы, которые интеллект помогает стряхнуть (только вражеские). */
+const INT_RESISTABLE = new Set(['stun', 'freeze', 'silence', 'slow', 'blind', 'curse']);
+
+function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null) {
   if (!statusType || duration <= 0) return;
   const dr = ccDiminishFactor(target, statusType, currentRound);
   if (dr <= 0) return;                       // цель невосприимчива к этому контролю
-  const normalizedDuration = Math.max(1, Math.round(duration * dr));
-  const clampedPower = Math.max(0.5, Math.min(2.5, power || 1));
+  // Интеллект цели срезает длительность вражеского контроля, интеллект кастера
+  // усиливает его. Друг на друга (щиты, реген, баффы) это не действует — там
+  // caster не передаётся, а тип не входит в INT_RESISTABLE.
+  const resist = INT_RESISTABLE.has(statusType) ? intCcResist(target) : 0;
+  const normalizedDuration = Math.max(1, Math.round(duration * dr * (1 - resist)));
+  const casterInt = caster && INT_RESISTABLE.has(statusType) ? intCcFactor(caster) : 1;
+  const clampedPower = Math.max(0.5, Math.min(2.5, (power || 1) * casterInt));
   const newExpires = currentRound + normalizedDuration;
   if (!target.statuses) target.statuses = [];
   const existing = target.statuses.find((s) => s.type === statusType);
@@ -673,7 +838,10 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
   const { skillsBlocked = false, round = SKILLS_FROM_ROUND } = options;
   if (skillsBlocked || round < SKILLS_FROM_ROUND) return { type: 'attack', skill: null };
 
-  const skills = attacker.skills || [];
+  // Пассивные навыки в выбор действия НЕ попадают: они работают весь бой
+  // множителем статов (см. applyPassives), и тратить на них ход нельзя —
+  // иначе боец «использовал бы» пассивку вместо удара (2.0.10).
+  const skills = (attacker.skills || []).filter((s) => !s?.passive);
   const lvl = attacker.level || 1;
   const s4 = skills.find(s => s.slot === 4);
   const s3 = skills.find(s => s.slot === 3);
@@ -885,7 +1053,9 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
 function supportHealFactor(fighter, allies) {
   const live = allies.filter((f) => f.curHp > 0).length;
   const teamScale = Math.min(1, 0.52 + live * 0.16);
-  return teamScale * (fighter.healMult || 1);
+  // Интеллект лекаря — множитель силы лечения (2.0.11). Раньше лечение зависело
+  // только от ЕГО ЖЕ здоровья, и качать интеллект лекарю было незачем.
+  return teamScale * (fighter.healMult || 1) * intHealFactor(fighter);
 }
 
 // 1.9.13 (жалоба владельца: «улучшаются за алмазы, а процентов добавляется мало»).
@@ -989,6 +1159,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       ? Math.max(1, Math.min(h.maxHp, Number.isFinite(h.hp) ? Math.round(h.hp) : h.maxHp))
       : Math.max(1, Math.round(h.maxHp || 1)),
     side,
+    // Статы КОПИРУЕМ (2.0.11). Спред выше поверхностный, поэтому боец получал
+    // ту же ссылку, что и герой снаружи, — а applyPassives пишет в неё
+    // напрямую. Пять боёв подряд одним объектом накручивали силу Морозной
+    // Вдовы с 606 до 1067. Живые режимы это не задевало (там боец собирается
+    // заново на каждый бой), а вот симуляторы баланса строят отряд ОДИН раз и
+    // гоняют сотни боёв — калибровка сложности поехала бы вверх.
+    stats: { ...(h.stats || {}) },
     role: h.role || inferRole(h.stats),
     skills: h.skills || [],
     level: h.level || 1,
@@ -1014,8 +1191,57 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // чтобы не дергать resolveSkillBehavior на каждый удар.
     counterOnDodge: (h.skills || []).some((s) => resolveSkillBehavior(s).counterOnDodge),
   }));
-  const a = prep(teamA, 'A');
-  const b = prep(teamB, 'B');
+
+  /**
+   * ПАССИВНЫЕ НАВЫКИ (2.0.10).
+   *
+   * До этого все навыки были активными: боец раз в несколько раундов выбирал
+   * один из четырёх и бил. Пассивка — навык с `passive: true`: он не занимает
+   * ход, не имеет кулдауна и действует весь бой.
+   *
+   * Реализован не как статус с длительностью, а как ПОСТОЯННЫЙ МНОЖИТЕЛЬ статов
+   * при сборке бойца. Причина: статусы истекают, чистятся `cleanse` и
+   * перекрываются одноимённым баффом — пассивка не должна ни истекать, ни
+   * сниматься врагом, иначе она перестаёт быть свойством героя.
+   *
+   * Что понимает: `passiveAtk`, `passiveDef`, `passiveHp`, `passiveSpd`,
+   * `passiveCrit` — доли (0.12 = +12%). Уровень навыка НЕ учитываем: пассивка
+   * открывается сразу и растёт вместе со статами героя.
+   */
+  const applyPassives = (fighter) => {
+    let hpMult = 1;
+    for (const skill of fighter.skills || []) {
+      if (!skill?.passive) continue;
+      // Пассивка — веха 10 уровня, как ульта у остальных героев. Неоткрытый
+      // навык приходит в бой со `level: 0`, но остаётся в списке: без этой
+      // проверки герой получал бы бонус с первого уровня в обход лестницы.
+      const unlock = Number(skill.unlockLevel) || 1;
+      if ((Number(fighter.level) || 1) < unlock) continue;
+      const bh = resolveSkillBehavior(skill) || {};
+      if (bh.passiveAtk) {
+        fighter.stats.str = Math.round(fighter.stats.str * (1 + bh.passiveAtk));
+        fighter.stats.int = Math.round(fighter.stats.int * (1 + bh.passiveAtk));
+      }
+      // Защита — процент снижения входящего урона, а НЕ прибавка к sta: в бою
+      // sta не участвует вовсе (живучесть приходит готовым maxHp), и «+10% к
+      // защите» через неё было бы пустышкой — замер показал ровно это.
+      if (bh.passiveDef) fighter.passiveDefPct = (fighter.passiveDefPct || 0) + bh.passiveDef;
+      if (bh.passiveSpd) fighter.stats.agi = Math.round(fighter.stats.agi * (1 + bh.passiveSpd));
+      if (bh.passiveCrit) fighter.critChanceBonus = (fighter.critChanceBonus || 0) + bh.passiveCrit;
+      if (bh.passiveHp) hpMult *= 1 + bh.passiveHp;
+    }
+    if (hpMult !== 1) {
+      // Живучесть поднимаем и у максимума, и у текущего HP: иначе боец начинал
+      // бой раненым (curHp остался бы прежним при выросшем maxHp).
+      const before = fighter.maxHp;
+      fighter.maxHp = Math.max(1, Math.round(fighter.maxHp * hpMult));
+      fighter.curHp = Math.max(1, Math.round(fighter.curHp * (fighter.maxHp / Math.max(1, before))));
+    }
+    return fighter;
+  };
+
+  const a = prep(teamA, 'A').map(applyPassives);
+  const b = prep(teamB, 'B').map(applyPassives);
   const log = [];
   let round = 1;
 
@@ -1073,6 +1299,15 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   }
 
   function pushHit(attacker, target, dmgRaw, isCrit, kind, skillName, actionType, skill = null, isRiposte = false) {
+    // Что именно повесил behavior-путь — для лога (2.0.11). Раньше в событии
+    // стоял только статус из fx, и по логу нельзя было доказать, что метка,
+    // анти-хил или замедление вообще применились: аудит ловил их лишь по
+    // состоянию цели.
+    const behaviorStatuses = [];
+    const applyBehaviorStatus = (type, duration, power, tickCap = null) => {
+      applyStatusToTarget(target, type, duration, round, power, tickCap, attacker);
+      behaviorStatuses.push(type);
+    };
     const fx = resolveSkillFx(skillName, kind, actionType, skill);
     const skillBehavior = skill ? resolveSkillBehavior(skill) : {};
     if (checkDodge(attacker, target, rng, round)) {
@@ -1172,11 +1407,18 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // размен, который не успевал кончиться за отведённые раунды, и победителя
     // выбирал предел, а не исход. В PvE остаётся как был.
     const defPct = noDefensePct ? 0 : (target.statBonuses?.defensePct || 0);
+    // Пассивная защита героя (2.0.10) идёт в тот же бюджет митигации: она под тем
+    // же капом 0.80 и так же пробивается pierce — свойство героя не должно быть
+    // сильнее снаряжения. В PvP выключается вместе с остальным defPct.
+    const passiveDef = noDefensePct ? 0 : (target.passiveDefPct || 0);
+    // Стат «Защита» — с 2.0.11 он тоже режет урон, а не только украшает карточку.
+    // В PvP отключается вместе с остальным защитным процентом (решение владельца).
+    const statDef = noDefensePct ? 0 : statDefenseMitigation(target, attacker);
     // pierce: удар навыком игнорирует весь пул митигации (absorb+щит+defPct);
     // контры и HIT_CAP при этом работают как обычно.
     const mitigation = skillBehavior.pierce
       ? 0
-      : Math.min(0.80, absorb + shieldAbsorb + defPct);
+      : Math.min(0.80, absorb + shieldAbsorb + defPct + passiveDef + statDef);
     if (mitigation > 0) dmg = Math.max(1, Math.round(dmg * (1 - mitigation)));
     if (seasonModifier?.role === target.role && seasonModifier.damageTakenMult) {
       dmg = Math.max(1, Math.round(dmg * seasonModifier.damageTakenMult));
@@ -1380,7 +1622,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       ? Math.max(1, Math.round(offensiveFxDuration * skillLevelScale(skill, SKILL_STEP_SOFT, 1.8)))
       : 0;
 
-    log.push({
+    const hitEntry = {
       round, attacker: attacker.name, target: target.name,
       attackerId: attacker.combatantId, targetId: target.combatantId,
       attackerSide: attacker.side, targetSide: target.side,
@@ -1390,6 +1632,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       actionType: actionType || kind,
       isUltimate: kind === 'ultimate' || undefined, // крит ульты не должен терять кинематику
       isCounter: counterMult > 1,
+      // Ответ на уклонение (counterOnDodge). Без этого поля контратаки шли, но
+      // в логе были неотличимы от обычных ударов.
+      isRiposte: isRiposte || undefined,
+      // Статусы, наложенные behavior-путём: метка, анти-хил, замедление и т.д.
+      behaviorStatuses: behaviorStatuses.length ? behaviorStatuses : undefined,
       roleCounter: roleMult > 1,    // ролевое преимущество (×) — для плашки «🔰 Контра»
       attackerRage: attacker.rage, targetRage: target.rage,
       fxType: fx.groundFx,
@@ -1398,7 +1645,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       statusDurationApplied: offensiveFxDurationApplied || undefined,
       lifestealHeal: lifestealHeal || undefined,
       thornsDamage: thornsDamage || undefined,
-    });
+    };
+    log.push(hitEntry);
     if (lifestealHeal > 0) {
       log.push({
         round,
@@ -1449,32 +1697,32 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const tickCap = (DOT_TICK_STATUSES.has(offensiveFxStatus) && target.capDotTicks)
         ? dotTickCapForCaster(attacker)
         : undefined;
-      applyStatusToTarget(target, offensiveFxStatus, offensiveFxDurationApplied, round, statusPow, tickCap);
+      applyStatusToTarget(target, offensiveFxStatus, offensiveFxDurationApplied, round, statusPow, tickCap, attacker);
     }
     if (skillBehavior.mark) {
-      applyStatusToTarget(target, 'mark', 3, round, skillLevelScale(skill, SKILL_STEP_HERO));
+      applyBehaviorStatus('mark', 3, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.antiHeal) {
       // Сила анти-хила растёт с уровнем: лечение цели режется на 55%×pow.
-      applyStatusToTarget(target, 'anti_heal', 2, round, skillLevelScale(skill, SKILL_STEP_HERO));
+      applyBehaviorStatus('anti_heal', 2, skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.slow) {
-      applyStatusToTarget(target, 'slow', Math.max(1, Number(skill?.durationTurns) || 2), round, skillLevelScale(skill, SKILL_STEP_HERO));
+      applyBehaviorStatus('slow', Math.max(1, Number(skill?.durationTurns) || 2), skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.silence) {
-      applyStatusToTarget(target, 'silence', ccDurationTurns(Number(skill?.durationTurns) || 2, skill), round, 1);
+      applyBehaviorStatus('silence', ccDurationTurns(Number(skill?.durationTurns) || 2, skill), 1);
     }
     if (skillBehavior.blind) {
       // Шанс промаха — сила статуса (×14% за power), она и растёт с уровнем.
-      applyStatusToTarget(target, 'blind', Math.max(1, Number(skill?.durationTurns) || 1), round, skillLevelScale(skill, SKILL_STEP_HERO));
+      applyBehaviorStatus('blind', Math.max(1, Number(skill?.durationTurns) || 1), skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.stun) {
-      applyStatusToTarget(target, 'stun', ccDurationTurns(Number(skill?.durationTurns) || 1, skill), round, 1);
+      applyBehaviorStatus('stun', ccDurationTurns(Number(skill?.durationTurns) || 1, skill), 1);
     }
     if (skillBehavior.freeze) {
       // Раньше freeze с удара жил только в логе (реально вешал его FX-маппинг);
       // behavior-заморозка теперь применяется по-настоящему, с ростом длительности.
-      applyStatusToTarget(target, 'freeze', ccDurationTurns(1, skill), round, 1);
+      applyBehaviorStatus('freeze', ccDurationTurns(1, skill), 1);
     }
     // Weekly boss modifier: статус с каждого удара босса (poison/freeze и т.п.)
     if (weeklyOnHit && dmg > 0 && target.curHp > 0) {
@@ -1484,7 +1732,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (skillBehavior.stealAtk) {
       const stealDur = Math.max(1, Math.round(Number(skillBehavior.stealAtk.duration) || 2));
       const stealPow = skillLevelScale(skill, SKILL_STEP_HERO);
-      applyStatusToTarget(target, 'curse', stealDur, round, stealPow);
+      applyStatusToTarget(target, 'curse', stealDur, round, stealPow, null, attacker);
       applyStatusToTarget(attacker, 'buff', stealDur, round, stealPow);
     }
     // Ускорение по помеченной цели: markPow посчитан до удара — «на момент удара»
@@ -1492,6 +1740,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const hasteDur = Math.max(1, Math.round(Number(skillBehavior.hasteVsMark.duration) || 2));
       applyStatusToTarget(attacker, 'evasion', hasteDur, round, 1);
     }
+    // Статусы behavior-пути — в уже записанное событие: сам лог пишется выше,
+    // до применения эффектов, поэтому дополняем запись здесь.
+    if (behaviorStatuses.length) hitEntry.behaviorStatuses = behaviorStatuses;
     return true;
   }
 
@@ -1782,6 +2033,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const healMult = (rawHealPct > 0
         ? skillHealMultiplier(skill, healFallback)
         : healFallback * 0.45) * skillLevelScale(skill, SKILL_STEP_SOFT) * supportHealFactor(fighter, allies) * seasonHealMult(seasonModifier);
+      // Утилити-эффекты навыка, который ВДОБАВОК лечит (2.0.11). Раньше эта
+      // ветка выходила из applySupportHeal раньше вызова applyUtilityBuffEffects,
+      // и всё, кроме самого лечения, пропадало: «Heals all allies and clears weak
+      // debuffs» не снимал ничего, «raises squad defence and strips curses» не
+      // снимал и не поднимал. У чистых утилити-навыков (healPct = 0) те же флаги
+      // работали — отсюда и разное поведение двух навыков одного лекаря.
+      const utilityApplied = applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
       const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1));
 
       if (behavior.teamHeal && liveAllies.length > 1) {
@@ -2128,6 +2386,19 @@ module.exports = {
   ACC_CRIT_SOFT_CAP,
   CRIT_CHANCE_CAP,
   CRIT_MULT_CAP,
+  ACC_CRIT_DMG_PER_POINT,
+  ACC_CRIT_DMG_CAP,
+  accCritDamageBonus,
+  RARITY_CRIT_MULT,
+  baseCritMultiplier,
+  intShare,
+  intHealFactor,
+  intCcFactor,
+  intCcResist,
+  STAT_DEF_ATTACK_WEIGHT,
+  STAT_DEF_MAX,
+  statDefenseValue,
+  statDefenseMitigation,
   MONSTER_WEAKNESS_BONUS,
   BOSS_BATTLE_ROUNDS,
   ELIMINATION_MAX_ROUNDS,

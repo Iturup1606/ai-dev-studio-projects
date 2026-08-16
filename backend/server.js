@@ -93,6 +93,10 @@ const {
   // 1.9.73: экран прокачки показывает проценты навыка по уровню — считаем их
   // теми же функциями, что и бой, а не копией шага в интерфейсе.
   skillLevelScale, SKILL_STEP_HERO, SKILL_STEP_SOFT,
+  // 2.0.11: крит на карточке считаем боевыми константами, а не копией формулы —
+  // витрина резала шанс по 50% и вовсе не знала о купленном крит-шансе.
+  ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, CRIT_CHANCE_CAP, CRIT_MULT_CAP, accCritDamageBonus,
+  baseCritMultiplier,
 } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
 const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, mapWorldBossId, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
@@ -1959,8 +1963,31 @@ function rarityStatBoost(hero) {
   return RARITY_STAT_BOOST[rarity] || RARITY_STAT_BOOST_DEFAULT;
 }
 
+/**
+ * ЗВЁЗДЫ — МУЛЬТИПЛИКАТИВНЫЙ РОСТ (2.0.10).
+ *
+ * Было `1 + (звёзды − 1) × 0.12`, то есть прибавка считалась от БАЗЫ и потому
+ * затухала: 12% за вторую звезду, 8.8% за пятую, 6.1% за десятую. Владелец:
+ * «улучшил легендарного героя и добавили очень мало статов». Так и было — на
+ * легендарке 40 уровня звезда давала +94 STR при 782 имеющихся, то есть
+ * вложение в дубли карт почти не читалось ни в бою, ни в мощи.
+ *
+ * Теперь каждая звезда даёт +20% от ТЕКУЩЕГО значения, поэтому ощущается
+ * одинаково и первая, и десятая: та же легендарка получает +195 STR за вторую
+ * звезду и +382 за пятую. Потолки: common/rare (5★) ×2.07 вместо ×1.48,
+ * epic+ (10★) ×5.16 вместо ×2.08 — разрыв верхних редкостей владелец оставил
+ * осознанно, звёзды должны быть одним из сильных бустов.
+ *
+ * Единственный источник правды: сюда же смотрят разбор мощи (heroPowerParts) и
+ * симуляции баланса. Копий формулы быть не должно — они разъедутся.
+ */
+const STAR_STAT_STEP = 0.20;
+function starStatMultiplier(stars) {
+  return Math.pow(1 + STAR_STAT_STEP, Math.max(1, Number(stars) || 1) - 1);
+}
+
 function baseStatsAtLevel(hero) {
-  const mult = (1 + (hero.level-1)*0.06) * (1 + (hero.stars-1)*0.12) * tierCombatMult(hero);
+  const mult = (1 + (hero.level-1)*0.06) * starStatMultiplier(hero.stars) * tierCombatMult(hero);
   const b = hero.base;
   const exp = hero.expertise || { str:0, int:0, sta:0, agi:0, acc:0 };
   // Экспертиза — ФИКСИРОВАННАЯ прибавка (+EXPERTISE_FLAT_PER_POINT за очко), не проценты.
@@ -1973,6 +2000,34 @@ function baseStatsAtLevel(hero) {
   };
   ensureHeroStatLevels(hero);
   return scaleHeroStats(applyStatLevelsToStats(base, hero.statLevels));
+}
+
+/**
+ * База для ПРОЦЕНТНЫХ прибавок (2.0.11, решение владельца: «проценты должны
+ * исходить от начальных параметров; звёзды при этом считаются началом»).
+ *
+ * Здесь только то, чем герой является сам по себе: базовые статы, уровень,
+ * звёзды, редкость и тир. Экспертиза, прокачка характеристик и таланты
+ * аккаунта НЕ входят — иначе процент считался бы от процента и снежным комом
+ * рос вместе с вложениями. Замер до правки: предмет «+10% силы» давал +83 на
+ * герое 2★ без вложений и +194 на том же герое с прокачкой.
+ *
+ * Звёзды входят намеренно: поднял звезду — вырос и «начальный» уровень, от
+ * которого дальше считаются проценты.
+ */
+function statsForPercentBase(hero) {
+  const mult = (1 + (hero.level - 1) * 0.06) * starStatMultiplier(hero.stars) * tierCombatMult(hero);
+  const b = hero.base;
+  const boost = rarityStatBoost(hero);
+  return scaleHeroStats({
+    str: Math.round(b.str * mult * boost),
+    int: Math.round(b.int * mult * boost),
+    // Стойкость без множителя редкости — ровно как в baseStatsAtLevel: она
+    // уходит в здоровье, и удвоение там ломало бы кривую HP.
+    sta: Math.round(b.sta * mult),
+    agi: Math.round(b.agi * mult * boost),
+    acc: Math.round(b.acc * mult * boost),
+  });
 }
 
 function statsAtLevel(hero, user = null) {
@@ -1993,7 +2048,7 @@ function heroPowerParts(hero, user = null) {
   ensureHeroStatLevels(hero);
   const b = hero.base;
   const lvlM = 1 + (hero.level - 1) * 0.06;
-  const starM = 1 + (hero.stars - 1) * 0.12;
+  const starM = starStatMultiplier(hero.stars);
   const tierM = tierCombatMult(hero);
   const F = EXPERTISE_FLAT_PER_POINT;
   const exp = hero.expertise || { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
@@ -2110,10 +2165,11 @@ function heroToBattler(h, kazarmaLvl, user = null) {
       defensePct: (extras.statBonuses?.defensePct || 0) + enduranceDef + cosmeticDefensePct,
     },
     critChanceBonus: extras.critChanceBonus,
-    equipSpecials: {
-      ...(h.equipSpecials || {}),
-      ...extras.equipSpecials,
-    },
+    // СКЛАДЫВАЕМ, а не перезаписываем (2.0.11). Здесь был spread, и ключи, что
+    // есть в обоих источниках (critDamage, attackSpeed), брались только из
+    // прокачки: предмет с «+30% крит-урона» молча превращался в те 10%, что
+    // куплены за уровни. Ровно от такой же перезаписи когда-то терялся lifesteal.
+    equipSpecials: sumEquipSpecials(h.equipSpecials || {}, extras.equipSpecials || {}),
     damageMult: traitBonus.damageMult * balanceMods.damageMult * cosmeticDamageMult,
     healMult: balanceMods.healMult,
     lifestealPct: amuletBonuses.lifestealPct,
@@ -2916,6 +2972,93 @@ function avgBattleTeamLevel(user) {
   return team.reduce((s, h) => s + (h.level || 1), 0) / team.length;
 }
 
+/**
+ * Крит героя для карточки — теми же формулами, что считает бой (2.0.11).
+ *
+ * Живут здесь, а не в отдельной копии на клиенте: расхождение витрины и боя уже
+ * дважды приводило к жалобам «купленные проценты ничего не дают».
+ */
+function heroCritChancePct(hero, stats) {
+  const extras = battleExtrasFromStatLevels(hero.statLevels || {});
+  const fromAcc = Math.min(ACC_CRIT_SOFT_CAP, (stats.acc || 0) * ACC_CRIT_COEF);
+  const bought = extras?.critChanceBonus || 0;
+  return Math.round(Math.max(0.05, Math.min(CRIT_CHANCE_CAP, fromAcc + bought)) * 100);
+}
+
+/**
+ * Множитель крит-урона: 1.8 базовых + прокачка + снаряжение + излишек точности.
+ *
+ * Слагаемые ровно те же, что складывает бой (heroToBattler → resolveHit):
+ * пропустить здесь снаряжение значило бы снова показать игроку меньше, чем он
+ * купил, — с этим и пришла жалоба «при улучшении не добавляет».
+ */
+function heroCritMultiplier(hero, stats) {
+  const extras = battleExtrasFromStatLevels(hero.statLevels || {});
+  const bought = extras?.equipSpecials?.critDamage || 0;
+  const fromGear = hero.equipSpecials?.critDamage || 0;
+  const mult = Math.min(
+    CRIT_MULT_CAP,
+    baseCritMultiplier(hero.rarity) + bought + fromGear + accCritDamageBonus(stats.acc || 0),
+  );
+  return Math.round(mult * 100) / 100;
+}
+
+/**
+ * Реальное снижение урона героя, % — то, что бой действительно вычитает из
+ * удара (2.0.11).
+ *
+ * Показатель DEF из статов (точность×0.6 + стойкость×0.4) в бою не участвует
+ * НИ В ОДНОЙ формуле: урон режут только процентные источники, и складываются
+ * они в общий бюджет с капом 80%. Здесь повторяем ровно этот бюджет —
+ * прокачка защиты, амулет выносливости, косметика, поглощение со снаряжения и
+ * постоянная защита от пассивного навыка героя.
+ */
+function heroMitigationPct(hero, user) {
+  const extras = battleExtrasFromStatLevels(hero.statLevels || {});
+  const talents = user ? accountTalentBattleExtras(user.expertise) : null;
+  const cosmetics = new Set(user?.ownedCosmetics || []);
+  const parts = (extras?.statBonuses?.defensePct || 0)
+    + (talents?.statBonuses?.defensePct || 0)
+    + (user ? getAmuletEffect(user, 'seal_endurance') : 0)
+    + (cosmetics.has('founder_frame') ? 0.05 : 0)
+    + (hero.equipSpecials?.damageAbsorb || 0)
+    + heroPassiveDefPct(hero);
+  return Math.round(Math.min(0.80, parts) * 100);
+}
+
+/** Постоянная защита от пассивного навыка героя (зеркало applyPassives). */
+function heroPassiveDefPct(hero) {
+  return (hero.skills || []).reduce((sum, skill) => {
+    if (!skill?.passive) return sum;
+    if ((Number(hero.level) || 1) < (Number(skill.unlockLevel) || 1)) return sum;
+    return sum + (Number(skill.behavior?.passiveDef) || 0);
+  }, 0);
+}
+
+/**
+ * База процентов снаряжения — НАЧАЛЬНЫЕ характеристики один в один
+ * (2.0.11, решение владельца: «+40% INT и +20% ATK должны давать ровно 40% от
+ * интеллекта и 20% от атаки, без формул»).
+ *
+ * Раньше здесь стояла витринная ATK (сила×1.8 + интеллект×1.1), и процент от
+ * неё уезжал в силу целиком: предмет «+20% ATK» на герое с силой 828 и
+ * интеллектом 396 давал +385 силы — это 46%, а не 20%. Интеллект при этом
+ * считался от сырого стата и получал честные 40%, отсюда и перекос между
+ * строками одной и той же вещи.
+ *
+ * Теперь каждое свойство смотрит на свой стат: атака → сила, защита →
+ * стойкость, скорость → ловкость, интеллект → интеллект.
+ */
+function gearPercentBase(hero) {
+  const s = statsForPercentBase(hero);
+  return {
+    atk: Math.round(s.str || 0),
+    def: Math.round(s.sta || 0),
+    spd: Math.round(s.agi || 0),
+    int: Math.round(s.int || 0),
+  };
+}
+
 function mapHeroForPublic(h, user, { lite = false } = {}) {
   ensureHeroStatLevels(h);
   const computedStats = statsAtLevel(h, user);
@@ -2935,9 +3078,19 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     def: Math.round((computedStats.acc || 0) * 0.6 + (computedStats.sta || 0) * 0.4),
     // Реальное снижение урона в бою от вложений героя в защиту (стат «Защита»),
     // с тем же капом 0.80, что и в combat-engine — чтобы число не вводило в заблуждение.
-    mitigationPct: Math.round(Math.min(0.80, battleExtrasFromStatLevels(h.statLevels || {})?.statBonuses?.defensePct || 0) * 100),
+    mitigationPct: heroMitigationPct(h, user),
     spd: computedStats.agi || 0,
-    crit: Math.round(Math.max(0, Math.min(50, (computedStats.acc || 0) * (0.4 / HERO_STAT_SCALE)))),
+    // Крит — ровно боевая формула (2.0.11). До этого карточка врала дважды:
+    // резала шанс по 50% при боевом потолке 65% и не учитывала купленный
+    // крит-шанс — игрок покупал проценты, а число не двигалось.
+    crit: heroCritChancePct(h, computedStats),
+    // Сила крита: базовые ×1.8 плюс купленный крит-урон и прибавка за точность
+    // сверх порога насыщения шанса — то, во что теперь превращается «лишняя»
+    // точность вместо того, чтобы пропадать.
+    critDmg: heroCritMultiplier(h, computedStats),
+    // База для процентов снаряжения — чтобы предпросмотр в интерфейсе считал
+    // прибавку от того же числа, что и сервер, а не от полных статов.
+    gearBase: gearPercentBase(h),
     int: Math.round(computedStats.int || 0),
   };
   const row = {
@@ -4920,19 +5073,22 @@ function getRollData(user, itemId) {
  * увидит в карточке «+20% атаки» от одного числа, а в бою получит от другого.
  */
 function heroCombatBase(user, hero) {
-  const s = statsAtLevel(hero, user);
-  const role = String(hero?.role || inferRole(s) || '').toLowerCase();
-  const magePrimary = role === 'mage' || role === 'support'
-    || (s.int || 0) > (s.str || 0) * 1.05;
+  // Проценты снаряжения считаются от НАЧАЛЬНЫХ характеристик героя (база,
+  // уровень, звёзды, редкость) и ложатся каждый на свой стат — см.
+  // statsForPercentBase и gearPercentBase.
+  const s = statsForPercentBase(hero);
+  const percentBase = gearPercentBase(hero);
   return {
     hp: heroMaxHp(hero, user?.buildings?.kazarma?.level || 1, user),
-    atk: Math.round(magePrimary
-      ? (s.int || 0) * 1.8 + (s.str || 0) * 1.1
-      : (s.str || 0) * 1.8 + (s.int || 0) * 1.1),
-    def: Math.round((s.acc || 0) * 0.6 + (s.sta || 0) * 0.4),
-    spd: s.agi || 0,
-    int: Math.round(s.int || 0),
-    crit: 0,
+    atk: percentBase.atk,
+    def: percentBase.def,
+    spd: percentBase.spd,
+    int: percentBase.int,
+    // Крит носителя, а не ноль (2.0.11). Проценты снаряжения считаются ОТ
+    // собственного стата (gearBonusForWearer), и при нулевой базе свойство
+    // «крит-шанс» молча пропускалось: предмет с ним выпадал (вес 10 в роллах),
+    // надевался — и не давал ровно ничего ни в карточке, ни в бою.
+    crit: heroCritChancePct(hero, s),
   };
 }
 
@@ -5411,14 +5567,6 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
       // называть отдельно. Раньше подпись показывала только ролевые +8%, хотя
       // отряд из трёх одностихийных получал ещё +12% к урону и здоровью.
       sameElement: final[0]?.sameElementSquad ? Math.round(SAME_ELEMENT_BONUS * 100) : 0,
-      // Соперничество корон (1.9.56): сколько мификов в отряде и во что это им
-      // обходится. Отдаём отсюда, чтобы панель силы не считала это сама —
-      // расхождение витрины с боем ловит tests/power-consistency.
-      mythicRivalry: (() => {
-        const count = mythicCount(final);
-        if (count < 2) return null;
-        return { count, hpPenaltyPct: Math.round(MYTHIC_RIVALRY_HP_PENALTY * (count - 1) * 100) };
-      })(),
     },
     heroes: final.map((h) => ({
       name: h.name,

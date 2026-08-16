@@ -18,7 +18,10 @@ export function formatHeroHp(value) {
 }
 
 /** Display combat stats: HP / ATK / DEF / SPD / CRIT / INT */
-export const COMBAT_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'crit', 'int'];
+// Крит показывается силой удара, а не шансом (2.0.11): шанс упирается в
+// потолок уже к 20 уровню и всю игру стоит на месте, а сила крита растёт
+// от точности, прокачки и снаряжения — по ней видно, что вложения работают.
+export const COMBAT_STAT_ORDER = ['hp', 'atk', 'def', 'spd', 'critDmg', 'int'];
 
 // Иконки — готовые арты (mastery / material), а не эмодзи. Пути начинаются с '/'
 // → StatGlyph рендерит <img>, иначе — текст.
@@ -29,6 +32,7 @@ export const COMBAT_STAT_META = {
   def:  { label: 'DEF',  icon: '/images/vfx/effects/ic_def_up.webp',    color: '#6aa8e0', max: 300 },
   spd:  { label: 'SPD',  icon: '/images/vfx/effects/ic_spd_up.webp',    color: '#e0b040', max: 160 },
   crit: { label: 'CRIT', icon: '/images/vfx/effects/ic_crit_up.webp',   color: '#c86bff', max: 30 },
+  critDmg: { label: 'CRIT DMG', icon: '/images/vfx/effects/ic_crit_up.webp', color: '#c86bff', max: 4 },
   int:  { label: 'INT',  icon: '/images/materials/magic_essence.webp',  color: '#7ec8ff', max: 750 },
 };
 
@@ -38,7 +42,7 @@ export const COMBAT_STAT_META = {
  */
 export function resolveCombatProfile(hero) {
   if (!hero) {
-    return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
+    return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, critDmg: 0, int: 0 };
   }
   const cp = hero.combatProfile || {};
   const stats = hero.stats || hero.base || {};
@@ -58,6 +62,10 @@ export function resolveCombatProfile(hero) {
       mitigationPct: Math.round(Number(cp.mitigationPct) || 0),
       spd: Math.round(Number(cp.spd) || 0),
       crit: Math.round(Number(cp.crit) || 0),
+      // Сила крита (множитель урона) — с 2.0.11 именно она стоит в карточке
+      // вместо шанса: шанс упирается в потолок уже к 20 уровню, а множитель
+      // продолжает расти от точности. Старые профили без поля — базовые ×1.8.
+      critDmg: Number(cp.critDmg) || 1.8,
       // INT всегда из профиля или базовых статов — даже если старый combatProfile без int.
       int: Math.round(Number(cp.int != null ? cp.int : intFromStats) || 0),
     };
@@ -70,6 +78,7 @@ export function resolveCombatProfile(hero) {
     def: Math.round(sta * 0.55),
     spd: Math.round(agi),
     crit: Math.max(4, Math.round(acc / 4)),
+    critDmg: 1.8,
     int: Math.round(intFromStats),
   };
 }
@@ -77,5 +86,8 @@ export function resolveCombatProfile(hero) {
 export function formatCombatStat(key, value) {
   if (key === 'hp') return formatHeroHp(value);
   if (key === 'crit') return `${Math.round(Number(value) || 0)}%`;
+  // Крит-урон — в процентах (решение владельца): «230%» читается как «удар
+  // бьёт на 230% обычного». Множитель ×2.30 приходит с сервера готовым.
+  if (key === 'critDmg') return `${Math.round((Number(value) || 0) * 100)}%`;
   return String(Math.round(Number(value) || 0));
 }
