@@ -10,6 +10,7 @@ const {
   ensureUserMaterials,
   canPayMaterials,
   payMaterials,
+  addMaterial,
   insufficientMaterialsError,
   getRecipeById,
 } = require('../materials');
@@ -304,7 +305,16 @@ function registerCraftRoutes(app, deps) {
         }
 
         payMaterials(user, recipe.cost);
-        // Камень кладём тем же путём, что и прочие материалы: он и есть материал.
+        // 2.0.19 (баг: «скрафтил жребий, а его количество 0 и в ковке пусто»).
+        // Камень клали через applyResourceChange — а он пишет только в
+        // user.resources и только по TRACKED_KEYS. Ключа crimson_lot там нет,
+        // цикл молча пропускал его: материалы за крафт списывались, камень не
+        // появлялся нигде. Кладём туда, где камень и живёт, — в инвентарь
+        // материалов, тем же addMaterial, что и любой другой дроп.
+        addMaterial(user, recipe.output, recipe.count);
+        // Запись в журнал экономики оставляем — анти-чит по ней видит источник
+        // камня. Начисления она не делает (ключ не из TRACKED_KEYS), и это
+        // теперь осознанно, а не по недосмотру.
         ac.applyResourceChange(user, { [recipe.output]: recipe.count }, {
           actionType: 'craft_stone',
           requestId: req.securityContext?.requestId,

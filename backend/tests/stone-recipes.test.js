@@ -53,7 +53,34 @@ test('рецепты уезжают на клиент и роут списыва
   const body = route.slice(0, route.indexOf('\n  });'));
   assert.match(body, /canCraftStone\(/, 'роут не проверяет материалы');
   assert.match(body, /payMaterials\(user, recipe\.cost\)/, 'роут не списывает материалы');
-  assert.match(body, /applyResourceChange/, 'камень не начисляется через учёт ресурсов');
+  // 2.0.19 (баг игрока: «скрафтил жребий — количество 0, и в ковке пусто»).
+  // Камень клали ТОЛЬКО через applyResourceChange, а он пишет в user.resources
+  // и лишь по TRACKED_KEYS: ключа crimson_lot там нет, и начисление молча
+  // пропадало вместе со списанными материалами.
+  assert.match(body, /addMaterial\(user, recipe\.output, recipe\.count\)/,
+    'камень снова начисляется мимо инвентаря материалов');
+});
+
+test('скрафченный камень реально попадает в инвентарь материалов', () => {
+  const { ensureUserMaterials, addMaterial, payMaterials } = require('../materials');
+  const { MATERIAL_KEYS } = require('../craft-config');
+  for (const recipe of STONE_RECIPES) {
+    // Камень обязан быть известным материалом — иначе addMaterial молча
+    // откажет, и мы вернёмся ровно к тому же багу с другой стороны.
+    assert.ok(MATERIAL_KEYS.includes(recipe.output),
+      `${recipe.output}: камня нет в списке материалов`);
+
+    const user = { id: 'stone-test' };
+    ensureUserMaterials(user);
+    for (const [mat, need] of Object.entries(recipe.cost)) user.materials[mat] = need;
+
+    payMaterials(user, recipe.cost);
+    assert.equal(addMaterial(user, recipe.output, recipe.count), true, `${recipe.id}: камень не начислился`);
+    assert.equal(user.materials[recipe.output], recipe.count, `${recipe.id}: в инвентаре ноль камней`);
+    for (const mat of Object.keys(recipe.cost)) {
+      assert.equal(user.materials[mat], 0, `${mat}: материалы не списались`);
+    }
+  }
 });
 
 test('закалочные ядра не уходят в рецепты камней', () => {
