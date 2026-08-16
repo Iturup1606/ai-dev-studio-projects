@@ -382,7 +382,7 @@ const { REFORGE_MATERIAL, salvageRunes } = require('./gear-reforge');
 // 1.9.81: множитель ковки. Он был написан и экспортирован, но не вызывался
 // НИОТКУДА — уровень +N стоил ядер и рисовался в интерфейсе, а на статы не
 // влиял вовсе. Отсюда жалоба «в ковке не засчитывается процент».
-const { applyForgeToBonus } = require('./gear-forging');
+const { applyForgeToBonus, forgeBonusFromBase } = require('./gear-forging');
 // Рынок игроков: правила доступа, что продаётся, комиссия и торговые места.
 const market = require('./market');
 const marketListings = require('./market-listings');
@@ -811,7 +811,7 @@ function centerFeaturedEnemy(team) {
 // и +4 уровня (DUNGEON_BOSS_LEVEL_BONUS), файт держится ~25 раундов против ~21
 // у обычного этажа. Ежедневный/мировой/гильд-боссы не затронуты — у них свои
 // модули (daily-boss.js, routes/world-boss.js, routes/guild.js).
-const DUNGEON_BOSS_POWER = 0.82;  // 1.9.61: 0.9→0.82 — боссы собираются из шаблонов героев, а наборы усилены   // во сколько раз босс сильнее обычного моба этажа
+const DUNGEON_BOSS_POWER = 0.82 * require('./pve-monsters').DUNGEON_DIFFICULTY_BUMP;  // 1.9.61: 0.9→0.82 — боссы собираются из шаблонов героев, а наборы усилены   // во сколько раз босс сильнее обычного моба этажа
 const DUNGEON_BOSS_HP = 1.1;      // множитель HP-бюджета босса
 const DUNGEON_BOSS_LEVEL_BONUS = 4;
 function dungeonBossScale(floor) {
@@ -1933,7 +1933,9 @@ function tierCombatMult(hero) {
 // что hero.base заморожен в профиле при призыве: иначе подъём получили бы только
 // новые герои. Монстры и боссы подняты тем же множителем (pve-monsters,
 // pve-bosses), поэтому сложность PvE не меняется — растут только цифры.
-const HERO_STAT_SCALE = 3;
+// Общая шкала боевых чисел живёт в combat-scale.js — там же объяснено, почему
+// у монстров множитель выше (герои получили +20%, PvE компенсировано).
+const { HERO_STAT_SCALE } = require('./combat-scale');
 
 /** Общий подъём боевых чисел героя. Применяется последним, поверх всего. */
 function scaleHeroStats(stats) {
@@ -2167,6 +2169,9 @@ function heroToBattler(h, kazarmaLvl, user = null) {
       ...(extras.statBonuses || {}),
       defensePct: (extras.statBonuses?.defensePct || 0) + enduranceDef + cosmeticDefensePct,
     },
+    // Начальные характеристики (база, уровень, звёзды, редкость) — от них
+    // считаются процентные бонусы альянса: см. applyBuildingCombatBonus.
+    percentBaseStats: statsForPercentBase(h),
     critChanceBonus: extras.critChanceBonus,
     // СКЛАДЫВАЕМ, а не перезаписываем (2.0.11). Здесь был spread, и ключи, что
     // есть в обоих источниках (critDamage, attackSpeed), брались только из
@@ -5112,7 +5117,23 @@ function getHeroGearItems(user, hero) {
     // собирается боевой бонус надетой вещи. Так его видит и бой, и разбор
     // мощи, и подпись в карточке — трёх расхождений быть не может.
     const forgeLevel = Math.floor(user.forgeLevels?.[id] || 0);
-    const bonus = applyForgeToBonus(rawBonus, forgeLevel);
+    // Заточка (2.0.16) поднимает ДВА показателя по типу вещи и считает их от
+    // НАЧАЛЬНЫХ характеристик носителя — как и все прочие проценты в игре.
+    // Прежний множитель растягивал весь бонус предмета разом, то есть множил
+    // и снаряжение, и прокачку вместе с ним.
+    // Значения заточки зависят от РЕДКОСТИ вещи и слота (2.0.17), а не от
+    // статов носителя: сильную вещь и точить выгоднее.
+    const forgeAdd = forgeBonusFromBase(
+      {}, slot, forgeLevel, base.rarity || recipe.rarity, roll?.affinity || base.affinity,
+    );
+    const bonus = {
+      ...rawBonus,
+      atk: (rawBonus.atk || 0) + forgeAdd.str,
+      int: (rawBonus.int || 0) + forgeAdd.int,
+      def: (rawBonus.def || 0) + forgeAdd.sta,
+      spd: (rawBonus.spd || 0) + forgeAdd.agi,
+      hp: (rawBonus.hp || 0) + forgeAdd.hp,
+    };
     out[slot] = {
       ...base,
       forgeLevel,
@@ -5235,24 +5256,35 @@ function applyBuildingCombatBonus(team, buildings, isPvp, researchBonus = 0, vip
   const allianceBonus = extra.allianceBonus || 0;
   // VIP combat bonus is PvE-only — ranked PvP must stay pay-to-win-free.
   const effectiveVip = isPvp ? 0 : vipBonus;
-  const mult = kazarmaBonus * arenaBonus * (1 + researchBonus + effectiveVip + allianceBonus);
+  // Буст альянса вынесен из общего множителя (2.0.15, решение владельца): он
+  // считается от НАЧАЛЬНЫХ характеристик героя, а не от накопленных. Иначе он
+  // умножал и снаряжение, и прокачку, и сам себя вместе с остальными
+  // процентами — у развитого игрока прибавка выходила кратно больше заявленной.
+  const mult = kazarmaBonus * arenaBonus * (1 + researchBonus + effectiveVip);
   // 1.5.8: каждый уровень замка даёт +1% защиты (эффективного HP отряда) —
   // улучшение замка стало значимым для боя. Замок 1 = +0%, замок 10 = +9%.
   const castleDefense = (Math.max(1, extra.castleLevel || 1) - 1) * 0.01;
   const defMult = 1 + (extra.defense || 0) + castleDefense;
   const accMult = 1 + (extra.precision || 0);
   const agiMult = 1 + (extra.evasion || 0);
-  return team.map(f => ({
-    ...f,
-    stats: {
-      ...f.stats,
-      str: Math.round(f.stats.str * mult),
-      int: Math.round(f.stats.int * mult),
-      acc: Math.round(f.stats.acc * accMult),
-      agi: Math.round(f.stats.agi * agiMult),
-    },
-    maxHp: f.maxHp ? Math.round(f.maxHp * defMult) : f.maxHp,
-  }));
+  return team.map((f) => {
+    // База для процентов альянса: начальные статы бойца, а при их отсутствии
+    // (враги, старые снапшоты) — текущие, чтобы поведение не ломалось.
+    const pb = f.percentBaseStats || f.stats;
+    const allyStr = Math.round((pb.str || 0) * allianceBonus);
+    const allyInt = Math.round((pb.int || 0) * allianceBonus);
+    return {
+      ...f,
+      stats: {
+        ...f.stats,
+        str: Math.round(f.stats.str * mult) + allyStr,
+        int: Math.round(f.stats.int * mult) + allyInt,
+        acc: Math.round(f.stats.acc * accMult),
+        agi: Math.round(f.stats.agi * agiMult),
+      },
+      maxHp: f.maxHp ? Math.round(f.maxHp * defMult) : f.maxHp,
+    };
+  });
 }
 
 // ── Синергия отряда: 2+ героя одной стихии ИЛИ одной роли в команде дают бонус +8% (за каждый тип, суммируется) ──

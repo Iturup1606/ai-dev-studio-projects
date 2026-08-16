@@ -8,29 +8,52 @@ const assert = require('node:assert/strict');
 const f = require('../gear-forging');
 
 describe('лестница ковки', () => {
-  it('первые три уровня — гарантия: новичок не упирается в рандом', () => {
-    for (let l = 0; l < f.GUARANTEED_UNTIL; l += 1) {
-      assert.equal(f.forgeSuccessChance(l), 1, `+${l} должен быть гарантированным`);
-      const r = f.attemptForge(l, () => 0.99); // худший бросок
-      assert.equal(r.success, true, 'гарантия не зависит от броска');
-      assert.equal(r.newLevel, l + 1);
-    }
+  it('шансы — ровно те, что задал владелец', () => {
+    // 2.0.16: гарантированных уровней больше нет, провалиться можно и на +1.
+    assert.equal(f.forgeSuccessChance(0), 0.92, 'первый шаг до эпика — 92%');
+    assert.equal(f.forgeSuccessChance(0, 'legendary'), 0.88, 'у легендарных первый шаг тяжелее');
+    assert.equal(f.forgeSuccessChance(0, 'mythic'), 0.88, 'мифик наравне с легендарным');
+    assert.equal(f.forgeSuccessChance(1), 0.85);
+    assert.equal(f.forgeSuccessChance(2), 0.70);
+    assert.equal(f.forgeSuccessChance(3), 0.60);
+    assert.equal(f.forgeSuccessChance(4), 0.50);
   });
 
   it('дальше шанс падает и никогда не растёт обратно', () => {
     let prev = 1;
-    for (let l = f.GUARANTEED_UNTIL; l < f.MAX_FORGE_LEVEL; l += 1) {
+    for (let l = 0; l < f.MAX_FORGE_LEVEL; l += 1) {
       const c = f.forgeSuccessChance(l);
       assert.ok(c < prev, `+${l}: шанс должен падать`);
-      assert.ok(c >= 0.3, `+${l}: ниже 30% не опускаемся`);
+      assert.ok(c > 0, `+${l}: шанс не может обнулиться`);
       prev = c;
     }
+  });
+
+  it('камни: жребий добавляет шанс, печать держит уровень', () => {
+    const base = f.forgeSuccessChance(4);
+    const lucky = f.forgeChanceWithStone(4, 'rare', 'crimson_lot');
+    assert.ok(lucky > base, 'жребий не поднял шанс');
+    assert.ok(lucky <= f.STONE_CHANCE_CAP, 'жребий пробил потолок 95%');
+    // Даже на самом лёгком шаге гарантии не появляется.
+    assert.ok(f.forgeChanceWithStone(0, 'rare', 'crimson_lot') <= f.STONE_CHANCE_CAP);
+
+    const sealed = f.forgeChanceWithStone(4, 'rare', 'oath_seal');
+    assert.ok(sealed < base * 0.2, 'печать обязана резать шанс вдесятеро');
+    // Оба камня одновременно вложить нельзя — попытка принимает ровно один.
+    assert.equal(f.forgeStone('нет-такого'), null);
   });
 
   it('провал сжигает попытку, но НЕ откатывает уровень', () => {
     const r = f.attemptForge(7, () => 0.99);
     assert.equal(r.success, false);
-    assert.equal(r.newLevel, 7, 'уровень остался прежним — теряется попытка, не прогресс');
+    // 2.0.16 (ТЗ владельца): провал ОТКАТЫВАЕТ заточку в ноль — начинать
+    // приходится заново. Раньше терялась только попытка.
+    assert.equal(r.newLevel, 0, 'провал обязан сбрасывать уровень в ноль');
+    assert.equal(r.lostLevels, 7, 'потерянные уровни не посчитаны');
+    // «Печать зарока» — единственное, что удерживает достигнутое.
+    const saved = f.attemptForge(7, () => 0.99, 'rare', 'oath_seal');
+    assert.equal(saved.newLevel, 7, 'печать не удержала уровень');
+    assert.ok(saved.chance < f.forgeSuccessChance(7) , 'печать обязана резать шанс');
   });
 
   it('успех поднимает ровно на один уровень', () => {
@@ -50,22 +73,29 @@ describe('цена ковки', () => {
   it('главный барьер — редкий материал, а не мягкая валюта', () => {
     const low = f.forgeCost(0, 'epic');
     const high = f.forgeCost(9, 'epic');
-    assert.equal(low.materials[f.TEMPER_MATERIAL], 1);
+    // 2.0.17: цена только в ядрах, эпик и легендарка дороже обычной вещи.
+    assert.equal(low.materials[f.TEMPER_MATERIAL], Math.round(3 * 1.5), 'нижняя ступень эпика');
+    assert.equal(f.forgeCost(0, 'rare').materials[f.TEMPER_MATERIAL], 3, 'нижняя ступень обычной вещи');
+    assert.equal(low.iron, undefined, 'ресурсы замка убраны из заточки');
+    assert.equal(low.crystals, undefined, 'алмазы убраны из заточки');
     assert.ok(high.materials[f.TEMPER_MATERIAL] > low.materials[f.TEMPER_MATERIAL]);
-    assert.ok(high.iron > low.iron);
+
   });
 
-  it('алмазы включаются только с +6 — верх лестницы осознанный', () => {
-    assert.equal(f.forgeCost(5, 'epic').crystals, undefined);
-    assert.ok(f.forgeCost(6, 'epic').crystals > 0);
-    assert.ok(f.forgeCost(9, 'epic').crystals > f.forgeCost(6, 'epic').crystals);
+  it('в цене только материал — ни ресурсов, ни алмазов', () => {
+    // 2.0.17 (решение владельца): ресурсы замка и алмазы убраны, барьером
+    // остаётся редкое ядро. Иначе заточка проверяла ресурсный доход, а не риск.
+    for (const lvl of [0, 5, 9]) {
+      const cost = f.forgeCost(lvl, 'epic');
+      assert.deepEqual(Object.keys(cost), ['materials'], `+${lvl}: в цене есть лишнее`);
+      assert.ok(cost.materials[f.TEMPER_MATERIAL] > 0);
+    }
   });
 
-  it('редкость предмета удорожает ковку', () => {
-    const rare = f.forgeCost(4, 'rare').iron;
-    const epic = f.forgeCost(4, 'epic').iron;
-    const legendary = f.forgeCost(4, 'legendary').iron;
-    assert.ok(epic > rare && legendary > epic);
+  it('редкость предмета удорожает заточку', () => {
+    const cores = (rarity) => f.forgeCost(4, rarity).materials[f.TEMPER_MATERIAL];
+    assert.ok(cores('epic') > cores('rare'), 'эпик должен стоить дороже редкой вещи');
+    assert.ok(cores('legendary') > cores('epic'), 'легендарка дороже эпика');
   });
 });
 

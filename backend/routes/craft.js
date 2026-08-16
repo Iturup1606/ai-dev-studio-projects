@@ -1,6 +1,7 @@
 // Крафт (кузница: переплавка материалов, рецепты, расходники) — роуты вынесены из server.js.
 const { RECIPE_BY_ID, enrichRecipe } = require('../equipment-data');
 const { recipeOf, newItemUid } = require('../equipment-items');
+const stoneRecipes = require('../stone-recipes');
 const gearForging = require('../gear-forging');
 const gearReforge = require('../gear-reforge');
 const { rollEquipmentItem, formatCombatBonus, normalizeRoll } = require('../equipment-roll');
@@ -103,30 +104,42 @@ function registerCraftRoutes(app, deps) {
           return { status: 400, body: { error: 'Предмет уже выкован до максимума', code: 'FORGE_MAXED' } };
         }
 
+        // Камень попытки (2.0.16): не обязателен, но если указан — должен быть
+        // в наличии и тратится при любом исходе.
+        const stoneId = req.body.stoneId ? String(req.body.stoneId) : null;
+        const stone = stoneId ? gearForging.forgeStone(stoneId) : null;
+        if (stoneId && !stone) {
+          return { status: 400, body: { error: 'Неизвестный камень', code: 'STONE_UNKNOWN' } };
+        }
+        if (stone && (user.materials?.[stone.id] || 0) < 1) {
+          return { status: 400, body: { error: 'Камня нет в запасе', code: 'STONE_MISSING' } };
+        }
+
         const cost = gearForging.forgeCost(level, recipe.rarity);
         if (!canPayMaterials(user, cost.materials)) {
           return { status: 400, body: { error: insufficientMaterialsError(user, cost.materials), code: 'NO_TEMPER_CORES' } };
         }
-        const resourceCost = { iron: cost.iron, stone: cost.stone };
-        if (cost.crystals) resourceCost.crystals = cost.crystals;
-        const charge = ac.chargeResources(user, resourceCost, {
-          actionType: 'gear_forge',
-          requestId: req.securityContext?.requestId,
-          meta: { itemId, level },
-        });
-        if (!charge.ok) return { status: 400, body: { error: charge.error } };
+        // 2.0.17: заточка стоит только закалочные ядра — ресурсы замка из неё
+        // убраны, барьером остаётся редкий материал.
         payMaterials(user, cost.materials);
+        // Камень сгорает всегда — и при успехе, и при провале.
+        if (stone) payMaterials(user, { [stone.id]: 1 });
 
-        const roll = gearForging.attemptForge(level);
-        if (roll.success) user.forgeLevels[itemId] = roll.newLevel;
+        // Редкость вещи влияет на первый шаг: у легендарных и мифических он
+        // тяжелее (88% против 92%).
+        const roll = gearForging.attemptForge(level, Math.random, recipe?.rarity, stone?.id || null);
+        // Записываем ЛЮБОЙ исход: успех поднимает уровень, провал сбрасывает
+        // заточку в ноль (2.0.16, ТЗ владельца) — начинать приходится заново.
+        user.forgeLevels[itemId] = roll.newLevel;
 
         const result = {
           status: 200,
           body: {
             success: roll.success,
             chance: roll.chance,
-            level: user.forgeLevels[itemId] || level,
-            guaranteed: roll.guaranteed,
+            level: roll.newLevel,
+            lostLevels: roll.lostLevels || 0,
+            stone: roll.stone || null,
             user: publicState(user),
           },
         };
@@ -262,6 +275,56 @@ function registerCraftRoutes(app, deps) {
     }
   });
 
+  /**
+   * Крафт камня заточки из материалов (2.0.16). Узкий роут вместо общего
+   * «крафта по рецепту»: камни — единственное, что сейчас собирают, и правила
+   * у них свои.
+   */
+  app.post('/api/craft/stone', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const recipe = stoneRecipes.stoneRecipe(req.body.stoneId);
+        if (!recipe) return { status: 400, body: { error: 'Неизвестный камень', code: 'STONE_UNKNOWN' } };
+
+        const lock = ac.assertActionAllowed(user, 'rewards');
+        if (!lock.ok) return { status: 403, body: lock };
+
+        ensureUserMaterials(user);
+        if (!stoneRecipes.canCraftStone(user, recipe)) {
+          const missing = stoneRecipes.missingForStone(user, recipe);
+          return {
+            status: 400,
+            body: {
+              error: insufficientMaterialsError(user, recipe.cost),
+              code: 'STONE_NEED_MATERIALS',
+              missing,
+            },
+          };
+        }
+
+        payMaterials(user, recipe.cost);
+        // Камень кладём тем же путём, что и прочие материалы: он и есть материал.
+        ac.applyResourceChange(user, { [recipe.output]: recipe.count }, {
+          actionType: 'craft_stone',
+          requestId: req.securityContext?.requestId,
+          meta: { stoneId: recipe.id },
+        });
+
+        const result = {
+          status: 200,
+          body: { stoneId: recipe.id, count: recipe.count, user: publicState(user) },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
   app.post('/api/dust/exchange', async (req, res) => {
     try {
       const { status, body } = await withConflictRetry(req.body.userId, async (user) => {
@@ -339,29 +402,20 @@ function registerCraftRoutes(app, deps) {
     };
   }
 
+  /**
+   * Крафт расходников по рецептам отключён (2.0.15, решение владельца:
+   * «рецепты больше не нужны»). Роут оставлен и отвечает понятной ошибкой, а не
+   * молчаливым 404: у части игроков в кэше может висеть старый интерфейс, и
+   * они получат объяснение вместо непонятного сбоя. Уже скрафченные расходники
+   * лежат в рюкзаке и работают как прежде — отбирать купленное нельзя.
+   */
   app.post('/api/craft/create', async (req, res) => {
-    try {
-      const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
-        const { recipeId } = req.body;
-        if (!user) return { status: 404, body: { error: 'not found' } };
-
-        const lock = ac.assertActionAllowed(user, 'rewards');
-        if (!lock.ok) return { status: 403, body: lock };
-
-        applyPassiveIncome(user);
-        const crafted = executeMaterialCraft(user, recipeId);
-        if (!crafted.ok) return { status: crafted.status || 400, body: { error: crafted.error } };
-
-        const result = { status: 200, body: { ...crafted, user: publicState(user) } };
-        markResult(result);
-        await saveDataToDisk(user.id);
-        return result;
-      });
-      res.status(status).json(body);
-    } catch (e) {
-      respondPersistError(res, e);
-    }
+    res.status(410).json({
+      error: 'Крафт по рецептам больше не доступен',
+      code: 'RECIPES_REMOVED',
+    });
   });
+
 
   app.post('/api/craft/material', async (req, res) => {
     try {

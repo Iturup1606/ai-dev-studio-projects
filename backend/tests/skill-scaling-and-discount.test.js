@@ -21,15 +21,31 @@ describe('шаг уровня навыка', () => {
   it('уровень игрока даёт заметный прирост, а не 3%', () => {
     assert.equal(skillLevelScale({ level: 0 }), 1);
     assert.ok(skillLevelScale({ level: 1 }) >= 1.08, 'первый уровень — минимум +8%');
-    // Ровно то, чего не хватало: пятый уровень ощутимо сильнее нулевого.
-    assert.equal(Math.round(skillLevelScale({ level: SKILL_MAX_LEVEL }) * 100) / 100, 1.4);
+    // 2.0.19 (ТЗ владельца «навыки должны быть на первом месте»): полная
+    // прокачка даёт +120% силы вместо прежних +40%.
+    assert.equal(Math.round(skillLevelScale({ level: SKILL_MAX_LEVEL }) * 100) / 100, 2.2);
+    assert.equal(SKILL_STEP_HERO, 0.40);
   });
 
-  it('каждый следующий уровень действительно меняет число', () => {
+  it('силовые уровни двигают число, остальные платят иным', () => {
+    // 2.0.19: сила растёт на 1, 2 и 4 уровнях. Третий укорачивает перезарядку,
+    // пятый добавляет вторую цель и пробивает сопротивление — числом здесь их
+    // не видно, поэтому проверяем раскладку, а не «каждый уровень».
+    const { SKILL_DAMAGE_LEVELS, skillCooldownRounds, SKILL_SPLASH_LEVEL } = require('../combat-engine');
+    assert.deepEqual(SKILL_DAMAGE_LEVELS, [1, 2, 4]);
     for (let lv = 0; lv < SKILL_MAX_LEVEL; lv += 1) {
       const gain = skillLevelScale({ level: lv + 1 }) - skillLevelScale({ level: lv });
-      assert.ok(gain >= 0.07, `уровень ${lv} → ${lv + 1} даёт всего ${gain}`);
+      const powerStep = SKILL_DAMAGE_LEVELS.includes(lv + 1);
+      if (powerStep) assert.ok(gain >= 0.35, `силовой уровень ${lv + 1} даёт всего ${gain}`);
+      else assert.equal(gain, 0, `уровень ${lv + 1} не должен добавлять силы — он платит иным`);
     }
+    // Третий уровень: перезарядка короче на ход у героя и НЕ короче у монстра.
+    const hero = {};
+    const monster = { unitType: 'monster' };
+    assert.equal(skillCooldownRounds({ level: 3, cooldown: 4 }, 0, hero), 3);
+    assert.equal(skillCooldownRounds({ level: 2, cooldown: 4 }, 0, hero), 4);
+    assert.equal(skillCooldownRounds({ level: 3, cooldown: 4 }, 0, monster), 4);
+    assert.equal(SKILL_SPLASH_LEVEL, SKILL_MAX_LEVEL);
   });
 
   it('мягкая ветка (хил, длительность) растёт медленнее силовой', () => {
@@ -128,8 +144,11 @@ describe('зеркало шкалы во фронтенде', () => {
     const { CC_STEP_DURATION, CC_DURATION_CAP } = require('../combat-engine');
     assert.match(UI, new RegExp(`CC_STEP_DURATION = ${CC_STEP_DURATION}`));
     assert.match(UI, new RegExp(`CC_DURATION_CAP = ${CC_DURATION_CAP}`));
-    // Кламп урона ×4.5 — карточка показывает зажатое значение, как в бою.
-    assert.match(UI, /SKILL_DAMAGE_CAP_PCT = 450/);
+    // 2.0.19: потолка урона навыка больше нет ни в бою, ни на карточке —
+    // сторожим, чтобы он не вернулся молча в одном из двух мест.
+    assert.match(UI, /SKILL_DAMAGE_CAP_PCT = Infinity/);
+    assert.equal(require('../combat-engine').skillDamageMultiplier({ damagePct: 1030 }), 10.3,
+      'бой снова режет крупный процент навыка');
     assert.match(UI, /ccDurationTurns/);
   });
 

@@ -16,40 +16,49 @@ const MATCH_RATING_WINDOW = 250;
 const MATCH_POWER_RATIO_MIN = 0.55;
 const MATCH_POWER_RATIO_MAX = 1.85;
 
+/**
+ * Награды за сезон арены.
+ *
+ * 2.0.19 (решение владельца): АЛМАЗОВ ЗДЕСЬ БОЛЬШЕ НЕТ. Арена была стабильным
+ * источником премиум-валюты — до 160 алмазов за сезон с одной ветки, — и это
+ * обесценивало и покупку, и все прочие способы их получить. Вместо алмазов
+ * ветки платят тем, что арене и подобает: золотом, пылью героев и картами
+ * призыва. Суммарная ценность сохранена, изменился вид валюты.
+ */
 const SEASON_TIERS = [
   {
     id: 'bronze', minPoints: 0, name: 'Бронза', icon: '🥉',
-    reward: { gold: 5000 * ECON_SCALE, crystals: 10 },
-    premiumReward: { gold: 8000 * ECON_SCALE, crystals: 20, heroDust: 5 },
-    eliteReward: { crystals: 40, heroDust: 10 },
+    reward: { gold: 8000 * ECON_SCALE },
+    premiumReward: { gold: 12000 * ECON_SCALE, heroDust: 10 },
+    eliteReward: { gold: 20000 * ECON_SCALE, heroDust: 20 },
     cosmeticTitle: 'Страж арены',
   },
   {
     id: 'silver', minPoints: 250, name: 'Серебро', icon: '🥈',
-    reward: { gold: 15000 * ECON_SCALE, crystals: 20 },
-    premiumReward: { gold: 22000 * ECON_SCALE, crystals: 35, heroDust: 12 },
-    eliteReward: { crystals: 70, heroDust: 30 },
+    reward: { gold: 22000 * ECON_SCALE },
+    premiumReward: { gold: 32000 * ECON_SCALE, heroDust: 22 },
+    eliteReward: { gold: 45000 * ECON_SCALE, heroDust: 45 },
     cosmeticTitle: 'Ветеран дуэлей',
   },
   {
     id: 'gold', minPoints: 700, name: 'Золото', icon: '🥇',
-    reward: { gold: 30000 * ECON_SCALE, crystals: 40 },
-    premiumReward: { gold: 45000 * ECON_SCALE, crystals: 55, heroDust: 25 },
-    eliteReward: { crystals: 100, gold: 50000 * ECON_SCALE },
+    reward: { gold: 45000 * ECON_SCALE, heroDust: 15 },
+    premiumReward: { gold: 65000 * ECON_SCALE, heroDust: 40 },
+    eliteReward: { gold: 90000 * ECON_SCALE, heroDust: 60 },
     cosmeticTitle: 'Покоритель арены',
   },
   {
     id: 'platinum', minPoints: 1400, name: 'Платина', icon: '💎',
-    reward: { gold: 60000 * ECON_SCALE, crystals: 70 },
-    premiumReward: { gold: 85000 * ECON_SCALE, crystals: 80, summonCards: 2 },
-    eliteReward: { crystals: 130, summonCards: 3 },
+    reward: { gold: 85000 * ECON_SCALE, heroDust: 30 },
+    premiumReward: { gold: 120000 * ECON_SCALE, summonCards: 2 },
+    eliteReward: { gold: 150000 * ECON_SCALE, summonCards: 3, heroDust: 60 },
     cosmeticTitle: 'Мастер клинка',
   },
   {
     id: 'legend', minPoints: 2500, name: 'Легенда', icon: '👑',
-    reward: { gold: 120000 * ECON_SCALE, crystals: 110 },
-    premiumReward: { gold: 160000 * ECON_SCALE, crystals: 110, summonCards: 4 },
-    eliteReward: { crystals: 160, summonCards: 6, heroDust: 100 },
+    reward: { gold: 170000 * ECON_SCALE, heroDust: 50 },
+    premiumReward: { gold: 220000 * ECON_SCALE, summonCards: 4 },
+    eliteReward: { gold: 260000 * ECON_SCALE, summonCards: 6, heroDust: 150 },
     cosmeticTitle: 'Легенда сезона',
   },
 ];

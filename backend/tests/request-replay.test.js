@@ -232,7 +232,8 @@ const IDEMPOTENT_ROUTES = [
   '/api/craft/reforge',
   '/api/craft/reforge-epic',
   '/api/craft/sell-material',
-  '/api/craft/create',
+  // '/api/craft/create' — крафт по рецептам убран (2.0.15, решение владельца):
+  // роут отвечает 410 и ничего не мутирует, идемпотентность ему не нужна.
   '/api/craft/material',
   '/api/crafted/use',
   '/api/equipment/sell',

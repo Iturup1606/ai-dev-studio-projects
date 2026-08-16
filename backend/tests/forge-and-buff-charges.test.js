@@ -30,12 +30,33 @@ describe('ковка: процент доезжает до статов', () => 
     );
   });
 
-  it('интерфейс обещает те же 4% за уровень, что и сервер', () => {
+  it('заточка растит ровно два показателя, и они зависят от слота', () => {
+    const f = require('../gear-forging');
+    const base = { str: 1000, int: 500, sta: 800, agi: 400, acc: 600 };
+    const weapon = f.forgeBonusFromBase(base, 'weapon', 5, 'legendary');
+    assert.ok(weapon.str > 0 && weapon.int > 0, 'оружие обязано растить атаку и интеллект');
+    assert.equal(weapon.hp, 0, 'оружие не должно давать HP');
+    const armor = f.forgeBonusFromBase(base, 'armor', 5, 'legendary');
+    assert.ok(armor.hp > 0 && armor.sta > 0, 'броня обязана растить HP и защиту');
+    assert.equal(armor.str, 0, 'броня не должна давать атаку');
+    // Без заточки прибавки нет вовсе.
+    assert.deepEqual(f.forgeBonusFromBase(base, 'weapon', 0, 'legendary'), { str: 0, int: 0, sta: 0, agi: 0, hp: 0 });
+    // Главный показатель слота весит вдвое больше второго, а редкость решает масштаб.
+    assert.ok(weapon.str > weapon.int * 1.9, 'главный стат должен быть заметно крупнее');
+    assert.ok(f.forgeBonusFromBase(base, 'weapon', 5, 'legendary').str
+      > f.forgeBonusFromBase(base, 'weapon', 5, 'common').str, 'редкость не влияет на заточку');
+  });
+
+  it('интерфейс обещает те же очки за уровень, что и сервер', () => {
     // Витрина считает «+lvl × 4%» у себя. Пока это так, расхождение с сервером
     // возможно молча — тест ловит рассинхрон обещания и механики.
     const ui = read('../frontend/src/components/ForgingSection.jsx');
-    assert.match(ui, /\{lvl \* 4\}%/, 'витрина показывает +4% за уровень');
-    assert.equal(FORGE_STAT_BONUS_PER_LEVEL, 0.04, 'сервер даёт ровно столько же');
+    const f = require('../gear-forging');
+    // Витрина считает те же очки по редкости — зеркало таблицы с сервера.
+    assert.match(ui, /FORGE_POINTS_BY_RARITY/, 'витрина не знает про очки по редкости');
+    for (const [rarity, points] of Object.entries(f.FORGE_POINTS_BY_RARITY)) {
+      assert.match(ui, new RegExp(`${rarity}: ${points}`), `витрина расходится по ${rarity}`);
+    }
   });
 
   it('множитель ПРИМЕНЯЕТСЯ при сборке надетой вещи, а не лежит без дела', () => {
@@ -43,8 +64,12 @@ describe('ковка: процент доезжает до статов', () => 
     const src = read('server.js');
     const fn = src.slice(src.indexOf('function getHeroGearItems'));
     const body = fn.slice(0, fn.indexOf('\nfunction ', 10));
-    assert.match(body, /applyForgeToBonus\(/, 'ковка входит в бонус предмета');
-    assert.match(src, /require\('\.\/gear-forging'\)/, 'модуль ковки импортирован');
+    // 2.0.16: заточка поднимает ДВА показателя по типу вещи и считает их от
+    // начальных характеристик носителя — вместо прежнего общего множителя.
+    assert.match(body, /forgeBonusFromBase\(/, 'заточка входит в бонус предмета');
+    // 2.0.17: значения заточки задаёт РЕДКОСТЬ вещи, а не статы носителя.
+    assert.match(body, /base\.rarity \|\| recipe\.rarity/, 'заточка не смотрит на редкость вещи');
+    assert.match(src, /require\('\.\/gear-forging'\)/, 'модуль заточки импортирован');
   });
 
   it('прибавка доходит до МОЩИ, а не только до цифр в бонусе', () => {

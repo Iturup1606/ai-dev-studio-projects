@@ -19,7 +19,9 @@ const heroesConfig = JSON.parse(
 const templates = heroesConfig.heroes.map((h) => ({
   id: h.heroId, name: h.name, rarity: h.rarity || 'common', base: h.base, skills: h.skills || [],
 }));
-const HERO_STAT_SCALE = 3;
+// 2.0.19: масштаб берём из боевого модуля, а не зашиваем числом — тесты
+// уже разъезжались с сервером, когда шкалу поднимали.
+const HERO_STAT_SCALE = require('../combat-scale').HERO_STAT_SCALE;
 const scaleHeroStats = (s) => ({
   str: Math.round(s.str * HERO_STAT_SCALE), int: Math.round(s.int * HERO_STAT_SCALE),
   sta: Math.round(s.sta * HERO_STAT_SCALE), agi: Math.round(s.agi * HERO_STAT_SCALE),

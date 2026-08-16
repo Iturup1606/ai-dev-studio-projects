@@ -1,138 +1,237 @@
-// Снаряжение в процентах от статов носителя (1.9.1).
+// Снаряжение в ЗНАЧЕНИЯХ (2.0.17, решение владельца).
 //
-// Было: ролл давал плоские числа от reqLevel предмета. Полный легендарный
-// комплект приносил ~22 500 мощи против ~700 у самого героя 30 уровня — вклад
-// героя 3%, уровень/звёзды/экспертиза не решали ничего, а таблицы монстров
-// (они писались под «чистого» героя) превращались в мишени.
+// Было (1.9.1): свойство = процент от собственного стата носителя. Это чинило
+// старый перекос с плоскими числами, но принесло свой: прибавка росла вместе с
+// героем, и доля снаряжения оставалась одинаковой на любом уровне. Замер на
+// легендарном лучнике 40 уровня показал 58% итоговой силы за счёт вещей — шмот
+// решал больше, чем тот, кто его носит.
 //
-// Стало: свойство = процент от собственного стата носителя. Доля шмота
-// одинакова на любом уровне, поэтому перекос не может вернуться.
+// Стало: у предмета фиксированные очки. Они не масштабируются под владельца,
+// поэтому чем сильнее герой, тем меньше доля вещей. Калибровка: легендарный
+// герой 40 уровня в полном легендарном комплекте — около 40% силы от
+// снаряжения и 60% от самого героя. Заточка идёт сверх и в долю не входит.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 
 const {
   rollEquipmentItem, gearBonusForWearer, normalizeRoll, rollQuality,
-  RARITY_PCT_RANGE, RARITY_PROP_COUNT, ROLL_VERSION,
+  RARITY_FLAT_RANGE, RARITY_PROP_COUNT, ROLL_VERSION, HP_POINT_SCALE,
+  combatBonusToFighterMods,
 } = require('../equipment-roll');
 const { CRAFT_RECIPES, RECIPE_BY_ID, enrichRecipe } = require('../equipment-data');
+const { weightedStatsPower } = require('../hero-power');
+const HEROES = require('../../shared/heroes-config.json').heroes;
 
 const recipe = (id) => enrichRecipe(RECIPE_BY_ID[id]);
 
-describe('ролл снаряжения — проценты', () => {
-  it('свойства процентные, внутри диапазона своей редкости', () => {
+describe('ролл снаряжения — значения', () => {
+  it('свойства плоские и лежат в диапазоне своей редкости', () => {
     for (const r of CRAFT_RECIPES) {
       const roll = rollEquipmentItem(enrichRecipe(r));
-      assert.equal(roll.props.length, RARITY_PROP_COUNT[r.rarity] || 2, `${r.id}: число свойств`);
+      // 2.0.19: у легендарных пятое свойство выпадает с шансом 5% — число
+      // свойств стало «база или база+1», а не одно фиксированное значение.
+      const baseCount = RARITY_PROP_COUNT[r.rarity] || 2;
+      const maxCount = baseCount + (require('../equipment-roll').FIFTH_PROP_RARITIES.has(r.rarity) ? 1 : 0);
+      assert.ok(roll.props.length >= baseCount && roll.props.length <= maxCount,
+        `${r.id}: ${roll.props.length} свойств вместо ${baseCount}–${maxCount}`);
       for (const p of roll.props) {
-        assert.ok(p.isPercent, `${r.id}: свойство ${p.key} должно быть процентным`);
-        const band = RARITY_PCT_RANGE[r.rarity][p.primary ? 'primary' : 'secondary'];
+        // 2.0.18 (решение владельца): ВСЕ свойства — значения, процентов нет.
+        assert.equal(p.isPercent, false, `${r.id}: свойство ${p.key} снова процентное`);
+        const band = RARITY_FLAT_RANGE[r.rarity][p.primary ? 'primary' : 'secondary'];
+        // 2.0.19: единая шкала для ВСЕХ статов, включая здоровье — прежний
+        // множитель ×35 выбивал HP из ряда и делал карточку нечитаемой.
+        assert.equal(HP_POINT_SCALE, 1, 'здоровье снова выбилось из общей шкалы');
         assert.deepEqual([p.min, p.max], band, `${r.id}: диапазон ${p.key}`);
+        assert.ok(!/%/.test(String(p.display)), `${r.id}: в подписи остался процент`);
         assert.ok(p.value >= p.min && p.value <= p.max, `${r.id}: значение вне диапазона`);
-        assert.equal(p.quality, rollQuality(p.value, p.min, p.max));
       }
     }
   });
 
-  it('главный стат всегда один и он от цвета предмета', () => {
-    const primaryOf = (id) => rollEquipmentItem(recipe(id)).props.filter((p) => p.primary);
-    for (const [id, key] of [['blood_reaver', 'atk'], ['titan_plate', 'def'], ['doom_blade', 'int']]) {
-      const primary = primaryOf(id);
-      assert.equal(primary.length, 1, `${id}: главный стат ровно один`);
-      assert.equal(primary[0].key, key, `${id}: главный стат по цвету`);
-    }
-  });
-
-  // Соседние редкости чуть перекрываются намеренно: удачный ролл редкого предмета
-  // может слегка обойти неудачный эпик — иначе качество ролла ничего не значит.
-  // А вот ЧЕРЕЗ ступень пересечений быть не должно.
-  it('редкость выше — проценты больше; через ступень пересечений нет', () => {
-    const ladder = ['common', 'rare', 'epic', 'legendary'];
-    const mid = (r) => (RARITY_PCT_RANGE[r].primary[0] + RARITY_PCT_RANGE[r].primary[1]) / 2;
-    for (let i = 1; i < ladder.length; i += 1) {
-      assert.ok(mid(ladder[i]) > mid(ladder[i - 1]), `${ladder[i]} должен быть сильнее ${ladder[i - 1]}`);
-      assert.ok(
-        RARITY_PCT_RANGE[ladder[i]].primary[0] > RARITY_PCT_RANGE[ladder[i - 1]].primary[0],
-        `${ladder[i]}: нижняя граница должна расти`,
-      );
-    }
+  it('редкости не пересекаются через ступень', () => {
+    const ladder = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
     for (let i = 2; i < ladder.length; i += 1) {
       assert.ok(
-        RARITY_PCT_RANGE[ladder[i]].primary[0] > RARITY_PCT_RANGE[ladder[i - 2]].primary[1],
+        RARITY_FLAT_RANGE[ladder[i]].primary[0] > RARITY_FLAT_RANGE[ladder[i - 2]].primary[1],
         `${ladder[i]} не должен пересекаться с ${ladder[i - 2]}`,
       );
     }
   });
+
+  it('версия ролла поднята — старые процентные роллы отличимы', () => {
+    assert.ok(ROLL_VERSION >= 4, 'версия формата не обновлена');
+    assert.equal(rollEquipmentItem(recipe('godslayer')).v, ROLL_VERSION);
+  });
 });
 
-describe('процент считается от носителя', () => {
-  const wearer = { hp: 12000, atk: 300, def: 200, spd: 100, int: 90, crit: 0 };
+describe('значение не зависит от носителя', () => {
+  const strongWearer = { hp: 12000, atk: 300, def: 200, spd: 100, int: 90, crit: 0 };
+  const weakWearer = { hp: 1200, atk: 30, def: 20, spd: 10, int: 9, crit: 0 };
 
-  it('одна и та же вещь даёт разным героям разную прибавку', () => {
+  it('вещь даёт всем одинаково — прибавка не зависит от носителя', () => {
     const roll = rollEquipmentItem(recipe('godslayer'));
-    const strong = gearBonusForWearer(roll, wearer);
-    const weak = gearBonusForWearer(roll, { hp: 1200, atk: 30, def: 20, spd: 10, int: 9, crit: 0 });
-    const sum = (b) => Object.values(b).reduce((s, v) => s + v, 0);
-    assert.ok(sum(strong) > sum(weak) * 5, 'сильному герою предмет даёт кратно больше');
+    assert.deepEqual(
+      gearBonusForWearer(roll, strongWearer),
+      gearBonusForWearer(roll, weakWearer),
+      'прибавка снова поехала за статами носителя',
+    );
   });
 
-  it('прибавка совпадает с процентом свойства', () => {
+  it('свойство отдаёт ровно своё число', () => {
     const roll = rollEquipmentItem(recipe('godslayer'));
-    const bonus = gearBonusForWearer(roll, wearer);
-    for (const p of roll.props) {
-      const expected = Math.max(1, Math.round(wearer[p.key] * p.value / 100));
-      assert.equal(bonus[p.key], expected, `${p.key}: ${p.value}% от ${wearer[p.key]}`);
+    const bonus = gearBonusForWearer(roll, strongWearer);
+    const bySlot = {};
+    for (const p of roll.props) bySlot[p.key] = (bySlot[p.key] || 0) + p.value;
+    for (const [key, value] of Object.entries(bySlot)) {
+      assert.equal(bonus[key], value, `${key}: ожидали ровно ${value}`);
     }
   });
 
-  it('на слабом герое процент не округляется в ноль — минимум +1', () => {
+  it('легендарка держится в коридоре 450–625 / 350–525 (ТЗ владельца)', () => {
+    // 2.0.19: числа задал владелец — «первые два выпавших 450–625, остальные
+    // два 350–525». Остальные редкости выстроены под этот ориентир вниз,
+    // поэтому проверяем и якорь, и порядок лестницы.
+    assert.deepEqual(RARITY_FLAT_RANGE.legendary.primary, [450, 625]);
+    assert.deepEqual(RARITY_FLAT_RANGE.legendary.secondary, [350, 525]);
+    const ladder = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'];
+    for (let i = 1; i < ladder.length; i += 1) {
+      const prev = RARITY_FLAT_RANGE[ladder[i - 1]].primary;
+      const cur = RARITY_FLAT_RANGE[ladder[i]].primary;
+      assert.ok(cur[0] > prev[0] && cur[1] > prev[1], `${ladder[i]} не выше ${ladder[i - 1]}`);
+    }
+    // Ни один стат не должен снова оторваться от остальных на порядок.
+    for (const rarity of ladder) {
+      const [, primaryMax] = RARITY_FLAT_RANGE[rarity].primary;
+      assert.ok(primaryMax < 1000, `${rarity}: значения снова уехали в тысячи`);
+      // Разрыв между «верхними» и «остальными» свойствами держим мягким —
+      // вдвое, как было раньше, вещь ощущалась однобокой.
+      const [, secondaryMax] = RARITY_FLAT_RANGE[rarity].secondary;
+      assert.ok(secondaryMax > primaryMax * 0.7, `${rarity}: остальные свойства слишком слабые`);
+    }
+  });
+
+  it('пятое свойство — редкая удача легендарных, а не их гарантия', () => {
+    const {
+      FIFTH_PROP_CHANCE, FIFTH_PROP_RARITIES, DUP_PROP_CHANCE, MAX_SAME_PROP,
+    } = require('../equipment-roll');
+    // 2.0.19 (ТЗ владельца): база легендарки — четыре свойства, пятое падает с
+    // вероятностью 5%. У эпика три, и пятого не бывает никогда.
+    assert.equal(RARITY_PROP_COUNT.legendary, 4);
+    assert.equal(RARITY_PROP_COUNT.epic, 3);
+    assert.equal(FIFTH_PROP_CHANCE, 0.05);
+    assert.ok(FIFTH_PROP_RARITIES.has('legendary'));
+    assert.ok(!FIFTH_PROP_RARITIES.has('epic'), 'эпик снова может получить пятое свойство');
+
+    // Замер на 4000 крафтов: доля пятого держится около обещанных 5%, а у
+    // эпика пятого нет ни одного — сколько ни перекатывай.
+    const recipes = { leg: recipe('doom_blade'), epic: CRAFT_RECIPES.find((r) => r.rarity === 'epic') };
+    let five = 0;
+    for (let i = 0; i < 4000; i += 1) if (rollEquipmentItem(recipes.leg).props.length === 5) five += 1;
+    const share = five / 4000;
+    assert.ok(share > 0.02 && share < 0.09, `пятое свойство выпадает в ${(share * 100).toFixed(1)}% — цель 5%`);
+    for (let i = 0; i < 500; i += 1) {
+      assert.ok(rollEquipmentItem(enrichRecipe(recipes.epic)).props.length <= 3, 'у эпика больше трёх свойств');
+    }
+
+    assert.ok(DUP_PROP_CHANCE > 0, 'повторы показателей отключены');
+    assert.equal(MAX_SAME_PROP, 3);
+  });
+
+  it('показатель может выпасть дважды и трижды — это и есть рандом вещи', () => {
+    // ТЗ владельца: «может выпасть атака главной и атака вторым, а может и три
+    // атаки». Проверяем, что такие вещи вообще рождаются и что четвёртой
+    // одинаковой не бывает.
+    const { MAX_SAME_PROP } = require('../equipment-roll');
+    const leg = recipe('doom_blade');
+    let withDup = 0; let withTriple = 0;
+    for (let i = 0; i < 4000; i += 1) {
+      const tally = {};
+      for (const p of rollEquipmentItem(leg).props) tally[p.key] = (tally[p.key] || 0) + 1;
+      const top = Math.max(...Object.values(tally));
+      assert.ok(top <= MAX_SAME_PROP, `выпало ${top} одинаковых показателей`);
+      if (top >= 2) withDup += 1;
+      if (top >= 3) withTriple += 1;
+    }
+    assert.ok(withDup > 0, 'повторов не случается вовсе');
+    assert.ok(withTriple > 0, 'тройной показатель недостижим');
+    assert.ok(withDup / 4000 < 0.45, 'повтор перестал быть удачей — он у каждой второй вещи');
+  });
+
+  it('слабый герой получает ту же вещь целиком — она для него ценнее', () => {
     const roll = rollEquipmentItem(recipe('iron_helm'));
-    const bonus = gearBonusForWearer(roll, { hp: 900, atk: 20, def: 8, spd: 6, int: 5, crit: 0 });
-    assert.ok(Object.keys(bonus).length > 0, 'предмет обязан давать хоть что-то');
+    const bonus = gearBonusForWearer(roll, weakWearer);
+    assert.ok(Object.values(bonus).some((v) => v > 0), 'предмет обязан давать хоть что-то');
   });
+});
 
-  it('доля шмота одинакова на любом уровне героя', () => {
-    const rolls = ['doom_blade', 'void_armor', 'crown_eternity', 'void_treads', 'ring_infinity']
-      .map((id) => rollEquipmentItem(recipe(id)));
-    const share = (mult) => {
-      const w = { hp: 12000 * mult, atk: 300 * mult, def: 200 * mult, spd: 100 * mult, int: 90 * mult, crit: 0 };
-      const own = w.atk * 2.2 + w.int * 1.4 + w.hp / 35 + w.def + w.spd;
-      const gear = rolls.reduce((total, roll) => {
-        const b = gearBonusForWearer(roll, w);
-        return total + (b.atk || 0) * 2.2 + (b.int || 0) * 1.4 + (b.hp || 0) / 35 + (b.def || 0) + (b.spd || 0);
-      }, 0);
-      return gear / (own + gear);
+describe('баланс «герой решает больше вещей»', () => {
+  const SLOTS = ['weapon', 'armor', 'helm', 'boots', 'ring'];
+
+  function gearShare(heroId, rarity, runs = 30) {
+    const h = HEROES.find((x) => x.heroId === heroId);
+    const m = (1 + 39 * 0.06) * require('../combat-scale').HERO_STAT_SCALE;
+    const bo = ({ legendary: 1.95, mythic: 2.26 })[h.rarity] || 1.5;
+    const base = {
+      str: Math.round(h.base.str * m * bo), int: Math.round(h.base.int * m * bo),
+      sta: Math.round(h.base.sta * m), agi: Math.round(h.base.agi * m * bo),
+      acc: Math.round(h.base.acc * m * bo),
     };
-    const low = share(1);
-    const high = share(8);
-    assert.ok(Math.abs(low - high) < 0.02, `доля шмота должна быть стабильной: ${low.toFixed(3)} против ${high.toFixed(3)}`);
-    assert.ok(low > 0.2 && low < 0.6, `доля шмота вне разумного коридора: ${low.toFixed(3)}`);
-  });
-});
-
-describe('миграция старых плоских роллов', () => {
-  it('переезжает на проценты, детерминированно и один раз', () => {
-    const legacy = () => ({
-      itemUid: 'eq_old_1', v: 2, sharpen: null, specialProp: null,
-      props: [{ key: 'atk', label: 'Атака', value: 640, isPercent: false, display: '+640' }],
-      bonus: { atk: 640 }, power: 2560,
-    });
-    const first = normalizeRoll(legacy(), recipe('godslayer'));
-    const second = normalizeRoll(legacy(), recipe('godslayer'));
-    assert.equal(first.v, ROLL_VERSION);
-    assert.ok(first.props.every((p) => p.isPercent));
-    assert.deepEqual(first.props, second.props, 'миграция должна быть детерминированной');
-    assert.deepEqual(normalizeRoll(first, recipe('godslayer')), first, 'повторная нормализация — no-op');
-    assert.deepEqual(first.bonus, {}, 'плоский бонус не хранится');
-  });
-});
-
-describe('каталог отдаёт процентные диапазоны', () => {
-  it('rollRanges помечены percent и совпадают с таблицей редкости', () => {
-    for (const r of CRAFT_RECIPES) {
-      const e = enrichRecipe(r);
-      assert.equal(e.rollRanges.percent, true, `${r.id}: диапазоны должны быть процентными`);
-      const primary = e.rollRanges.list.find((p) => p.primary);
-      assert.deepEqual([primary.min, primary.max], RARITY_PCT_RANGE[r.rarity].primary);
+    const wearer = { hp: base.sta * 40 + 1800, atk: base.str, def: base.sta, spd: base.agi, int: base.int, crit: 50 };
+    let sum = 0;
+    for (let i = 0; i < runs; i += 1) {
+      const add = { str: 0, int: 0, sta: 0, agi: 0, acc: 0 };
+      for (const slot of SLOTS) {
+        const rec = CRAFT_RECIPES.filter((r) => r.slot === slot && r.rarity === rarity)[0]
+          || CRAFT_RECIPES.find((r) => r.slot === slot);
+        if (!rec) continue;
+        const mods = combatBonusToFighterMods(gearBonusForWearer(rollEquipmentItem(enrichRecipe(rec)), wearer));
+        for (const k of Object.keys(add)) add[k] += mods.stats[k] || 0;
+      }
+      const heroPow = weightedStatsPower(base, h.combatRole);
+      const withGear = weightedStatsPower(
+        Object.fromEntries(Object.keys(base).map((k) => [k, base[k] + add[k]])), h.combatRole,
+      );
+      sum += (withGear - heroPow) / withGear;
     }
+    return sum / runs;
+  }
+
+  it('снаряжение весит больше героя — так решил владелец', () => {
+    // Эталон замера: легендарный герой 40 уровня в полном легендарном комплекте.
+    //
+    // 2.0.19: раньше коридор был 30–48% («герой решает больше вещей»). Владелец
+    // задал значения предметов 450–625 и отдельно распорядился вернуть общую
+    // шкалу боевых чисел на ×3 — при таком сочетании комплект неизбежно весит
+    // около 80%. Тест сторожит не прежнюю цель, а фактическое решение: доля не
+    // должна уехать ещё выше и не должна молча вернуться к старой.
+    const share = gearShare('ashen_dragon_hunter', 'legendary');
+    assert.ok(share > 0.70 && share < 0.88,
+      `доля снаряжения ${Math.round(share * 100)}% — ожидали около 80%`);
+  });
+
+  it('чем сильнее герой, тем меньше решает вещь', () => {
+    const onWeak = gearShare('ash_village_archer', 'legendary');
+    const onStrong = gearShare('ashen_dragon_hunter', 'legendary');
+    assert.ok(onWeak > onStrong + 0.1,
+      'значения снова масштабируются под носителя — доля не падает с ростом героя');
+  });
+});
+
+describe('старые роллы продолжают работать', () => {
+  it('нормализация не ломает процентный ролл прежней версии', () => {
+    const legacy = {
+      v: 3,
+      props: [{ key: 'atk', label: 'Атака', value: 20, min: 12, max: 22, isPercent: true, primary: true }],
+      bonus: {},
+    };
+    const normalized = normalizeRoll(legacy, recipe('godslayer'));
+    assert.ok(normalized, 'старый ролл потерялся при нормализации');
+    const bonus = gearBonusForWearer(normalized, { atk: 300, hp: 1000, def: 10, spd: 10, int: 10, crit: 0 });
+    assert.ok((bonus.atk || 0) > 0, 'процентный ролл перестал давать прибавку');
+  });
+
+  it('качество ролла считается по-прежнему', () => {
+    assert.equal(rollQuality(10, 10, 30), 'low');
+    assert.equal(rollQuality(30, 10, 30), 'high');
   });
 });

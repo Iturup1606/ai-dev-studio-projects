@@ -89,18 +89,31 @@ export function inferSkillBehavior(skill) {
 // Зеркало backend/combat-engine.js (skillLevelScale + шаги). Правки — в оба файла:
 // расхождение означало бы, что на карточке одно число, а в бою другое.
 export const SKILL_MAX_LEVEL = 5;
-export const SKILL_STEP_HERO = 0.08; // сила эффекта и урон, за уровень игрока
+export const SKILL_STEP_HERO = 0.40; // сила эффекта и урон, за СИЛОВУЮ ступень
 export const SKILL_STEP_SOFT = 0.05; // хил и длительность
 export const SKILL_STEP_DEEP = 0.03; // «уровни» монстров выше пятого
 // Шаг ПАССИВНОГО навыка за уровень — зеркало combat-engine.js. Больше, чем у
 // активных: проценты пассивки невелики, и при шаге 8% прокачка была незаметна.
 export const PASSIVE_LEVEL_STEP = 0.15;
 
+// Уровни, на которых растёт СИЛА навыка. Остальные платят иным: 3 — короче
+// перезарядка, 5 — удар задевает вторую цель и эффекты пробивают сопротивление.
+// Зеркало backend/combat-engine.js.
+export const SKILL_DAMAGE_LEVELS = [1, 2, 4];
+export const SKILL_COOLDOWN_LEVEL = 3;
+export const SKILL_SPLASH_LEVEL = 5;
+function skillDamageSteps(level) {
+  return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
+}
+
 export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
   const lv = Math.max(0, Number(skill?.level) || 0);
-  const heroPart = perLevel * Math.min(lv, SKILL_MAX_LEVEL);
-  const deepPart = SKILL_STEP_DEEP * lv;
-  return Math.min(cap, 1 + Math.max(heroPart, deepPart));
+  // Две раздельные дорожки (2.0.19): уровни игрока идут крупным шагом, «уровни»
+  // монстров выше пятого — прежней пологой кривой. Прежний максимум из двух
+  // после подъёма шага начал усиливать и монстров глубоких этажей.
+  const steps = perLevel === SKILL_STEP_HERO ? skillDamageSteps(lv) : Math.min(lv, SKILL_MAX_LEVEL);
+  if (lv <= SKILL_MAX_LEVEL) return Math.min(cap, 1 + perLevel * steps);
+  return Math.min(cap, 1 + SKILL_STEP_DEEP * lv);
 }
 
 // Зеркало backend/combat-engine.js (1.9.60): рост контроля по уровню навыка.
@@ -115,11 +128,12 @@ export function ccDurationTurns(baseTurns, skill) {
   return Math.max(1, Math.round(base * skillLevelScale(skill, CC_STEP_DURATION, CC_DURATION_CAP)));
 }
 
-// Кламп backend skillDamageMultiplier: урон навыка ×0.1..×4.5 от атаки.
-// Четыре навыка каталога упираются в потолок (Brood Bite 1030%, Beast King's
-// Fury 614%, Noble Drain 495%, Martyr's Blade 456%) — карточка обязана
-// показывать зажатое значение, а не сырой процент.
-export const SKILL_DAMAGE_CAP_PCT = 450;
+// 2.0.19 (решение владельца: «потолка быть не должно»). Раньше урон навыка
+// зажимался на ×4.5, и четыре навыка каталога (Brood Bite 1030%, Beast King's
+// Fury 614%, Noble Drain 495%, Martyr's Blade 456%) били слабее, чем обещали.
+// Значение оставлено ради обратной совместимости импортов, но больше не режет —
+// зеркало backend skillDamageMultiplier.
+export const SKILL_DAMAGE_CAP_PCT = Infinity;
 
 /** Прирост силы навыка от уровня, % — то, что реально даёт апгрейд. */
 export function skillEffectBonusPct(skill) {
@@ -142,8 +156,7 @@ export function skillCombatStats(skill) {
   const healScale = skillLevelScale(skill, SKILL_STEP_SOFT);
   const rawDamage = Math.max(0, Number(skill.damagePct) || 0);
   return {
-    // Кламп применяется ДО шкалы уровня — как в бою (skillDamageMultiplier ×
-    // skillLevelScale): 1030% на 5 ур — это 630%, а не 1442%.
+    // Потолка нет (2.0.19): 1030% на 5 уровне — это 2318%, ровно как в бою.
     damagePct: Math.max(0, Math.round(Math.min(SKILL_DAMAGE_CAP_PCT, rawDamage) * dmgScale)),
     damageCapped: rawDamage > SKILL_DAMAGE_CAP_PCT,
     healPct: Math.max(0, Math.round((Number(skill.healPct) || 0) * healScale)),
@@ -180,9 +193,9 @@ function resolveAtk(context) {
  * damagePct масштабируется ролью, а не редкостью, поэтому сырой процент вводит в
  * заблуждение (у мифического героя он может быть ниже, чем у эпического). Здесь мы
  * приводим его к абсолютному значению урона, где более редкие герои читаются сильнее.
- * Клэмп 0.1..4.5 повторяет backend skillDamageMultiplier и применяется ДО шкалы
- * уровня — именно в этом порядке их перемножает бой (1.9.60: раньше клэмпили
- * после шкалы и занижали урон зажатых навыков на высоких уровнях).
+ * Нижняя граница 0.1 повторяет backend skillDamageMultiplier; верхнего потолка
+ * с 2.0.19 нет — множитель навыка идёт как есть, а шкала уровня умножается
+ * поверх, ровно в том порядке, в каком их перемножает бой.
  */
 export function effectiveSkillDamage(skill, context) {
   const raw = Math.max(0, Number(skill?.damagePct) || 0);

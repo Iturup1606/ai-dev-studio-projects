@@ -58,16 +58,51 @@ function powerUsesInt(stats, role) {
  * что в бою. Веса и их величины НЕ менялись, поменялось только то, какой стат
  * считается основным: у не-магов число мощи остаётся ровно прежним.
  */
+/**
+ * Основной стат РОЛИ — тот, ради которого героя и берут.
+ *
+ * 2.0.15 (замечание владельца: «почему атака даёт больше мощи, чем интеллект и
+ * защита — у них должен быть одинаковый коэффициент, магам нужен интеллект,
+ * танкам защита»). Ролевым был только выбор между силой и интеллектом, а
+ * стойкость весила 1.0 у всех: танк вкладывался в свой профильный стат и
+ * получал за это вдвое меньше мощи, чем дамагер за атаку.
+ */
+const PRIMARY_STAT_BY_ROLE = {
+  tank: 'sta',
+  mage: 'int',
+  support: 'int',
+  archer: 'str',
+  assassin: 'str',
+  cavalry: 'str',
+};
+
+function primaryStatKey(stats, role) {
+  const r = String(role || '').toLowerCase();
+  if (PRIMARY_STAT_BY_ROLE[r]) return PRIMARY_STAT_BY_ROLE[r];
+  // Роль не задана (гибкие универсалы) — смотрим на сами статы.
+  return (stats?.int || 0) > (stats?.str || 0) * 1.05 ? 'int' : 'str';
+}
+
+/** Вес основного стата роли; остальные — по общей шкале. */
+const PRIMARY_WEIGHT = 2.2;
+/**
+ * 2.0.19 (решение владельца: «атака, интеллект и защита должны давать
+ * одинаково»). Раньше стойкость весила 1.0 против 1.4 у силы и интеллекта: два
+ * героя с равными вложениями показывали разную мощь только потому, что один
+ * вкладывался в живучесть. Танку это било дважды — его собственный стат ценился
+ * дешевле чужого. Скорость и точность остаются ниже: они не переводятся ни в
+ * урон, ни в живучесть напрямую.
+ */
+const BASE_WEIGHTS = { str: 1.4, int: 1.4, sta: 1.4, agi: 0.9, acc: 1.0 };
+
 function weightedStatsPower(stats, role) {
   if (!stats) return 0;
-  const usesInt = powerUsesInt(stats, role);
-  const primary = usesInt ? (stats.int || 0) : (stats.str || 0);
-  const secondary = usesInt ? (stats.str || 0) : (stats.int || 0);
-  return primary * 2.2
-    + secondary * 1.4
-    + (stats.sta || 0) * 1.0
-    + (stats.agi || 0) * 0.9
-    + (stats.acc || 0) * 1.0;
+  const primary = primaryStatKey(stats, role);
+  let total = 0;
+  for (const [key, w] of Object.entries(BASE_WEIGHTS)) {
+    total += (stats[key] || 0) * (key === primary ? PRIMARY_WEIGHT : w);
+  }
+  return total;
 }
 
 function statLevelsPower(statLevels) {
@@ -109,14 +144,44 @@ function heroRoleForPower(hero) {
   return hero?.combatRole || hero?.role || null;
 }
 
+/**
+ * Вклад ПРОКАЧАННЫХ НАВЫКОВ в мощь (2.0.15).
+ *
+ * Жалоба владельца: игрок вкачал навыки в максимум, потратив много алмазов, а
+ * мощь не выросла и он остался ниже в рейтинге. Так и было — формула считала
+ * статы, снаряжение и прокачку характеристик, но уровни навыков не входили в
+ * неё вообще, хотя в бою каждый уровень добавляет 8% к силе умения.
+ *
+ * Считаем от силы самого навыка: уровень дорогого умения весит больше, чем
+ * уровень слабого. Пассивки идут наравне — они работают весь бой.
+ */
+const SKILL_LEVEL_POWER = 1.6;
+
+function skillLevelsPower(hero) {
+  const skills = hero?.skills || [];
+  let total = 0;
+  for (const s of skills) {
+    const lv = Math.max(0, Number(s?.level) || 0);
+    if (!lv) continue;
+    const strength = Math.max(60, Math.min(450, Number(s?.damagePct) || 0)
+      + (Number(s?.healPct) || 0) * 3);
+    total += lv * (strength / 100) * SKILL_LEVEL_POWER * 10;
+  }
+  return Math.round(total);
+}
+
 function heroCombatPower(hero, stats) {
   ensureHeroStatLevels(hero);
-  return Math.round(weightedStatsPower(stats, heroRoleForPower(hero)) + statLevelsPower(hero.statLevels));
+  return Math.round(weightedStatsPower(stats, heroRoleForPower(hero))
+    + statLevelsPower(hero.statLevels)
+    + skillLevelsPower(hero));
 }
 
 function heroCombatRating(hero, stats) {
   ensureHeroStatLevels(hero);
-  return weightedStatsPower(stats, heroRoleForPower(hero)) + statLevelsPower(hero.statLevels);
+  return weightedStatsPower(stats, heroRoleForPower(hero))
+    + statLevelsPower(hero.statLevels)
+    + skillLevelsPower(hero);
 }
 
 /**
@@ -179,6 +244,8 @@ module.exports = {
   weightedStatsPower,
   heroRoleForPower,
   statLevelsPower,
+  skillLevelsPower,
+  primaryStatKey,
   equipmentStatPower,
   equipmentSpecialPower,
   heroCombatPower,

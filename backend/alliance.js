@@ -495,13 +495,23 @@ function refreshVeterans(guild) {
   }
 }
 
+/**
+ * Потолок боевого буста альянса, % (2.0.15, решение владельца).
+ *
+ * Слагаемых четыре — казармы, военная технология, форты и уровень альянса — и
+ * потолка у суммы не было: развитый альянс мог набрать столько, что состав
+ * отряда переставал решать. Теперь сумма ограничена, и её видно в интерфейсе.
+ */
+const ALLIANCE_COMBAT_BONUS_CAP = 30;
+
 function allianceCombatBonus(guild) {
   const barracks = guild.buildings?.barracks || 1;
   const warTech = (guild.tech?.war_drill || 0) * 2;
   const fortBonus = countFortCombatBonus(guild.id);
   // 1.6.0: бонус уровня альянса (ALLIANCE_LEVEL_BENEFITS).
   const levelBonus = levelBenefitsFor(guild.level).combatPct;
-  return (barracks - 1) * 1.5 + warTech + fortBonus + levelBonus;
+  const raw = (barracks - 1) * 1.5 + warTech + fortBonus + levelBonus;
+  return Math.min(ALLIANCE_COMBAT_BONUS_CAP, raw);
 }
 
 function countFortCombatBonus(allianceId) {
@@ -1380,6 +1390,7 @@ function validateTag(tag) {
 const APPLICATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 module.exports = {
+  ALLIANCE_COMBAT_BONUS_CAP,
   treasuryCapacity,
   APPLICATION_TTL_MS,
   EMBLEM_ARTS,

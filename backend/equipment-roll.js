@@ -62,7 +62,9 @@ const AFFINITY_LABELS = { warrior: 'Воин', mage: 'Маг', hybrid: 'Унив
 // Версия формата ролла: v2 — плоские свойства без заточки (sharpen: null).
 // Роллы с актуальной версией НЕ проходят legacy-миграцию (иначе свежий крафт
 // получал фантомную Защиту и пересчёт power — см. migrateLegacyRoll).
-const ROLL_VERSION = 3; // v3 — свойства в процентах от статов носителя (1.9.1)
+// v4 — свойства в ЗНАЧЕНИЯХ (2.0.17): вклад снаряжения перестал расти вместе
+// с героем. Старые роллы v3 остаются процентными и продолжают работать.
+const ROLL_VERSION = 4;
 
 function emptyCombatBonus() {
   return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
@@ -127,6 +129,46 @@ function pickUniqueProps(pool, count, rng = Math.random) {
   for (let i = 0; i < count && available.length; i++) {
     const pick = pickWeighted(available, rng);
     out.push(pick);
+    const idx = available.indexOf(pick);
+    if (idx >= 0) available.splice(idx, 1);
+  }
+  return out;
+}
+
+/**
+ * Подбор свойств с возможными повторами.
+ *
+ * Основная ветка прежняя — каждое следующее свойство новое. Но с шансом
+ * DUP_PROP_CHANCE вместо нового берётся уже выпавший показатель: так рождаются
+ * вещи «атака, атака, защита». Третий такой же требует ещё одного броска
+ * (TRIPLE_PROP_CHANCE) — иначе тройки выпадали бы почти так же часто, как пары.
+ */
+function pickPropsWithDuplicates(pool, count, rng = Math.random, seeded = []) {
+  const available = [...pool];
+  const out = [];
+  const tally = new Map(seeded.map((d) => [d.key, 1]));
+  const bump = (def) => tally.set(def.key, (tally.get(def.key) || 0) + 1);
+
+  for (let i = 0; i < count; i += 1) {
+    const repeatable = [...seeded, ...out].filter((d) => (tally.get(d.key) || 0) < MAX_SAME_PROP);
+    const wantDup = repeatable.length && rng() < DUP_PROP_CHANCE;
+    if (wantDup) {
+      const twice = repeatable.filter((d) => (tally.get(d.key) || 0) >= 2);
+      const single = repeatable.filter((d) => (tally.get(d.key) || 0) < 2);
+      // Третий одинаковый — отдельный, куда более редкий бросок.
+      const fromTwice = twice.length && rng() < TRIPLE_PROP_CHANCE;
+      const bucket = fromTwice ? twice : (single.length ? single : twice);
+      if (bucket.length) {
+        const pick = bucket[Math.floor(rng() * bucket.length) % bucket.length];
+        out.push(pick);
+        bump(pick);
+        continue;
+      }
+    }
+    if (!available.length) continue;
+    const pick = pickWeighted(available, rng);
+    out.push(pick);
+    bump(pick);
     const idx = available.indexOf(pick);
     if (idx >= 0) available.splice(idx, 1);
   }
@@ -256,10 +298,13 @@ function calcItemPower(sharpen, props, specialProp) {
 /** Пул статов для свойств снаряжения (крит не роллится — он процентный сам). */
 const FLAT_STAT_POOL = [
   { key: 'atk', label: 'Атака', weight: 22 },
+  // 2.0.19 (решение владельца): здоровье остаётся свойством, а уходит скорость.
+  // Здоровье теперь идёт в ОБЩЕЙ шкале — прежний множитель ×35 выбивал его из
+  // ряда и делал карточку нечитаемой («+2163 HP» рядом с «+108 ATK»).
   { key: 'hp', label: 'Здоровье', weight: 20 },
-  { key: 'def', label: 'Защита', weight: 18 },
-  { key: 'spd', label: 'Скорость', weight: 14 },
-  { key: 'int', label: 'Интеллект', weight: 14 },
+  { key: 'def', label: 'Защита', weight: 24 },
+  { key: 'int', label: 'Интеллект', weight: 16 },
+  { key: 'crit', label: 'Точность', weight: 14 },
 ];
 /**
  * Сколько свойств по редкости (чем выше — тем больше).
@@ -275,15 +320,50 @@ const FLAT_STAT_POOL = [
  * отдельно. Сила редкостей разная: проценты из диапазона своей редкости
  * (RARITY_PCT_RANGE).
  */
-const RARITY_PROP_COUNT = { common: 2, rare: 3, epic: 3, legendary: 4 };
+const RARITY_PROP_COUNT = {
+  common: 2, uncommon: 2, rare: 3, epic: 3,
+  // 2.0.19 (решение владельца): пятое свойство перестало быть гарантией. У
+  // легендарной вещи их четыре, а пятое выпадает редко — см. FIFTH_PROP_CHANCE.
+  // У эпика по-прежнему три: иначе легендарка не ощущается другой категорией.
+  legendary: 4, mythic: 4,
+};
+
+/**
+ * Шанс пятого свойства (2.0.19, решение владельца: «пятая характеристика — с
+ * вероятностью 5% при крафте или при изменении параметров, и только у
+ * легендарки»).
+ *
+ * Пятое свойство было гарантией — каждая скрафченная легендарка выглядела
+ * одинаково, и открывать её было незачем. Теперь это редкая удача: девятнадцать
+ * вещей из двадцати выйдут с четырьмя свойствами, двадцатая — с пятью.
+ * У эпика и ниже пятого не бывает вовсе, сколько ни перекатывай.
+ */
+const FIFTH_PROP_CHANCE = 0.05;
+const FIFTH_PROP_RARITIES = new Set(['legendary', 'mythic']);
+
+/**
+ * Повторы одного и того же показателя (2.0.19, решение владельца: «можно выбить
+ * и 2 характеристики на атаку, или 3 — это рандом, поставь проценты»).
+ *
+ * Раньше все свойства были разными, и вещь всегда «размазывалась» по статам.
+ * Теперь показатель может выпасть дважды или трижды — такая вещь узкая, но в
+ * своём стате заметно сильнее. Проценты держим низкими: дубль — заметная
+ * удача, тройка — редкость, ради которой стоит перекатывать.
+ */
+// Проценты подобраны замером на 20 000 крафтов, а не на глаз: бросок делается
+// для каждого добираемого свойства, поэтому 20% на бросок давали дубль у КАЖДОЙ
+// ВТОРОЙ вещи — повтор переставал быть удачей.
+const DUP_PROP_CHANCE = 0.08;    // шанс, что очередное свойство повторит уже выпавшее
+const TRIPLE_PROP_CHANCE = 0.12; // из них — шанс собрать третий такой же
+const MAX_SAME_PROP = 3;         // больше трёх одинаковых не бывает
 
 // 1.9.0: статы задаёт ЦВЕТ предмета — красный бьёт, золотой держит, фиолетовый
 // колдует. primary — гарантированный «главный» стат (он крупнее остальных),
 // weights — вероятность добора остальных свойств.
 const COLOR_STAT_PROFILE = {
-  red:    { primary: 'atk', weights: { atk: 0, spd: 20, hp: 14, def: 10, int: 3 } },
-  gold:   { primary: 'def', weights: { def: 0, hp: 30, spd: 8,  atk: 8,  int: 4 } },
-  violet: { primary: 'int', weights: { int: 0, spd: 18, hp: 14, def: 8,  atk: 3 } },
+  red:    { primary: 'atk', weights: { atk: 0, hp: 18, def: 16, int: 4, crit: 14 } },
+  gold:   { primary: 'def', weights: { def: 0, atk: 12, hp: 18, int: 6, crit: 10 } },
+  violet: { primary: 'int', weights: { int: 0, hp: 16, def: 14, atk: 4, crit: 12 } },
 };
 
 /**
@@ -300,20 +380,71 @@ const COLOR_STAT_PROFILE = {
  * Диапазон [min, max] и качество ролла (жёлтый/зелёный/красный) работают
  * по-прежнему, только в процентах.
  */
-const RARITY_PCT_RANGE = {
-  //            главный стат         второстепенные
-  common:    { primary: [12, 22], secondary: [6, 11] },
-  uncommon:  { primary: [16, 28], secondary: [8, 14] },
-  rare:      { primary: [22, 36], secondary: [11, 18] },
-  epic:      { primary: [30, 48], secondary: [15, 24] },
-  legendary: { primary: [40, 62], secondary: [20, 31] },
-  mythic:    { primary: [50, 75], secondary: [25, 37] },
+/**
+ * ЗНАЧЕНИЯ, А НЕ ПРОЦЕНТЫ (2.0.17, решение владельца).
+ *
+ * Раньше предмет давал процент от статов носителя, и вклад снаряжения рос
+ * вместе с героем — замер показал 58% итоговой силы против 42% у самого героя.
+ * Вещь решала больше, чем тот, кто её носит.
+ *
+ * Теперь у предмета фиксированные очки: они не масштабируются под владельца,
+ * поэтому чем сильнее герой, тем меньше доля снаряжения. Числа откалиброваны
+ * по эталону — легендарный герой 40 уровня: полный комплект из пяти вещей даёт
+ * около 40% итоговой силы, остальные 60% — сам герой. Заточка идёт СВЕРХ этого
+ * и в расчёт доли не входит.
+ *
+ * HP считается в тех же очках, что и остальное: перевод в здоровье (×35) живёт
+ * в combatBonusToFighterMods, менять его здесь нельзя — разъедется с боем.
+ */
+const RARITY_FLAT_RANGE = {
+  //            первые два свойства      остальные
+  common:    { primary: [70, 95],      secondary: [55, 80] },
+  uncommon:  { primary: [110, 150],    secondary: [85, 125] },
+  rare:      { primary: [175, 245],    secondary: [135, 205] },
+  epic:      { primary: [280, 390],    secondary: [220, 325] },
+  legendary: { primary: [450, 625],    secondary: [350, 525] },
+  mythic:    { primary: [675, 940],    secondary: [525, 790] },
+};
+
+/**
+ * Сколько свойств идут по верхнему диапазону (2.0.19, ТЗ владельца: «первые два
+ * выпавших 450–625, остальные два 350–525»). Раньше крупным был ровно один —
+ * главный стат вещи, а всё прочее падало вдвое ниже.
+ */
+const PRIMARY_PROP_COUNT = 2;
+/**
+ * 2.0.19 (решение владельца: «почему у HP во много раз большие значения»):
+ * здоровье идёт в ТОЙ ЖЕ шкале, что и остальные статы. Раньше очки предмета
+ * множились на 35, и карточка показывала «+2163 HP» рядом с «+108 ATK» —
+ * сравнить две вещи глазами было невозможно.
+ *
+ * Чтобы HP при этом не стало мусорным свойством, вес здоровья в бою поднят на
+ * стороне перевода бонуса в статы (combatBonusToFighterMods).
+ */
+const HP_POINT_SCALE = 1;
+
+/**
+ * Все свойства предмета — ЗНАЧЕНИЯ (2.0.18, решение владельца: «в кузнице
+ * проценты сделай все в значения»). Процентная доплата убрана: смешанная
+ * карточка читалась плохо — часть строк росла вместе с героем, часть нет, и
+ * сравнить две вещи глазами было нельзя.
+ */
+const FLAT_PROP_COUNT = Infinity;
+// Оставлено для совместимости со старыми роллами v3 и внешними ссылками.
+const RARITY_PCT_BAND = {
+  common: [4, 7],
+  uncommon: [5, 9],
+  rare: [7, 12],
+  epic: [9, 15],
+  legendary: [12, 19],
+  mythic: [15, 23],
 };
 
 /** Границы процента для стата предмета: [min, max]. */
-function pctRange(rarity, isPrimary) {
-  const def = RARITY_PCT_RANGE[rarity] || RARITY_PCT_RANGE.common;
+function pctRange(rarity, isPrimary, statKey = null) {
+  const def = RARITY_FLAT_RANGE[rarity] || RARITY_FLAT_RANGE.common;
   const [min, max] = isPrimary ? def.primary : def.secondary;
+  if (statKey === 'hp') return { min: min * HP_POINT_SCALE, max: max * HP_POINT_SCALE };
   return { min, max };
 }
 
@@ -339,14 +470,20 @@ function rollPercentProps(recipe, affinity, rng = Math.random) {
   const rarity = recipe.rarity || 'common';
   const profile = COLOR_STAT_PROFILE[recipe.color]
     || COLOR_STAT_PROFILE[affinity === 'mage' ? 'violet' : 'red'];
-  const count = RARITY_PROP_COUNT[rarity] || 2;
+  let count = RARITY_PROP_COUNT[rarity] || 2;
+  // Пятое свойство — редкая удача легендарных вещей, а не их обязательный атрибут.
+  if (FIFTH_PROP_RARITIES.has(rarity) && rng() < FIFTH_PROP_CHANCE) count += 1;
   const pool = FLAT_STAT_POOL
     .filter((p) => p.key !== profile.primary && (profile.weights[p.key] || 0) > 0)
     .map((p) => ({ ...p, weight: profile.weights[p.key] }));
   const primaryDef = FLAT_STAT_POOL.find((p) => p.key === profile.primary) || FLAT_STAT_POOL[0];
-  const chosen = [primaryDef, ...pickUniqueProps(pool, Math.max(0, count - 1), rng)];
+  const chosen = [primaryDef, ...pickPropsWithDuplicates(pool, Math.max(0, count - 1), rng, [primaryDef])];
   return chosen.map((def, i) => {
-    const { min, max } = pctRange(rarity, i === 0);
+    // 2.0.17 (ТЗ владельца): первые ДВА свойства — значения, остальные —
+    // проценты от статов носителя. Значения задают базовую силу вещи и не
+    // растут вместе с героем, проценты остаются наградой сильному игроку.
+    const asPercent = i >= FLAT_PROP_COUNT;
+    const { min, max } = pctRange(rarity, i < PRIMARY_PROP_COUNT, def.key);
     const value = randInt(min, max, rng);
     return {
       key: def.key,
@@ -355,10 +492,10 @@ function rollPercentProps(recipe, affinity, rng = Math.random) {
       min,
       max,
       quality: rollQuality(value, min, max),
-      isPercent: true,
-      primary: i === 0,
+      isPercent: asPercent,
+      primary: i < PRIMARY_PROP_COUNT,
       tier: 'normal',
-      display: `+${value}%`,
+      display: asPercent ? `+${value}%` : `+${value}`,
     };
   });
 }
@@ -372,11 +509,18 @@ function gearBonusForWearer(roll, wearer = {}) {
   const out = emptyCombatBonus();
   for (const prop of roll?.props || []) {
     const own = Number(wearer[prop.key]) || 0;
-    if (!own) continue;
-    // Минимум +1: на низких уровнях статы малы и процент округлялся в ноль —
-    // предмет надевался, а в карточке не менялось ничего.
-    if (prop.isPercent) out[prop.key] += Math.max(1, Math.round(own * (Number(prop.value) || 0) / 100));
-    else out[prop.key] += Math.round(Number(prop.value) || 0);
+    if (prop.isPercent) {
+      // Процент считать не от чего — старый ролл на статe, которого у носителя нет.
+      if (!own) continue;
+      // Минимум +1: на низких уровнях статы малы и процент округлялся в ноль —
+      // предмет надевался, а в карточке не менялось ничего.
+      out[prop.key] += Math.max(1, Math.round(own * (Number(prop.value) || 0) / 100));
+    } else {
+      // 2.0.19: плоское значение отдаётся всегда. Прежняя проверка «own > 0»
+      // осталась от процентной модели и молча съедала точность у героев с
+      // нулевым крит-шансом — свойство было в карточке, а в бою не работало.
+      out[prop.key] += Math.round(Number(prop.value) || 0);
+    }
   }
   return compactCombatBonus(out);
 }
@@ -697,17 +841,35 @@ function rollPreviewRanges(recipe) {
   const profile = COLOR_STAT_PROFILE[recipe?.color]
     || COLOR_STAT_PROFILE[affinity === 'mage' ? 'violet' : 'red'];
   const count = RARITY_PROP_COUNT[rarity] || 2;
-  const entry = (def, primary) => ({
+  // 2.0.18: диапазоны показываем в ЗНАЧЕНИЯХ. Здоровье считается в своём
+  // масштабе — без ключа предпросмотр обещал бы «+108 HP» вместо тысяч.
+  // primary — свойство идёт по ВЕРХНЕМУ диапазону (их два).
+  // guaranteed — свойство выпадет обязательно (оно одно: главный стат вещи).
+  // Раньше это было одно поле, и карточка писала «всегда» у обоих — игрок ждал
+  // здоровье на каждом топоре, а оно попадало туда лишь иногда.
+  const entry = (def, primary, guaranteed = false) => ({
     key: def.key,
     label: def.label,
     primary,
-    ...pctRange(rarity, primary),
+    guaranteed,
+    ...pctRange(rarity, primary, def.key),
   });
   const primaryDef = FLAT_STAT_POOL.find((p) => p.key === profile.primary) || FLAT_STAT_POOL[0];
   const others = FLAT_STAT_POOL
     .filter((p) => p.key !== primaryDef.key && (profile.weights[p.key] || 0) > 0)
-    .map((p) => entry(p, false));
-  return { count, percent: true, list: [entry(primaryDef, true), ...others] };
+    // Второе свойство тоже идёт по верхнему диапазону — какой именно стат туда
+    // попадёт, решает ролл, поэтому в предпросмотре показываем обе границы.
+    .map((p, i) => entry(p, i < PRIMARY_PROP_COUNT - 1));
+  return {
+    count,
+    percent: false,
+    // 2.0.19: предпросмотр обязан говорить и о редких исходах — иначе игрок
+    // видит «свойств: 4», получает пятое и не понимает, откуда оно взялось
+    // (а чаще наоборот: ждёт пятое, потому что раньше оно было гарантией).
+    fifthChance: FIFTH_PROP_RARITIES.has(rarity) ? FIFTH_PROP_CHANCE : 0,
+    dupChance: DUP_PROP_CHANCE,
+    list: [entry(primaryDef, true, true), ...others],
+  };
 }
 
 function enrichRecipeCombat(recipe) {
@@ -773,7 +935,16 @@ module.exports = {
   migrateFlatRollToPercent,
   percentItemPower,
   pctRange,
-  RARITY_PCT_RANGE,
+  RARITY_FLAT_RANGE,
+  PRIMARY_PROP_COUNT,
+  FIFTH_PROP_CHANCE,
+  FIFTH_PROP_RARITIES,
+  DUP_PROP_CHANCE,
+  TRIPLE_PROP_CHANCE,
+  MAX_SAME_PROP,
+  RARITY_PCT_BAND,
+  FLAT_PROP_COUNT,
+  HP_POINT_SCALE,
   RARITY_PROP_COUNT,
   rollPreviewRanges,
   ensureRarityPropCount,

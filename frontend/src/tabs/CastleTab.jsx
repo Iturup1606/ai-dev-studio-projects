@@ -1074,7 +1074,10 @@ export function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, onRoom, 
    * прокручиваемую ленту, где текущая вкладка тонула среди остальных.
    */
   const ROOM_TABS = ['display', 'builders'];
-  const rooms = onRoom
+  // Полоса относится только к этим двум комнатам и показывается ТОЛЬКО в них
+  // (2.0.15). Раньше она рисовалась в любой комнате с onRoom — и в кузнице
+  // висели «Витрина» с замком и «Строители», которых там быть не должно.
+  const rooms = onRoom && ROOM_TABS.includes(roomKey)
     ? ROOM_TABS.map((key) => CASTLE_ROOMS.find((r) => r.key === key)).filter(Boolean)
     : [];
   return (

@@ -69,6 +69,8 @@ const WHITELIST = [
     why: 'remote-config пишется своим ключом KV (writeAll), профиль игрока не мутируется' },
   { route: "POST /api/client-error", marker: /clientErrorLog\.push/,
     why: 'телеметрия клиентских ошибок — свой KV-лист, игрового состояния нет' },
+  { route: "POST /api/craft/create", marker: /RECIPES_REMOVED/,
+    why: 'заглушка 410: крафт по рецептам убран (решение владельца), мутации нет — уже скрафченное лежит в рюкзаке' },
   { route: "POST /api/lord/add-xp", marker: /LORD_XP_SERVER_ONLY/,
     why: 'заглушка 403: опыт лорда начисляется боями, мутации нет' },
   { route: "POST /api/equipment/equip", marker: /LORD_GEAR_REMOVED/,

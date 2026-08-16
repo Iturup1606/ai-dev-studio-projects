@@ -782,9 +782,19 @@ const DUNGEON_MID_DMG_SLOPE = 0.010;  // было 0.012
 // DUNGEON_BOSS_POWER в server.js (1.6→1.36); HP-бюджет босса сохранён.
 const DUNGEON_MONSTER_NERF = 0.85;
 
+/**
+ * 2.0.19 (решение владельца: «данж игроки проходят много уровней — сделай
+ * сложнее на 15%»). Отдельный множитель поверх демпфера, а не правка самого
+ * DUNGEON_MONSTER_NERF: так видно и прежнее решение («уменьшить на 15%»), и
+ * нынешнее, и любое из них можно отменить, не гадая, что означает 0.98.
+ * Боссы этажей подняты тем же множителем (DUNGEON_BOSS_POWER в server.js) —
+ * иначе боссовый этаж стал бы легче обычного.
+ */
+const DUNGEON_DIFFICULTY_BUMP = 1.15;
+
 // 1.9.1: герои подняты ×3 (scaleHeroStats в server.js). Монстры идут тем же
 // множителем — сложность PvE от подъёма не меняется, растут только числа.
-const MONSTER_STAT_SCALE = 3;
+const { MONSTER_STAT_SCALE } = require('./combat-scale');
 function dungeonScaling(floor) {
   const dd = dungeonEffectiveDifficulty(floor);
   const easyDd = Math.min(dd, DUNGEON_EASY_FLOORS * DUNGEON_EASY_SLOPE);
@@ -840,7 +850,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
     const s = dungeonScaling(ctx.floor);
     level = s.level;
     baseGrowth = 1;            // весь рост силы подземелья заложен в демпфер s.powerMult
-    dungeonPower = s.powerMult * DUNGEON_MONSTER_NERF; // 1.7.0: монстры данжа −15%
+    dungeonPower = s.powerMult * DUNGEON_MONSTER_NERF * DUNGEON_DIFFICULTY_BUMP;
     dmgMult = s.dmgMult;
   } else if (softHighFloor) {
     // 1.9.1 (решение владельца): «в башне до 100 легко, потом сложность растёт,
@@ -913,6 +923,7 @@ function buildEnemyHeroTeam(user, ctx = {}) {
 
 module.exports = {
   MONSTER_STAT_SCALE,
+  DUNGEON_DIFFICULTY_BUMP,
   MONSTER_WEAKNESS,
   monsterWeakness,
   PVE_MONSTER_STANCES,

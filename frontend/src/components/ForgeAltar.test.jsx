@@ -132,6 +132,9 @@ describe('ForgeTab — листание разделов кузницы', () => 
     const next = screen.getByRole('button', { name: 'Следующий раздел' });
     fireEvent.click(next);
     expect(screen.getByText('Ковка')).toBeTruthy();
+    // 2.0.16: сразу за «Ковкой» идут «Камни» — их собирают ради неё же.
+    fireEvent.click(next);
+    expect(screen.getByText('Камни')).toBeTruthy();
     // 1.9.71: между «Ковкой» и «Материалами» встала «Перековка».
     fireEvent.click(next);
     expect(screen.getByText('Перековка')).toBeTruthy();

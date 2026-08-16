@@ -107,6 +107,27 @@ const MATERIALS = {
   // 1.9.38: валюта ковки. Падает нечасто (боссы, глубокие этажи, сундуки) и
   // НЕ покупается за ресурсы — именно она держит лестницу ковки длинной даже у
   // платящих. Между сезонами не сбрасывается: снаряжение тоже переносится.
+  // Камни заточки (2.0.16). Кладутся в попытку по одному и тратятся всегда —
+  // и при успехе, и при провале. Взаимоисключаемы: страховка и азарт не
+  // складываются, иначе верх лестницы перестал бы быть риском.
+  crimson_lot: {
+    id: 'crimson_lot',
+    name: 'Багровый жребий',
+    rarity: 'epic',
+    icon: '🎲',
+    description: 'Кровь решает за тебя: +10% к шансу заточки, но потолок — 95%, гарантии не бывает. При провале уровень всё равно сгорает.',
+    stackable: true,
+    seasonPersistent: true,
+  },
+  oath_seal: {
+    id: 'oath_seal',
+    name: 'Печать зарока',
+    rarity: 'legendary',
+    icon: '🛡️',
+    description: 'Зарок держит достигнутое: при провале уровень не падает. Цена — шанс успеха вдесятеро меньше. Для верхних уровней, где откат в ноль дороже долгой добычи.',
+    stackable: true,
+    seasonPersistent: true,
+  },
   temper_core: {
     id: 'temper_core',
     name: 'Закалочное ядро',
@@ -146,7 +167,7 @@ const MATERIAL_KEYS = [
   'iron_ore', 'wood_mat', 'stone_dust', 'beast_leather',
   'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
   'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
-  'world_boss_shard', 'temper_core', 'reforge_rune',
+  'world_boss_shard', 'temper_core', 'reforge_rune', 'crimson_lot', 'oath_seal',
 ];
 
 /** Материалы, которые НЕ сбрасываются при смене сезона. */
@@ -356,6 +377,9 @@ function publicCraftConfig() {
     bossChests: BOSS_CHEST_TYPES,
     bossDropRates: BOSS_DROP_RATES,
     recipes: MATERIAL_CRAFT_RECIPES,
+    // Рецепты камней заточки (2.0.16): интерфейс рисует их отдельной вкладкой,
+    // поэтому список приходит с сервера — правки цены не требуют пересборки.
+    stoneRecipes: require('./stone-recipes').STONE_RECIPES,
     craftedItems,
     rarityColors: RARITY_COLORS,
   };

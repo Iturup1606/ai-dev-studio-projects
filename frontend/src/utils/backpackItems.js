@@ -294,11 +294,15 @@ export function resolveBackpackItemDisplay(item, { heroesCatalog, heroLocal, equ
     const rarity = recipe?.rarity || 'common';
     const rarityMeta = EQUIP_RARITY_META[rarity] || EQUIP_RARITY_META.common;
     const slotMeta = EQUIP_SLOT_META[recipe?.slot] || { icon: '⚔️', name: 'Снаряжение' };
-    // 1.9.1: свойства предмета — проценты от статов носителя, плоского bonus у
-    // ролла больше нет. Показываем сами проценты, а не пустой объект.
+    // Свойства предмета живут в roll.props (плоского bonus у ролла нет).
+    //
+    // 2.0.17: свойства снова в ЗНАЧЕНИЯХ, и «%» дописывается только там, где
+    // свойство и правда процентное — старые роллы v3 и крит. Условие раньше
+    // требовало хотя бы одного процентного свойства, поэтому у новых вещей
+    // подпись пропадала целиком: игрок видел предмет без характеристик.
     const bonusFromRoll = roll?.bonus;
-    const percentText = Array.isArray(roll?.props) && roll.props.some((pr) => pr.isPercent)
-      ? roll.props.map((pr) => `${pr.display || `+${pr.value}%`} ${EQUIP_STAT_LABELS[pr.key] || pr.key.toUpperCase()}`).join(' · ')
+    const percentText = Array.isArray(roll?.props) && roll.props.length
+      ? roll.props.map((pr) => `${pr.display || `+${pr.value}${pr.isPercent ? '%' : ''}`} ${EQUIP_STAT_LABELS[pr.key] || pr.key.toUpperCase()}`).join(' · ')
       : '';
     // Спец-свойства отключены: recipe.special вырезан из каталога на бэкенде,
     // roll.specialProp всегда null — блока спец-свойства в деталях предмета нет.

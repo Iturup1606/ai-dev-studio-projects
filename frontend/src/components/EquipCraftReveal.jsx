@@ -120,13 +120,29 @@ export default function EquipItemDetail({
             <h3 className="equip-reveal__section-title">{t('equipReveal.rangesSection')}</h3>
             <p className="equip-reveal__hint">
               {t('equipReveal.rangesHint', { n: ranges.count })}
-              {ranges.percent ? ` · ${t('equipReveal.rangesPercent')}` : ''}
+              {/* 2.0.18: свойства в значениях — приписка про «проценты от
+                  характеристик героя» осталась бы прямой неправдой. */}
+              {ranges.percent ? ` · ${t('equipReveal.rangesPercent')}` : ` · ${t('equipReveal.rangesFlat')}`}
             </p>
+            {/* 2.0.19: редкие исходы называем вслух. Пятое свойство перестало
+                быть гарантией легендарки, а показатель теперь может выпасть
+                дважды — без подписи и то и другое читалось бы как сбой. */}
+            {(ranges.fifthChance > 0 || ranges.dupChance > 0) && (
+              <p className="equip-reveal__hint equip-reveal__hint--luck">
+                {ranges.fifthChance > 0 && t('equipReveal.fifthChance', { pct: Math.round(ranges.fifthChance * 100) })}
+                {ranges.fifthChance > 0 && ranges.dupChance > 0 && ' · '}
+                {ranges.dupChance > 0 && t('equipReveal.dupChance')}
+              </p>
+            )}
             {ranges.list.map((p) => (
               <div key={`rng-${p.key}`} className="equip-reveal__row">
                 <span className="equip-reveal__row-label">
                   {t(`gearSet.stat.${p.key}`)}
-                  {p.primary && <b className="equip-reveal__primary"> · {t('equipReveal.guaranteed')}</b>}
+                  {/* «Всегда» — только у гарантированного свойства. Верхний
+                      диапазон получают два первых выпавших, и обещать их
+                      поимённо нельзя: какие именно — решает ролл. */}
+                  {p.guaranteed && <b className="equip-reveal__primary"> · {t('equipReveal.guaranteed')}</b>}
+                  {!p.guaranteed && p.primary && <b className="equip-reveal__primary"> · {t('equipReveal.topRange')}</b>}
                 </span>
                 <span className="equip-reveal__row-val equip-reveal__range-val">
                   <i className="equip-roll-q--low">{p.min}{ranges.percent ? '%' : ''}</i>

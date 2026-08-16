@@ -1022,10 +1022,15 @@ describe('tower win-rate simulator', () => {
   // Elimination-перекалибровка (BOSS_DIFF f10 1.78→1.37): под боем до уничтожения
   // HP-бюджет босса снижен, иначе референс-отряд 10 уровня не добивал F10 никогда
   // (0% побед). Замер на нейтральной неделе: 23016.
-  it('F10 boss HP is in target band (~20k–26k)', () => {
+  it('F10 boss HP is in target band (~5× общей шкалы)', () => {
+    // 2.0.19: коридор задан относительно общей шкалы боевых чисел, а не числом.
+    // Прежние 20k–26k были записаны для ×3 и разъезжались при каждом подъёме.
+    // Верх коридора поднят с 26k до 31k: HP-бюджет босса считается от силы
+    // отряда, а герои получили +20% к характеристикам (2.0.19). Замер: 29399.
+    const SCALE = require('../combat-scale').MONSTER_STAT_SCALE / 3;
     const boss = buildSuperMonsterTeam(10, 10, NEUTRAL_BOSS_WEEK_NOW)[0];
-    assert.ok(boss.maxHp >= 20000, `boss HP too low: ${boss.maxHp}`);
-    assert.ok(boss.maxHp <= 26000, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.maxHp >= 20000 * SCALE, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 31000 * SCALE, `boss HP too high: ${boss.maxHp}`);
     assert.ok(boss.weeklyModifier?.id);
   });
 
@@ -2162,7 +2167,9 @@ describe('equipment combat rolls', () => {
       assert.equal(roll.props.length, 2); // common = 2 свойства
       assert.equal(roll.sharpen, null);
       assert.equal(roll.specialProp, null);
-      assert.ok(roll.props.every((p) => p.isPercent), 'свойства должны быть процентными');
+      // 2.0.17: свойства снова плоские — но теперь откалиброваны так, что
+      // герой решает больше вещи (см. tests/gear-percent.test.js).
+      assert.ok(roll.props.every((p) => p.isPercent === false), 'свойства должны быть в значениях');
       assert.ok(roll.props.every((p) => p.value >= p.min && p.value <= p.max), 'процент внутри диапазона');
       assert.ok(roll.power > 0);
     }
@@ -2173,9 +2180,13 @@ describe('equipment combat rolls', () => {
     const common = enrichRecipe(CRAFT_RECIPES.find((r) => r.rarity === 'common'));
     const legRoll = rollEquipmentItem(legendary);
     const comRoll = rollEquipmentItem(common);
-    assert.equal(legRoll.props.length, 4); // legendary = 4 свойства
+    // 2.0.19: у легендарки ЧЕТЫРЕ свойства, пятое выпадает с шансом 5% — оно
+    // больше не гарантия. У эпика три, у обычной две.
+    assert.ok(legRoll.props.length === 4 || legRoll.props.length === 5,
+      `легендарка выдала ${legRoll.props.length} свойств вместо 4–5`);
     assert.equal(legRoll.specialProp, null);
-    assert.ok(legRoll.props.every((p) => p.isPercent));
+    // 2.0.18: все свойства — значения, процентов в снаряжении нет.
+    assert.ok(legRoll.props.every((p) => p.isPercent === false), 'все свойства — значения');
     const primary = (roll) => roll.props.find((p) => p.primary);
     assert.ok(
       primary(legRoll).min > primary(comRoll).max,

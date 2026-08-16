@@ -80,9 +80,15 @@ test('F1: уровни 1/2/3, статы приглушены пологой к�
   // Первый монстр — infernal_rift_demon (детерминированный сид), str из базы 34.
   // dd=0.3 → level 1, powerMult=0.4084, dmgMult=0.8536; statMult(lvl1)=powerMult.
   // 1.7.0: поверх — глобальный нёрф монстров данжа ×0.85 (DUNGEON_MONSTER_NERF).
+  // 2.0.19: и ещё один множитель ×1.15 (решение владельца «сделай данж сложнее
+  // на 15%») — он идёт отдельно, чтобы оба решения остались читаемыми.
+  const { DUNGEON_DIFFICULTY_BUMP } = require('../pve-monsters');
   const s = dungeonScaling(1);
-  const expected = Math.round(34 * (1 * s.powerMult * DUNGEON_MONSTER_NERF) * s.dmgMult * MONSTER_STAT_SCALE);
+  const expected = Math.round(
+    34 * (1 * s.powerMult * DUNGEON_MONSTER_NERF * DUNGEON_DIFFICULTY_BUMP) * s.dmgMult * MONSTER_STAT_SCALE,
+  );
   assert.equal(DUNGEON_MONSTER_NERF, 0.85);
+  assert.equal(DUNGEON_DIFFICULTY_BUMP, 1.15);
   assert.equal(team[0].templateId, 'infernal_rift_demon');
   assert.equal(team[0].stats.str, expected);
   assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str * 0.5 * MONSTER_STAT_SCALE,
@@ -117,7 +123,9 @@ test('изоляция: башня/карта/волны используют п
 // 1.9.1: боевые числа подняты ×3 (scaleHeroStats в server.js, MONSTER_STAT_SCALE
 // в pve-monsters). Отряд-эталон в тесте — зеркало игрока, поэтому масштаб тот же:
 // иначе тест сравнивал бы старого героя с новым монстром.
-const STAT_SCALE = 3;
+// 2.0.19: масштаб берём из боевого модуля, а не зашиваем числом — тесты
+// уже разъезжались с сервером, когда шкалу поднимали.
+const STAT_SCALE = require('../combat-scale').HERO_STAT_SCALE;
 
 function buildStarterTeam() {
   const ids = ['bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte'];

@@ -1,3767 +1,4307 @@
 [
- {
-  "id": "iron_sword",
-  "slot": "weapon",
-  "name": "Железный Меч",
-  "rarity": "common",
-  "reqLevel": 1,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "violet",
-  "image": "/images/equipment/iron_sword.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "rusty_axe",
-  "slot": "weapon",
-  "name": "Ржавый Топор",
-  "rarity": "common",
-  "reqLevel": 5,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "red",
-  "image": "/images/equipment/rusty_axe.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "hunter_bow",
-  "slot": "weapon",
-  "name": "Лук Охотника",
-  "rarity": "common",
-  "reqLevel": 8,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "gold",
-  "image": "/images/equipment/hunter_bow.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "steel_blade",
-  "slot": "weapon",
-  "name": "Стальной Клинок",
-  "rarity": "rare",
-  "reqLevel": 15,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "red",
-  "image": "/images/equipment/steel_blade.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "silver_saber",
-  "slot": "weapon",
-  "name": "Серебряная Сабля",
-  "rarity": "rare",
-  "reqLevel": 18,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "gold",
-  "image": "/images/equipment/silver_saber.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "frost_halberd",
-  "slot": "weapon",
-  "name": "Морозная Алебарда",
-  "rarity": "rare",
-  "reqLevel": 22,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "violet",
-  "image": "/images/equipment/frost_halberd.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "chaos_axe",
-  "slot": "weapon",
-  "name": "Секира Хаоса",
-  "rarity": "epic",
-  "reqLevel": 25,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "red",
-  "image": "/images/equipment/chaos_axe.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "dragon_fang",
-  "slot": "weapon",
-  "name": "Клык Дракона",
-  "rarity": "epic",
-  "reqLevel": 28,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "gold",
-  "image": "/images/equipment/dragon_fang.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "soul_reaper",
-  "slot": "weapon",
-  "name": "Жнец Душ",
-  "rarity": "epic",
-  "reqLevel": 32,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "violet",
-  "image": "/images/equipment/soul_reaper.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "doom_blade",
-  "slot": "weapon",
-  "name": "Клинок Рока",
-  "rarity": "legendary",
-  "reqLevel": 38,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "violet",
-  "image": "/images/equipment/doom_blade.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "godslayer",
-  "slot": "weapon",
-  "name": "Губитель Богов",
-  "rarity": "legendary",
-  "reqLevel": 42,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "gold",
-  "image": "/images/equipment/godslayer.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "blood_reaver",
-  "slot": "weapon",
-  "name": "Кровавый Разрушитель",
-  "rarity": "legendary",
-  "reqLevel": 45,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "red",
-  "image": "/images/equipment/blood_reaver.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "leather_armor",
-  "slot": "armor",
-  "name": "Кожаная Броня",
-  "rarity": "common",
-  "reqLevel": 1,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "gold",
-  "image": "/images/equipment/leather_armor.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "iron_cuirass",
-  "slot": "armor",
-  "name": "Железная Кираса",
-  "rarity": "common",
-  "reqLevel": 5,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "red",
-  "image": "/images/equipment/iron_cuirass.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "padded_vest",
-  "slot": "armor",
-  "name": "Стёганка Разведчика",
-  "rarity": "common",
-  "reqLevel": 8,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "violet",
-  "image": "/images/equipment/padded_vest.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "chain_mail",
-  "slot": "armor",
-  "name": "Кольчуга",
-  "rarity": "rare",
-  "reqLevel": 15,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "gold",
-  "image": "/images/equipment/chain_mail.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "scale_armor",
-  "slot": "armor",
-  "name": "Чешуйчатый Доспех",
-  "rarity": "rare",
-  "reqLevel": 18,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "violet",
-  "image": "/images/equipment/scale_armor.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "knight_plate",
-  "slot": "armor",
-  "name": "Рыцарские Латы",
-  "rarity": "rare",
-  "reqLevel": 22,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "red",
-  "image": "/images/equipment/knight_plate.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "plate_armor",
-  "slot": "armor",
-  "name": "Латный Доспех",
-  "rarity": "epic",
-  "reqLevel": 25,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "violet",
-  "image": "/images/equipment/plate_armor.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "demon_plate",
-  "slot": "armor",
-  "name": "Демонический Панцирь",
-  "rarity": "epic",
-  "reqLevel": 28,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "red",
-  "image": "/images/equipment/demon_plate.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "dragon_scale",
-  "slot": "armor",
-  "name": "Чешуя Дракона",
-  "rarity": "epic",
-  "reqLevel": 32,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "gold",
-  "image": "/images/equipment/dragon_scale.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "void_armor",
-  "slot": "armor",
-  "name": "Доспех Бездны",
-  "rarity": "legendary",
-  "reqLevel": 38,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "violet",
-  "image": "/images/equipment/void_armor.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "titan_plate",
-  "slot": "armor",
-  "name": "Титановая Броня",
-  "rarity": "legendary",
-  "reqLevel": 42,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "gold",
-  "image": "/images/equipment/titan_plate.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "phoenix_mail",
-  "slot": "armor",
-  "name": "Кольчуга Феникса",
-  "rarity": "legendary",
-  "reqLevel": 45,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "red",
-  "image": "/images/equipment/phoenix_mail.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "iron_helm",
-  "slot": "helm",
-  "name": "Железный Шлем",
-  "rarity": "common",
-  "reqLevel": 1,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "violet",
-  "image": "/images/equipment/iron_helm.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "bone_helm",
-  "slot": "helm",
-  "name": "Костяной Шлем",
-  "rarity": "common",
-  "reqLevel": 5,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "red",
-  "image": "/images/equipment/bone_helm.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "scout_hood",
-  "slot": "helm",
-  "name": "Капюшон Разведчика",
-  "rarity": "common",
-  "reqLevel": 8,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "gold",
-  "image": "/images/equipment/scout_hood.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "battle_helm",
-  "slot": "helm",
-  "name": "Боевой Шлем",
-  "rarity": "rare",
-  "reqLevel": 15,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "red",
-  "image": "/images/equipment/battle_helm.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "horned_helm",
-  "slot": "helm",
-  "name": "Рогатый Шлем",
-  "rarity": "rare",
-  "reqLevel": 18,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "gold",
-  "image": "/images/equipment/horned_helm.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "mage_circlet",
-  "slot": "helm",
-  "name": "Диadema Мага",
-  "rarity": "rare",
-  "reqLevel": 22,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "violet",
-  "image": "/images/equipment/mage_circlet.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "crown_shadows",
-  "slot": "helm",
-  "name": "Корона Теней",
-  "rarity": "epic",
-  "reqLevel": 25,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "violet",
-  "image": "/images/equipment/crown_shadows.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "skull_crown",
-  "slot": "helm",
-  "name": "Венец Черепа",
-  "rarity": "epic",
-  "reqLevel": 28,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "red",
-  "image": "/images/equipment/skull_crown.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "arcane_visage",
-  "slot": "helm",
-  "name": "Маска Арканы",
-  "rarity": "epic",
-  "reqLevel": 32,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "gold",
-  "image": "/images/equipment/arcane_visage.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "divine_crown",
-  "slot": "helm",
-  "name": "Венец Богов",
-  "rarity": "legendary",
-  "reqLevel": 38,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "gold",
-  "image": "/images/equipment/divine_crown.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "crown_eternity",
-  "slot": "helm",
-  "name": "Венец Вечности",
-  "rarity": "legendary",
-  "reqLevel": 42,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "violet",
-  "image": "/images/equipment/crown_eternity.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "mind_guard",
-  "slot": "helm",
-  "name": "Страж Разума",
-  "rarity": "legendary",
-  "reqLevel": 45,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "red",
-  "image": "/images/equipment/mind_guard.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "leather_boots",
-  "slot": "boots",
-  "name": "Кожаные Сапоги",
-  "rarity": "common",
-  "reqLevel": 1,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "violet",
-  "image": "/images/equipment/leather_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "runner_boots",
-  "slot": "boots",
-  "name": "Сапоги Бегуна",
-  "rarity": "common",
-  "reqLevel": 5,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "red",
-  "image": "/images/equipment/runner_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "traveler_boots",
-  "slot": "boots",
-  "name": "Сапоги Странника",
-  "rarity": "common",
-  "reqLevel": 8,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "gold",
-  "image": "/images/equipment/traveler_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "swift_boots",
-  "slot": "boots",
-  "name": "Сапоги Ветра",
-  "rarity": "rare",
-  "reqLevel": 15,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "violet",
-  "image": "/images/equipment/swift_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "hunter_boots",
-  "slot": "boots",
-  "name": "Сапоги Охотника",
-  "rarity": "rare",
-  "reqLevel": 18,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "red",
-  "image": "/images/equipment/hunter_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "wind_treads",
-  "slot": "boots",
-  "name": "Наступники Бури",
-  "rarity": "rare",
-  "reqLevel": 22,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "gold",
-  "image": "/images/equipment/wind_treads.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "shadow_boots",
-  "slot": "boots",
-  "name": "Сапоги Тени",
-  "rarity": "epic",
-  "reqLevel": 25,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "red",
-  "image": "/images/equipment/shadow_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "phantom_boots",
-  "slot": "boots",
-  "name": "Сапоги Фантома",
-  "rarity": "epic",
-  "reqLevel": 28,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "violet",
-  "image": "/images/equipment/phantom_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "thunder_steps",
-  "slot": "boots",
-  "name": "Шаги Грома",
-  "rarity": "epic",
-  "reqLevel": 32,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "gold",
-  "image": "/images/equipment/thunder_steps.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "storm_boots",
-  "slot": "boots",
-  "name": "Сапоги Бури",
-  "rarity": "legendary",
-  "reqLevel": 38,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "red",
-  "image": "/images/equipment/storm_boots.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "boots_of_god",
-  "slot": "boots",
-  "name": "Сапоги Бога Скорости",
-  "rarity": "legendary",
-  "reqLevel": 42,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "gold",
-  "image": "/images/equipment/boots_of_god.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "void_treads",
-  "slot": "boots",
-  "name": "Следы Бездны",
-  "rarity": "legendary",
-  "reqLevel": 45,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "violet",
-  "image": "/images/equipment/void_treads.webp",
-  "affinity": "warrior",
-  "affinityLabel": "Воин",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "copper_ring",
-  "slot": "ring",
-  "name": "Медное Кольцо",
-  "rarity": "common",
-  "reqLevel": 1,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "red",
-  "image": "/images/equipment/copper_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "silver_ring",
-  "slot": "ring",
-  "name": "Серебряное Кольцо",
-  "rarity": "common",
-  "reqLevel": 5,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "violet",
-  "image": "/images/equipment/silver_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "signet_ring",
-  "slot": "ring",
-  "name": "Печатка Лорда",
-  "rarity": "common",
-  "reqLevel": 8,
-  "bonus": {},
-  "cost": {
-   "wood": 200000,
-   "stone": 200000,
-   "gold": 200000
-  },
-  "color": "gold",
-  "image": "/images/equipment/signet_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "C",
-  "rollRanges": {
-   "count": 2,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 12,
-     "max": 22
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 6,
-     "max": 11
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "mystic_ring",
-  "slot": "ring",
-  "name": "Мистическое Кольцо",
-  "rarity": "rare",
-  "reqLevel": 15,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "violet",
-  "image": "/images/equipment/mystic_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "sage_ring",
-  "slot": "ring",
-  "name": "Кольцо Мудреца",
-  "rarity": "rare",
-  "reqLevel": 18,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "gold",
-  "image": "/images/equipment/sage_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "ember_ring",
-  "slot": "ring",
-  "name": "Кольцо Углей",
-  "rarity": "rare",
-  "reqLevel": 22,
-  "bonus": {},
-  "cost": {
-   "wood": 600000,
-   "stone": 600000,
-   "gold": 600000
-  },
-  "color": "red",
-  "image": "/images/equipment/ember_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "B",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 22,
-     "max": 36
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 11,
-     "max": 18
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "arcane_ring",
-  "slot": "ring",
-  "name": "Кольцо Арканы",
-  "rarity": "epic",
-  "reqLevel": 25,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "violet",
-  "image": "/images/equipment/arcane_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "ring_of_souls",
-  "slot": "ring",
-  "name": "Кольцо Душ",
-  "rarity": "epic",
-  "reqLevel": 28,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "red",
-  "image": "/images/equipment/ring_of_souls.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "star_ring",
-  "slot": "ring",
-  "name": "Кольцо Звёзд",
-  "rarity": "epic",
-  "reqLevel": 32,
-  "bonus": {},
-  "cost": {
-   "wood": 1400000,
-   "stone": 1400000,
-   "gold": 1400000,
-   "iron": 1400000
-  },
-  "color": "gold",
-  "image": "/images/equipment/star_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "A",
-  "rollRanges": {
-   "count": 3,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 30,
-     "max": 48
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 15,
-     "max": 24
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "ring_of_power",
-  "slot": "ring",
-  "name": "Кольцо Мощи",
-  "rarity": "legendary",
-  "reqLevel": 38,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "red",
-  "image": "/images/equipment/ring_of_power.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "ring_infinity",
-  "slot": "ring",
-  "name": "Кольцо Бесконечности",
-  "rarity": "legendary",
-  "reqLevel": 42,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "violet",
-  "image": "/images/equipment/ring_infinity.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- },
- {
-  "id": "aegis_ring",
-  "slot": "ring",
-  "name": "Кольцо Эгиды",
-  "rarity": "legendary",
-  "reqLevel": 45,
-  "bonus": {},
-  "cost": {
-   "wood": 3200000,
-   "stone": 3200000,
-   "gold": 3200000,
-   "iron": 3200000,
-   "crystals": 3000
-  },
-  "color": "gold",
-  "image": "/images/equipment/aegis_ring.webp",
-  "affinity": "mage",
-  "affinityLabel": "Маг",
-  "grade": "S",
-  "rollRanges": {
-   "count": 4,
-   "percent": true,
-   "list": [
-    {
-     "key": "def",
-     "label": "Защита",
-     "primary": true,
-     "min": 40,
-     "max": 62
-    },
-    {
-     "key": "atk",
-     "label": "Атака",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "hp",
-     "label": "Здоровье",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "spd",
-     "label": "Скорость",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    },
-    {
-     "key": "int",
-     "label": "Интеллект",
-     "primary": false,
-     "min": 20,
-     "max": 31
-    }
-   ]
-  },
-  "bonusRange": null,
-  "bonusMid": {},
-  "bonusText": ""
- }
+  {
+    "id": "iron_sword",
+    "slot": "weapon",
+    "name": "Железный Меч",
+    "rarity": "common",
+    "reqLevel": 1,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.iron_sword",
+    "image": "/images/equipment/iron_sword.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "rusty_axe",
+    "slot": "weapon",
+    "name": "Ржавый Топор",
+    "rarity": "common",
+    "reqLevel": 5,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.rusty_axe",
+    "image": "/images/equipment/rusty_axe.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "hunter_bow",
+    "slot": "weapon",
+    "name": "Лук Охотника",
+    "rarity": "common",
+    "reqLevel": 8,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.hunter_bow",
+    "image": "/images/equipment/hunter_bow.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "steel_blade",
+    "slot": "weapon",
+    "name": "Стальной Клинок",
+    "rarity": "rare",
+    "reqLevel": 15,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.steel_blade",
+    "image": "/images/equipment/steel_blade.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "silver_saber",
+    "slot": "weapon",
+    "name": "Серебряная Сабля",
+    "rarity": "rare",
+    "reqLevel": 18,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.silver_saber",
+    "image": "/images/equipment/silver_saber.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "frost_halberd",
+    "slot": "weapon",
+    "name": "Морозная Алебарда",
+    "rarity": "rare",
+    "reqLevel": 22,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.frost_halberd",
+    "image": "/images/equipment/frost_halberd.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "chaos_axe",
+    "slot": "weapon",
+    "name": "Секира Хаоса",
+    "rarity": "epic",
+    "reqLevel": 25,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.chaos_axe",
+    "image": "/images/equipment/chaos_axe.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "dragon_fang",
+    "slot": "weapon",
+    "name": "Клык Дракона",
+    "rarity": "epic",
+    "reqLevel": 28,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.dragon_fang",
+    "image": "/images/equipment/dragon_fang.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "soul_reaper",
+    "slot": "weapon",
+    "name": "Жнец Душ",
+    "rarity": "epic",
+    "reqLevel": 32,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.soul_reaper",
+    "image": "/images/equipment/soul_reaper.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "doom_blade",
+    "slot": "weapon",
+    "name": "Клинок Рока",
+    "rarity": "legendary",
+    "reqLevel": 38,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.doom_blade",
+    "image": "/images/equipment/doom_blade.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "godslayer",
+    "slot": "weapon",
+    "name": "Губитель Богов",
+    "rarity": "legendary",
+    "reqLevel": 42,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.godslayer",
+    "image": "/images/equipment/godslayer.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "blood_reaver",
+    "slot": "weapon",
+    "name": "Кровавый Разрушитель",
+    "rarity": "legendary",
+    "reqLevel": 45,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.blood_reaver",
+    "image": "/images/equipment/blood_reaver.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "leather_armor",
+    "slot": "armor",
+    "name": "Кожаная Броня",
+    "rarity": "common",
+    "reqLevel": 1,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.leather_armor",
+    "image": "/images/equipment/leather_armor.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "iron_cuirass",
+    "slot": "armor",
+    "name": "Железная Кираса",
+    "rarity": "common",
+    "reqLevel": 5,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.iron_cuirass",
+    "image": "/images/equipment/iron_cuirass.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "padded_vest",
+    "slot": "armor",
+    "name": "Стёганка Разведчика",
+    "rarity": "common",
+    "reqLevel": 8,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.padded_vest",
+    "image": "/images/equipment/padded_vest.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "chain_mail",
+    "slot": "armor",
+    "name": "Кольчуга",
+    "rarity": "rare",
+    "reqLevel": 15,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.chain_mail",
+    "image": "/images/equipment/chain_mail.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "scale_armor",
+    "slot": "armor",
+    "name": "Чешуйчатый Доспех",
+    "rarity": "rare",
+    "reqLevel": 18,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.scale_armor",
+    "image": "/images/equipment/scale_armor.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "knight_plate",
+    "slot": "armor",
+    "name": "Рыцарские Латы",
+    "rarity": "rare",
+    "reqLevel": 22,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.knight_plate",
+    "image": "/images/equipment/knight_plate.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "plate_armor",
+    "slot": "armor",
+    "name": "Латный Доспех",
+    "rarity": "epic",
+    "reqLevel": 25,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.plate_armor",
+    "image": "/images/equipment/plate_armor.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "demon_plate",
+    "slot": "armor",
+    "name": "Демонический Панцирь",
+    "rarity": "epic",
+    "reqLevel": 28,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.demon_plate",
+    "image": "/images/equipment/demon_plate.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "dragon_scale",
+    "slot": "armor",
+    "name": "Чешуя Дракона",
+    "rarity": "epic",
+    "reqLevel": 32,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.dragon_scale",
+    "image": "/images/equipment/dragon_scale.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "void_armor",
+    "slot": "armor",
+    "name": "Доспех Бездны",
+    "rarity": "legendary",
+    "reqLevel": 38,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.void_armor",
+    "image": "/images/equipment/void_armor.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "titan_plate",
+    "slot": "armor",
+    "name": "Титановая Броня",
+    "rarity": "legendary",
+    "reqLevel": 42,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.titan_plate",
+    "image": "/images/equipment/titan_plate.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "phoenix_mail",
+    "slot": "armor",
+    "name": "Кольчуга Феникса",
+    "rarity": "legendary",
+    "reqLevel": 45,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.phoenix_mail",
+    "image": "/images/equipment/phoenix_mail.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "iron_helm",
+    "slot": "helm",
+    "name": "Железный Шлем",
+    "rarity": "common",
+    "reqLevel": 1,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.iron_helm",
+    "image": "/images/equipment/iron_helm.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "bone_helm",
+    "slot": "helm",
+    "name": "Костяной Шлем",
+    "rarity": "common",
+    "reqLevel": 5,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.bone_helm",
+    "image": "/images/equipment/bone_helm.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "scout_hood",
+    "slot": "helm",
+    "name": "Капюшон Разведчика",
+    "rarity": "common",
+    "reqLevel": 8,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.scout_hood",
+    "image": "/images/equipment/scout_hood.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "battle_helm",
+    "slot": "helm",
+    "name": "Боевой Шлем",
+    "rarity": "rare",
+    "reqLevel": 15,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.battle_helm",
+    "image": "/images/equipment/battle_helm.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "horned_helm",
+    "slot": "helm",
+    "name": "Рогатый Шлем",
+    "rarity": "rare",
+    "reqLevel": 18,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.horned_helm",
+    "image": "/images/equipment/horned_helm.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "mage_circlet",
+    "slot": "helm",
+    "name": "Диadema Мага",
+    "rarity": "rare",
+    "reqLevel": 22,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.mage_circlet",
+    "image": "/images/equipment/mage_circlet.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "crown_shadows",
+    "slot": "helm",
+    "name": "Корона Теней",
+    "rarity": "epic",
+    "reqLevel": 25,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.crown_shadows",
+    "image": "/images/equipment/crown_shadows.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "skull_crown",
+    "slot": "helm",
+    "name": "Венец Черепа",
+    "rarity": "epic",
+    "reqLevel": 28,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.skull_crown",
+    "image": "/images/equipment/skull_crown.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "arcane_visage",
+    "slot": "helm",
+    "name": "Маска Арканы",
+    "rarity": "epic",
+    "reqLevel": 32,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.arcane_visage",
+    "image": "/images/equipment/arcane_visage.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "divine_crown",
+    "slot": "helm",
+    "name": "Венец Богов",
+    "rarity": "legendary",
+    "reqLevel": 38,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.divine_crown",
+    "image": "/images/equipment/divine_crown.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "crown_eternity",
+    "slot": "helm",
+    "name": "Венец Вечности",
+    "rarity": "legendary",
+    "reqLevel": 42,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.crown_eternity",
+    "image": "/images/equipment/crown_eternity.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "mind_guard",
+    "slot": "helm",
+    "name": "Страж Разума",
+    "rarity": "legendary",
+    "reqLevel": 45,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.mind_guard",
+    "image": "/images/equipment/mind_guard.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "leather_boots",
+    "slot": "boots",
+    "name": "Кожаные Сапоги",
+    "rarity": "common",
+    "reqLevel": 1,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.leather_boots",
+    "image": "/images/equipment/leather_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "runner_boots",
+    "slot": "boots",
+    "name": "Сапоги Бегуна",
+    "rarity": "common",
+    "reqLevel": 5,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.runner_boots",
+    "image": "/images/equipment/runner_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "traveler_boots",
+    "slot": "boots",
+    "name": "Сапоги Странника",
+    "rarity": "common",
+    "reqLevel": 8,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.traveler_boots",
+    "image": "/images/equipment/traveler_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "swift_boots",
+    "slot": "boots",
+    "name": "Сапоги Ветра",
+    "rarity": "rare",
+    "reqLevel": 15,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.swift_boots",
+    "image": "/images/equipment/swift_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "hunter_boots",
+    "slot": "boots",
+    "name": "Сапоги Охотника",
+    "rarity": "rare",
+    "reqLevel": 18,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.hunter_boots",
+    "image": "/images/equipment/hunter_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "wind_treads",
+    "slot": "boots",
+    "name": "Наступники Бури",
+    "rarity": "rare",
+    "reqLevel": 22,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.wind_treads",
+    "image": "/images/equipment/wind_treads.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "shadow_boots",
+    "slot": "boots",
+    "name": "Сапоги Тени",
+    "rarity": "epic",
+    "reqLevel": 25,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.shadow_boots",
+    "image": "/images/equipment/shadow_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "phantom_boots",
+    "slot": "boots",
+    "name": "Сапоги Фантома",
+    "rarity": "epic",
+    "reqLevel": 28,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.phantom_boots",
+    "image": "/images/equipment/phantom_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "thunder_steps",
+    "slot": "boots",
+    "name": "Шаги Грома",
+    "rarity": "epic",
+    "reqLevel": 32,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.thunder_steps",
+    "image": "/images/equipment/thunder_steps.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "storm_boots",
+    "slot": "boots",
+    "name": "Сапоги Бури",
+    "rarity": "legendary",
+    "reqLevel": 38,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.storm_boots",
+    "image": "/images/equipment/storm_boots.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "boots_of_god",
+    "slot": "boots",
+    "name": "Сапоги Бога Скорости",
+    "rarity": "legendary",
+    "reqLevel": 42,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.boots_of_god",
+    "image": "/images/equipment/boots_of_god.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "void_treads",
+    "slot": "boots",
+    "name": "Следы Бездны",
+    "rarity": "legendary",
+    "reqLevel": 45,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.void_treads",
+    "image": "/images/equipment/void_treads.webp",
+    "affinity": "warrior",
+    "affinityLabel": "Воин",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "copper_ring",
+    "slot": "ring",
+    "name": "Медное Кольцо",
+    "rarity": "common",
+    "reqLevel": 1,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.copper_ring",
+    "image": "/images/equipment/copper_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "silver_ring",
+    "slot": "ring",
+    "name": "Серебряное Кольцо",
+    "rarity": "common",
+    "reqLevel": 5,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.silver_ring",
+    "image": "/images/equipment/silver_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "signet_ring",
+    "slot": "ring",
+    "name": "Печатка Лорда",
+    "rarity": "common",
+    "reqLevel": 8,
+    "bonus": {},
+    "cost": {
+      "wood": 200000,
+      "stone": 200000,
+      "gold": 200000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.signet_ring",
+    "image": "/images/equipment/signet_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "C",
+    "rollRanges": {
+      "count": 2,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 70,
+          "max": 95
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 55,
+          "max": 80
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "mystic_ring",
+    "slot": "ring",
+    "name": "Мистическое Кольцо",
+    "rarity": "rare",
+    "reqLevel": 15,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.mystic_ring",
+    "image": "/images/equipment/mystic_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "sage_ring",
+    "slot": "ring",
+    "name": "Кольцо Мудреца",
+    "rarity": "rare",
+    "reqLevel": 18,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.sage_ring",
+    "image": "/images/equipment/sage_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "ember_ring",
+    "slot": "ring",
+    "name": "Кольцо Углей",
+    "rarity": "rare",
+    "reqLevel": 22,
+    "bonus": {},
+    "cost": {
+      "wood": 600000,
+      "stone": 600000,
+      "gold": 600000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.ember_ring",
+    "image": "/images/equipment/ember_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "B",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 175,
+          "max": 245
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 135,
+          "max": 205
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "arcane_ring",
+    "slot": "ring",
+    "name": "Кольцо Арканы",
+    "rarity": "epic",
+    "reqLevel": 25,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.arcane_ring",
+    "image": "/images/equipment/arcane_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "ring_of_souls",
+    "slot": "ring",
+    "name": "Кольцо Душ",
+    "rarity": "epic",
+    "reqLevel": 28,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.ring_of_souls",
+    "image": "/images/equipment/ring_of_souls.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "star_ring",
+    "slot": "ring",
+    "name": "Кольцо Звёзд",
+    "rarity": "epic",
+    "reqLevel": 32,
+    "bonus": {},
+    "cost": {
+      "wood": 1400000,
+      "stone": 1400000,
+      "gold": 1400000,
+      "iron": 1400000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.star_ring",
+    "image": "/images/equipment/star_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "A",
+    "rollRanges": {
+      "count": 3,
+      "percent": false,
+      "fifthChance": 0,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 280,
+          "max": 390
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 220,
+          "max": 325
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "ring_of_power",
+    "slot": "ring",
+    "name": "Кольцо Мощи",
+    "rarity": "legendary",
+    "reqLevel": 38,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "red",
+    "nameKey": "equip.name.ring_of_power",
+    "image": "/images/equipment/ring_of_power.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "ring_infinity",
+    "slot": "ring",
+    "name": "Кольцо Бесконечности",
+    "rarity": "legendary",
+    "reqLevel": 42,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "violet",
+    "nameKey": "equip.name.ring_infinity",
+    "image": "/images/equipment/ring_infinity.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  },
+  {
+    "id": "aegis_ring",
+    "slot": "ring",
+    "name": "Кольцо Эгиды",
+    "rarity": "legendary",
+    "reqLevel": 45,
+    "bonus": {},
+    "cost": {
+      "wood": 3200000,
+      "stone": 3200000,
+      "gold": 3200000,
+      "iron": 3200000,
+      "crystals": 3000
+    },
+    "materials": {},
+    "color": "gold",
+    "nameKey": "equip.name.aegis_ring",
+    "image": "/images/equipment/aegis_ring.webp",
+    "affinity": "mage",
+    "affinityLabel": "Маг",
+    "grade": "S",
+    "rollRanges": {
+      "count": 4,
+      "percent": false,
+      "fifthChance": 0.05,
+      "dupChance": 0.08,
+      "list": [
+        {
+          "key": "def",
+          "label": "Защита",
+          "primary": true,
+          "guaranteed": true,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "atk",
+          "label": "Атака",
+          "primary": true,
+          "guaranteed": false,
+          "min": 450,
+          "max": 625
+        },
+        {
+          "key": "hp",
+          "label": "Здоровье",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "int",
+          "label": "Интеллект",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        },
+        {
+          "key": "crit",
+          "label": "Точность",
+          "primary": false,
+          "guaranteed": false,
+          "min": 350,
+          "max": 525
+        }
+      ]
+    },
+    "bonusRange": null,
+    "bonusMid": {},
+    "bonusText": ""
+  }
 ]

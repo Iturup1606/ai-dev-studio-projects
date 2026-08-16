@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import ForgingSection from '../components/ForgingSection';
+import StoneCraftSection from '../components/StoneCraftSection';
 import ReforgeSection from '../components/ReforgeSection';
 import { fmt, normalizeAppError, EQUIP_META } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
@@ -208,57 +209,9 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
         onMsg={setLocalMsg}
       />
       {displayMsg && <p className="forge-msg">{displayMsg}</p>}
-      <h4 className="section-title" style={{ marginTop: 14 }}>{t('material.recipes')}</h4>
-      <div className="material-craft-list">
-        {recipes.map((recipe) => {
-          const rarityMeta = MATERIAL_RARITY_META[recipe.rarity] || MATERIAL_RARITY_META.common;
-          const rarityColor = rarityColors[recipe.rarity] || rarityMeta.color;
-          const affordable = canAfford(recipe.cost);
-          return (
-            <div
-              key={recipe.id}
-              className={`material-craft-card material-craft-card--${recipe.rarity}`}
-              style={{ '--craft-rarity-color': rarityColor }}
-            >
-              <div className="material-craft-card__icon">{recipe.icon}</div>
-              <div className="material-craft-card__body">
-                <p className="material-craft-card__name">{recipeName(t, recipe.id, recipe.nameKey ? t(recipe.nameKey) : recipe.name)}</p>
-                <p className="material-craft-card__rarity" style={{ color: rarityColor }}>{rarityMeta.labelKey ? t(rarityMeta.labelKey) : rarityMeta.label}</p>
-                {(recipe.effectDesc || craftedEffect(t, recipe.id, '')) ? (
-                  <p className="material-craft-card__effect">⚔️ {craftedEffect(t, recipe.id, recipe.effectDesc)}</p>
-                ) : (recipe.descriptionKey || recipe.description) ? (
-                  <p className="material-craft-card__desc">{recipeDesc(t, recipe.id, recipe.descriptionKey ? t(recipe.descriptionKey) : recipe.description)}</p>
-                ) : null}
-                <div className="material-craft-card__cost">
-                  {Object.entries(recipe.cost).map(([matId, need]) => {
-                    const meta = materialsCatalog[matId] || { icon: '🧪', name: matId, image: null };
-                    const have = materials?.[matId] || 0;
-                    return (
-                      <span key={matId} className={`material-craft-cost${have >= need ? ' material-craft-cost--ok' : ' material-craft-cost--low'}`} title={materialName(t, matId, meta.nameKey ? t(meta.nameKey) : meta.name)}>
-                        <img
-                          className="material-craft-cost__icon"
-                          src={materialAsset(matId)}
-                          alt=""
-                          onError={(e) => { e.target.style.display = 'none'; e.target.nextSibling && (e.target.nextSibling.style.display = 'inline'); }}
-                        />
-                        <span className="material-craft-cost__emoji" style={{ display: 'none' }}>{meta.icon}</span>
-                        {' '}{have}/{need}
-                      </span>
-                    );
-                  })}
-                </div>
-              </div>
-              <button
-                type="button"
-                className={`btn-tiny material-craft-card__btn ${affordable ? '' : 'forge-btn-locked'}`}
-                onClick={() => affordable && onCraft(recipe)}
-              >
-                {affordable ? t('material.craft') : t('material.noMaterials')}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+      {/* Крафт по рецептам убран (2.0.15, решение владельца: «рецепты больше не
+          нужны»). Уже скрафченные расходники остаются у игроков в рюкзаке и
+          работают как прежде — отбирать купленное нельзя. */}
     </div>
   );
 }
@@ -267,11 +220,13 @@ function MaterialCraftSection({ materials, onCraft, craftMsg, craftConfig, userI
 // (алтарь случайного крафта), «Материалы», «Амулеты».
 // 1.9.38: добавлен раздел «Ковка» — лестница улучшения предметов +1…+10.
 // 1.9.71: добавлен раздел «Перековка» — перекат характеристик готового предмета.
-const SUB_TABS = ['gear', 'forging', 'reforge', 'materials', 'amulets'];
+// 2.0.16: «Камни» — рядом с заточкой, ради которой они и нужны.
+const SUB_TABS = ['gear', 'forging', 'stones', 'reforge', 'materials', 'amulets'];
 const SUB_TAB_LABEL = {
   gear: 'forge.tabGearShort',
   forging: 'forge.tabForgingShort',
   reforge: 'forge.tabReforgeShort',
+  stones: 'forge.tabStonesShort',
   materials: 'forge.tabMaterialsShort',
   amulets: 'forge.tabAmuletsShort',
 };
@@ -377,6 +332,13 @@ export default function ForgeTab({ heroes = [], resources, recipes, onCraftRando
           <p className="amulets-soon__badge">{t('soon.text')}</p>
           <p className="amulets-soon__text">{t('forge.amuletsSoon')}</p>
         </div>
+      ) : subTab === 'stones' ? (
+        <StoneCraftSection
+          userId={userId}
+          materials={materials}
+          craftConfig={craftConfig}
+          onUserUpdate={onUserUpdate}
+        />
       ) : subTab === 'materials' ? (
         <MaterialCraftSection
           materials={materials}

@@ -27,7 +27,8 @@ const RETRY_ROUTES = [
   '/api/craft/sell-material',
   '/api/dust/exchange',
   '/api/castle/invest',
-  '/api/craft/create',
+  // '/api/craft/create' — крафт по рецептам убран (2.0.15): роут отвечает 410,
+  // ресурсов не тратит, повторять нечего.
   '/api/craft/material',
   '/api/crafted/use',
   '/api/guild/create',

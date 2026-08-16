@@ -5850,6 +5850,9 @@ html, body, #root {
 
 /* «Возможные характеристики» до крафта: мин — жёлтым, макс — красным. */
 .equip-reveal__hint { margin: 0 0 6px; font-size: 10px; color: var(--text-dim, #8b8578); }
+/* Редкие исходы ролла (2.0.19): пятое свойство и повтор показателя. Отделены
+   цветом от обычной подписи — это не характеристика вещи, а её удача. */
+.equip-reveal__hint--luck { color: var(--gold-dim, #c9a227); opacity: .85; }
 .equip-reveal__primary { font-size: 9px; color: var(--gold-bright, #e8b94d); font-weight: 700; }
 .equip-reveal__range-val { display: inline-flex; align-items: baseline; gap: 4px; font-weight: 700; }
 .equip-reveal__range-val i { font-style: normal; }
@@ -13106,6 +13109,286 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .forging-row__actions { display: flex; align-items: center; gap: 10px; }
 .forging-row__chance { font-size: 12px; color: #e0a060; }
 .forging-row__chance.is-safe { color: #8fbf7a; }
+/* ── Крафт камней (2.0.16) ─────────────────────────────────────────────
+   Карточка отвечает на три вопроса сразу: что это, сколько уже есть и чего
+   не хватает. Нехватка подсвечивается по каждому материалу — общее «мало
+   ресурсов» не подсказывает, что именно идти фармить. */
+.stone-craft { display: flex; flex-direction: column; gap: 10px; }
+
+.stone-craft__hint { margin: 0; font-size: 12.5px; color: rgba(200, 212, 232, 0.72); }
+.stone-craft__empty { margin: 12px 0; text-align: center; color: rgba(200, 212, 232, 0.6); }
+
+.stone-craft__msg { margin: 0; font-size: 12.5px; }
+.stone-craft__msg.is-ok { color: #6fcf8f; }
+.stone-craft__msg.is-fail { color: #e0685a; }
+
+.stone-craft__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+
+.stone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(200, 212, 232, 0.18);
+  background: linear-gradient(180deg, rgba(24, 20, 30, 0.92), rgba(14, 12, 18, 0.95));
+}
+
+.stone-card--epic { border-color: rgba(176, 107, 255, 0.45); }
+.stone-card--legendary { border-color: rgba(255, 176, 74, 0.5); }
+
+.stone-card__head { display: flex; align-items: center; gap: 10px; }
+.stone-card__icon { width: 40px; height: 40px; object-fit: contain; }
+.stone-card__title { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.stone-card__name { font-size: 14px; color: #e8dcc0; }
+.stone-card__owned { font-size: 11.5px; color: rgba(200, 212, 232, 0.6); }
+
+.stone-card__desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: rgba(200, 212, 232, 0.75);
+}
+
+.stone-card__cost { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.stone-cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 7px;
+  background: rgba(10, 12, 18, 0.7);
+  border: 1px solid transparent;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stone-cost.is-ok { color: #8fbf7a; border-color: rgba(143, 191, 122, 0.3); }
+.stone-cost.is-low { color: #e0685a; border-color: rgba(224, 104, 90, 0.3); }
+.stone-cost__icon { width: 15px; height: 15px; object-fit: contain; }
+
+.stone-card__go { width: 100%; }
+
+/* ── Панель заточки (2.0.16) ────────────────────────────────────────────
+   Референс владельца: предмет в центре, слот камня рядом, под ними два
+   крупных числа — уровень и шанс. Раньше это был плотный ряд подписей, где
+   главное (риск сброса) терялось между ценой и кнопкой. */
+.forge-anvil {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(200, 212, 232, 0.16);
+  background: linear-gradient(180deg, rgba(26, 20, 18, 0.92), rgba(14, 12, 14, 0.95));
+  box-shadow: inset 0 1px 0 rgba(255, 215, 106, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.forge-anvil__stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 14px;
+}
+
+.forge-anvil__slot {
+  position: relative;
+  width: 92px;
+  min-height: 92px;
+  border-radius: 12px;
+  border: 2px solid rgba(200, 212, 232, 0.22);
+  background: rgba(10, 12, 18, 0.75);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px 6px 6px;
+}
+
+.forge-anvil__slot--item { border-color: rgba(255, 215, 106, 0.55); }
+.forge-anvil__slot--stone { border-style: dashed; }
+.forge-anvil__slot--stone.is-filled { border-style: solid; border-color: #b06bff; }
+
+.forge-anvil__lvlbadge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: #2a1c10;
+  border: 1px solid #ffd76a;
+  color: #ffd76a;
+  font: 700 12px/1.5 ui-monospace, Menlo, monospace;
+}
+
+.forge-anvil__slotcap {
+  font-size: 10.5px;
+  line-height: 1.2;
+  text-align: center;
+  color: rgba(200, 212, 232, 0.7);
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.forge-anvil__stoneimg { width: 38px; height: 38px; object-fit: contain; }
+.forge-anvil__plus { font-size: 26px; color: rgba(200, 212, 232, 0.45); line-height: 1; }
+
+.forge-anvil__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: rgba(200, 212, 232, 0.14);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.forge-anvil__fact {
+  background: rgba(12, 14, 20, 0.9);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+}
+
+.forge-anvil__factlabel {
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(200, 212, 232, 0.6);
+}
+
+.forge-anvil__factvalue {
+  font: 700 18px/1.1 ui-monospace, Menlo, monospace;
+  color: #e8dcc0;
+  font-variant-numeric: tabular-nums;
+}
+
+.forge-anvil__factvalue--chance.is-good { color: #6fcf8f; }
+.forge-anvil__factvalue--chance.is-mid { color: #e0a060; }
+.forge-anvil__factvalue--chance.is-low { color: #e0685a; }
+
+.forge-anvil__delta {
+  margin: 0;
+  text-align: center;
+  font-size: 12.5px;
+  color: rgba(200, 212, 232, 0.75);
+}
+
+.forge-anvil__delta .is-next { color: #6fcf8f; }
+
+/* Прибавка заточки по каждому показателю: «сейчас → станет». Плоские числа
+   читаются лучше процентов — видно, что именно получит герой. */
+.forge-anvil__gains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+
+.forge-gain {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(10, 12, 18, 0.7);
+  border: 1px solid rgba(200, 212, 232, 0.14);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.forge-gain__label { color: rgba(200, 212, 232, 0.65); }
+.forge-gain__now { color: #e8dcc0; }
+.forge-gain__arrow { color: rgba(200, 212, 232, 0.45); }
+.forge-gain__next { color: #6fcf8f; }
+
+.forge-anvil__stones { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+
+.forge-stone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(200, 212, 232, 0.2);
+  background: rgba(18, 22, 32, 0.8);
+  color: rgba(232, 220, 192, 0.85);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.forge-stone.is-on { border-color: #b06bff; color: #d9b8ff; box-shadow: 0 0 10px rgba(176, 107, 255, 0.25); }
+.forge-stone:disabled { opacity: 0.38; cursor: default; }
+.forge-stone__icon { width: 16px; height: 16px; object-fit: contain; }
+.forge-stone__count { font-weight: 700; opacity: 0.75; }
+
+.forge-anvil__warn {
+  margin: 0;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e08a6a;
+}
+
+.forge-anvil__cost { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; font-size: 12.5px; }
+.forge-anvil__costcell { display: inline-flex; align-items: center; gap: 4px; }
+.forge-anvil__go { width: 100%; }
+
+/* Камни заточки (2.0.16): выбор вкладывается в саму попытку, поэтому ряд
+   стоит вплотную к кнопке — решение принимается здесь же. */
+.forging-stones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.forging-stone {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 9px;
+  border-radius: 8px;
+  border: 1px solid rgba(200, 212, 232, 0.22);
+  background: rgba(18, 22, 32, 0.75);
+  color: rgba(232, 220, 192, 0.85);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.forging-stone.is-on {
+  border-color: #ffd76a;
+  color: #ffd76a;
+  box-shadow: 0 0 8px rgba(255, 215, 106, 0.28);
+}
+
+.forging-stone:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.forging-stone__icon { width: 16px; height: 16px; object-fit: contain; }
+.forging-stone__count { font-weight: 700; opacity: 0.8; }
+
+/* Предупреждение о сбросе — обязано быть заметным, но не кричащим: игрок
+   должен увидеть цену провала до нажатия, а не после. */
+.forging-row__warn {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #e08a6a;
+}
+
 .forging-row__btn { margin-left: auto; }
 .forging-row__maxed { margin: 6px 0 0; font-size: 12px; color: #8fbf7a; }
 

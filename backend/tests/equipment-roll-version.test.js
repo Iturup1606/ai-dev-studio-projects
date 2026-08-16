@@ -42,12 +42,14 @@ describe('equipment roll versioning — свежий крафт не мигри�
   // процентного смысла не имеют, поэтому предмет перекатывается заново, но
   // ДЕТЕРМИНИРОВАННО (сид — itemUid): один и тот же предмет всегда даёт один и
   // тот же результат, повторная загрузка профиля его не меняет.
-  it('legacy-ролл без версии переезжает на проценты', () => {
+  it('legacy-ролл без версии переезжает на актуальный формат', () => {
     const legacy = { itemUid: 'eq_legacy_1', bonus: { str: 30, acc: 10 } };
     const migrated = normalizeRoll(legacy, recipe);
     assert.equal(migrated.v, ROLL_VERSION);
     assert.ok(Array.isArray(migrated.props) && migrated.props.length > 0);
-    assert.ok(migrated.props.every((p) => p.isPercent), 'после миграции свойства процентные');
+    // 2.0.18: ВСЕ свойства — значения, процентов не осталось совсем.
+    assert.ok(migrated.props.every((p) => p.isPercent === false),
+      'после миграции свойства должны быть в значениях');
     assert.equal(migrated.sharpen, null);
     // Повторная нормализация уже мигрированного ролла — no-op.
     assert.deepEqual(normalizeRoll(migrated, recipe), migrated);
@@ -72,7 +74,10 @@ describe('equipment roll versioning — свежий крафт не мигри�
     delete roll.v;
     const normalized = normalizeRoll(roll, recipe);
     assert.equal(normalized.v, ROLL_VERSION);
-    assert.ok(normalized.props.every((p) => p.isPercent));
+    // 2.0.18: процентов не осталось совсем — свойства только в значениях.
+    // Прежний ассерт («крит — исключение») падал через раз: он срабатывал лишь
+    // когда крит не выпадал в ролле.
+    assert.ok(normalized.props.every((p) => p.isPercent === false));
     assert.equal(normalized.migratedFrom, 1, 'помечаем, откуда переехали');
     // Второй прогон уже ничего не меняет.
     assert.deepEqual(normalizeRoll(normalized, recipe), normalized);
@@ -95,7 +100,7 @@ describe('equipment roll versioning — свежий крафт не мигри�
     assert.equal(normalized.v, ROLL_VERSION);
     // 1.9.1: плоские значения окна 1.4.x тоже переезжают на проценты — иначе
     // старые вещи остались бы кратно сильнее новых.
-    assert.ok(normalized.props.every((p) => p.isPercent));
+    assert.ok(normalized.props.every((p) => p.isPercent === (p.key === 'crit')));
     assert.equal(normalized.props.filter((p) => p.key === 'def').length <= 1, true, 'дублей def быть не должно');
     assert.deepEqual(normalized.bonus, {}, 'плоский бонус больше не хранится — считается от носителя');
   });

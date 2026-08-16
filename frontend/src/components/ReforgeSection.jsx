@@ -44,7 +44,7 @@ function PropRow({
       className={`reforge-prop quality-${prop.quality || 'mid'}${prop.bonusSlot ? ' is-bonus' : ''}${locked ? ' is-locked' : ''}`}
     >
       <span className="reforge-prop__label">{label}</span>
-      <b className="reforge-prop__value">{prop.display || `+${prop.value}%`}</b>
+      <b className="reforge-prop__value">{prop.display || `+${prop.value}${prop.isPercent ? '%' : ''}`}</b>
       {prop.min != null && (
         <span className="reforge-prop__range">{prop.min}–{prop.max}</span>
       )}

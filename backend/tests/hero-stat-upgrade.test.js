@@ -196,10 +196,12 @@ test('hero stats upgrade: цены, рост статов, идемпотент�
   assert.deepEqual(up2.body.costPaid, hpCost);
   const hpHero = up2.body.user.heroes.find((h) => h.uid === heroUid);
   assert.equal(hpHero.statLevels.health, 2);
-  // 1.9.1: боевые числа героев подняты ×3 (HERO_STAT_SCALE), поэтому «+1 sta за
-  // уровень здоровья» доезжает до игрока как +3. Сама прибавка не менялась —
-  // изменился масштаб, в котором она показывается.
-  assert.equal(hpHero.stats.sta, staBefore + 3, 'applyStatLevelsToStats: +1 sta за уровень здоровья (×3 масштаб)');
+  // 1.9.1: боевые числа героев подняты общей шкалой (HERO_STAT_SCALE), поэтому
+  // «+1 sta за уровень здоровья» доезжает до игрока умноженным на неё. Сама
+  // прибавка не менялась — изменился масштаб, в котором она показывается.
+  const SCALE = require('../combat-scale').HERO_STAT_SCALE;
+  assert.equal(hpHero.stats.sta, staBefore + SCALE,
+    `applyStatLevelsToStats: +1 sta за уровень здоровья (×${SCALE} масштаб)`);
 
   // ── Кап: statLevels.attack = MAX → 400 STAT_MAXED, цены нет ──
   await waitSavedUser(tmpFile, userId);

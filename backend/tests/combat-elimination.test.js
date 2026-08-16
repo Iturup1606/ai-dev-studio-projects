@@ -15,7 +15,9 @@ const heroesConfig = require('../../shared/heroes-config.json');
 // Сборка бойца из каталога — те же формулы, что statsAtLevel/heroMaxHp в
 // server.js (уровень/звёзды/тир/буст редкости ×HERO_STAT_SCALE), без юзер-полей:
 // у обеих сторон условия одинаковые. Такой же подход у tower-floor-curve.test.js.
-const HERO_STAT_SCALE = 3;
+// 2.0.19: масштаб берём из боевого модуля, а не зашиваем числом — тесты
+// уже разъезжались с сервером, когда шкалу поднимали.
+const HERO_STAT_SCALE = require('../combat-scale').HERO_STAT_SCALE;
 const RARITY_STAT_BOOST = { legendary: 1.95, mythic: 2.26 };
 const TEMPLATES = Object.fromEntries(heroesConfig.heroes.map((h) => [h.heroId, h]));
 

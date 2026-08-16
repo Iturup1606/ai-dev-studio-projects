@@ -127,7 +127,7 @@ function applyMythicRivalry(team) {
   return team || [];
 }
 
-const ACC_CRIT_COEF = 0.004 / 3; // 0.004 при старом масштабе точности (HERO_STAT_SCALE)
+const ACC_CRIT_COEF = 0.004 / 3; // 0.004 при исходном масштабе точности // 0.004 при исходном масштабе точности (HERO_STAT_SCALE)
 // Потолок вклада ТОЧНОСТИ в шанс крита. Равен прежнему общему потолку (0.55)
 // СПЕЦИАЛЬНО: точность работает ровно как раньше, никто не теряет ни процента —
 // и монстры глубины, у которых крит только от точности, остаются на своих 55%,
@@ -595,14 +595,20 @@ function intCcResist(fighter) {
 /** Статусы, которые интеллект помогает стряхнуть (только вражеские). */
 const INT_RESISTABLE = new Set(['stun', 'freeze', 'silence', 'slow', 'blind', 'curse']);
 
-function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null) {
+function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null, skill = null) {
   if (!statusType || duration <= 0) return;
   const dr = ccDiminishFactor(target, statusType, currentRound);
   if (dr <= 0) return;                       // цель невосприимчива к этому контролю
   // Интеллект цели срезает длительность вражеского контроля, интеллект кастера
   // усиливает его. Друг на друга (щиты, реген, баффы) это не действует — там
   // caster не передаётся, а тип не входит в INT_RESISTABLE.
-  const resist = INT_RESISTABLE.has(statusType) ? intCcResist(target) : 0;
+  //
+  // 2.0.19: на пятом уровне навык пробивает сопротивление — эффект держится
+  // столько, сколько обещано. Это вторая половина последней ступени (первая —
+  // рикошет по второй цели): прокачка перестаёт быть процентом и начинает
+  // менять само поведение навыка.
+  const piercing = hasSkillPerk(caster, skill, SKILL_SPLASH_LEVEL);
+  const resist = (!piercing && INT_RESISTABLE.has(statusType)) ? intCcResist(target) : 0;
   const normalizedDuration = Math.max(1, Math.round(duration * dr * (1 - resist)));
   const casterInt = caster && INT_RESISTABLE.has(statusType) ? intCcFactor(caster) : 1;
   const clampedPower = Math.max(0.5, Math.min(2.5, (power || 1) * casterInt));
@@ -686,7 +692,7 @@ function statusPower(fighter, type, currentRound) {
 const SKILL_POWER_DAMAGE = 0.02;    // доля за каждые 100% урона навыков
 const SKILL_POWER_HEAL = 0.20;      // доля за каждые 100% лечения
 const SKILL_POWER_BEHAVIOR = 0.10;  // доля за каждое поведение (щит, провокация, оглушение…)
-const SKILL_POWER_HIT_CAP = 450;    // урон выше потолка движка в мощь не идёт
+const SKILL_POWER_HIT_CAP = Infinity; // 2.0.19: потолка урона навыка больше нет — в мощь идёт всё
 const SKILL_POWER_HEAL_CAP = 70;    // тот же потолок, что у лечения в бою
 
 /** Во сколько раз набор навыков увеличивает мощь героя (0 — навыков нет). */
@@ -864,17 +870,39 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
     attacker.rage = 0;
     return { type: 'rage_power', skill: null };
   }
-  if (s3 && lvl >= (s3.unlockLevel || 30) && (attacker.cds[3] || 0) === 0 && rng() < 0.4) {
-    attacker.cds[3] = skillCooldownRounds(s3, 5);
-    return { type: classifySkillAction(s3, 'power'), skill: s3 };
-  }
-  if (s2 && lvl >= (s2.unlockLevel || 20) && (attacker.cds[2] || 0) === 0 && rng() < 0.35) {
-    attacker.cds[2] = skillCooldownRounds(s2, 4);
-    return { type: classifySkillAction(s2, 'aoe'), skill: s2 };
-  }
-  if (s1 && lvl >= (s1.unlockLevel || 10) && (attacker.cds[1] || 0) === 0 && rng() < 0.3) {
-    attacker.cds[1] = skillCooldownRounds(s1, 3);
-    return { type: classifySkillAction(s1, 'power'), skill: s1 };
+  // 2.0.19 (решение владельца: «навыки должны срабатывать каждый раз после
+  // перезарядки»). Раньше готовый навык брался с шансом 30–40% за ход, и
+  // перезарядка почти ничего не значила: замер показал 0.98 срабатывания за
+  // бой при перезарядке в четыре хода — навык молчал целыми боями, а игрок не
+  // мог понять, почему. Теперь готов — значит применяется.
+  //
+  // ОЧЕРЁДНОСТЬ. Прежний жёсткий порядок «слот 3 → 2 → 1» на живом герое
+  // оставлял первый навык мёртвым: замер на Velvet Hellblade за 30 раундов —
+  // слот 3 сработал 13 раз, слот 2 двадцать, а слот 1 не сработал НИ РАЗУ,
+  // потому что старшие слоты перехватывали каждый ход. Прокачка первого навыка
+  // была выброшенными ресурсами. Теперь среди готовых выбирается тот, что
+  // дольше всех не применялся: очередь доходит до каждого, а порядок остаётся
+  // предсказуемым (при равенстве — старший слот).
+  //
+  // rng остаётся в сигнатуре: он нужен вызывающему коду и другим веткам, а
+  // выкидывать параметр — ломать совместимость ради экономии строки.
+  const ready = [
+    { slot: 3, skill: s3, unlock: 30, fallbackCd: 5, kind: 'power' },
+    { slot: 2, skill: s2, unlock: 20, fallbackCd: 4, kind: 'aoe' },
+    { slot: 1, skill: s1, unlock: 10, fallbackCd: 3, kind: 'power' },
+  ].filter((e) => e.skill && lvl >= (e.skill.unlockLevel || e.unlock) && (attacker.cds[e.slot] || 0) === 0);
+
+  if (ready.length) {
+    if (!attacker.skillLastUsed) attacker.skillLastUsed = {};
+    const pick = ready.reduce((best, e) => {
+      const a = attacker.skillLastUsed[e.slot] ?? -Infinity;   // ни разу — вперёд очереди
+      const b = attacker.skillLastUsed[best.slot] ?? -Infinity;
+      if (a !== b) return a < b ? e : best;
+      return e.slot > best.slot ? e : best;
+    }, ready[0]);
+    attacker.cds[pick.slot] = skillCooldownRounds(pick.skill, pick.fallbackCd, attacker);
+    attacker.skillLastUsed[pick.slot] = round;
+    return { type: classifySkillAction(pick.skill, pick.kind), skill: pick.skill };
   }
   return { type: 'attack', skill: null };
 }
@@ -889,16 +917,28 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
  */
 const MIN_SKILL_COOLDOWN = 2;
 
-function skillCooldownRounds(skill, fallback = 0) {
+function skillCooldownRounds(skill, fallback = 0, caster = null) {
+  // Третий уровень укорачивает перезарядку на ход (2.0.19). При базе 4 хода это
+  // +33% к тому, как часто навык вообще случается, — прибавка, которую нельзя
+  // купить снаряжением. Нижняя граница в два раунда остаётся неприкосновенной.
+  const cut = hasSkillPerk(caster, skill, SKILL_COOLDOWN_LEVEL) ? 1 : 0;
   const raw = Number(skill?.cooldown);
-  if (!Number.isFinite(raw) || raw < 0) return Math.max(MIN_SKILL_COOLDOWN, fallback);
-  return Math.max(MIN_SKILL_COOLDOWN, Math.round(raw));
+  if (!Number.isFinite(raw) || raw < 0) return Math.max(MIN_SKILL_COOLDOWN, fallback - cut);
+  return Math.max(MIN_SKILL_COOLDOWN, Math.round(raw) - cut);
 }
 
+/**
+ * Множитель урона навыка: 300% в каталоге = ×3 к обычному удару.
+ *
+ * 2.0.19 (решение владельца: «потолка быть не должно»). Раньше значение
+ * зажималось на ×4.5, и навык с 600% в описании бил как 450% — карточка
+ * обещала одно, бой считал другое. Нижняя граница 0.1 осталась: она страхует
+ * от опечатки вроде damagePct: 0.5, из-за которой навык не наносил бы урона.
+ */
 function skillDamageMultiplier(skill, fallback) {
   const rawPct = Number(skill?.damagePct);
   if (!Number.isFinite(rawPct) || rawPct <= 0) return fallback;
-  return Math.max(0.1, Math.min(4.5, rawPct / 100));
+  return Math.max(0.1, rawPct / 100);
 }
 
 function skillHealMultiplier(skill, fallback) {
@@ -1072,15 +1112,65 @@ function supportHealFactor(fighter, allies) {
 // работает на первых пяти уровнях (потолок игрока), а дальше действует прежняя
 // линейная кривая монстров — их баланс не двигается.
 const SKILL_MAX_LEVEL = 5;
-const SKILL_STEP_HERO = 0.08;  // сила эффекта и урон, за уровень игрока
+/**
+ * 2.0.19. Уровни навыка перестали быть одинаковыми ступеньками «+процент».
+ *
+ * Замер показал структурную проблему: урон навыка считается от статов, поэтому
+ * прибавка к статам усиливает ВСЕ навыки сразу, а прокачка — только один. Пока
+ * снаряжение даёт кратный прирост статов, никакой множитель навыка его не
+ * догонит (навыки 5 уровня против статов +50% — 15% побед).
+ *
+ * Так это решают игры жанра: Epic Seven и Summoners War дают на средних узлах
+ * «−1 ход перезарядки», Watcher of Realms на последних — «+1 цель». Это то,
+ * что снаряжение не покупает ни за какие деньги, потому что оно не про числа.
+ *
+ * Раскладка уровней:
+ *   1, 2, 4 — сила навыка (+40% каждый, итого +120% против прежних +125%);
+ *   3       — перезарядка короче на ход;
+ *   5       — одиночный удар задевает вторую цель, а эффекты навыка
+ *             срабатывают гарантированно.
+ */
+const SKILL_DAMAGE_LEVELS = [1, 2, 4];
+/** Сколько «силовых» ступеней пройдено к этому уровню навыка. */
+function skillDamageSteps(level) {
+  return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
+}
+/**
+ * Ступени 3 и 5 — привилегия ПРОКАЧКИ, а не всякого, у кого высокий «уровень
+ * навыка». У монстров он производный от этажа и на F10 равен как раз пяти:
+ * без этой проверки враги получали и вторую цель, и пробитие сопротивления —
+ * замер показал F10 53% побед вместо коридора 75–90%.
+ */
+function hasSkillPerk(fighter, skill, level) {
+  if (String(fighter?.unitType || '') === 'monster' || fighter?.isBoss) return false;
+  const lv = Number(skill?.level) || 0;
+  return lv >= level && lv <= SKILL_MAX_LEVEL;
+}
+const SKILL_COOLDOWN_LEVEL = 3;  // с этого уровня перезарядка короче на ход
+const SKILL_SPLASH_LEVEL = 5;    // с этого — одиночный удар бьёт вторую цель
+// 2.0.19 (ТЗ владельца: «навыки должны быть на первом месте»). Замер до правки:
+// полная прокачка навыков (1→5) проигрывала простому +20% к статам — 38.7%
+// побед. Причина в том, что урон навыка и так считается от статов, поэтому
+// прибавка к статам усиливает ВСЕ навыки сразу, а прокачка — только один.
+// Шаг поднят с 0.08 до 0.25: навык 5 уровня даёт +125% силы вместо +40%.
+const SKILL_STEP_HERO = 0.40;  // сила эффекта и урон, за СИЛОВУЮ ступень
 const SKILL_STEP_SOFT = 0.05;  // хил и длительность — растут мягче
 const SKILL_STEP_DEEP = 0.03;  // прежний шаг: «уровни» монстров выше пятого
 
 function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
   const lv = Math.max(0, skill?.level || 0);
-  const heroPart = perLevel * Math.min(lv, SKILL_MAX_LEVEL);
-  const deepPart = SKILL_STEP_DEEP * lv;
-  return Math.min(cap, 1 + Math.max(heroPart, deepPart));
+  // Две РАЗДЕЛЬНЫЕ дорожки, а не максимум из двух. Пока шаг игрока был мелким
+  // (0.08), максимум работал правильно: на уровнях выше пятого перевешивала
+  // кривая монстров. С шагом 0.25 геройская часть стала перебивать её и на
+  // глубоких этажах — враг с «уровнем навыка 14» получал ×2.25 вместо ×1.42,
+  // то есть сложность PvE уезжала там, где её никто не трогал.
+  // Ступени (1/2/4) — только у СИЛОВОЙ ветки: там уровни 3 и 5 платят не
+  // процентом, а перезарядкой и второй целью. Длительность контроля и лечение
+  // растут по-прежнему ровно, иначе «стан на 5 уровне» перестал бы удлиняться
+  // и прокачка контролёров молча обесценилась бы.
+  const steps = perLevel === SKILL_STEP_HERO ? skillDamageSteps(lv) : Math.min(lv, SKILL_MAX_LEVEL);
+  if (lv <= SKILL_MAX_LEVEL) return Math.min(cap, 1 + perLevel * steps);
+  return Math.min(cap, 1 + SKILL_STEP_DEEP * lv);
 }
 
 // 1.9.60 (заказ владельца: «все навыки должны иметь числовые значения для
@@ -1319,7 +1409,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // состоянию цели.
     const behaviorStatuses = [];
     const applyBehaviorStatus = (type, duration, power, tickCap = null) => {
-      applyStatusToTarget(target, type, duration, round, power, tickCap, attacker);
+      applyStatusToTarget(target, type, duration, round, power, tickCap, attacker, skill);
       behaviorStatuses.push(type);
     };
     const fx = resolveSkillFx(skillName, kind, actionType, skill);
@@ -1979,7 +2069,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (fx.statusApply && fx.statusDuration > 0) {
         const statusPow = skillLevelScale(skill, SKILL_STEP_HERO);
         const duration = Math.max(1, Math.round(fx.statusDuration * skillLevelScale(skill, SKILL_STEP_SOFT, 1.8)));
-        applyStatusToTarget(target, fx.statusApply, duration, round, statusPow);
+        applyStatusToTarget(target, fx.statusApply, duration, round, statusPow, null, fighter, skill);
       }
     }
 
@@ -2100,7 +2190,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     function applyCleaveSplash(primaryTarget, skill, actionMult, hitKind, actionType) {
       const behavior = resolveSkillBehavior(skill);
-      if (!behavior.splash) return;
+      // 2.0.19: пятый уровень сам даёт рикошет по второй цели. Раньше это было
+      // свойством отдельных навыков (behavior.splash); теперь ещё и ступень
+      // прокачки — «+1 цель» из Watcher of Realms. Числами снаряжение такое
+      // не покупает: удар по двоим вместо одного не выражается в процентах.
+      const fromLevel = hasSkillPerk(fighter, skill, SKILL_SPLASH_LEVEL);
+      if (!behavior.splash && !fromLevel) return;
       const others = enemies.filter((e) => e.curHp > 0 && e.name !== primaryTarget.name);
       if (!others.length) return;
       const second = others.reduce((best, e) => (e.curHp < best.curHp ? e : best), others[0]);
@@ -2247,6 +2342,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const actionMult = skillDamageMultiplier(action.skill, 2.2) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
       pushHit(fighter, tgt, damage, isCrit, 'ultimate', action.skill.name, 'ultimate', action.skill);
+      // Одиночная ульта тоже задевает вторую цель на пятом уровне.
+      applyCleaveSplash(tgt, action.skill, actionMult, 'ultimate', 'ultimate');
       if (ultHeal > 0) applySupportHeal(action.skill, ultHeal / 100);
       return;
     }
@@ -2428,6 +2525,11 @@ module.exports = {
   dotTickCapForCaster,
   buildCombatReport,
   skillLevelScale,
+  skillDamageMultiplier,
+  skillCooldownRounds,
+  SKILL_COOLDOWN_LEVEL,
+  SKILL_SPLASH_LEVEL,
+  SKILL_DAMAGE_LEVELS,
   SKILL_MAX_LEVEL,
   SKILL_STEP_HERO,
   SKILL_STEP_SOFT,
