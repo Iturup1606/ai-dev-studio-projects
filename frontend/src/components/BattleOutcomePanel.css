@@ -691,3 +691,82 @@
   font-size: 10px;
   color: var(--text-muted, #9aa6bf);
 }
+
+/* ── Стороны в отчёте боя (2.0.20) ──────────────────────────────────────────
+   Раньше по врагу было две строки в самом низу: игрок видел свой разбор
+   подробно, а чужой — почти никак, и понять, почему бой сложился так, было
+   нельзя. Теперь обе стороны читаются одинаково, а какую смотришь — говорят
+   сразу три вещи: подсветка вкладки, цвет точки и кромка блока. Синий свой,
+   красный чужой — та же пара, что и в самой сцене боя. */
+.report-sides {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 10px 0 8px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, .28);
+  border: 1px solid rgba(255, 255, 255, .06);
+}
+.report-sides__tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim, #8b8578);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  cursor: pointer;
+  transition: background .16s ease, color .16s ease;
+}
+.report-sides__tab:hover { color: #cfc7b6; }
+/* Точка-индикатор: она же остаётся видна, когда вкладка не выбрана, —
+   по ней читается, какая сторона какого цвета. */
+.report-sides__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 0 2px rgba(0, 0, 0, .35);
+}
+.report-sides__tab--ally .report-sides__dot { background: #6aa8e0; }
+.report-sides__tab--enemy .report-sides__dot { background: #e0574f; }
+.report-sides__tab--ally.is-on {
+  background: linear-gradient(180deg, rgba(106, 168, 224, .22), rgba(106, 168, 224, .08));
+  color: #cfe3f7;
+  box-shadow: inset 0 0 0 1px rgba(106, 168, 224, .45);
+}
+.report-sides__tab--enemy.is-on {
+  background: linear-gradient(180deg, rgba(224, 87, 79, .22), rgba(224, 87, 79, .08));
+  color: #f7d3cf;
+  box-shadow: inset 0 0 0 1px rgba(224, 87, 79, .45);
+}
+.report-sides__tab:focus-visible { outline: 2px solid rgba(255, 255, 255, .5); outline-offset: 2px; }
+
+/* Кромка у блока повторяет цвет выбранной стороны: прокрутив отчёт вниз,
+   игрок всё ещё видит, чей разбор перед ним. */
+.report-side-block {
+  position: relative;
+  padding-left: 10px;
+}
+.report-side-block::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 2px;
+  background: #6aa8e0;
+  opacity: .55;
+}
+.report-side-block--enemy::before { background: #e0574f; }
+
+@media (prefers-reduced-motion: reduce) {
+  .report-sides__tab { transition: none; }
+}

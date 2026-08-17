@@ -150,9 +150,23 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
 
   const ally = combatReport.contributions.A;
   const enemy = combatReport.contributions.B;
-  const allyMetrics = combatSideMetricRows(ally, fmt);
   const powerLayers = teamPowerLayerRows(teamSnapshot);
-  const topSkills = Object.entries(ally?.skillUses || {})
+
+  /**
+   * Сторона, которую читаем (2.0.20, заказ владельца: «вкладка урона вражеского
+   * отряда и индикатор стороны, чтобы отчёт читался легко»).
+   *
+   * Раньше по врагу показывали две строки в самом низу — урон и криты, — и
+   * понять, почему бой сложился именно так, было нельзя: своя сторона разобрана
+   * подробно, чужая почти никак. Теперь обе стороны читаются одним и тем же
+   * набором метрик, а какую смотришь — видно и по подсветке вкладки, и по
+   * цветной кромке блока.
+   */
+  const [side, setSide] = useState('ally');
+  const isEnemy = side === 'enemy';
+  const current = isEnemy ? enemy : ally;
+  const metrics = combatSideMetricRows(current, fmt);
+  const topSkills = Object.entries(current?.skillUses || {})
     .sort((a, b) => b[1] - a[1])
     .slice(0, 4);
 
@@ -201,26 +215,53 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
             </div>
           )}
 
-          {allyMetrics.length > 0 && (
-            <div className="battle-combat-report__section">
-              <p className="battle-combat-report__section-title">{t('battleReport.teamContribution')}</p>
-              {allyMetrics.map((row) => (
+          {/* Переключатель сторон. Подпись у каждой — чей это отряд, а не
+              абстрактные «A» и «B»: игрок читает отчёт про свой бой. */}
+          <div className="report-sides" role="tablist" aria-label={t('battleReport.sideSwitchLabel')}>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!isEnemy}
+              className={`report-sides__tab report-sides__tab--ally${!isEnemy ? ' is-on' : ''}`}
+              onClick={() => setSide('ally')}
+            >
+              <span className="report-sides__dot" aria-hidden />
+              {t('battleReport.sideAlly')}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={isEnemy}
+              className={`report-sides__tab report-sides__tab--enemy${isEnemy ? ' is-on' : ''}`}
+              onClick={() => setSide('enemy')}
+            >
+              <span className="report-sides__dot" aria-hidden />
+              {t('battleReport.sideEnemy')}
+            </button>
+          </div>
+
+          {metrics.length > 0 && (
+            <div className={`battle-combat-report__section report-side-block${isEnemy ? ' report-side-block--enemy' : ''}`}>
+              <p className="battle-combat-report__section-title">
+                {t(isEnemy ? 'battleReport.enemyContribution' : 'battleReport.teamContribution')}
+              </p>
+              {metrics.map((row) => (
                 <div key={row.key} className="battle-combat-report__metric">
                   <span>{row.icon} {t(row.labelKey)}</span>
                   <b>{row.display}</b>
                 </div>
               ))}
-              {ally?.estimatedCombatValue > 0 && (
+              {current?.estimatedCombatValue > 0 && (
                 <div className="battle-combat-report__metric battle-combat-report__metric--total">
                   <span>{t('battleReport.totalValue')}</span>
-                  <b>{fmt(ally.estimatedCombatValue)}</b>
+                  <b>{fmt(current.estimatedCombatValue)}</b>
                 </div>
               )}
             </div>
           )}
 
           {topSkills.length > 0 && (
-            <div className="battle-combat-report__section">
+            <div className={`battle-combat-report__section report-side-block${isEnemy ? ' report-side-block--enemy' : ''}`}>
               <p className="battle-combat-report__section-title">{t('battleReport.skills')}</p>
               {topSkills.map(([name, count]) => (
                 <div key={name} className="battle-combat-report__metric">
@@ -231,21 +272,6 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
             </div>
           )}
 
-          {enemy?.directDamage > 0 && (
-            <div className="battle-combat-report__section">
-              <p className="battle-combat-report__section-title">{t('battleReport.enemyDamage')}</p>
-              <div className="battle-combat-report__metric">
-                <span>⚔️ {t('battleReport.dealt')}</span>
-                <b>{fmt(enemy.directDamage)}</b>
-              </div>
-              {enemy.crits > 0 && (
-                <div className="battle-combat-report__metric">
-                  <span>💥 {t('battleReport.crits')}</span>
-                  <b>{enemy.crits}</b>
-                </div>
-              )}
-            </div>
-          )}
         </div>
       )}
     </div>
