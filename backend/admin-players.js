@@ -11,6 +11,7 @@ const { loadAdminUsers, loadAdminCards, dataQuality } = require('./admin-users-s
 const { REWARD_LIMITS } = require('./mail-system');
 const { MATERIAL_KEYS } = require('./craft-config');
 const { ensureUserMaterials } = require('./materials');
+const gearForging = require('./gear-forging');
 
 // Списки админки читают либо карточки (компактный индекс), либо полные профили —
 // эти три хелпера принимают обе формы, чтобы фолбэк на профили не менял ответ.
@@ -660,6 +661,55 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
    *                     второй экземпляр героя идёт в прокачку звёзд);
    *   copies         — сколько экземпляров каждого выдать (1…10).
    */
+  /**
+   * Восстановить уровень заточки предмета (2.0.20).
+   *
+   * Повод: игрок @nobrakes потерял уровни ковки вместе с потраченными ядрами —
+   * профиль читался из памяти инстанса и отдавал снимок ДО заточки (починено в
+   * той же версии). Материалы админка выдаёт, а уровень ковки вернуть было
+   * нечем: он живёт в user.forgeLevels по uid ЭКЗЕМПЛЯРА, руками туда не влезть.
+   *
+   * Роут ставит уровень напрямую и, если попросят, доначисляет закалочные ядра
+   * за потраченные попытки — по той же таблице цен, что и сама заточка, чтобы
+   * компенсация считалась не на глаз.
+   */
+  app.post('/api/admin/players/:userId/forge-level', adminAuth, gate('support'), async (req, res) => {
+    const user = await resolvePlayer(users, storage, req.params.userId);
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+
+    const body = req.body || {};
+    const itemId = String(body.itemId || '');
+    const level = Math.max(0, Math.min(gearForging.MAX_FORGE_LEVEL, Math.floor(Number(body.level) || 0)));
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!reason) return res.status(400).json({ error: 'reason обязателен' });
+    if (!itemId) return res.status(400).json({ error: 'itemId обязателен' });
+    if (!(user.equipmentInventory || []).includes(itemId)) {
+      return res.status(400).json({ error: 'Этого предмета у игрока нет', code: 'ITEM_NOT_OWNED' });
+    }
+
+    user.forgeLevels = user.forgeLevels || {};
+    const before = Math.max(0, Math.floor(user.forgeLevels[itemId] || 0));
+    user.forgeLevels[itemId] = level;
+
+    // Компенсация ядер за путь от before до level — ровно те же цены, что берёт
+    // сама заточка. Считаем только если админ попросил: иногда уровень
+    // восстанавливают без возврата, потому что материалы уже вернули.
+    let coresGranted = 0;
+    if (body.refundCores === true && level > before) {
+      ensureUserMaterials(user);
+      const rarity = String(body.rarity || 'rare');
+      for (let lvl = before; lvl < level; lvl += 1) {
+        coresGranted += gearForging.forgeCost(lvl, rarity).materials[gearForging.TEMPER_MATERIAL] || 0;
+      }
+      user.materials[gearForging.TEMPER_MATERIAL] =
+        (user.materials[gearForging.TEMPER_MATERIAL] || 0) + coresGranted;
+    }
+
+    saveDataToDisk(user.id);
+    audit(req, 'player.forge_level', user.id, { itemId, before, level, coresGranted, reason });
+    return res.json({ ok: true, itemId, before, level, coresGranted });
+  });
+
   app.post('/api/admin/players/:userId/grant-heroes', adminAuth, gate('support'), async (req, res) => {
     if (typeof addHeroToUser !== 'function') {
       return res.status(500).json({ error: 'grant-heroes недоступен' });

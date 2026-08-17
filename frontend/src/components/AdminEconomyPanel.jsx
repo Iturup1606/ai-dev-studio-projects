@@ -54,6 +54,9 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // кнопка выдавала ВСЮ редкость разом и молча пропускала уже имеющихся —
   // проверить конкретного героя или прокачку звёзд было нечем.
   const [heroGrant, setHeroGrant] = useState({ ids: [], copies: 1, duplicates: false, query: '' });
+  // Восстановление заточки (2.0.20): уровень ковки живёт по uid ЭКЗЕМПЛЯРА,
+  // поэтому нужен точный идентификатор предмета из инвентаря игрока.
+  const [forgeFix, setForgeFix] = useState({ itemId: '', level: 0, refund: true, rarity: 'legendary', reason: '' });
   const [grantResult, setGrantResult] = useState(null);
   const [playerQuery, setPlayerQuery] = useState('');
   const [playerList, setPlayerList] = useState(null);
@@ -372,6 +375,29 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   }
 
   /** Выдать ВЫБРАННЫХ героев — по одному или несколькими экземплярами (2.0.20). */
+  /** Вернуть игроку уровень заточки (и, если нужно, потраченные ядра). */
+  async function restoreForge() {
+    if (!player || !forgeFix.itemId || !forgeFix.reason.trim()) return;
+    if (!window.confirm(
+      `Восстановить заточку?\n\nИгрок: ${player.lordName || player.id}\nПредмет: ${forgeFix.itemId}\n`
+      + `Уровень: +${forgeFix.level}${forgeFix.refund ? '\nВернуть ядра: да' : ''}`,
+    )) return;
+    setBusy(true); setError('');
+    try {
+      const d = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/forge-level`, {
+        itemId: forgeFix.itemId,
+        level: forgeFix.level,
+        refundCores: forgeFix.refund,
+        rarity: forgeFix.rarity,
+        reason: forgeFix.reason.trim(),
+      });
+      window.alert(`Заточка: +${d.before} → +${d.level}. Возвращено ядер: ${d.coresGranted}.`);
+      setForgeFix((c) => ({ ...c, itemId: '', reason: '' }));
+      await loadPlayer();
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
   async function grantPickedHeroes() {
     if (!player || !heroGrant.ids.length) return;
     const names = heroGrant.ids
@@ -1591,6 +1617,73 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                   <div className="admin-player__grant-result">{Object.entries(grantResult).map(([key, value]) => <span key={key}>{PLAYER_RESOURCE_LABELS[key] || key}: {fmt(value)}</span>)}</div>
                 </div>
               )}
+            </div>
+
+            <div className="admin-player__grant">
+              {/* 2.0.20: возврат заточки. Уровень ковки живёт по uid экземпляра
+                  и руками в профиль не вписывается — а терять его игрок мог
+                  (баг с устаревшим профилем, починен в этой же версии). */}
+              <h3>Восстановить заточку</h3>
+              <p className="admin-player__hint">
+                Идентификатор предмета — из инвентаря игрока (eq_…). Возврат ядер считается
+                по той же таблице цен, что берёт сама заточка.
+              </p>
+              <label>
+                Предмет (uid)
+                <input
+                  value={forgeFix.itemId}
+                  onChange={(e) => setForgeFix((c) => ({ ...c, itemId: e.target.value.trim() }))}
+                  placeholder="eq_1785657417662_40rk0mml"
+                />
+              </label>
+              <div className="admin-grant__row">
+                <label>
+                  Уровень
+                  <input
+                    type="number"
+                    min="0"
+                    max="10"
+                    value={forgeFix.level}
+                    onChange={(e) => setForgeFix((c) => ({
+                      ...c, level: Math.max(0, Math.min(10, Math.trunc(Number(e.target.value) || 0))),
+                    }))}
+                  />
+                </label>
+                <label>
+                  Редкость вещи
+                  <select
+                    value={forgeFix.rarity}
+                    onChange={(e) => setForgeFix((c) => ({ ...c, rarity: e.target.value }))}
+                  >
+                    {['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic'].map((r) => (
+                      <option key={r} value={r}>{r}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="admin-grant__check">
+                  <input
+                    type="checkbox"
+                    checked={forgeFix.refund}
+                    onChange={(e) => setForgeFix((c) => ({ ...c, refund: e.target.checked }))}
+                  />
+                  Вернуть ядра
+                </label>
+              </div>
+              <label>
+                Причина
+                <input
+                  value={forgeFix.reason}
+                  onChange={(e) => setForgeFix((c) => ({ ...c, reason: e.target.value }))}
+                  placeholder="Обязательно"
+                />
+              </label>
+              <button
+                type="button"
+                disabled={busy || !forgeFix.itemId || !forgeFix.reason.trim()}
+                onClick={restoreForge}
+              >
+                Восстановить
+              </button>
             </div>
 
             <div className="admin-player__grant">
