@@ -55,7 +55,9 @@ const FILES = [
 ];
 
 // Основное семейство сохранений: сейв профиля(ей) игрока до ответа.
-const SAVE_RE = /saveDataToDisk|saveRequestUserWithRetry|saveSecondaryUser|storage\.saveUser|saveUsersDirect|enqueueSave|applyAttack\(/;
+// persistWorld — сохранение СОСТОЯНИЯ МИРА (не профиля): им пользуется
+// админский возврат урона по мировому боссу, где мутируется world, а не user.
+const SAVE_RE = /saveDataToDisk|saveRequestUserWithRetry|saveSecondaryUser|storage\.saveUser|saveUsersDirect|enqueueSave|applyAttack\(|persistWorld\(/;
 
 /**
  * Осознанные исключения. marker — регексп, который ОБЯЗАН найтись в теле

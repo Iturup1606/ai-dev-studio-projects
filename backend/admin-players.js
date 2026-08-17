@@ -279,7 +279,7 @@ async function resolvePlayer(users, storage, rawId) {
 
 function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, ROLES = null, adminAudit = null,
   ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null,
-  getWorld = null }) {
+  getWorld = null, persistWorld = null }) {
   // Гейт роли: без переданного requireRole ведём себя как раньше (всё владельцу).
   const gate = (role) => (requireRole && ROLES ? requireRole(role) : (_req, _res, next) => next());
   const audit = (req, action, target, meta) => { if (adminAudit) adminAudit.record(req, { action, target, meta }); };
@@ -697,6 +697,66 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       attacksLeft: wb.attacksLeft ? wb.attacksLeft(world.current, user.id, now) : null,
       today: sliceOf(world.current),
       yesterday: sliceOf(world.previous),
+    });
+  });
+
+  /**
+   * Дописать игроку урон по мировому боссу (2.0.20).
+   *
+   * Повод: Estelar (10000253) потерял утреннюю атаку — урон не попал ни в его
+   * счёт, ни в рейтинг. Руками это не поправить: урон лежит в состоянии мира,
+   * а не в профиле игрока, и рядом с ним живут «лучший удар» и место в
+   * рейтинге, которые обязаны сойтись между собой.
+   *
+   * Роут добавляет урон к текущим суткам тем же путём, что и обычная атака
+   * (applyDamage), поэтому рейтинг и личный рекорд пересчитываются сами.
+   * Попытку по желанию тоже возвращаем — если игрок потерял и её.
+   */
+  app.post('/api/admin/players/:userId/world-boss/damage', adminAuth, gate('support'), async (req, res) => {
+    const user = await resolvePlayer(users, storage, req.params.userId);
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+    if (typeof getWorld !== 'function') {
+      return res.status(500).json({ error: 'Состояние мира недоступно', code: 'WORLD_UNAVAILABLE' });
+    }
+
+    const body = req.body || {};
+    const damage = Math.max(0, Math.floor(Number(body.damage) || 0));
+    const reason = typeof body.reason === 'string' ? body.reason.trim() : '';
+    if (!reason) return res.status(400).json({ error: 'reason обязателен' });
+    if (!damage) return res.status(400).json({ error: 'damage должен быть больше нуля' });
+
+    const wb = require('./world-boss');
+    const world = getWorld() || {};
+    const state = world.current;
+    if (!state) return res.status(400).json({ error: 'Босса сейчас нет', code: 'NO_BOSS' });
+    if (state.closed) {
+      return res.status(400).json({ error: 'Сутки уже закрыты — урон в них не дописать', code: 'DAY_CLOSED' });
+    }
+
+    const before = state.damage?.[user.id] || 0;
+    const dealt = wb.applyDamage(state, user.id, damage, Date.now());
+
+    // Возврат попытки: только если админ попросил и в текущем окне что-то
+    // потрачено — иначе счётчик уйдёт в минус.
+    let attackRestored = false;
+    if (body.restoreAttack === true) {
+      const { activeIndex } = wb.windowState(Date.now());
+      const spent = state.attacks?.[user.id]?.[activeIndex] || 0;
+      if (activeIndex >= 0 && spent > 0) {
+        state.attacks[user.id][activeIndex] = spent - 1;
+        attackRestored = true;
+      }
+    }
+
+    if (typeof persistWorld === 'function') await persistWorld();
+    audit(req, 'player.world_boss_damage', user.id, { damage, dealt, before, attackRestored, reason });
+    return res.json({
+      ok: true,
+      before,
+      added: dealt,
+      total: state.damage?.[user.id] || 0,
+      rank: wb.rankOf(state, user.id) || null,
+      attackRestored,
     });
   });
 
