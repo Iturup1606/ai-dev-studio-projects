@@ -14286,3 +14286,7 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 
 /* Записи, сделанные до появления составов, показываем прежней строкой. */
 .pvp-report__legacy { margin: 0; padding: 8px 10px 10px; font-size: 12px; color: var(--text-dim); }
+
+/* Прибавка от заточки в карточке предмета (2.0.20): отделена рамкой сверху —
+   это не свойства вещи, а то, что игрок в неё вложил ядрами. */
+.equip-reveal__section--forge { border-top: 1px solid rgba(212, 175, 55, .25); padding-top: 10px; }

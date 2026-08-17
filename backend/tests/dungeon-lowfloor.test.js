@@ -126,6 +126,7 @@ test('изоляция: башня/карта/волны используют п
 // 2.0.19: масштаб берём из боевого модуля, а не зашиваем числом — тесты
 // уже разъезжались с сервером, когда шкалу поднимали.
 const STAT_SCALE = require('../combat-scale').HERO_STAT_SCALE;
+const { HP_PER_STA, BATTLE_HP_MULT } = require('../combat-scale');
 
 function buildStarterTeam() {
   const ids = ['bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte'];
@@ -144,7 +145,10 @@ function buildStarterTeam() {
       rarity: tpl.rarity,
       level: 1,
       stats,
-      maxHp: Math.round((stats.sta * 40 + 600 * STAT_SCALE) * 1.05),
+      // 2.0.20: живучесть добавляется в формуле боя (heroToBattler умножает
+      // запас на BATTLE_HP_MULT). Эталонный отряд обязан идти в бой с тем же
+      // множителем, иначе тест сравнивает вчерашнего героя с сегодняшним врагом.
+      maxHp: Math.round((stats.sta * HP_PER_STA + 600 * STAT_SCALE) * 1.05 * BATTLE_HP_MULT),
       role: (tpl.role || '').toLowerCase(),
       skills: (tpl.skills || []).map((s) => ({ ...s, level: s.unlockLevel <= 1 ? 1 : 0 })),
     };

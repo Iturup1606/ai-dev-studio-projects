@@ -72,7 +72,9 @@ test('combat-report/combat-summary: свежая мощь после мутац�
   const before = await (await fetch(`${base}/api/battle/combat-report/u1`)).json();
   assert.equal(before.accountPower, 100, 'до мутации: combat-report видит 100');
   const beforeSummary = await (await fetch(`${base}/api/hero/combat-summary/u1`)).json();
-  assert.equal(beforeSummary.attack, 100, 'до мутации: combat-summary видит 100');
+  // 2.0.20: панель показывает БОЕВУЮ атаку (сила ×1.8 + интеллект ×1.1), а не
+  // сырую сумму силы — раньше два экрана называли «атакой» разные величины.
+  assert.equal(beforeSummary.attack, 180, 'до мутации: combat-summary видит боевую атаку от 100 силы');
 
   // «Инстанс A» выполнил equip и сохранил результат — мутируем ТОЛЬКО kv
   // (источник истины), в обход мидлвари и в обход localUsers («инстанс B»
@@ -84,7 +86,7 @@ test('combat-report/combat-summary: свежая мощь после мутац�
   assert.equal(afterReport.accountPower, 250, 'combat-report обязан увидеть свежую мощь, а не залипшую в памяти инстанса');
 
   const afterSummary = await (await fetch(`${base}/api/hero/combat-summary/u1`)).json();
-  assert.equal(afterSummary.attack, 250, 'combat-summary обязан увидеть свежую мощь, а не залипшую в памяти инстанса');
+  assert.equal(afterSummary.attack, 450, 'combat-summary обязан увидеть свежую мощь (боевая атака от 250 силы), а не залипшую в памяти инстанса');
 
   // Побочный эффект fresh:true — findUser обновил localUsers на лету.
   assert.equal(localUsers.u1.power, 250, 'findUser(fresh:true) обновил память инстанса свежей копией');

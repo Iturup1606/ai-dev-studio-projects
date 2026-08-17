@@ -355,8 +355,23 @@ test('улучшение пассивки реально усиливает ге
     };
     const fresh = avgHit(0);
     const maxed = avgHit(5);
-    assert.ok(maxed > fresh * 1.02,
-      `${id}: удар с пассивкой 5 уровня ${Math.round(maxed)} против ${Math.round(fresh)} на 0 — прокачка ничего не даёт`);
+    // 2.0.20: у пассивок бывает и защитная половина (passiveDef). Она в
+    // НАНОСИМОМ уроне не видна, поэтому меряем ещё и входящий: иначе тест
+    // требовал бы от чисто защитной пассивки прибавки к атаке.
+    const taken = (lvl) => {
+      let sum = 0; let n = 0;
+      for (let i = 0; i < 60; i += 1) {
+        const r = simulateBattle([atLevel(lvl)], [fighter(byId('velvet_hellblade'))], null, { seed: `tk${i}`, maxRounds: 6 });
+        for (const e of r.log || []) {
+          if (e.target === hero.name && e.damage > 0) { sum += e.damage; n += 1; }
+        }
+      }
+      return n ? sum / n : 0;
+    };
+    const strongerHit = maxed > fresh * 1.02;
+    const tougher = taken(5) < taken(0) * 0.98;
+    assert.ok(strongerHit || tougher,
+      `${id}: пассивка 5 уровня не изменила ни удар (${Math.round(maxed)} против ${Math.round(fresh)}), ни получаемый урон`);
   }
 });
 

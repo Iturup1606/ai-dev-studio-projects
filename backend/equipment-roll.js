@@ -441,10 +441,28 @@ const RARITY_PCT_BAND = {
 };
 
 /** Границы процента для стата предмета: [min, max]. */
+/**
+ * Защита на вещах даёт БОЛЬШЕ очков, чем прочие показатели (2.0.20, заказ
+ * владельца «увеличим защиту героям и защиту в шмотках»).
+ *
+ * Причина не в щедрости: защита работает через митигацию, которая делит общий
+ * потолок 0.80 с поглощением и щитом, поэтому каждое очко защиты приносит
+ * меньше, чем очко атаки. Уравнивать их числом было бы обманом — вещь с
+ * защитой выглядела бы равной, а решала меньше.
+ *
+ * Множитель задан владельцем через результат: «защита в статах вместо 600 —
+ * тысячу». У легендарной вещи защита катается в 665–998 против 350–525 у
+ * прочих показателей.
+ */
+const DEF_VALUE_BONUS = 1.9;
+
 function pctRange(rarity, isPrimary, statKey = null) {
   const def = RARITY_FLAT_RANGE[rarity] || RARITY_FLAT_RANGE.common;
   const [min, max] = isPrimary ? def.primary : def.secondary;
   if (statKey === 'hp') return { min: min * HP_POINT_SCALE, max: max * HP_POINT_SCALE };
+  if (statKey === 'def') {
+    return { min: Math.round(min * DEF_VALUE_BONUS), max: Math.round(max * DEF_VALUE_BONUS) };
+  }
   return { min, max };
 }
 
@@ -937,6 +955,7 @@ module.exports = {
   pctRange,
   RARITY_FLAT_RANGE,
   PRIMARY_PROP_COUNT,
+  DEF_VALUE_BONUS,
   FIFTH_PROP_CHANCE,
   FIFTH_PROP_RARITIES,
   DUP_PROP_CHANCE,

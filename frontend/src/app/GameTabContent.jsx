@@ -210,6 +210,9 @@ export default function GameTabContent(props) {
         resources={displayResources}
         equipmentCatalog={activeEquipmentCatalog}
         equipmentRolls={user.equipmentRolls}
+        // 2.0.20: уровень заточки нужен карточке предмета — она показывает
+        // прибавку от заточки отдельной строкой, ниже свойств самой вещи.
+        forgeLevels={user.forgeLevels}
         // 1.9.80: герои нужны рюкзаку, чтобы показать владельца предмета —
         // ссылка живёт в hero.gear, отдельного поля у предмета нет.
         heroes={user.heroes}

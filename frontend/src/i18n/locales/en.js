@@ -2580,6 +2580,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     rangesPercent: 'percent of the wearing hero\u2019s stats',
   
     fifthChance: 'fifth property — {pct}% chance',
+    forgeSection: 'FROM FORGING +{n}',
+    forgeHint: 'added on top of the item stats — they stack in battle',
     dupChance: 'one stat can roll twice or even three times',
     rangesFlat: 'flat values — the same for any hero',
   },

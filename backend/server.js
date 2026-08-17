@@ -1935,7 +1935,7 @@ function tierCombatMult(hero) {
 // pve-bosses), поэтому сложность PvE не меняется — растут только цифры.
 // Общая шкала боевых чисел живёт в combat-scale.js — там же объяснено, почему
 // у монстров множитель выше (герои получили +20%, PvE компенсировано).
-const { HERO_STAT_SCALE, HP_PER_STA } = require('./combat-scale');
+const { HERO_STAT_SCALE, HP_PER_STA, BATTLE_HP_MULT } = require('./combat-scale');
 
 /** Общий подъём боевых чисел героя. Применяется последним, поверх всего. */
 function scaleHeroStats(stats) {
@@ -2151,7 +2151,19 @@ function heroToBattler(h, kazarmaLvl, user = null) {
   const cosmetics = new Set(user?.ownedCosmetics || []);
   const cosmeticDamageMult = cosmetics.has('arena_crown') ? 1.03 : 1;
   const cosmeticDefensePct = cosmetics.has('founder_frame') ? 0.05 : 0;
-  const maxHp = Math.round(heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult);
+  /**
+   * БОЕВОЙ запас здоровья (2.0.20, решение владельца: «в показателях
+   * характеристик ничего не меняем, живучесть повышаем в формуле боя»).
+   *
+   * heroMaxHp — то, что видит игрок в карточке; здесь он умножается на
+   * BATTLE_HP_MULT, и в бой уходит уже боевое число. Зачем: бой шёл 5.4 раунда
+   * и решался первым ударом, навыки не успевали отработать по разу — а их
+   * прокачка стоит алмазов. Множитель применяется ЗДЕСЬ, а не внутри движка:
+   * движок должен честно считать по тому maxHp, который ему дали.
+   */
+  const maxHp = Math.round(
+    heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult * BATTLE_HP_MULT,
+  );
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,

@@ -302,10 +302,28 @@ function registerBattleRoutes(app, deps) {
     const avg = (fn) => (team.length ? sum(fn) / team.length : 0);
     const pct = (v) => Math.round(v * 1000) / 10;
 
+    /**
+     * Боевая атака — та же формула, что в карточке героя (mapHeroForPublic) и в
+     * движке: у мага и лекаря ведёт интеллект, у остальных сила.
+     *
+     * 2.0.20 (жалоба владельца «показываются неправильные значения»): здесь
+     * стояла ПРОСТАЯ СУММА силы. Отряд с 10.6К «атаки» по этой панели бил в
+     * бою заметно сильнее, и сверить одно с другим было нельзя — два экрана
+     * называли «атакой» разные величины.
+     */
+    const battleAtk = (h) => {
+      const s = h.stats || {};
+      const role = String(h.role || '').toLowerCase();
+      const mage = role === 'mage' || role === 'support' || (s.int || 0) > (s.str || 0) * 1.05;
+      return mage
+        ? (s.int || 0) * 1.8 + (s.str || 0) * 1.1
+        : (s.str || 0) * 1.8 + (s.int || 0) * 1.1;
+    };
+
     res.json({
       teamSize: team.length,
       // Суммарные — то, чем отряд бьёт и держит.
-      attack: Math.round(sum((h) => h.stats?.str)),
+      attack: Math.round(sum(battleAtk)),
       intellect: Math.round(sum((h) => h.stats?.int)),
       maxHp: Math.round(sum((h) => h.maxHp)),
       // Средние по отряду — проценты складывать бессмысленно.
@@ -323,7 +341,7 @@ function registerBattleRoutes(app, deps) {
         level: h.level,
         role: h.role || null,
         rarity: h.rarity || null,
-        attack: Math.round(h.stats?.str || 0),
+        attack: Math.round(battleAtk(h)),
         intellect: Math.round(h.stats?.int || 0),
         maxHp: Math.round(h.maxHp || 0),
         defensePct: pct(Math.min(0.8, h.statBonuses?.defensePct || 0)),
@@ -841,9 +859,15 @@ function registerBattleRoutes(app, deps) {
 
     const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session, {
       seasonModifier: currentSeasonCombatModifier(),
-      // 1.9.81: на арене защитный процент выключен (решение владельца) — см.
-      // combat-engine, noDefensePct. В PvE он работает как прежде.
-      noDefensePct: true,
+      // 1.9.81: на арене защитный процент был выключен — при коротких боях он
+      // работал «оборонительным налогом»: до 80% митигации превращали бой в
+      // размен, который не успевал кончиться, и победителя выбирал предел.
+      // 2.0.20: возвращён. Причина прежнего решения ушла вместе с живучестью —
+      // замер на отрядах в полном снаряжении: без защиты бой длится 13.1
+      // раунда, с защитой 19.6 (цель владельца — двадцать), и ни один бой не
+      // упирается в предел. Заодно защита снова что-то значит на арене: игрок
+      // вкладывался в неё, а на арене она не работала вовсе.
+      noDefensePct: false,
     }));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';

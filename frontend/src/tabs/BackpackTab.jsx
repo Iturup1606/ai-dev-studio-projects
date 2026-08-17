@@ -24,7 +24,7 @@ function heroDisplayName(t, hero) {
   return (local?.nameKey ? t(local.nameKey) : null) || hero?.name || hero?.templateId || '';
 }
 
-export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, heroDust = 0, bloodRubies = 0, craftConfig, resources, equipmentCatalog, equipmentRolls, heroes = [], onExpand, onUseCrafted, onSell, craftBuffs, userId, onUserUpdate, onError }) {
+export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, heroDust = 0, bloodRubies = 0, craftConfig, resources, equipmentCatalog, equipmentRolls, forgeLevels = {}, heroes = [], onExpand, onUseCrafted, onSell, craftBuffs, userId, onUserUpdate, onError }) {
   const { t } = useI18n();
   const [bpTab, setBpTab] = useState('items');
   const [selected, setSelected] = useState(null);
@@ -368,6 +368,7 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
             ...(selectedDisplay.recipe || { id: selectedDisplay.id, name: selectedDisplay.name, rarity: selectedDisplay.rarity }),
             roll: selectedDisplay.roll,
           }}
+          forgeLevel={forgeLevels?.[selectedDisplay.id] || 0}
           onClose={() => setSelected(null)}
           onSell={handleSellFromBackpack}
           sellGold={EQUIP_SELL_GOLD[selectedDisplay.rarity] || 400}

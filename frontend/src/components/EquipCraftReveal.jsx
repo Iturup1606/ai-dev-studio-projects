@@ -6,6 +6,7 @@ import { equipImageSrc } from '../utils/backpackItems';
 import { formatEquipPower, itemTitleWithGrade, resolveEquipRoll } from '../utils/equipRollDisplay';
 import { RARITY_CRAFT } from '../constants/appChrome';
 import { COLOR_META } from '../utils/gearSets';
+import { forgeGain } from '../utils/forgeStats';
 
 /**
  * Имя характеристики предмета на языке игрока (1.9.40).
@@ -28,6 +29,9 @@ function statLabel(t, prop) {
 export default function EquipItemDetail({
   recipe,
   roll,
+  // Уровень заточки приходит отдельно от ролла: он живёт в профиле игрока
+  // (user.forgeLevels), а не в самом предмете.
+  forgeLevel = 0,
   onClose,
   onEquip,
   onUnequip,
@@ -44,6 +48,9 @@ export default function EquipItemDetail({
   const rarity = RARITY_CRAFT[recipe.rarity] || RARITY_CRAFT.common;
   const imgSrc = equipImageSrc(recipe);
   const ranges = recipe.rollRanges || null;
+  // Прибавка от заточки считается по той же формуле, что и на сервере
+  // (utils/forgeStats — зеркало backend/gear-forging.js).
+  const forgeGains = forgeGain(recipe.rarity, forgeLevel, recipe.slot, r?.affinity || recipe.affinity);
 
   const panel = (
     <div className="equip-reveal" onClick={onClose}>
@@ -110,6 +117,25 @@ export default function EquipItemDetail({
                 <span className="equip-reveal__row-val equip-reveal__row-val--red">{r.specialProp.display}</span>
               </div>
             )}
+          </section>
+        )}
+
+        {/* 2.0.20 (заказ владельца): прибавка от ЗАТОЧКИ отдельным блоком и
+            ниже свойств самого предмета. Раньше её не было видно нигде, кроме
+            панели ковки, и игрок не мог понять, сколько из показанного дала
+            вещь, а сколько — вложенные в неё ядра. */}
+        {forgeGains.length > 0 && (
+          <section className="equip-reveal__section equip-reveal__section--forge">
+            <h3 className="equip-reveal__section-title">
+              {t('equipReveal.forgeSection', { n: forgeLevel })}
+            </h3>
+            {forgeGains.map((g) => (
+              <div key={`forge-${g.stat}`} className="equip-reveal__row">
+                <span className="equip-reveal__row-label">{t(`gearSet.stat.${g.stat}`)}</span>
+                <span className="equip-reveal__row-val equip-reveal__row-val--green">+{g.value}</span>
+              </div>
+            ))}
+            <p className="equip-reveal__hint">{t('equipReveal.forgeHint')}</p>
           </section>
         )}
 
@@ -185,12 +211,13 @@ export default function EquipItemDetail({
   return createPortal(panel, document.body);
 }
 
-export function EquipCraftReveal({ item, onClose, onEquip, onUnequip, isEquipped = false, onSell, sellGold, equipBusy, sellBusy }) {
+export function EquipCraftReveal({ item, forgeLevel = 0, onClose, onEquip, onUnequip, isEquipped = false, onSell, sellGold, equipBusy, sellBusy }) {
   if (!item) return null;
   return (
     <EquipItemDetail
       recipe={item}
       roll={item.roll}
+      forgeLevel={forgeLevel}
       onClose={onClose}
       onEquip={onEquip}
       onUnequip={onUnequip}

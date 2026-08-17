@@ -135,11 +135,13 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     expect(meta.textContent).toMatch(/★/);
     expect(meta.textContent).toMatch(/10/); // уровень
     const stats = screen.getByTestId('hero-stats');
-    expect(stats.querySelectorAll('.hdp-stat').length).toBe(6);
+    // 2.0.20: клеток семь — к силе крита добавлен его ШАНС. Владелец: «не видно
+    // крит-шанса, только крит-урон» — это разные вещи, и качаются они порознь.
+    expect(stats.querySelectorAll('.hdp-stat').length).toBe(7);
     // 1.9.0: подписи БОЕВЫЕ (значения в клетках — тоже боевые). Раньше брались
     // подписи экспертизы, и клетка с ЗАЩИТОЙ выходила под ярлыком «Здоровье» —
     // игрок видел в карточке два HP и ни одной защиты.
-    ['ATK', 'INT', 'DEF', 'SPD', 'CRIT', 'HP'].forEach((label) => {
+    ['ATK', 'INT', 'DEF', 'SPD', 'CRIT', 'CRIT DMG', 'HP'].forEach((label) => {
       expect(stats.textContent).toContain(label);
     });
     expect(stats.textContent).not.toContain('Здоровье');
@@ -164,6 +166,8 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     const stats = screen.getByTestId('hero-stats');
     const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
     expect(values).toEqual([
+      // Первой идёт клетка шанса крита (2.0.20), дальше прежний порядок.
+      `${serverCp.crit}%`,
       String(serverCp.atk),
       String(serverCp.int),
       String(serverCp.def),
@@ -179,7 +183,8 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
     const stats = screen.getByTestId('hero-stats');
     const values = [...stats.querySelectorAll('.hdp-stat b')].map((el) => el.textContent);
-    expect(values[0]).toBe(String(catalogCp.atk));
+    // 2.0.20: нулевая клетка — шанс крита, атака сместилась на первую.
+    expect(values[1]).toBe(String(catalogCp.atk));
   });
 
   it('статы включают бонус экипировки (gearStats) боевыми формулами бэка', () => {
@@ -197,6 +202,8 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     // Сила крита дельтой от экипировки не считается: её отдаёт сервер целиком,
     // копии формулы в интерфейсе нет — у каталожного фолбэка это базовые ×1.80.
     expect(values).toEqual([
+      // Первой идёт клетка шанса крита (2.0.20) — экипировка её не двигает.
+      `${Math.round(catalogCp.crit || 0)}%`,
       String(catalogCp.atk + 11),
       String(catalogCp.int + 2),
       String(catalogCp.def + 3),
@@ -388,7 +395,7 @@ describe('HeroesTab · детальная страница (интеграция
     const stats = screen.getByTestId('hero-stats');
     // ATK = combatProfile каталога + 5*1.8 (atk с оружия → str)
     const expected = String(Math.round(catalogHero.combatProfile.atk) + 9);
-    expect([...stats.querySelectorAll('.hdp-stat b')][0].textContent).toBe(expected);
+    expect([...stats.querySelectorAll('.hdp-stat b')][1].textContent).toBe(expected);
   });
 
   it('ролл v3 (процентные props) меняет статы и мощь страницы', async () => {
@@ -410,7 +417,7 @@ describe('HeroesTab · детальная страница (интеграция
     // +20% ATK от базы носителя → str-дельта → ATK-клетка через ×1.8.
     const delta = Math.max(1, Math.round(baseAtk * 0.2));
     const stats = screen.getByTestId('hero-stats');
-    expect([...stats.querySelectorAll('.hdp-stat b')][0].textContent)
+    expect([...stats.querySelectorAll('.hdp-stat b')][1].textContent)
       .toBe(String(baseAtk + Math.round(delta * 1.8)));
     // Мощь выросла на вклад экипировки (str×2.2 в estimateHeroPower).
     const banner = screen.getByTestId('hero-power-banner');

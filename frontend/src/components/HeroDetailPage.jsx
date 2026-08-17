@@ -301,8 +301,17 @@ export default function HeroDetailPage({
               {roleLabel && <span className="hdp-meta__cell">{roleLabel}</span>}
             </div>
 
-            {/* 2. Боевые характеристики как в кодексе: ATK/INT/DEF/SPD/CRIT + HP */}
+            {/* 2. Боевые характеристики как в кодексе: ATK/INT/DEF/SPD/CRIT + HP.
+                2.0.20 (жалоба владельца «не видно крит-шанса, только крит-урон»):
+                шанс и сила крита — РАЗНЫЕ вещи, и качаются они по-разному.
+                Раньше клетка была одна, и игрок не мог понять, что именно у него
+                выросло. Шанс добавлен отдельной клеткой рядом. */}
             <div className="hdp-stats" data-testid="hero-stats">
+              <span className="hdp-stat">
+                <StatIcon icon={COMBAT_STAT_META.crit?.icon} />
+                <b>{formatCombatStat('crit', combat.crit)}</b>
+                <small>{COMBAT_STAT_META.crit?.label}</small>
+              </span>
               {EXPERTISE_STAT_ORDER.map((k) => {
                 // Значения тут БОЕВЫЕ (atk/int/def/spd/crit), поэтому и подписи
                 // боевые. Раньше брались подписи экспертизы, и клетка «Защита»

@@ -37,7 +37,15 @@ describe('ролл снаряжения — значения', () => {
       for (const p of roll.props) {
         // 2.0.18 (решение владельца): ВСЕ свойства — значения, процентов нет.
         assert.equal(p.isPercent, false, `${r.id}: свойство ${p.key} снова процентное`);
-        const band = RARITY_FLAT_RANGE[r.rarity][p.primary ? 'primary' : 'secondary'];
+        const rawBand = RARITY_FLAT_RANGE[r.rarity][p.primary ? 'primary' : 'secondary'];
+        // 2.0.20 (решение владельца «защита в статах вместо 600 — тысячу»):
+        // защита катается по повышенному диапазону. Причина не в щедрости —
+        // она работает через митигацию с общим потолком 0.80, и очко защиты
+        // приносит меньше, чем очко атаки.
+        const { DEF_VALUE_BONUS } = require('../equipment-roll');
+        const band = p.key === 'def'
+          ? rawBand.map((v) => Math.round(v * DEF_VALUE_BONUS))
+          : rawBand;
         // 2.0.19: единая шкала для ВСЕХ статов, включая здоровье — прежний
         // множитель ×35 выбивал HP из ряда и делал карточку нечитаемой.
         assert.equal(HP_POINT_SCALE, 1, 'здоровье снова выбилось из общей шкалы');

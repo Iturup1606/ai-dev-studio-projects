@@ -2579,6 +2579,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     rangesPercent: '按佩戴英雄的属性百分比计算',
   
     fifthChance: '第五条属性 — {pct}% 几率',
+    forgeSection: '强化加成 +{n}',
+    forgeHint: '在装备属性之上叠加，战斗中一并生效',
     dupChance: '同一属性可能出现两次甚至三次',
     rangesFlat: '固定数值——对任何英雄都相同',
   },

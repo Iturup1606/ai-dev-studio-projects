@@ -189,7 +189,8 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
       rarity: tpl.rarity,
       level: lvl,
       stats,
-      maxHp: Math.round(stats.sta * require('./combat-scale').MONSTER_HP_PER_STA + 600 * heroStatScale),
+      maxHp: Math.round((stats.sta * require('./combat-scale').MONSTER_HP_PER_STA + 600 * heroStatScale)
+        * require('./combat-scale').BATTLE_HP_MULT),
       role: inferRole(stats),
       isBoss: !!ctx.isBoss && i === 0,
       image: tpl.battleSide || tpl.portrait || `/images/heroes/battle-stance/${tpl.id}.webp`,
