@@ -318,6 +318,11 @@ function registerCraftRoutes(app, deps) {
         ac.applyResourceChange(user, { [recipe.output]: recipe.count }, {
           actionType: 'craft_stone',
           requestId: req.securityContext?.requestId,
+          // 2.0.21: намерение теперь заявлено флагом, а не подразумевается.
+          // Без него леджер считает ключ материала потерянной выдачей и кричит
+          // об этом — ровно та проверка, которой не хватало, когда камень
+          // пропадал молча.
+          logOnly: true,
           meta: { stoneId: recipe.id },
         });
 

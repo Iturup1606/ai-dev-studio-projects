@@ -10,6 +10,33 @@ const { makeRequestId, wasClaimed, recordClaim } = require('./idempotency');
 
 const TRACKED_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards'];
 
+/**
+ * Ключи, которые леджер начисляет сам: TRACKED_KEYS плюс пыль (у неё своё поле
+ * в профиле, но обрабатывается здесь же).
+ *
+ * Всё, что сюда не входит, живёт в других хранилищах и начисляется другими
+ * функциями: материалы — addMaterial, рубины — addBloodRubies, герои и вещи —
+ * своими путями. Раньше такой ключ проходил через цикл ниже БЕЗ СЛЕДА: ошибки
+ * нет, в логе выдача есть, у игрока пусто. Так пропадал «Багровый жребий» из
+ * крафта камней (1.9.x) и рубины из письма при «Забрать всё» (2.0.21) — оба раза
+ * баг находили по жалобам игроков, спустя недели.
+ *
+ * Поэтому неизвестный ключ теперь ГРОМКИЙ: в разработке и тестах он роняет
+ * вызов сразу, на бою — пишет ошибку в лог и продолжает начисление остальных
+ * ключей. Ронять живой сервер нельзя: игрок потеряет и то, что начислилось бы
+ * законно, а нам нужен сигнал, а не отказ в выдаче.
+ */
+const LEDGER_KEYS = new Set([...TRACKED_KEYS, 'heroDust']);
+const STRICT_UNKNOWN_KEYS = process.env.NODE_ENV === 'test' || !!process.env.AOB_STRICT_LEDGER;
+
+function reportUnknownLedgerKey(key, amount, ctx) {
+  const where = ctx?.actionType || 'unknown_action';
+  const message = `Ресурсный леджер не умеет начислять «${key}» (${amount}, ${where}). `
+    + 'Материалы начисляются через addMaterial, рубины — через addBloodRubies.';
+  if (STRICT_UNKNOWN_KEYS) throw new Error(message);
+  console.error('[resource-ledger]', message);
+}
+
 function snapshotResources(user) {
   normalizeUserResources(user);
   const snap = {};
@@ -33,8 +60,18 @@ function applyResourceChange(user, deltas, ctx, gameSecurity = null) {
   const requestId = ctx.requestId || makeRequestId();
   const transactionId = ctx.transactionId || `tx_${requestId}`;
 
+  // ctx.logOnly — «записать в журнал, но ничего не начислять». Нужен там, где
+  // выдача уже прошла своим путём (addMaterial у камней кузницы), а журнал
+  // экономики всё равно должен видеть источник: анти-чит по нему отслеживает,
+  // откуда у игрока взялся предмет. Флаг обязателен именно явный — молчаливый
+  // проход неизвестного ключа неотличим от потерянной выдачи.
   for (const [key, amount] of Object.entries(deltas)) {
     if (!amount || amount === 0) continue;
+    if (ctx.logOnly) continue;
+    if (!LEDGER_KEYS.has(key)) {
+      reportUnknownLedgerKey(key, amount, ctx);
+      continue;
+    }
     if (key === 'heroDust') {
       user.heroDust = Math.max(0, (user.heroDust || 0) + amount);
     } else if (TRACKED_KEYS.includes(key)) {

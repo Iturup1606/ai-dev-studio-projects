@@ -213,11 +213,16 @@ function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
       // Провайдер и списанные звёзды: без них нельзя отделить зависшую оплату
       // Telegram от крипты, а именно эта разница и была не видна.
       provider: o.provider || null,
-      stars: String(o.currency || '') === 'XTR' ? Math.round(Number(o.amount) || 0) : 0,
       // paid — деньги в казне, товар не доехал (чинится восстановлением).
       // disputed — платежа в казне нет, игрок настаивает (нужен хеш от игрока).
       kind: paid ? 'paid' : 'disputed',
       attempts: Number(o.reconcileAttempts) || 0,
+      // 2.0.21 (аудит): почему именно выдача не прошла. Код пишется при сбое
+      // (BACKPACK_FULL — у игрока нет свободных слотов, STARS_USER_NOT_FOUND —
+      // профиль не нашёлся, и т.д.), но в отчёт не попадал: панель показывала
+      // «требуют разбора: 5» без единого намёка, что с ними делать.
+      errorCode: o.lastReconcileErrorCode || null,
+      needsReviewAt: Number(o.needsReviewAt) || 0,
       usd: Number(o.finalPriceUsd ?? o.priceUsd) || 0,
       currency: o.currency || null,
       method: payMethod(o),

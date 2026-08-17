@@ -1634,14 +1634,22 @@ async function preloadUserMiddleware(req, res, next) {
      *
      * Тем же лечили combat-report и combat-summary (см. routes/battle.js).
      * Здесь лекарство то же: роуты, отдающие СОСТОЯНИЕ ИГРОКА, читают свежее.
-     * Лишний KV-read на таких запросах дешевле, чем показывать игроку профиль,
-     * отставший от его собственных действий.
+     *
+     * 2.0.21 (аудит). Правило было БЕЛЫМ СПИСКОМ из четырёх префиксов, и в него
+     * не попали территории, гильдия, альянс, рейтинг и боевые GET — то есть
+     * ровно те разделы, где игрок смотрит на собственный прогресс. Каждый из
+     * трёх случаев, которые уже дошли до игроков (уровни ковки @nobrakes, урон
+     * Estelar по мировому боссу, врущая боевая панель), чинился добавлением ещё
+     * одного префикса в этот список — и следующий раздел ждал своей жалобы.
+     *
+     * Поэтому список инвертирован: свежее чтение — поведение по умолчанию, а
+     * перечислены наоборот те пути, где профиль игрока не нужен вовсе
+     * (справочники и здоровье сервиса). Лишний KV-read стоит копейки; показать
+     * игроку прогресс, отставший от его собственных действий, стоит доверия.
      */
-    const returnsProfile = path.startsWith('/api/user/')
-      || path.startsWith('/api/craft/')
-      || path.startsWith('/api/heroes')
-      || path.startsWith('/api/backpack');
-    let gameUser = await findUser(uid, { fresh: mutating || returnsProfile });
+    const SHARED_DATA_PATHS = ['/api/health', '/api/config', '/api/catalog', '/api/craft-config'];
+    const skipFresh = SHARED_DATA_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
+    let gameUser = await findUser(uid, { fresh: mutating || !skipFresh });
     // A session-authed request whose account is missing (deleted/wiped) or whose
     // token predates a logout / password change must be rejected — NEVER resurrect
     // a deleted account as an empty profile, never silently swap accounts.

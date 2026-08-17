@@ -100,9 +100,6 @@ function registerQuestRoutes(app, deps) {
     const requestId = req.securityContext?.requestId;
     ensureAccountExpertise(user);
     const scaledReward = scaleRewardsByAccountTalents(def.reward, user.expertise);
-    if (scaledReward.crystals) {
-      scaledReward.crystals = scaledReward.crystals;
-    }
     ac.applyResourceChange(user, scaledReward, {
       actionType: 'quest_claim',
       requestId,

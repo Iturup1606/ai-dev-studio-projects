@@ -18,6 +18,21 @@ const PLAYER_RESOURCE_LABELS = { ...RESOURCE_LABELS, bloodRubies: 'Кровав�
 const SOFT_LOCK_AREAS = ['battle', 'shop', 'claim', 'pvp', 'summon'];
 const emptyGrant = () => Object.fromEntries(GRANT_FIELDS.map((key) => [key, 0]));
 
+/**
+ * Коды сорвавшейся выдачи — человеческим языком (2.0.21, аудит).
+ *
+ * Код пишется в заказ при сбое, но в панели раньше не показывался: владелец
+ * видел количество проблемных заказов и ничего больше.
+ */
+const FULFILL_ERRORS = {
+  BACKPACK_FULL: 'Рюкзак полон — выдача пройдёт сама, когда игрок освободит слоты',
+  STARS_USER_NOT_FOUND: 'Профиль игрока не найден',
+  STARS_PRODUCT_GONE: 'Товар удалён из каталога',
+  STARS_AMOUNT_MISMATCH: 'Сумма платежа не совпала с заказом',
+  STARS_GRANT_FAILED: 'Выдача сорвалась — нужен ручной разбор',
+  ORDER_CONFIRM_SAVE_FAILED: 'Подтверждение оплаты не сохранилось',
+};
+
 export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [report, setReport] = useState(null);
   const [stats, setStats] = useState(null);
@@ -746,7 +761,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                 </p>
                 <table className="admin-table">
                   <thead>
-                    <tr><th>Игрок</th><th>Товар</th><th>⭐</th><th>Статус</th><th>Когда</th></tr>
+                    <tr><th>Игрок</th><th>Товар</th><th>⭐</th><th>Статус</th><th>Почему не выдано</th><th>Когда</th></tr>
                   </thead>
                   <tbody>
                     {revenue.starsPending.map((r) => (
@@ -755,6 +770,11 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                         <td>{r.productId || '—'}</td>
                         <td>{fmt(r.stars)}</td>
                         <td>{r.status}</td>
+                        {/* 2.0.21 (аудит): без причины список был тупиком —
+                            «пять заказов требуют разбора», а что с ними делать,
+                            неизвестно. Чаще всего это полный рюкзак у игрока:
+                            выдача ждёт свободных слотов и пройдёт сама. */}
+                        <td>{FULFILL_ERRORS[r.errorCode] || r.errorCode || '—'}</td>
                         <td>{r.at ? new Date(r.at).toLocaleString('ru-RU') : '—'}</td>
                       </tr>
                     ))}

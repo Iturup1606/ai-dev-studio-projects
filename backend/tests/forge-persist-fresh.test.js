@@ -23,9 +23,13 @@ describe('заточка переживает перезагрузку проф�
 
   it('роуты, отдающие профиль, читают его СВЕЖИМ, а не из памяти инстанса', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-    assert.match(src, /const returnsProfile = path\.startsWith\('\/api\/user\/'\)/,
-      'список профильных роутов пропал — GET снова отдаст устаревший снимок');
-    assert.match(src, /findUser\(uid, \{ fresh: mutating \|\| returnsProfile \}\)/,
+    // 2.0.21 (аудит): белый список профильных путей заменён обратным правилом —
+    // свежее чтение по умолчанию, исключения только для общих справочников. Тот
+    // список приходилось расширять после каждой новой жалобы: ковка, мировой
+    // босс, боевая панель. Полное правило сторожит fresh-profile-default.test.js.
+    assert.match(src, /const SHARED_DATA_PATHS = \[/,
+      'правило свежего чтения пропало — GET снова отдаст устаревший снимок');
+    assert.match(src, /findUser\(uid, \{ fresh: mutating \|\| !skipFresh \}\)/,
       'профиль снова читается из памяти инстанса');
   });
 

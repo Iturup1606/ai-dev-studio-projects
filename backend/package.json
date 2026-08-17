@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js",
-    "test": "node --test 'tests/*.test.js'",
+    "test": "AOB_STRICT_LEDGER=1 node --test 'tests/*.test.js'",
     "economy:simulate": "node ../scripts/simulate-season-economy.js",
     "session:simulate": "node ../scripts/simulate-first-session.js",
     "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"
