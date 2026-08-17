@@ -2709,7 +2709,13 @@ registerAdminEconomyRoutes(app, {
   ROLES,
 });
 registerAdminStatsRoutes(app, { users, adminAuth, storage });
-registerAdminPlayerRoutes(app, { users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail });
+registerAdminPlayerRoutes(app, {
+  users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage,
+  getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail,
+  // 2.0.20: состояние мирового босса нужно диагностике «куда делась атака» —
+  // отличить «не дошла» от «дошла, но экран показал старый снимок».
+  getWorld: () => worldBossHolder.get(),
+});
 // Аудит экипировки после конвертации v2→v3 (1.9.1, 219dd27): масштаб и сравнение
 // когорт. Только чтение, мутаций в модуле нет.
 registerAdminEquipmentRoutes(app, { adminAuth, storage, users, loadAdminUsers, heroPowerParts, guardAsync });

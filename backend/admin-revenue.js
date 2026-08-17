@@ -61,8 +61,19 @@ function paidPurchases(usersMap) {
     for (const p of u?.purchaseHistory || []) {
       if ((p?.status || '') !== 'fulfilled') continue;
       const usd = Number(p.finalPriceUsd ?? p.priceUsd) || 0;
-      if (usd <= 0) continue;
       const method = payMethod(p);
+      // 2.0.20 (жалоба владельца: «положили звёзды, но в панели не видно и
+      // неизвестно, кто вложил»). Раньше строка отбрасывалась при нулевой цене
+      // в долларах — а у платежей через Telegram доллары хранятся только «для
+      // аудита» и у части товаров не проставлены вовсе. Покупка выпадала из
+      // отчёта целиком: ни в кассе, ни в списке плательщиков. Деньги при этом
+      // списаны, товар выдан — не видно было только администрации.
+      //
+      // Теперь ноль в долларах отсекает лишь КРИПТУ (там доллар — сама сумма
+      // платежа, и нулевая строка означала бы порченую запись). Оплата
+      // звёздами живёт по своей валюте и остаётся в отчёте всегда.
+      const stars = method === 'stars' ? Math.round(Number(p.paidAmount ?? p.amount) || 0) : 0;
+      if (usd <= 0 && !(method === 'stars' && stars > 0)) continue;
       rows.push({
         userId: u.id,
         userName: displayLordName(u),
@@ -74,7 +85,7 @@ function paidPurchases(usersMap) {
         method,
         // Списанные звёзды. XTR без дробной части, поэтому paidAmount/amount —
         // это целое число Stars, а не «сумма в валюте» как у крипты.
-        stars: method === 'stars' ? Math.round(Number(p.paidAmount ?? p.amount) || 0) : 0,
+        stars,
       });
     }
   }

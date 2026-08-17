@@ -278,7 +278,8 @@ async function resolvePlayer(users, storage, rawId) {
 }
 
 function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, ROLES = null, adminAudit = null,
-  ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null }) {
+  ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null,
+  getWorld = null }) {
   // Гейт роли: без переданного requireRole ведём себя как раньше (всё владельцу).
   const gate = (role) => (requireRole && ROLES ? requireRole(role) : (_req, _res, next) => next());
   const audit = (req, action, target, meta) => { if (adminAudit) adminAudit.record(req, { action, target, meta }); };
@@ -661,6 +662,44 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
    *                     второй экземпляр героя идёт в прокачку звёзд);
    *   copies         — сколько экземпляров каждого выдать (1…10).
    */
+  /**
+   * Что игрок сделал по мировому боссу сегодня (2.0.20).
+   *
+   * Повод: Estelar (10000253) сообщил, что утренняя атака около 6:00 UTC не
+   * появилась. Отличить «атака не дошла» от «дошла, но экран показал старый
+   * снимок» на глаз нельзя — нужен взгляд в хранилище. Роут показывает по
+   * игроку: потраченные попытки в каждом окне, записанный урон и место в
+   * рейтинге за текущие и прошлые сутки.
+   */
+  app.get('/api/admin/players/:userId/world-boss', adminAuth, gate('support'), async (req, res) => {
+    const user = await resolvePlayer(users, storage, req.params.userId);
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+
+    const wb = require('./world-boss');
+    const world = (typeof getWorld === 'function' ? getWorld() : null) || {};
+    const now = Date.now();
+    const win = wb.windowState(now);
+
+    const sliceOf = (state) => (state ? {
+      date: state.date,
+      closed: !!state.closed,
+      attacksByWindow: state.attacks?.[user.id] || {},
+      damage: state.damage?.[user.id] || 0,
+      best: state.best?.[user.id] || 0,
+      rank: wb.rankOf(state, user.id) || null,
+      rankClaimed: !!state.rankClaimed?.[user.id],
+    } : null);
+
+    return res.json({
+      userId: user.id,
+      now,
+      window: { activeIndex: win.activeIndex, msLeft: win.msLeft, msUntilNext: win.msUntilNext },
+      attacksLeft: wb.attacksLeft ? wb.attacksLeft(world.current, user.id, now) : null,
+      today: sliceOf(world.current),
+      yesterday: sliceOf(world.previous),
+    });
+  });
+
   /**
    * Восстановить уровень заточки предмета (2.0.20).
    *
