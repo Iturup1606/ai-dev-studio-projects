@@ -265,6 +265,18 @@
   color: #e8d7b4;
 }
 .vs-loot img { width: 16px; height: 16px; object-fit: contain; }
+/* Название вложения (2.0.21): «Закалочное ядро 7» вместо просто «7». Приглушено
+   относительно числа — количество остаётся главным, но что именно пришло,
+   больше не приходится угадывать по картинке. Длинное имя сокращается
+   многоточием, чтобы строка вложений не разъезжала карточку письма. */
+.vs-loot__name {
+  max-width: 128px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: #bda981;
+}
+.vs-loot b { color: #f2e3c0; }
 
 /* письмо целиком */
 .vs-detail-overlay {

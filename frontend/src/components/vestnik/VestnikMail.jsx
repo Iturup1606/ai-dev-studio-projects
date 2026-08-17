@@ -3,6 +3,7 @@ import { useI18n } from '../../i18n';
 import { api } from '../../utils/api.js';
 import { fmt, resourceIconPath, RES_META } from '../../app/gameUiShared';
 import { CRAFT_MATERIALS } from '../../utils/backpackItems';
+import { materialAsset } from '../../utils/imageAssets';
 import { FILTER_ICON, UI_ICON } from './vestnikAssets';
 
 const FILTERS = ['all', 'rewards', 'system', 'read'];
@@ -18,12 +19,20 @@ function timeLeft(expiresAt, now, t) {
 }
 
 function RewardChip({ resKey, amount }) {
+  const { t } = useI18n();
   const src = resourceIconPath(resKey);
+  const meta = RES_META[resKey];
+  // Название вложения рядом с числом (2.0.21, заказ владельца «надо, чтоб было
+  // название, чего мы отправляем»). До этого письмо показывало иконку и цифру:
+  // «10 000» — а чего именно, игрок угадывал по картинке. Подписи в title мало,
+  // на телефоне её не открыть.
+  const name = meta?.labelKey ? t(meta.labelKey) : (meta?.label || resKey);
   return (
-    <span className="vs-loot" title={resKey}>
+    <span className="vs-loot" title={name}>
       {src
         ? <img src={src} alt="" aria-hidden loading="lazy" />
-        : <span className="vs-loot__emoji">{RES_META[resKey]?.emoji || '🎁'}</span>}
+        : <span className="vs-loot__emoji">{meta?.emoji || '🎁'}</span>}
+      <span className="vs-loot__name">{name}</span>
       <b>{fmt(amount)}</b>
     </span>
   );
@@ -41,9 +50,26 @@ function MaterialChip({ matKey, amount }) {
   const { t } = useI18n();
   const meta = CRAFT_MATERIALS[matKey];
   const name = meta?.nameKey ? t(meta.nameKey) : (meta?.name || matKey);
+  // Картинка — та же, что в рюкзаке и кузнице (2.0.21, замечание владельца
+  // «иконки другие»). Эмодзи остаётся запасным вариантом: у материала может не
+  // оказаться файла, и тогда лучше значок, чем пустое место.
+  const [broken, setBroken] = useState(false);
   return (
-    <span className="vs-loot" title={name}>
-      <span className="vs-loot__emoji">{meta?.icon || '🧩'}</span>
+    <span className="vs-loot vs-loot--material" title={name}>
+      {broken
+        ? <span className="vs-loot__emoji">{meta?.icon || '🧩'}</span>
+        : (
+          <img
+            src={materialAsset(matKey)}
+            alt=""
+            aria-hidden
+            loading="lazy"
+            onError={() => setBroken(true)}
+          />
+        )}
+      {/* Название прямо во вложении: «7 чего именно» — первое, что игрок хочет
+          знать, а тултип на телефоне не открыть. */}
+      <span className="vs-loot__name">{name}</span>
       <b>{fmt(amount)}</b>
     </span>
   );
