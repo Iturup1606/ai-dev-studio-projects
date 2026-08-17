@@ -1584,6 +1584,10 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       lockOff: 'Lock',
       lockOn: 'Locked',
       noRunes: 'Not enough reforge runes.',
+      power: 'Item power',
+      powerUp: 'power up by {n}',
+      powerDown: 'power down by {n}',
+      powerSame: 'power unchanged',
     },
     forging: {
       choose: 'Pick an item to forge.',

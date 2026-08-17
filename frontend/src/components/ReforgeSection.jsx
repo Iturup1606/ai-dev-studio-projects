@@ -115,6 +115,10 @@ export default function ReforgeSection({
     el.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [pickedId]);
   const props = picked?.roll?.props || [];
+  // Мощь показываем актуальную (после перековки список уже пересобран), а
+  // дельту — из сохранённого исхода.
+  const currentPower = Number(picked?.roll?.power) || 0;
+  const powerDelta = outcome ? (outcome.powerAfter - outcome.powerBefore) : 0;
   const cost = cfg?.costByLocks?.[Math.min(locks.length, maxLocks)] ?? null;
   // Закрепить всё нельзя: перекатывать должно остаться хотя бы одно свойство.
   const lockable = locks.length < Math.min(maxLocks, Math.max(0, props.length - 2));
@@ -142,7 +146,15 @@ export default function ReforgeSection({
     try {
       const data = await api('/api/gear/reforge', { userId, itemId: picked.itemUid, locks });
       onUserUpdate?.(data.user);
-      setOutcome({ before: data.before || [], after: data.roll?.props || [], bonus: data.bonusSlotAdded });
+      setOutcome({
+        before: data.before || [],
+        after: data.roll?.props || [],
+        bonus: data.bonusSlotAdded,
+        // Мощь до и после — запоминаем здесь: после onUserUpdate список
+        // пересобирается из свежих роллов, и «до» взять уже неоткуда.
+        powerBefore: Number(picked.roll?.power) || 0,
+        powerAfter: Number(data.roll?.power) || 0,
+      });
       setMsg({
         ok: true,
         text: data.bonusSlotAdded
@@ -251,6 +263,26 @@ export default function ReforgeSection({
               })}
             </div>
           )}
+
+          {/* Мощь предмета внизу, у самой кнопки (2.0.21, замечание владельца:
+              «должно показываться, сколько прибавило шмотке мощи, а то постоянно
+              вверх надо смотреть»). Число было только в витрине выбора, наверху
+              экрана: игрок перековывал, а чтобы понять, стало лучше или хуже,
+              возвращался глазами к списку — и сравнивал по памяти. Дельту
+              показываем той же строкой: она и есть ответ на вопрос «стоило ли». */}
+          <div className="reforge-card__power">
+            <span className="reforge-card__power-label">{t('forge.reforge.power')}</span>
+            <b className="reforge-card__power-value">{fmt(currentPower)}</b>
+            {outcome && (
+              <em className={`reforge-card__power-delta${powerDelta > 0 ? ' is-up' : ''}${powerDelta < 0 ? ' is-down' : ''}`}>
+                {powerDelta === 0
+                  ? t('forge.reforge.powerSame')
+                  : t(powerDelta > 0 ? 'forge.reforge.powerUp' : 'forge.reforge.powerDown', {
+                    n: fmt(Math.abs(powerDelta)),
+                  })}
+              </em>
+            )}
+          </div>
 
           <div className="reforge-card__foot">
             <span className="reforge-card__cost">

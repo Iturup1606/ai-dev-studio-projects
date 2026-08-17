@@ -132,6 +132,40 @@ describe('ReforgeSection', () => {
     expect(worn.querySelector('.reforge-pick__owner-face')).toBeTruthy();
   });
 
+  it('мощь предмета видна у кнопки, а после перековки — насколько она изменилась', async () => {
+    // 2.0.21 (замечание владельца: «постоянно вверх надо смотреть»). Число мощи
+    // жило только в витрине выбора, наверху экрана: игрок перековывал и
+    // возвращался глазами к списку, чтобы понять, стало лучше или хуже.
+    api.mockResolvedValue({
+      user: {},
+      roll: { ...ROLL, power: 480 },
+      before: ROLL.props,
+    });
+    const { container } = wrap();
+    fireEvent.click(screen.getByText('Эпический клинок'));
+    expect(container.querySelector('.reforge-card__power-value').textContent).toBe('420');
+
+    fireEvent.click(screen.getByRole('button', { name: /Перековать/i }));
+    await waitFor(() => expect(container.querySelector('.reforge-card__power-delta')).toBeTruthy());
+    const delta = container.querySelector('.reforge-card__power-delta');
+    expect(delta.textContent).toMatch(/60/);
+    expect(delta.className).toMatch(/is-up/);
+  });
+
+  it('упавшая мощь показывается как потеря, а не как рост', async () => {
+    // Перековка — это риск: характеристики могут выпасть хуже прежних. Если
+    // подсветить падение тем же цветом, что и рост, экран будет врать игроку
+    // ровно в тот момент, когда он потерял руны.
+    api.mockResolvedValue({ user: {}, roll: { ...ROLL, power: 300 }, before: ROLL.props });
+    const { container } = wrap();
+    fireEvent.click(screen.getByText('Эпический клинок'));
+    fireEvent.click(screen.getByRole('button', { name: /Перековать/i }));
+    await waitFor(() => expect(container.querySelector('.reforge-card__power-delta')).toBeTruthy());
+    const delta = container.querySelector('.reforge-card__power-delta');
+    expect(delta.textContent).toMatch(/120/);
+    expect(delta.className).toMatch(/is-down/);
+  });
+
   it('выпавший дополнительный слот отмечается отдельным сообщением', async () => {
     api.mockResolvedValue({
       user: {},

@@ -1583,6 +1583,10 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       lockOff: '锁定',
       lockOn: '已锁定',
       noRunes: '重铸符文不足。',
+      power: '装备战力',
+      powerUp: '战力提升 {n}',
+      powerDown: '战力下降 {n}',
+      powerSame: '战力未变',
     },
     forging: {
       choose: '选择要锻造的装备。',

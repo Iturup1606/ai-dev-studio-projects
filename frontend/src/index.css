@@ -13577,6 +13577,26 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .reforge-card__art { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; }
 .reforge-card__art .equip-sprite { max-width: 100%; max-height: 100%; object-fit: contain; }
 .reforge-card__name { font-family: 'Cinzel', serif; font-size: 14px; color: #dbe7f5; }
+/* Мощь предмета у самой кнопки (2.0.21): раньше число жило только в витрине
+   наверху, и после перековки игрок возвращался туда глазами, чтобы понять, стало
+   лучше или хуже. Дельта подсвечена цветом исхода — рост тёплым, падение
+   красным, — потому что именно она отвечает на вопрос «стоило ли». */
+.reforge-card__power {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 6px 10px;
+  border: 1px solid rgba(120, 100, 80, .4);
+  border-radius: 8px;
+  background: rgba(14, 10, 8, .55);
+  font-size: 13px;
+}
+.reforge-card__power-label { color: #a08a68; }
+.reforge-card__power-value { color: #f2e3c0; font-size: 16px; font-variant-numeric: tabular-nums; }
+.reforge-card__power-delta { margin-left: auto; font-style: normal; font-size: 12px; color: #9b8d7a; }
+.reforge-card__power-delta.is-up { color: #7fd48c; }
+.reforge-card__power-delta.is-down { color: #e0574f; }
 .reforge-card__foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .reforge-card__cost { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: #a8d0f0; }
 .reforge-card__locks { margin-left: 6px; font-style: normal; font-size: 11px; color: #9b8d7a; }
