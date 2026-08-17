@@ -865,6 +865,9 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
   );
 }
 
+/** Порядок редкостей в списке героев: от самых редких к обычным. */
+const RARITY_RANK = { mythic: 0, legendary: 1, epic: 2, rare: 3, uncommon: 4, common: 5 };
+
 export default function HeroesTab({
   heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade, onHeroReset,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
@@ -1004,10 +1007,19 @@ export default function HeroesTab({
     if (sortBy === 'level') return (ownedB?.level || 0) - (ownedA?.level || 0);
     if (sortBy === 'stars') return (ownedB?.stars || 0) - (ownedA?.stars || 0);
     // default: selected squad heroes pinned to the top in their battleTeam slot order;
-    // everyone else keeps the original catalog order (stable sort).
+    // everyone else — по редкости, от мификов к обычным.
     const orderA = ownedA && teamOrder.has(ownedA.uid) ? teamOrder.get(ownedA.uid) : Infinity;
     const orderB = ownedB && teamOrder.has(ownedB.uid) ? teamOrder.get(ownedB.uid) : Infinity;
-    return orderA - orderB;
+    if (orderA !== orderB) return orderA - orderB;
+    // 2.0.20 (жалоба игрока: «легендарный Sanguine стоит в ряду эпиков»).
+    // Раньше вне отряда порядок был «как в каталоге», а там редкости идут
+    // вперемешку — список выглядел несортированным, и найти легендарку среди
+    // трёх десятков карточек можно было только глазами.
+    const rankA = RARITY_RANK[String(a.rarity || '').toLowerCase()] ?? 99;
+    const rankB = RARITY_RANK[String(b.rarity || '').toLowerCase()] ?? 99;
+    if (rankA !== rankB) return rankA - rankB;
+    // Внутри одной редкости — сначала свои, потом остальные по каталогу.
+    return (ownedB ? 1 : 0) - (ownedA ? 1 : 0);
   });
   const hero = heroes.find(h => h.uid === active);
   const local = hero ? (HERO_LOCAL[hero.templateId] || {}) : {};
