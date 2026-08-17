@@ -728,6 +728,36 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               </div>
             )}
 
+            {/* 2.0.20: оплаченные, но НЕ ВЫДАННЫЕ покупки за звёзды. Касса
+                считает только выданное, поэтому живые платежи выглядели нулём —
+                и «никто не покупал» было не отличить от «выдача упала».
+                Здесь именно те игроки, у кого звёзды списаны, а товара нет. */}
+            {!!(revenue.starsPending || []).length && (
+              <div className="admin-stars-pending">
+                <h3>⭐ Оплачено звёздами, но не выдано — {revenue.starsPending.length}</h3>
+                <p className="admin-player__hint">
+                  Звёзды у игроков списаны, товар не доехал. В кассу такие покупки не идут:
+                  она считает только выданное.
+                </p>
+                <table className="admin-table">
+                  <thead>
+                    <tr><th>Игрок</th><th>Товар</th><th>⭐</th><th>Статус</th><th>Когда</th></tr>
+                  </thead>
+                  <tbody>
+                    {revenue.starsPending.map((r) => (
+                      <tr key={r.orderId}>
+                        <td>{r.userId || '—'}</td>
+                        <td>{r.productId || '—'}</td>
+                        <td>{fmt(r.stars)}</td>
+                        <td>{r.status}</td>
+                        <td>{r.at ? new Date(r.at).toLocaleString('ru-RU') : '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             {/* 1.9.39: оплачено, но не выдано. Запись в историю покупок
                 создаётся только вместе с выдачей, поэтому сорвавшийся заказ
                 раньше не отражался в деньгах вообще — владелец узнавал о

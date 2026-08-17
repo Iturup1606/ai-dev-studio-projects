@@ -312,3 +312,15 @@
 .admin-grant__check { display: flex; align-items: center; gap: 6px; }
 .admin-grant__check input { width: auto; }
 .admin-grant__materials label { font-size: 11px; }
+
+/* Зависшие оплаты звёздами (2.0.20): у игроков списаны деньги, товара нет.
+   Красная рамка не для красоты — этот блок обязан бросаться в глаза среди
+   спокойных цифр кассы, иначе его пролистают. */
+.admin-stars-pending {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(224, 122, 95, .08);
+  border: 1px solid rgba(224, 122, 95, .35);
+}
+.admin-stars-pending h3 { margin: 0 0 4px; font-size: 13px; color: #f0b8a8; }

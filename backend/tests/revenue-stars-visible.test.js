@@ -53,3 +53,30 @@ describe('касса по звёздам', () => {
     assert.equal(r.byMethod.crypto.count, 0, 'порченая крипто-строка просочилась в отчёт');
   });
 });
+
+describe('зависшие оплаты звёздами', () => {
+  it('оплаченный, но не выданный Stars-заказ виден отдельным списком', () => {
+    // Жалоба владельца: «не отображаются купленные Stars» — при том что рядом
+    // висело «5 заказов оплачено, но не выдано». Касса считает только выданное,
+    // поэтому живые платежи выглядели нулём, и «никто не покупал» было не
+    // отличить от «выдача упала». Разница — игроки со списанными звёздами.
+    const orders = [{
+      orderId: 'o1', userId: 'u9', provider: 'telegram_stars', currency: 'XTR',
+      amount: 250, status: 'confirmed', telegramPaymentChargeId: 'ch1',
+      confirmedAt: Date.now(), productId: 'gems',
+    }];
+    const r = buildRevenue({}, { days: 30, orders });
+    assert.equal((r.starsPending || []).length, 1, 'зависшая оплата звёздами не показана');
+    assert.equal(r.starsPending[0].userId, 'u9', 'не видно, чей это платёж');
+    assert.equal(r.starsPending[0].stars, 250, 'не видно, сколько звёзд списано');
+  });
+
+  it('крипто-заказы в этот список не попадают — у них свой разбор', () => {
+    const orders = [{
+      orderId: 'o2', userId: 'u8', provider: 'solana', currency: 'USDC',
+      status: 'confirmed', transactionSignature: 'sig', confirmedAt: Date.now(),
+    }];
+    const r = buildRevenue({}, { days: 30, orders });
+    assert.equal((r.starsPending || []).length, 0);
+  });
+});

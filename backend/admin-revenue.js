@@ -210,6 +210,10 @@ function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
       userId: o.userId || null,
       productId: o.productId || null,
       status: o.status || 'unknown',
+      // Провайдер и списанные звёзды: без них нельзя отделить зависшую оплату
+      // Telegram от крипты, а именно эта разница и была не видна.
+      provider: o.provider || null,
+      stars: String(o.currency || '') === 'XTR' ? Math.round(Number(o.amount) || 0) : 0,
       // paid — деньги в казне, товар не доехал (чинится восстановлением).
       // disputed — платежа в казне нет, игрок настаивает (нужен хеш от игрока).
       kind: paid ? 'paid' : 'disputed',
@@ -317,6 +321,26 @@ function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } =
       stars: methodOut(byMethod.stars, round2),
       crypto: methodOut(byMethod.crypto, round2),
     },
+    /**
+     * Оплаченные, но НЕ ВЫДАННЫЕ покупки за звёзды (2.0.20).
+     *
+     * Жалоба владельца: «не отображаются купленные Stars» — при том что в
+     * панели рядом висело «5 заказов оплачено, но не выдано». Касса считает
+     * только выданное, поэтому живые платежи выглядели нулём: касса ноль,
+     * плательщиков ноль, список пуст. Отличить «никто не покупал» от «покупали,
+     * но выдача упала» по такому экрану нельзя, а разница между ними —
+     * пять человек, у которых списаны звёзды и нет товара.
+     */
+    starsPending: (undelivered || [])
+      .filter((r) => r.kind === 'paid' && String(r.provider || '') === 'telegram_stars')
+      .map((r) => ({
+        orderId: r.orderId,
+        userId: r.userId,
+        productId: r.productId,
+        stars: r.stars || 0,
+        status: r.status,
+        at: r.at || null,
+      })),
     // Последние покупки за звёзды: по ним видно, что именно берут в Telegram и
     // кто платит. Полный userId — чтобы поддержка нашла игрока по нему.
     starsRecent: purchases
