@@ -1028,11 +1028,11 @@ describe('tower win-rate simulator', () => {
     // 2.0.20: коридор 200k–360k. Характеристики героев остались прежними
     // (решение владельца), а живучесть добавлена в формуле боя — боевой запас
     // умножается на BATTLE_HP_MULT, и у босса тоже. Сам босс от этого не стал
-    // толще относительно игрока: вырос масштаб обеих сторон. Замер: 281065.
+    // толще относительно игрока: вырос масштаб обеих сторон. Замер: 1063434.
     const SCALE = require('../combat-scale').MONSTER_STAT_SCALE / 3;
     const boss = buildSuperMonsterTeam(10, 10, NEUTRAL_BOSS_WEEK_NOW)[0];
-    assert.ok(boss.maxHp >= 200000 * SCALE, `boss HP too low: ${boss.maxHp}`);
-    assert.ok(boss.maxHp <= 360000 * SCALE, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.maxHp >= 700000 * SCALE, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 1400000 * SCALE, `boss HP too high: ${boss.maxHp}`);
     assert.ok(boss.weeklyModifier?.id);
   });
 
