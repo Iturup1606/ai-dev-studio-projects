@@ -86,6 +86,16 @@ export const CRAFT_MATERIALS = {
   dragon_shard: { name: 'Осколок дракона', nameKey: 'material.name.dragon_shard', icon: '🐉', rarity: 'epic', description: 'Осколок чешуи дракона.', descriptionKey: 'material.desc.dragon_shard' },
   dark_relic: { name: 'Тёмная реликвия', nameKey: 'material.name.dark_relic', icon: '🗝️', rarity: 'epic', description: 'Артефакт из теней.', descriptionKey: 'material.desc.dark_relic' },
   world_boss_shard: { name: 'Осколок мирового босса', nameKey: 'material.name.world_boss_shard', icon: '🩸', rarity: 'event', description: 'Кристалл поверженного мирового босса. Хранится между сезонами.', descriptionKey: 'material.desc.world_boss_shard' },
+  // 2.0.20: материалы заточки. Их не было в клиентском каталоге, хотя на
+  // сервере они есть и падают игрокам — из-за этого ядра и камни не
+  // показывались ни в рюкзаке, ни в админской выдаче (жалоба владельца:
+  // «добавь в панель отправку ядра заточки, их там нет»).
+  temper_core: { name: 'Закалочное ядро', nameKey: 'material.name.temper_core', icon: '🔥', rarity: 'epic', description: 'Валюта заточки: тратится на каждую попытку.', descriptionKey: 'material.desc.temper_core' },
+  crimson_lot: { name: 'Багровый жребий', nameKey: 'material.name.crimson_lot', icon: '🎲', rarity: 'epic', description: 'Камень заточки: +10% к шансу, потолок 95%.', descriptionKey: 'material.desc.crimson_lot' },
+  // Руна перековки — тоже жила только на сервере: игрок её получал, а в
+  // рюкзаке не видел. Нашлось тестом синхронности каталогов.
+  reforge_rune: { name: 'Руна перековки', nameKey: 'material.name.reforge_rune', icon: '⚒️', rarity: 'epic', description: 'Стирает память металла: позволяет перековать характеристики вещи.', descriptionKey: 'material.desc.reforge_rune' },
+  oath_seal: { name: 'Печать зарока', nameKey: 'material.name.oath_seal', icon: '🛡️', rarity: 'legendary', description: 'Камень заточки: при провале уровень не падает, но шанс вдесятеро меньше.', descriptionKey: 'material.desc.oath_seal' },
 };
 
 export const CRAFTED_ITEM_META = {
