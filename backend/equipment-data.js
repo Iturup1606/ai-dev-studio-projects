@@ -805,7 +805,7 @@ function equippedGearSets(equippedMap = {}) {
   return out;
 }
 
-// TODO(мертвый код): special снят со всех рецептов (см. CRAFT_RECIPES ниже —
+// 2.0.20: special снят со всех рецептов (см. CRAFT_RECIPES ниже —
 // поле вырезается при сборке каталога), а роллы всегда имеют specialProp: null,
 // поэтому агрегат фактически возвращает нули. Оставлено на случай возврата
 // спец-свойств легендарок; удалять вместе с SPECIAL_PROPS/aggregateRollMeta.

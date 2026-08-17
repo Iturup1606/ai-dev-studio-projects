@@ -35,18 +35,11 @@ const NORMAL_PROPS = [
   { key: 'critDamage', label: 'Урон крита', combat: false, percent: true, weight: 6 },
 ];
 
-// TODO(мертвый код): спец-свойства отключены — rollEquipmentItem всегда ставит
-// specialProp: null, rollSpecialProp/SPECIAL_PROPS нигде не вызываются.
-// Оставлено на случай возврата красных свойств легендарок; удалять вместе с
-// aggregateRollMeta/SPECIAL_POWER_MULT, если механика не вернётся.
-/** Красные свойства — только легендарки. */
-const SPECIAL_PROPS = [
-  { key: 'critDamage', label: 'Урон крита', percent: true, weight: 25 },
-  { key: 'goldFind', label: 'Жадность', percent: true, weight: 25 },
-  { key: 'xpBoost', label: 'Бонус опыта', percent: true, weight: 25 },
-  { key: 'lifesteal', label: 'Вампиризм', percent: true, weight: 15 },
-  { key: 'finalDamage', label: 'Финальный урон', percent: true, weight: 10 },
-];
+// Спец-свойства («красные» свойства легендарок) удалены в 2.0.20 вместе с
+// rollSpecialProp и SPECIAL_POWER_MULT: механика была отключена, rollEquipmentItem
+// всегда ставил specialProp: null, а код жил и вводил в заблуждение при каждой
+// правке снаряжения. Если красные свойства вернутся — это будет новая механика
+// под нынешнюю модель значений, а не воскрешение процентной.
 
 // sellGold ×ECON_SCALE (10) — раньше значения были не масштабированы, и продажа
 // легендарки давала жалкие 9000 золота в экономике, где gold-призыв стоит 50000.
@@ -243,24 +236,6 @@ function rollNormalProps(recipe, cfg, affinity, rng = Math.random) {
   });
 }
 
-function rollSpecialProp(cfg, rng = Math.random) {
-  const def = pickWeighted(SPECIAL_PROPS.map((p) => ({
-    ...p,
-    minPct: 8,
-    maxPct: 22,
-    scale: 1,
-    baseReq: 30,
-  })), rng);
-  const value = rollPropValue(def, cfg, rng);
-  return {
-    key: def.key,
-    label: def.label,
-    value,
-    isPercent: true,
-    tier: 'special',
-    display: formatPropValue({ value, isPercent: true }),
-  };
-}
 
 function propsToBonus(sharpen, props, specialProp) {
   const bonus = emptyCombatBonus();
@@ -790,8 +765,15 @@ function calcCombatEquipBonus(equippedMap = {}) {
   return total;
 }
 
-// TODO(мертвый код): meta у роллов всегда нулевая (specialProp: null, процентных
-// свойств нет) — агрегат фактически возвращает нули. См. TODO у SPECIAL_PROPS.
+/**
+ * Сумма meta-эффектов надетых вещей (крит-урон, скорость атаки, вампиризм…).
+ *
+ * СЕЙЧАС ВСЕГДА НУЛИ: meta заполнялась спец-свойствами, которых больше нет
+ * (см. выше). Функция оставлена в горячем пути сборки бойца намеренно — она
+ * читает item.meta, и через неё пройдут эффекты СТАРЫХ роллов из профилей, у
+ * которых meta успела записаться. Убирать её значит молча отнять у этих
+ * игроков то, что они уже носят.
+ */
 function aggregateRollMeta(equippedMap = {}) {
   const out = { critDamage: 0, attackSpeed: 0, finalDamage: 0, damageAbsorb: 0, goldFind: 0, xpBoost: 0, lifesteal: 0 };
   Object.values(equippedMap || {}).forEach((item) => {
