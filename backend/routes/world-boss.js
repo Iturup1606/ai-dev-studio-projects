@@ -508,8 +508,21 @@ function registerWorldBossRoutes(app, deps) {
           meta: { date: state.date },
         });
       }
-      if (granted.crystals) user.resources.crystals = (user.resources.crystals || 0) + granted.crystals;
-      if (granted.summonCards) user.resources.summonCards = (user.resources.summonCards || 0) + granted.summonCards;
+      // 2.0.21 (аудит): алмазы и карты шли прямой записью в профиль, мимо
+      // леджера. Обход дневного капа тут намеренный (награда события), а вот
+      // потеря записи в журнале — нет: эмиссия алматов из мирового босса не
+      // попадала ни в отчёты, ни в поле зрения анти-чита. Кап обходим явным
+      // флагом, журнал ведём как везде.
+      if (granted.crystals || granted.summonCards) {
+        ac.applyResourceChange(user, {
+          ...(granted.crystals ? { crystals: granted.crystals } : {}),
+          ...(granted.summonCards ? { summonCards: granted.summonCards } : {}),
+        }, {
+          actionType: 'world_boss_milestone',
+          requestId: req.securityContext?.requestId,
+          meta: { date: state.date, bypassDailyCap: true },
+        });
+      }
       if (granted.shards) addMaterial(user, 'world_boss_shard', granted.shards);
       // Трофеи охоты — валюта обменника события (1.9.57).
 
@@ -545,7 +558,13 @@ function registerWorldBossRoutes(app, deps) {
       await saveWorld();
 
       user.resources = user.resources || {};
-      if (reward.crystals) user.resources.crystals = (user.resources.crystals || 0) + reward.crystals;
+      if (reward.crystals) {
+        ac.applyResourceChange(user, { crystals: reward.crystals }, {
+          actionType: 'world_boss_rank',
+          requestId: req.securityContext?.requestId,
+          meta: { date: state.date, rank, bypassDailyCap: true },
+        });
+      }
       if (reward.shards) addMaterial(user, 'world_boss_shard', reward.shards);
       if (reward.frame) {
         user.ownedCosmetics = Array.isArray(user.ownedCosmetics) ? user.ownedCosmetics : [];

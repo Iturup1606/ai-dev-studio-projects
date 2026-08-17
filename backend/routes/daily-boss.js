@@ -120,13 +120,23 @@ function registerDailyBossRoutes(app, deps) {
       // Алмазы — через единый дневной кап (capRewardCrystals мутирует дневной
       // счётчик и возвращает фактическую выдачу).
       const crystals = dailyBoss.DAILY_BOSS_WIN_CRYSTALS;
-      if (crystals > 0) user.resources.crystals = (user.resources.crystals || 0) + crystals;
+      // 2.0.21 (аудит): выдача шла прямой записью — алмазы не попадали в журнал
+      // экономики, и в отчётах их эмиссия была невидима.
+      if (crystals > 0) {
+        ac.applyResourceChange(user, { crystals }, {
+          actionType: 'daily_boss_win',
+          requestId: req.securityContext?.requestId,
+        });
+      }
       reward.crystals = crystals;
       // Шансовый дроп: 10% карта призыва, 25% железный сундук. Броски
       // детерминированы seed'ом боя — replay даёт тот же дроп.
       const rolls = dailyBoss.rollDailyBossDrops(seed);
       if (rolls.summonCard) {
-        user.resources.summonCards = (user.resources.summonCards || 0) + 1;
+        ac.applyResourceChange(user, { summonCards: 1 }, {
+          actionType: 'daily_boss_drop',
+          requestId: req.securityContext?.requestId,
+        });
         summonCardDrop = true;
       }
       if (rolls.chest) {

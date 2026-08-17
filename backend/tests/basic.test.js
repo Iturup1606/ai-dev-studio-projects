@@ -778,7 +778,11 @@ describe('economy features', () => {
     assert.equal(r.ok, true);
     assert.ok(r.reward.crystals >= 20);
     assert.ok(r.reward.summonCards >= 1);
-    assert.equal(user.resources.crystals, r.reward.crystals);
+    // 2.0.21 (аудит): начисление переехало в роут, к ресурсному леджеру — здесь
+    // остаётся списание пыли и состав награды. Прямая запись в профиль не
+    // попадала в журнал экономики: недельный обмен был невидим в отчётах.
+    assert.deepEqual(r.grant, r.reward, 'состав выдачи должен уехать в роут целиком');
+    assert.equal(user.heroDust, 200, 'пыль обязана списаться здесь же (2000 − 1800)');
   });
 
   it('simulateEconomyDays returns projection', () => {

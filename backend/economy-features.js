@@ -177,8 +177,11 @@ function sellMaterials(user, materialId, amount) {
   if (have < n) return { ok: false, error: 'Недостаточно материала' };
   user.materials[materialId] = have - n;
   const gold = Math.round(price * n * MATERIAL_SELL_RATIO);
-  user.resources.gold = (user.resources.gold || 0) + gold;
-  return { ok: true, gold };
+  // 2.0.21 (аудит): начисление вынесено в роут, к ресурсному леджеру. Прямая
+  // запись сюда не попадала в журнал экономики — источник золота был невидим и
+  // для отчётов, и для анти-чита. Функция считает и списывает материал; выдачу
+  // делает тот, у кого есть леджер.
+  return { ok: true, gold, grant: { gold } };
 }
 
 function tryAutoTreasuryOverflow(user, caps, income, sec) {
@@ -219,10 +222,9 @@ function dustExchange(user) {
   }
   user.heroDust -= DUST_EXCHANGE_COST;
   user.dustExchangeWeek = wk;
-  user.resources.gold = (user.resources.gold || 0) + (DUST_EXCHANGE_REWARD.gold || 0);
-  user.resources.crystals = (user.resources.crystals || 0) + (DUST_EXCHANGE_REWARD.crystals || 0);
-  user.resources.summonCards = (user.resources.summonCards || 0) + (DUST_EXCHANGE_REWARD.summonCards || 0);
-  return { ok: true, reward: { ...DUST_EXCHANGE_REWARD } };
+  // Начисление — в роуте через леджер (2.0.21, аудит): здесь только списание
+  // пыли и отметка недели, иначе недельный обмен не виден в журнале экономики.
+  return { ok: true, reward: { ...DUST_EXCHANGE_REWARD }, grant: { ...DUST_EXCHANGE_REWARD } };
 }
 
 function castleInvestmentCost(user) {

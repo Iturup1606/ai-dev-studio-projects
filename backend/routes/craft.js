@@ -265,6 +265,13 @@ function registerCraftRoutes(app, deps) {
         ensureUserMaterials(user);
         const sold = sellMaterials(user, materialId, amount);
         if (!sold.ok) return { status: 400, body: { error: sold.error } };
+        // Выдача — через леджер (2.0.21, аудит): раньше золото за материалы
+        // писалось прямо в профиль и в журнал экономики не попадало.
+        ac.applyResourceChange(user, sold.grant, {
+          actionType: 'sell_materials',
+          requestId: req.securityContext?.requestId,
+          meta: { materialId, amount: Number(amount) || 0 },
+        });
         const result = { status: 200, body: { gold: sold.gold, user: publicState(user) } };
         markResult(result);
         await saveDataToDisk(user.id);
@@ -346,6 +353,10 @@ function registerCraftRoutes(app, deps) {
         if (!user) return { status: 404, body: { error: 'not found' } };
         const result = dustExchange(user);
         if (!result.ok) return { status: 400, body: { error: result.error } };
+        ac.applyResourceChange(user, result.grant, {
+          actionType: 'dust_exchange',
+          requestId: req.securityContext?.requestId,
+        });
         await saveDataToDisk(user.id);
         return { status: 200, body: { reward: result.reward, user: publicState(user) } };
       });
