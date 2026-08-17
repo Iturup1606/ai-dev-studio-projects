@@ -13470,6 +13470,7 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .forging-pick__lvl { font-weight: 800; color: #ffb35c; }
 .forging-pick__name { text-align: center; line-height: 1.15; font-size: 11px; }
 .forging-pick__art {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13477,6 +13478,28 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   height: 52px;
 }
 .forging-pick__art .equip-sprite { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* Лицо носителя в углу вещи (2.0.21, «не понятно, на кого они одеты»).
+   Медальон намеренно мелкий и приглушённый: он отвечает на вопрос «чьё это»,
+   но не спорит с самим предметом, ради которого игрок сюда и пришёл.
+   Отсутствие медальона читается как «лежит в рюкзаке» — отдельной подписи для
+   этого не нужно. */
+.forging-pick__owner-face,
+.reforge-pick__owner-face {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  border: 1.5px solid rgba(240, 180, 90, .75);
+  background: #17120c;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, .65);
+}
+.forging-pick.is-on .forging-pick__owner-face,
+.reforge-pick.is-on .reforge-pick__owner-face { border-color: rgba(255, 214, 140, .95); }
 .forging-row__art {
   flex: 0 0 auto;
   display: inline-flex;
@@ -13538,7 +13561,7 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   cursor: pointer;
 }
 .reforge-pick.is-on { border-color: rgba(120, 180, 240, .95); box-shadow: 0 0 10px rgba(120, 180, 240, .35); color: #dceaf8; }
-.reforge-pick__art { display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; }
+.reforge-pick__art { position: relative; display: flex; align-items: center; justify-content: center; width: 52px; height: 52px; }
 .reforge-pick__art .equip-sprite { max-width: 100%; max-height: 100%; object-fit: contain; }
 .reforge-pick__name { text-align: center; line-height: 1.15; font-size: 11px; }
 .reforge-pick__power { font-weight: 800; color: #8fb8e0; }

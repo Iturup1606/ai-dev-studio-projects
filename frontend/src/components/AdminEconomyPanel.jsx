@@ -481,7 +481,12 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     // Confirm before any change — show WHO (id + name) and WHAT (signed deltas).
     const deltas = [...Object.entries(resources), ...Object.entries(materials)]
       .map(([k, v]) => `${v > 0 ? '+' : ''}${v} ${k}`).join(', ');
-    if (!window.confirm(`Изменить ресурсы игрока?\n\nID: ${player.id}\nИмя: ${player.lordName || '—'}\n\nИзменение: ${deltas}\nПричина: ${grant.reason.trim()}`)) return;
+    // 2.0.21: положительная выдача уходит письмом с кнопкой «Забрать» — и
+    // ресурсы, и материалы. Админ должен понимать, что в профиле игрока цифры
+    // не изменятся, пока тот не откроет почту.
+    const positive = [...Object.values(resources), ...Object.values(materials)].some((v) => v > 0);
+    const mailNote = positive ? '\n\nПоложительная выдача придёт игроку письмом в почту.' : '';
+    if (!window.confirm(`Изменить ресурсы игрока?\n\nID: ${player.id}\nИмя: ${player.lordName || '—'}\n\nИзменение: ${deltas}\nПричина: ${grant.reason.trim()}${mailNote}`)) return;
     setBusy(true); setError('');
     try {
       const data = await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/grant`, {

@@ -1,6 +1,8 @@
 /** In-game mail, reward claiming and protected admin campaigns. */
 
 const crypto = require('crypto');
+const { MATERIAL_KEYS } = require('./craft-config');
+const { addMaterial } = require('./materials');
 
 const MAIL_TYPES = new Set(['news', 'gift', 'compensation', 'system']);
 const AUDIENCE_TYPES = new Set(['all', 'active_30d', 'user_ids']);
@@ -47,6 +49,46 @@ function normalizeRewards(input = {}) {
 
 function hasRewards(rewards) {
   return Object.values(rewards || {}).some((amount) => Number(amount) > 0);
+}
+
+/**
+ * Материалы в письме (2.0.21, заказ владельца: «отправленные материалы должны
+ * приходить через почту»).
+ *
+ * Раньше админская выдача материалов шла молча в профиль: ресурсы игрок получал
+ * письмом с кнопкой «Забрать» и понимал, откуда они, а ядра заточки и камни
+ * просто появлялись в рюкзаке — без следа, без причины и без уведомления.
+ * Игрок не видел, что ему что-то выдали, и писал повторно.
+ *
+ * Отдельным полем, а не внутри rewards: у наград свой список ключей и свои
+ * лимиты, завязанные на ресурсный леджер, а материалы начисляются через
+ * addMaterial (у них нет TRACKED_KEYS). Смешать их в один объект — это ровно та
+ * ошибка, из-за которой крафт камня однажды списывал материалы и ничего не
+ * начислял.
+ */
+const MATERIAL_REWARD_LIMIT = 100_000;
+
+function normalizeMaterials(input = {}) {
+  const out = {};
+  for (const [key, raw] of Object.entries(input || {})) {
+    if (!MATERIAL_KEYS.includes(key)) throw new Error(`Неподдерживаемый материал: ${key}`);
+    const amount = Math.floor(Number(raw) || 0);
+    if (!Number.isFinite(amount) || amount < 0) throw new Error(`Некорректное количество: ${key}`);
+    if (amount > MATERIAL_REWARD_LIMIT) {
+      throw new Error(`Превышен лимит материала ${key}: ${MATERIAL_REWARD_LIMIT}`);
+    }
+    if (amount > 0) out[key] = amount;
+  }
+  return out;
+}
+
+function hasMaterials(materials) {
+  return Object.values(materials || {}).some((amount) => Number(amount) > 0);
+}
+
+/** Есть ли в письме хоть что-то к получению — награды ИЛИ материалы. */
+function mailHasPayload(mail) {
+  return hasRewards(mail?.rewards) || hasMaterials(mail?.materials);
 }
 
 function normalizeAudience(input = {}) {
@@ -168,11 +210,14 @@ function publicMailbox(user, now = Date.now()) {
       title: mail.title,
       body: mail.body,
       rewards: { ...(mail.rewards || {}) },
+      // Материалы идут отдельным полем — у них своё начисление (addMaterial) и
+      // свой показ в письме. Пустой объект, если письмо без материалов.
+      materials: { ...(mail.materials || {}) },
       createdAt: mail.createdAt,
       expiresAt: mail.expiresAt,
       readAt: mail.readAt || null,
       claimedAt: mail.claimedAt || null,
-      hasReward: hasRewards(mail.rewards),
+      hasReward: mailHasPayload(mail),
     }));
 }
 
@@ -250,10 +295,15 @@ function deliverMailCampaign(users, prepared, token, secret, { now = Date.now(),
 // «Забрать») вместо прямого начисления. Используется для офлайн-пушей: призы
 // конкурса, реф-награды и т.п. Возвращает id письма или null (если наград нет).
 let rewardMailSeq = 0;
-function deliverRewardMail(user, { title, body = '', rewards, source = 'reward', now = Date.now(), expiresDays = 30 } = {}) {
+function deliverRewardMail(user, {
+  title, body = '', rewards, materials, source = 'reward', now = Date.now(), expiresDays = 30,
+} = {}) {
   if (!user) return null;
   const norm = normalizeRewards(rewards);
-  if (!hasRewards(norm)) return null;
+  const normMaterials = normalizeMaterials(materials);
+  // Письмо с одними материалами — законный случай (выдача ядер заточки): раньше
+  // такая выдача уходила мимо почты, и игрок не узнавал о ней вовсе.
+  if (!hasRewards(norm) && !hasMaterials(normMaterials)) return null;
   const mailbox = ensureMailbox(user);
   rewardMailSeq += 1;
   const id = `rw_${source}_${now.toString(36)}_${rewardMailSeq.toString(36)}`;
@@ -264,6 +314,7 @@ function deliverRewardMail(user, { title, body = '', rewards, source = 'reward',
     title: cleanText(title, 80) || 'Награда',
     body: cleanText(body, 2000) || '',
     rewards: norm,
+    materials: normMaterials,
     source,
     seasonId: null,
     createdAt: now,
@@ -285,16 +336,18 @@ function markMailRead(user, mailId, now = Date.now()) {
 
 function claimMailReward(user, mailId, grantRewards, now = Date.now()) {
   const mail = markMailRead(user, mailId, now);
-  if (!hasRewards(mail.rewards)) throw new Error('В письме нет награды');
+  if (!mailHasPayload(mail)) throw new Error('В письме нет награды');
   if (mail.claimedAt) throw new Error('Награда уже получена');
   mail.claimedAt = now;
   try {
-    grantRewards({ ...mail.rewards }, mail);
+    // Материалы идут третьим аргументом: колбэк начисляет их через addMaterial,
+    // ресурсный леджер их ключей не знает и молча проглотил бы.
+    grantRewards({ ...mail.rewards }, mail, { ...(mail.materials || {}) });
   } catch (error) {
     mail.claimedAt = null;
     throw error;
   }
-  return { mail, rewards: { ...mail.rewards } };
+  return { mail, rewards: { ...mail.rewards }, materials: { ...(mail.materials || {}) } };
 }
 
 /**
@@ -308,25 +361,29 @@ function claimMailReward(user, mailId, grantRewards, now = Date.now()) {
  */
 function claimAllMailRewards(user, grantRewards, now = Date.now()) {
   const claimable = ensureMailbox(user).filter((mail) => (
-    hasRewards(mail.rewards)
+    mailHasPayload(mail)
     && !mail.claimedAt
     && (!mail.expiresAt || mail.expiresAt > now)
   ));
   const total = {};
+  const totalMaterials = {};
   const claimedIds = [];
   const failed = [];
   for (const mail of claimable) {
     try {
-      const { rewards } = claimMailReward(user, mail.id, grantRewards, now);
+      const { rewards, materials } = claimMailReward(user, mail.id, grantRewards, now);
       claimedIds.push(mail.id);
       for (const [key, amount] of Object.entries(rewards)) {
         total[key] = (total[key] || 0) + amount;
+      }
+      for (const [key, amount] of Object.entries(materials || {})) {
+        totalMaterials[key] = (totalMaterials[key] || 0) + amount;
       }
     } catch (error) {
       failed.push({ id: mail.id, error: error.message });
     }
   }
-  return { claimedIds, rewards: total, failed };
+  return { claimedIds, rewards: total, materials: totalMaterials, failed };
 }
 
 function registerAdminMailRoutes(app, {
@@ -549,24 +606,49 @@ function registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk 
   // «Забрать всё» — один запрос вместо серии кликов. Отдельный маршрут, а не
   // цикл на клиенте: серия POST'ов с фронта половину теряла на CAS-конфликтах
   // сохранения профиля, и игрок видел «часть наград пропала».
+  /**
+   * Начисление содержимого письма — ОДНО на оба маршрута (2.0.21).
+   *
+   * Раньше «Забрать» и «Забрать всё» имели каждый свою копию начисления, и они
+   * разошлись: одиночное получение уводило рубины в addBloodRubies, а «Забрать
+   * всё» гнало их общим applyResourceChange, которому ключ bloodRubies
+   * неизвестен, — то есть рубины из письма пропадали при массовом получении.
+   * Три вида валюты живут в трёх местах профиля, поэтому раскладка здесь одна.
+   */
+  function grantMailPayload(user, rewards, mail, materials, req, { bulk = false } = {}) {
+    const { bloodRubies, ...resources } = rewards || {};
+    if (bloodRubies > 0) {
+      require('./account-talents').addBloodRubies(user, bloodRubies, 'mail_reward');
+    }
+    if (Object.keys(resources).length > 0) {
+      ac.applyResourceChange(user, resources, {
+        actionType: `mail_${mail.type || 'system'}`,
+        requestId: req.securityContext?.requestId,
+        // Один и тот же ключ у обоих маршрутов: повторный клик или ретрай сети
+        // не выдаёт награду второй раз.
+        transactionId: `mail:${mail.id}:${user.id}`,
+        meta: { campaignId: mail.campaignId || mail.id, ...(bulk ? { bulk: true } : {}) },
+      });
+    }
+    // Материалы — только через addMaterial: ресурсный леджер их ключей не знает
+    // и молча проглотил бы начисление (так однажды пропадал крафт камня).
+    for (const [key, amount] of Object.entries(materials || {})) {
+      if (amount > 0) addMaterial(user, key, amount);
+    }
+  }
+
   app.post('/api/mail/claim-all', (req, res) => {
     const user = req.gameUser || users[req.body?.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     try {
-      const result = claimAllMailRewards(user, (rewards, mail) => {
-        ac.applyResourceChange(user, rewards, {
-          actionType: `mail_${mail.type || 'system'}`,
-          requestId: req.securityContext?.requestId,
-          // Тот же ключ, что у одиночного получения: повторный «Забрать всё»
-          // не выдаст награду второй раз даже при ретрае сети.
-          transactionId: `mail:${mail.id}:${user.id}`,
-          meta: { campaignId: mail.campaignId || mail.id, bulk: true },
-        });
+      const result = claimAllMailRewards(user, (rewards, mail, materials) => {
+        grantMailPayload(user, rewards, mail, materials, req, { bulk: true });
       });
       saveDataToDisk(user.id);
       return res.json({
         claimed: result.claimedIds.length,
         rewards: result.rewards,
+        materials: result.materials,
         failed: result.failed,
         messages: publicMailbox(user),
         summary: publicMailSummary(user),
@@ -581,23 +663,13 @@ function registerPlayerMailRoutes(app, { users, ac, publicState, saveDataToDisk 
     const user = req.gameUser || users[req.body?.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     try {
-      const claimed = claimMailReward(user, req.body?.mailId, (rewards, mail) => {
-        // Рубины идут мимо ресурсного леджера — у них свой счётчик в профиле
-        // (account-talents). Остальное — обычным applyResourceChange.
-        const { bloodRubies, ...resources } = rewards || {};
-        if (bloodRubies > 0) {
-          require('./account-talents').addBloodRubies(user, bloodRubies, 'mail_reward');
-        }
-        ac.applyResourceChange(user, resources, {
-          actionType: `mail_${mail.type || 'system'}`,
-          requestId: req.securityContext?.requestId,
-          transactionId: `mail:${mail.id}:${user.id}`,
-          meta: { campaignId: mail.campaignId || mail.id },
-        });
+      const claimed = claimMailReward(user, req.body?.mailId, (rewards, mail, materials) => {
+        grantMailPayload(user, rewards, mail, materials, req);
       });
       saveDataToDisk(user.id);
       return res.json({
         rewards: claimed.rewards,
+        materials: claimed.materials,
         messages: publicMailbox(user),
         summary: publicMailSummary(user),
         user: publicState(user),

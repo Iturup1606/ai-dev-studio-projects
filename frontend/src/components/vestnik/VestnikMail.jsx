@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { api } from '../../utils/api.js';
 import { fmt, resourceIconPath, RES_META } from '../../app/gameUiShared';
+import { CRAFT_MATERIALS } from '../../utils/backpackItems';
 import { FILTER_ICON, UI_ICON } from './vestnikAssets';
 
 const FILTERS = ['all', 'rewards', 'system', 'read'];
@@ -23,6 +24,26 @@ function RewardChip({ resKey, amount }) {
       {src
         ? <img src={src} alt="" aria-hidden loading="lazy" />
         : <span className="vs-loot__emoji">{RES_META[resKey]?.emoji || '🎁'}</span>}
+      <b>{fmt(amount)}</b>
+    </span>
+  );
+}
+
+/**
+ * Материал во вложении письма (2.0.21).
+ *
+ * Материалы приходят письмом с той же кнопкой «Забрать», что и ресурсы, — до
+ * этого админская выдача ядер заточки и камней падала в рюкзак молча, и игрок
+ * не знал, что ему что-то выдали. Название берём из каталога рюкзака, чтобы в
+ * письме и в рюкзаке вещь называлась одинаково.
+ */
+function MaterialChip({ matKey, amount }) {
+  const { t } = useI18n();
+  const meta = CRAFT_MATERIALS[matKey];
+  const name = meta?.nameKey ? t(meta.nameKey) : (meta?.name || matKey);
+  return (
+    <span className="vs-loot" title={name}>
+      <span className="vs-loot__emoji">{meta?.icon || '🧩'}</span>
       <b>{fmt(amount)}</b>
     </span>
   );
@@ -94,7 +115,12 @@ export default function VestnikMail({ userId, onUserUpdate, onSummary }) {
     try {
       const data = await api('/api/mail/claim-all', { userId });
       sync(data);
-      const got = Object.entries(data.rewards || {}).filter(([, v]) => v > 0);
+      // Материалы считаем наравне с ресурсами: письмо может состоять из одних
+      // ядер заточки, и «забирать нечего» на полученную выдачу — прямая ложь.
+      const got = [
+        ...Object.entries(data.rewards || {}),
+        ...Object.entries(data.materials || {}),
+      ].filter(([, v]) => v > 0);
       setFlash(got.length ? t('vestnik.mail.claimedAll', { n: data.claimed }) : t('vestnik.mail.nothingToClaim'));
       // Частичный успех — честно говорим, что часть писем не отдалась.
       if (data.failed?.length) setError(t('vestnik.mail.partial', { n: data.failed.length }));
@@ -109,6 +135,7 @@ export default function VestnikMail({ userId, onUserUpdate, onSummary }) {
   }
 
   const rewardsOf = (m) => Object.entries(m.rewards || {}).filter(([, v]) => Number(v) > 0);
+  const materialsOf = (m) => Object.entries(m.materials || {}).filter(([, v]) => Number(v) > 0);
   const detail = messages.find((m) => m.id === opened) || null;
 
   return (
@@ -164,6 +191,7 @@ export default function VestnikMail({ userId, onUserUpdate, onSummary }) {
                   {m.hasReward && (
                     <span className="vs-letter__loot">
                       {rewardsOf(m).map(([key, amount]) => <RewardChip key={key} resKey={key} amount={amount} />)}
+                      {materialsOf(m).map(([key, amount]) => <MaterialChip key={key} matKey={key} amount={amount} />)}
                     </span>
                   )}
                   <span className="vs-letter__time">
@@ -203,6 +231,7 @@ export default function VestnikMail({ userId, onUserUpdate, onSummary }) {
               <>
                 <div className="vs-detail__loot">
                   {rewardsOf(detail).map(([key, amount]) => <RewardChip key={key} resKey={key} amount={amount} />)}
+                  {materialsOf(detail).map(([key, amount]) => <MaterialChip key={key} matKey={key} amount={amount} />)}
                 </div>
                 <button
                   type="button"

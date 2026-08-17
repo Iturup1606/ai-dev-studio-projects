@@ -555,12 +555,38 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
         meta: { adminReason: reason, viaMailFallback: true },
       });
     }
-    // Материалы начисляем напрямую: письмо-награда их формат не поддерживает,
-    // а терять выдачу из-за этого нельзя.
+    // Материалы (2.0.21, заказ владельца «отправленные материалы должны быть
+    // отправлены через почту»): выдача приходит письмом с кнопкой «Забрать» —
+    // тем же путём, что и ресурсы. Раньше они падали в профиль молча, и игрок не
+    // узнавал о выдаче вовсе: ни уведомления, ни причины, ни следа.
+    //
+    // Списания (отрицательные значения) применяются напрямую — письмом ничего
+    // отнять нельзя. Прямо начисляется и то, что не удалось доставить письмом:
+    // выдача не должна теряться из-за сбоя почты.
     const materialsApplied = {};
-    if (Object.keys(materialDeltas).length > 0) {
+    const materialsMailed = {};
+    const materialsDirect = {};
+    for (const [key, value] of Object.entries(materialDeltas)) {
+      if (value > 0 && deliverRewardMail) materialsMailed[key] = value;
+      else materialsDirect[key] = value;
+    }
+    let materialMails = 0;
+    if (Object.keys(materialsMailed).length > 0) {
+      try {
+        if (deliverRewardMail(user, {
+          title: 'Материалы от администрации',
+          body: reason || 'Вам отправлены материалы.',
+          materials: materialsMailed,
+          source: 'admin',
+        })) materialMails += 1;
+        else Object.assign(materialsDirect, materialsMailed);
+      } catch {
+        Object.assign(materialsDirect, materialsMailed);
+      }
+    }
+    if (Object.keys(materialsDirect).length > 0) {
       ensureUserMaterials(user);
-      for (const [key, value] of Object.entries(materialDeltas)) {
+      for (const [key, value] of Object.entries(materialsDirect)) {
         const before = Number(user.materials[key]) || 0;
         user.materials[key] = Math.max(0, before + value);
         materialsApplied[key] = user.materials[key] - before;
@@ -570,15 +596,23 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     saveDataToDisk(user.id);
 
     audit(req, 'player.grant', user.id, {
-      applied: deltas, materials: materialsApplied, reason, mailed, direct: fallbackDeltas,
+      applied: deltas,
+      materials: { mailed: materialsMailed, direct: materialsApplied },
+      reason,
+      mailed: mailed + materialMails,
+      direct: fallbackDeltas,
     });
     return res.json({
       ok: true,
       resources: resourceSnapshot(user),
       applied: deltas,
-      mailed: mailed > 0,
-      mailCount: mailed,
+      mailed: mailed + materialMails > 0,
+      mailCount: mailed + materialMails,
       grantedDirectly: fallbackDeltas,
+      // Что ушло письмом, а что легло напрямую — админ должен видеть разницу:
+      // письмо игрок ещё должен забрать, прямое начисление уже в профиле.
+      materialsMailed,
+      materialsGrantedDirectly: materialsApplied,
     });
   });
 

@@ -117,6 +117,21 @@ describe('ReforgeSection', () => {
     expect(screen.getByText(/Не хватает рун/i)).toBeTruthy();
   });
 
+  it('на вещи носителя виден его портрет, у лежащей в рюкзаке — нет', () => {
+    // 2.0.21 (замечание владельца: «не понятно, на кого они одеты»). Имя
+    // носителя подписью читается медленно, а перековка меняет характеристики
+    // НАДЕТОЙ вещи — перепутать здесь дорого.
+    const { container } = wrap({
+      heroes: [{
+        uid: 'h1', name: 'Мракобор', templateId: 'graveyard_brawler', gear: { weapon: 'eq_1' },
+      }],
+    });
+    const faces = container.querySelectorAll('.reforge-pick__owner-face');
+    expect(faces.length).toBe(1);
+    const worn = screen.getByText('Эпический клинок').closest('button');
+    expect(worn.querySelector('.reforge-pick__owner-face')).toBeTruthy();
+  });
+
   it('выпавший дополнительный слот отмечается отдельным сообщением', async () => {
     api.mockResolvedValue({
       user: {},

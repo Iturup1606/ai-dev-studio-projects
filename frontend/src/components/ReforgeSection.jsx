@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
@@ -6,6 +6,7 @@ import { materialAsset, forgeAsset } from '../utils/imageAssets';
 import EquipSprite from './EquipSprite';
 import { equipImageSrc, EQUIP_STAT_LABELS } from '../utils/backpackItems';
 import { gearOwnerMap, sortByOwner } from '../utils/gearOwners';
+import { heroPortraitUrl } from '../data/heroesCatalog';
 
 /**
  * Раздел «Перековка» (1.9.71).
@@ -103,6 +104,16 @@ export default function ReforgeSection({
   const sortedItems = useMemo(() => sortByOwner(items, heroes), [items, heroes]);
 
   const picked = items.find((i) => i.itemUid === pickedId) || null;
+  // Карточка перековки сама приезжает к игроку — витрина занимает экран, и
+  // выбранная вещь открывалась ниже сгиба (см. тот же приём в ковке).
+  const cardRef = useRef(null);
+  useEffect(() => {
+    const el = cardRef.current;
+    // Проверка не формальная: в старых webview Telegram scrollIntoView может
+    // отсутствовать, и падение здесь уронило бы весь раздел.
+    if (!pickedId || typeof el?.scrollIntoView !== 'function') return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [pickedId]);
   const props = picked?.roll?.props || [];
   const cost = cfg?.costByLocks?.[Math.min(locks.length, maxLocks)] ?? null;
   // Закрепить всё нельзя: перекатывать должно остаться хотя бы одно свойство.
@@ -172,6 +183,19 @@ export default function ReforgeSection({
             >
               <span className="reforge-pick__art">
                 <EquipSprite src={equipImageSrc(recipe)} alt="" variant="cell" />
+                {/* Лицо носителя в углу (2.0.21): в списке из десятка вещей
+                    подпись именем читается медленно, а перековка меняет
+                    характеристики надетой вещи — ошибиться тут дорого.
+                    Пустой угол = вещь лежит в рюкзаке. */}
+                {owners.get(itemUid) && (
+                  <img
+                    className="reforge-pick__owner-face"
+                    src={heroPortraitUrl(owners.get(itemUid).templateId)}
+                    alt=""
+                    aria-hidden
+                    loading="lazy"
+                  />
+                )}
               </span>
               <span className="reforge-pick__name">{recipe.name}</span>
               {owners.get(itemUid) && (
@@ -188,7 +212,7 @@ export default function ReforgeSection({
       )}
 
       {picked && (
-        <div className={`reforge-card rarity-${picked.recipe.rarity}`}>
+        <div className={`reforge-card rarity-${picked.recipe.rarity}`} ref={cardRef}>
           <div className="reforge-card__head">
             <span className="reforge-card__art">
               <EquipSprite src={equipImageSrc(picked.recipe)} alt="" variant="cell" />

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
@@ -7,6 +7,7 @@ import { materialAsset } from '../utils/imageAssets';
 import EquipSprite from './EquipSprite';
 import { equipImageSrc } from '../utils/backpackItems';
 import { gearOwnerMap, groupByOwner } from '../utils/gearOwners';
+import { heroPortraitUrl } from '../data/heroesCatalog';
 
 /**
  * Раздел «Заточка» (2.0.16, переработка по ТЗ владельца).
@@ -152,6 +153,23 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, e
   const [pickedId, setPickedId] = useState(null);
   const picked = owned.find((i) => i.itemUid === pickedId) || null;
 
+  /**
+   * Наковальня сама приезжает к игроку (2.0.21, замечание владельца: «при
+   * нажатии на вещь надо идти вниз для ковки — это неудобно»).
+   *
+   * Витрина занимает экран целиком, поэтому карточка ковки открывалась ниже
+   * сгиба: игрок жал по вещи и оставался смотреть на тот же список, не понимая,
+   * произошло ли что-нибудь. Пролистывать приходилось руками каждый раз.
+   */
+  const anvilRef = useRef(null);
+  useEffect(() => {
+    const el = anvilRef.current;
+    // Проверка не формальная: в старых webview Telegram scrollIntoView может
+    // отсутствовать, и падение здесь уронило бы весь раздел.
+    if (!pickedId || typeof el?.scrollIntoView !== 'function') return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [pickedId]);
+
   return (
     <div className="forging-section">
       <p className="forging-section__hint">
@@ -211,6 +229,21 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, e
                           не по названию. */}
                       <span className="forging-pick__art">
                         <EquipSprite src={equipImageSrc(item)} alt="" variant="cell" />
+                        {/* 2.0.21 (заказ владельца: «не понятно, на кого они
+                            одеты — надо изображения героев в углу каждого
+                            шмота»). Имя носителя было только текстом и только в
+                            режиме «Все»: в списке из десятка вещей игрок не
+                            понимал, какая на ком. Лицо опознаётся мгновенно,
+                            подпись — нет. Пустой угол = вещь лежит в рюкзаке. */}
+                        {owner && (
+                          <img
+                            className="forging-pick__owner-face"
+                            src={heroPortraitUrl(owner.templateId)}
+                            alt=""
+                            aria-hidden
+                            loading="lazy"
+                          />
+                        )}
                       </span>
                       <span className="forging-pick__name">{item.name}</span>
                       {/* В режиме «Все» заголовков групп нет, а «надет или лежит» —
@@ -245,7 +278,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, e
         };
         const enough = cores >= cost.cores;
         return (
-          <div className={`forge-anvil rarity-${item.rarity}`}>
+          <div className={`forge-anvil rarity-${item.rarity}`} ref={anvilRef}>
             {/* Верх: предмет в центре, камень справа — как в референсе. */}
             <div className="forge-anvil__stage">
               <div className="forge-anvil__slot forge-anvil__slot--item">

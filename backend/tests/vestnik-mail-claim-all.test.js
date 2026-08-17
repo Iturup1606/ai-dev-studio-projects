@@ -164,8 +164,32 @@ describe('проводка маршрутов «Вестника»', () => {
   it('bulk-получение идёт через тот же ledger-ключ, что и одиночное', () => {
     // Разные ключи означали бы, что «забрать всё» обходит защиту от повторной
     // выдачи одиночного claim.
-    const single = MAIL.match(/transactionId: `mail:\$\{mail\.id\}:\$\{user\.id\}`/g) || [];
-    assert.ok(single.length >= 2, 'у /claim и /claim-all должен быть одинаковый transactionId');
+    //
+    // 2.0.21: у роутов больше нет своих копий начисления — оба зовут общий
+    // grantMailPayload, и ключ там ровно один. Раньше копий было две, и они
+    // успели разойтись: рубины из письма пропадали при «Забрать всё», потому
+    // что bulk-копия гнала их через ресурсный леджер, которому этот ключ
+    // неизвестен. Поэтому проверяем не «одинаковые строки», а единый путь.
+    const key = MAIL.match(/transactionId: `mail:\$\{mail\.id\}:\$\{user\.id\}`/g) || [];
+    assert.equal(key.length, 1, 'ключ начисления должен задаваться в одном месте');
+    assert.match(MAIL, /function grantMailPayload\(/, 'общая проводка начисления пропала');
+    const calls = MAIL.match(/(?<!function )grantMailPayload\(user, rewards, mail, materials, req/g) || [];
+    assert.equal(calls.length, 2, 'и /claim, и /claim-all обязаны идти через общую проводку');
+  });
+
+  it('рубины из письма не теряются при «Забрать всё»', () => {
+    // Рубины живут не в ресурсном леджере, а своим счётчиком в профиле.
+    // Обработка должна быть внутри общей проводки — иначе один из маршрутов
+    // снова начнёт отдавать их в applyResourceChange, который их не знает.
+    const payload = MAIL.slice(MAIL.indexOf('function grantMailPayload('));
+    assert.match(payload.slice(0, 900), /addBloodRubies\(user, bloodRubies/);
+  });
+
+  it('материалы из письма начисляются своим путём', () => {
+    // addMaterial, а не applyResourceChange: ключей материалов ресурсный
+    // леджер не знает и молча проглотил бы начисление.
+    const payload = MAIL.slice(MAIL.indexOf('function grantMailPayload('));
+    assert.match(payload.slice(0, 1400), /addMaterial\(user, key, amount\)/);
   });
 
   it('маршруты модерации зарегистрированы', () => {
