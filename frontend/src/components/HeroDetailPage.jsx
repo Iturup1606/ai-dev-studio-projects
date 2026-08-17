@@ -151,7 +151,10 @@ export default function HeroDetailPage({
   const combatStats = {
     str: combat.atk + Math.round(magePrimary ? gearAdd.int * 1.8 + gearAdd.str * 1.1 : gearAdd.str * 1.8 + gearAdd.int * 1.1),
     int: combat.int + gearAdd.int,
-    sta: combat.def + Math.round(gearAdd.acc * 0.6 + gearAdd.sta * 0.4),
+    // Защита = стойкость один к одному (2.0.21): вещь пишет «+N защиты», кладёт
+    // их в стойкость — и ровно N видно в клетке. Смесь с точностью убрана и
+    // здесь, иначе карточка снова разошлась бы с сервером.
+    sta: combat.def + gearAdd.sta,
     agi: combat.spd + gearAdd.agi,
     // Сила крита приходит с сервера готовой (combatProfile.critDmg) — своей
     // копии формулы здесь нет намеренно, расхождение витрины и боя уже дважды

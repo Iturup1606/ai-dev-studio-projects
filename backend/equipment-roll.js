@@ -57,7 +57,11 @@ const AFFINITY_LABELS = { warrior: 'Воин', mage: 'Маг', hybrid: 'Унив
 // получал фантомную Защиту и пересчёт power — см. migrateLegacyRoll).
 // v4 — свойства в ЗНАЧЕНИЯХ (2.0.17): вклад снаряжения перестал расти вместе
 // с героем. Старые роллы v3 остаются процентными и продолжают работать.
-const ROLL_VERSION = 4;
+// v5 — те же значения, но по актуальным диапазонам редкости (2.0.21): сетку
+// поднимали дважды уже после v4, и вещи, скованные раньше, застыли на старых
+// числах. Подтягиваются на месте, с сохранением удачи ролла — см.
+// rescalePropsToCurrentRanges.
+const ROLL_VERSION = 5;
 
 function emptyCombatBonus() {
   return { hp: 0, atk: 0, def: 0, spd: 0, crit: 0, int: 0 };
@@ -666,6 +670,57 @@ function migrateFlatRollToPercent(roll, recipe) {
 }
 
 /**
+ * Подтягивает ЗНАЧЕНИЯ свойств к актуальным диапазонам редкости (2.0.21).
+ *
+ * Жалоба владельца: «в старых шмотках значение защиты не изменилось». Так и
+ * было. Диапазоны роллов с тех пор поднимали дважды — сначала общие значения
+ * (у легендарки 450–625 на первых двух свойствах, 350–525 на остальных), потом
+ * отдельно защиту (множитель 1.9, то есть 665–998). Вещь же нормализуется
+ * только при смене версии ролла, а версия не менялась: скованное вчера
+ * оставалось по старой сетке навсегда. Игрок с тем же предметом был слабее
+ * того, кто скует такой же сегодня, — ровно та несправедливость, из-за которой
+ * в 1.9.71 добирали недостающее число свойств.
+ *
+ * Пересчёт СОХРАНЯЕТ УДАЧУ ролла: значение переносится на ту же позицию внутри
+ * нового диапазона. Выпал максимум — останется максимум, выпал минимум —
+ * минимум. Раздать всем по верхней границе было бы проще, но тогда обесценятся
+ * как раз удачные вещи, за которые игроки платили перекатами.
+ */
+function rescalePropsToCurrentRanges(roll, recipe) {
+  const rarity = recipe?.rarity || 'common';
+  const props = Array.isArray(roll?.props) ? roll.props : [];
+  if (!props.length) return roll;
+
+  let changed = false;
+  const next = props.map((p) => {
+    // Процентные свойства (урон по боссу) живут по своей сетке — не трогаем.
+    if (p.isPercent) return p;
+    const { min, max } = pctRange(rarity, !!p.primary, p.key);
+    const oldMin = Number(p.min);
+    const oldMax = Number(p.max);
+    if (min === oldMin && max === oldMax) return p;
+    changed = true;
+    // Позиция внутри старого диапазона; без сохранённых границ считаем ролл
+    // средним — угадывать удачу задним числом нечем.
+    const pos = Number.isFinite(oldMin) && Number.isFinite(oldMax) && oldMax > oldMin
+      ? Math.max(0, Math.min(1, (Number(p.value) - oldMin) / (oldMax - oldMin)))
+      : 0.5;
+    const value = Math.round(min + pos * (max - min));
+    return {
+      ...p,
+      value,
+      min,
+      max,
+      quality: rollQuality(value, min, max),
+      display: `+${value}`,
+    };
+  });
+
+  if (!changed) return roll;
+  return { ...roll, props: next, power: percentItemPower(next) };
+}
+
+/**
  * Догоняет число свойств до нормы своей редкости (1.9.71).
  *
  * У эпика стало четыре свойства вместо трёх, и предметы, скованные раньше,
@@ -722,6 +777,15 @@ function normalizeRoll(roll, recipe) {
   // мигрироваться. Число свойств всё равно проверяем: норма редкости менялась
   // уже после того, как роллы получили версию v3.
   if (roll.v === ROLL_VERSION) return ensureRarityPropCount(roll, recipe);
+  // Роллы v4: формат тот же, устарели только ЗНАЧЕНИЯ — диапазоны редкостей
+  // поднимали уже после них (жалоба «в старых шмотках значение защиты не
+  // изменилось»). Полная миграция здесь не нужна и вредна: она перекатила бы
+  // свойства заново, то есть отняла бы у игрока его удачные роллы.
+  if (roll.v === 4) {
+    const rescaled = rescalePropsToCurrentRanges(roll, recipe);
+    rescaled.v = ROLL_VERSION;
+    return ensureRarityPropCount(rescaled, recipe);
+  }
   // Всё, что старше v3, переезжает на проценты (плоские значения больше не
   // применяются нигде — combat/мощь ждут процентных props).
   if (!roll.v || roll.v < ROLL_VERSION) return migrateFlatRollToPercent(roll, recipe);

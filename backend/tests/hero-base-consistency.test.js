@@ -132,7 +132,9 @@ describe('карточка каталога считает бой так же, �
       const cp = hero.combatProfile;
       if (!cp) continue;
       const s = hero.stats || {};
-      assert.equal(cp.def, Math.round((s.acc || 0) * 0.6 + (s.sta || 0) * 0.4), `${hero.name}: DEF`);
+      // 2.0.21: защита = стойкость один к одному. Точность из формулы убрана —
+      // из-за смеси вещь с «+1065 защиты» поднимала клетку лишь на 426.
+      assert.equal(cp.def, Math.round(s.sta || 0), `${hero.name}: DEF`);
       assert.equal(cp.spd, s.agi || 0, `${hero.name}: SPD`);
       assert.equal(cp.int, Math.round(s.int || 0), `${hero.name}: INT`);
     }

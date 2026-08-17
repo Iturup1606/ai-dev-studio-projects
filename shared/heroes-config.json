@@ -19,7 +19,7 @@
       "combatProfile": {
         "hp": 131640,
         "atk": 563,
-        "def": 293,
+        "def": 504,
         "spd": 150,
         "crit": 4,
         "int": 99,
@@ -124,7 +124,7 @@
       "combatProfile": {
         "hp": 46620,
         "atk": 598,
-        "def": 191,
+        "def": 177,
         "spd": 288,
         "crit": 12,
         "int": 126,
@@ -215,7 +215,7 @@
       "combatProfile": {
         "hp": 79380,
         "atk": 659,
-        "def": 190,
+        "def": 303,
         "spd": 180,
         "crit": 6,
         "int": 201,
@@ -316,7 +316,7 @@
       "combatProfile": {
         "hp": 80160,
         "atk": 797,
-        "def": 194,
+        "def": 306,
         "spd": 150,
         "crit": 10,
         "int": 111,
@@ -411,7 +411,7 @@
       "combatProfile": {
         "hp": 133460,
         "atk": 575,
-        "def": 307,
+        "def": 511,
         "spd": 159,
         "crit": 4,
         "int": 96,
@@ -516,7 +516,7 @@
       "combatProfile": {
         "hp": 172200,
         "atk": 684,
-        "def": 368,
+        "def": 660,
         "spd": 156,
         "crit": 4,
         "int": 111,
@@ -621,7 +621,7 @@
       "combatProfile": {
         "hp": 57540,
         "atk": 732,
-        "def": 260,
+        "def": 219,
         "spd": 324,
         "crit": 14,
         "int": 150,
@@ -716,7 +716,7 @@
       "combatProfile": {
         "hp": 101220,
         "atk": 862,
-        "def": 250,
+        "def": 387,
         "spd": 219,
         "crit": 8,
         "int": 270,
@@ -821,7 +821,7 @@
       "combatProfile": {
         "hp": 76260,
         "atk": 1244,
-        "def": 237,
+        "def": 291,
         "spd": 213,
         "crit": 10,
         "int": 570,
@@ -915,7 +915,7 @@
       "combatProfile": {
         "hp": 62220,
         "atk": 960,
-        "def": 206,
+        "def": 237,
         "spd": 390,
         "crit": 16,
         "int": 117,
@@ -1007,7 +1007,7 @@
       "combatProfile": {
         "hp": 99660,
         "atk": 986,
-        "def": 244,
+        "def": 381,
         "spd": 174,
         "crit": 12,
         "int": 135,
@@ -1104,7 +1104,7 @@
       "combatProfile": {
         "hp": 225240,
         "atk": 891,
-        "def": 479,
+        "def": 864,
         "spd": 190,
         "crit": 6,
         "int": 159,
@@ -1210,7 +1210,7 @@
       "combatProfile": {
         "hp": 125140,
         "atk": 922,
-        "def": 279,
+        "def": 479,
         "spd": 226,
         "crit": 14,
         "int": 222,
@@ -1310,7 +1310,7 @@
       "combatProfile": {
         "hp": 100440,
         "atk": 1577,
-        "def": 269,
+        "def": 384,
         "spd": 251,
         "crit": 12,
         "int": 729,
@@ -1407,7 +1407,7 @@
       "combatProfile": {
         "hp": 79900,
         "atk": 1098,
-        "def": 313,
+        "def": 305,
         "spd": 437,
         "crit": 16,
         "int": 244,
@@ -1503,7 +1503,7 @@
       "combatProfile": {
         "hp": 83020,
         "atk": 1328,
-        "def": 223,
+        "def": 317,
         "spd": 468,
         "crit": 18,
         "int": 217,
@@ -1605,7 +1605,7 @@
       "combatProfile": {
         "hp": 134760,
         "atk": 1339,
-        "def": 302,
+        "def": 516,
         "spd": 388,
         "crit": 14,
         "int": 206,
@@ -1701,7 +1701,7 @@
       "combatProfile": {
         "hp": 100180,
         "atk": 1507,
-        "def": 267,
+        "def": 383,
         "spd": 218,
         "crit": 12,
         "int": 697,
@@ -1798,7 +1798,7 @@
       "combatProfile": {
         "hp": 132160,
         "atk": 1492,
-        "def": 306,
+        "def": 506,
         "spd": 248,
         "crit": 14,
         "int": 234,
@@ -1894,7 +1894,7 @@
       "combatProfile": {
         "hp": 102000,
         "atk": 1419,
-        "def": 272,
+        "def": 390,
         "spd": 239,
         "crit": 12,
         "int": 661,
@@ -1992,7 +1992,7 @@
       "combatProfile": {
         "hp": 138400,
         "atk": 2182,
-        "def": 369,
+        "def": 530,
         "spd": 279,
         "crit": 14,
         "int": 1006,
@@ -2088,7 +2088,7 @@
       "combatProfile": {
         "hp": 174540,
         "atk": 1899,
-        "def": 385,
+        "def": 669,
         "spd": 486,
         "crit": 16,
         "int": 301,
@@ -2189,7 +2189,7 @@
       "combatProfile": {
         "hp": 421020,
         "atk": 2017,
-        "def": 886,
+        "def": 1617,
         "spd": 254,
         "crit": 10,
         "int": 232,
@@ -2297,7 +2297,7 @@
       "combatProfile": {
         "hp": 112400,
         "atk": 1900,
-        "def": 305,
+        "def": 430,
         "spd": 602,
         "crit": 20,
         "int": 313,
@@ -2393,7 +2393,7 @@
       "combatProfile": {
         "hp": 143080,
         "atk": 2066,
-        "def": 377,
+        "def": 548,
         "spd": 263,
         "crit": 14,
         "int": 956,
@@ -2494,7 +2494,7 @@
       "combatProfile": {
         "hp": 175840,
         "atk": 1143,
-        "def": 389,
+        "def": 674,
         "spd": 305,
         "crit": 12,
         "int": 276,
@@ -2592,7 +2592,7 @@
       "combatProfile": {
         "hp": 142820,
         "atk": 2601,
-        "def": 386,
+        "def": 547,
         "spd": 293,
         "crit": 14,
         "int": 1194,
@@ -2689,7 +2689,7 @@
       "combatProfile": {
         "hp": 165700,
         "atk": 2009,
-        "def": 382,
+        "def": 635,
         "spd": 335,
         "crit": 20,
         "int": 318,
@@ -2785,7 +2785,7 @@
       "combatProfile": {
         "hp": 155040,
         "atk": 1974,
-        "def": 404,
+        "def": 594,
         "spd": 270,
         "crit": 14,
         "int": 918,
@@ -2880,7 +2880,7 @@
       "combatProfile": {
         "hp": 141000,
         "atk": 2427,
-        "def": 379,
+        "def": 540,
         "spd": 328,
         "crit": 14,
         "int": 1118,
@@ -2981,7 +2981,7 @@
       "combatProfile": {
         "hp": 199760,
         "atk": 2036,
-        "def": 462,
+        "def": 766,
         "spd": 253,
         "crit": 16,
         "int": 319,
@@ -3081,7 +3081,7 @@
       "combatProfile": {
         "hp": 144120,
         "atk": 2293,
-        "def": 385,
+        "def": 552,
         "spd": 314,
         "crit": 14,
         "int": 1058,
@@ -3180,7 +3180,7 @@
       "combatProfile": {
         "hp": 88220,
         "atk": 1716,
-        "def": 358,
+        "def": 337,
         "spd": 620,
         "crit": 18,
         "int": 284,
@@ -3274,7 +3274,7 @@
       "combatProfile": {
         "hp": 170900,
         "atk": 1770,
-        "def": 357,
+        "def": 655,
         "spd": 425,
         "crit": 14,
         "int": 248,
@@ -3373,7 +3373,7 @@
       "combatProfile": {
         "hp": 232520,
         "atk": 3761,
-        "def": 541,
+        "def": 892,
         "spd": 417,
         "crit": 14,
         "int": 603,
@@ -3465,7 +3465,7 @@
       "combatProfile": {
         "hp": 240840,
         "atk": 3176,
-        "def": 533,
+        "def": 924,
         "spd": 427,
         "crit": 12,
         "int": 1000,
@@ -3563,7 +3563,7 @@
       "combatProfile": {
         "hp": 197680,
         "atk": 3955,
-        "def": 544,
+        "def": 758,
         "spd": 421,
         "crit": 13,
         "int": 1820,
@@ -3665,7 +3665,7 @@
       "combatProfile": {
         "hp": 423100,
         "atk": 2307,
-        "def": 846,
+        "def": 1625,
         "spd": 306,
         "crit": 6,
         "int": 386,
@@ -3777,7 +3777,7 @@
       "combatProfile": {
         "hp": 199760,
         "atk": 3731,
-        "def": 525,
+        "def": 766,
         "spd": 357,
         "crit": 10,
         "int": 1717,
@@ -3878,7 +3878,7 @@
       "combatProfile": {
         "hp": 227580,
         "atk": 3845,
-        "def": 544,
+        "def": 873,
         "spd": 440,
         "crit": 16,
         "int": 617,
@@ -3983,7 +3983,7 @@
       "combatProfile": {
         "hp": 166220,
         "atk": 3585,
-        "def": 504,
+        "def": 637,
         "spd": 907,
         "crit": 22,
         "int": 587,
@@ -4078,7 +4078,7 @@
       "combatProfile": {
         "hp": 457420,
         "atk": 2689,
-        "def": 910,
+        "def": 1757,
         "spd": 290,
         "crit": 8,
         "int": 484,
@@ -4181,7 +4181,7 @@
       "combatProfile": {
         "hp": 170120,
         "atk": 3160,
-        "def": 482,
+        "def": 652,
         "spd": 834,
         "crit": 18,
         "int": 513,
@@ -4284,7 +4284,7 @@
       "combatProfile": {
         "hp": 193260,
         "atk": 3855,
-        "def": 528,
+        "def": 741,
         "spd": 426,
         "crit": 12,
         "int": 1773,
@@ -4379,7 +4379,7 @@
       "combatProfile": {
         "hp": 189620,
         "atk": 3694,
-        "def": 513,
+        "def": 727,
         "spd": 439,
         "crit": 11,
         "int": 1701,
@@ -4475,7 +4475,7 @@
       "combatProfile": {
         "hp": 152440,
         "atk": 3064,
-        "def": 688,
+        "def": 584,
         "spd": 792,
         "crit": 20,
         "int": 688,
@@ -4572,7 +4572,7 @@
       "combatProfile": {
         "hp": 161020,
         "atk": 3199,
-        "def": 481,
+        "def": 617,
         "spd": 851,
         "crit": 21,
         "int": 522,
@@ -4674,7 +4674,7 @@
       "combatProfile": {
         "hp": 341460,
         "atk": 2869,
-        "def": 680,
+        "def": 1311,
         "spd": 383,
         "crit": 10,
         "int": 569,
@@ -4776,7 +4776,7 @@
       "combatProfile": {
         "hp": 244220,
         "atk": 3641,
-        "def": 557,
+        "def": 937,
         "spd": 398,
         "crit": 14,
         "int": 579,
@@ -4883,7 +4883,7 @@
       "combatProfile": {
         "hp": 245000,
         "atk": 2734,
-        "def": 522,
+        "def": 940,
         "spd": 627,
         "crit": 16,
         "int": 348,
@@ -4982,7 +4982,7 @@
       "combatProfile": {
         "hp": 209380,
         "atk": 4071,
-        "def": 551,
+        "def": 803,
         "spd": 393,
         "crit": 14,
         "int": 1877,
@@ -5090,7 +5090,7 @@
       "combatProfile": {
         "hp": 207300,
         "atk": 4173,
-        "def": 563,
+        "def": 795,
         "spd": 387,
         "crit": 18,
         "int": 1916,
@@ -5198,7 +5198,7 @@
       "combatProfile": {
         "hp": 477440,
         "atk": 2674,
-        "def": 934,
+        "def": 1834,
         "spd": 304,
         "crit": 8,
         "int": 456,
@@ -5305,7 +5305,7 @@
       "combatProfile": {
         "hp": 248120,
         "atk": 2604,
-        "def": 561,
+        "def": 952,
         "spd": 430,
         "crit": 12,
         "int": 1300,
@@ -5408,7 +5408,7 @@
       "combatProfile": {
         "hp": 169340,
         "atk": 3064,
-        "def": 758,
+        "def": 649,
         "spd": 792,
         "crit": 22,
         "int": 688,
@@ -5512,7 +5512,7 @@
       "combatProfile": {
         "hp": 184940,
         "atk": 3576,
-        "def": 542,
+        "def": 709,
         "spd": 938,
         "crit": 23,
         "int": 572,
