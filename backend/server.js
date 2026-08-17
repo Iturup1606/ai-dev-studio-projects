@@ -1622,7 +1622,26 @@ async function preloadUserMiddleware(req, res, next) {
       setRequestUserId(uid);
       return next();
     }
-    let gameUser = await findUser(uid, { fresh: mutating });
+    /**
+     * 2.0.20 (жалоба @nobrakes: «заточил вещи, обновил страницу — уровни ковки
+     * сбросились в ноль, ресурсы не вернулись; мощь падала на каждом обновлении»).
+     *
+     * Профиль для GET брался из ПАМЯТИ инстанса (fresh: mutating → false).
+     * Заточка — мутация: она уходит в KV с одного инстанса, а следующий GET
+     * попадает на другой, где в памяти лежит снимок ДО заточки. Игрок видит
+     * старые уровни ковки и меньшую мощь, хотя в хранилище всё на месте; при
+     * следующей мутации этот устаревший снимок мог и перезаписать прогресс.
+     *
+     * Тем же лечили combat-report и combat-summary (см. routes/battle.js).
+     * Здесь лекарство то же: роуты, отдающие СОСТОЯНИЕ ИГРОКА, читают свежее.
+     * Лишний KV-read на таких запросах дешевле, чем показывать игроку профиль,
+     * отставший от его собственных действий.
+     */
+    const returnsProfile = path.startsWith('/api/user/')
+      || path.startsWith('/api/craft/')
+      || path.startsWith('/api/heroes')
+      || path.startsWith('/api/backpack');
+    let gameUser = await findUser(uid, { fresh: mutating || returnsProfile });
     // A session-authed request whose account is missing (deleted/wiped) or whose
     // token predates a logout / password change must be rejected — NEVER resurrect
     // a deleted account as an empty profile, never silently swap accounts.
