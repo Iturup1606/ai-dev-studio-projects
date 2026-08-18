@@ -1143,8 +1143,10 @@ async function loadDataFromDisk() {
     const blob = (await storage.loadMaintenanceBlob().catch(() => null)) || {};
     const prevMonth = limitedOffer.monthIndex(Date.now()) - 1;
     // Полный скан игроков делаем ТОЛЬКО когда месяц сменился и приз ещё не роздан.
-    if ((blob.contestLastMonth || 0) >= prevMonth) throw { __skip: true };
-    const state = { lastDistributedMonth: blob.contestLastMonth || 0 };
+    // ?? -1: индекс первого цикла — 0, и дефолт «0» означал бы «уже роздан».
+    const contestLastDone = Number.isFinite(blob.contestLastMonth) ? blob.contestLastMonth : -1;
+    if (contestLastDone >= prevMonth) throw { __skip: true };
+    const state = { lastDistributedMonth: contestLastDone };
     const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
     const pickRandomHero = (pool) => pool[Math.floor(Math.random() * pool.length)];
     const awardFn = (u, { crystals, heroId }) => {

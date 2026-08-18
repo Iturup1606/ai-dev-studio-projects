@@ -201,7 +201,11 @@ function referralCommissionCrystals(priceUsd) {
 function distributeContestPrizes(usersMap, pickRandomHeroFn, awardFn, state = {}, now = Date.now()) {
   const curMid = monthIndex(now);
   const prevMid = curMid - 1;
-  if ((state.lastDistributedMonth || 0) >= prevMid) return { distributed: false };
+  // ?? -1, а НЕ || 0 (2.0.21): у первого цикла индекс 0, и дефолт «0» был
+  // неотличим от «цикл 0 уже роздан» — проверка сама себя гасила, и призы за
+  // САМЫЙ ПЕРВЫЙ конкурс не ушли бы никогда. Отсутствие отметки — это -1.
+  const lastDone = Number.isFinite(state.lastDistributedMonth) ? state.lastDistributedMonth : -1;
+  if (lastDone >= prevMid) return { distributed: false };
   // Ранжируем по счётчику ЗАВЕРШЁННОГО месяца.
   const winners = Object.values(usersMap || {})
     .map((u) => ({ user: u, refs: contestRefsFor(u, prevMid) }))
