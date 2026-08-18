@@ -6,6 +6,12 @@ export const BATTLE_RESOURCE_META = [
   { key: 'gold', icon: '🪙', label: 'Золото', labelKey: 'battleReward.gold' },
   { key: 'wood', icon: '🪵', label: 'Древесина', labelKey: 'battleReward.wood' },
   { key: 'stone', icon: '🪨', label: 'Камень', labelKey: 'battleReward.stone' },
+  // 2.0.21 (жалоба владельца: «в подземелье в наградах древесина и камень, но
+  // нет железа»). Железо подземелье начисляло всегда — наравне с деревом и
+  // камнем, — но в этом списке его не было, и экран о нём молчал. Награда
+  // приходила, игрок её не видел: ровно тот случай, когда интерфейс врёт не
+  // числом, а умолчанием.
+  { key: 'iron', icon: '⛏️', label: 'Железо', labelKey: 'battleReward.iron' },
   { key: 'crystals', icon: '💎', label: 'Алмазы', labelKey: 'battleReward.crystals' },
   { key: 'heroDust', icon: '✨', label: 'Пыль героя', labelKey: 'battleReward.heroDust' },
   { key: 'summonCards', icon: '🃏', label: 'Карты призыва', labelKey: 'battleReward.summonCards' },

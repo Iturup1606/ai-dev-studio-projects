@@ -2156,6 +2156,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     gold: 'Gold',
     wood: 'Wood',
     stone: 'Stone',
+    iron: 'Iron',
     crystals: 'Crystals',
     heroDust: 'Hero Dust',
     summonCards: 'Summon Cards',

@@ -2155,6 +2155,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     gold: '金币',
     wood: '木材',
     stone: '石头',
+    iron: '铁矿',
     crystals: '钻石',
     heroDust: '英雄之尘',
     summonCards: '召唤卡',
