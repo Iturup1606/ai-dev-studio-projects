@@ -596,7 +596,9 @@ describe('hero stat upgrades', () => {
     const base = { str: 20, int: 10, sta: 10, agi: 10, acc: 10 };
     const upgraded = applyStatLevelsToStats(base, hero.statLevels);
     assert.ok(upgraded.str > base.str);
-    assert.equal(getStatBonusValue('attack', 3), 15);
+    // 2.0.21: шаг атаки поднят 5 → 50 (на максимуме +2500, как у здоровья) —
+    // прежние +5 за уровень терялись на фоне тысячных статов героя.
+    assert.equal(getStatBonusValue('attack', 3), 150);
   });
 
   it('battle extras include defense and crit bonuses', () => {
