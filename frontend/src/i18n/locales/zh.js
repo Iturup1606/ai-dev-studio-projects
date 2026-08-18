@@ -2160,6 +2160,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     summonCards: '召唤卡',
   },
   battleReport: {
+      detailsToggle: '战斗详情',
       gloryLabel: '荣耀',
     modePvp: 'PvP 竞技场',
     modeTowerFloor: '爬塔 · 第 {floor} 层',

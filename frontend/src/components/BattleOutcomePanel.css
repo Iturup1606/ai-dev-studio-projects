@@ -26,8 +26,24 @@
   white-space: nowrap;
 }
 
+/* ── Добыча ────────────────────────────────────────────────────────────────
+   2.0.21: награда переехала в самый верх экрана исхода и стала главным, что
+   игрок видит после боя. Отсюда и оформление: тёплая рамка, лёгкое свечение
+   золота и плиточная сетка вместо строк — состав добычи должен читаться
+   одним взглядом, а не вычитываться построчно. */
 .battle-reward-list {
-  margin: 0 0 8px;
+  margin: 0 0 10px;
+  padding: 10px 10px 8px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 185, 77, 0.3);
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(232, 185, 77, 0.14), transparent 70%),
+    rgba(0, 0, 0, 0.34);
+}
+
+.battle-reward-list--loss {
+  border-color: rgba(160, 170, 190, 0.24);
+  background: rgba(0, 0, 0, 0.3);
 }
 
 .battle-reward-list__title {
@@ -40,21 +56,53 @@
 }
 
 .battle-reward-list__grid {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+  /* Плитки в ряд: две-три награды помещаются в одну строку и видны целиком,
+     без прокрутки — на телефоне это разница между «увидел» и «пролистал». */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
 }
 
 .battle-reward-row {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  gap: 2px;
+  padding: 8px 6px 7px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  text-align: center;
   animation: battle-reward-reveal 0.4s ease-out backwards;
   animation-delay: var(--reveal-delay, 0s);
+}
+
+.battle-reward-row__icon img,
+.battle-reward-row__icon {
+  width: 30px;
+  height: 30px;
+  font-size: 24px;
+  line-height: 1;
+}
+
+.battle-reward-row__label {
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  color: var(--text-dim, #9aa3ad);
+}
+
+/* Количество — самое крупное в плитке: игрок читает «сколько», а уж потом
+   «чего именно». Табличные цифры, чтобы соседние плитки не прыгали. */
+.battle-reward-row__val {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f2e3c0;
+  font-variant-numeric: tabular-nums;
+}
+
+.battle-reward-list--win .battle-reward-row__val {
+  color: #ffd98a;
+  text-shadow: 0 0 10px rgba(255, 200, 90, 0.35);
 }
 
 .battle-reward-list--win .battle-reward-row {
@@ -769,4 +817,47 @@
 
 @media (prefers-reduced-motion: reduce) {
   .report-sides__tab { transition: none; }
+}
+
+
+/* ── Подробности боя под раскрывашкой (2.0.21) ─────────────────────────────
+   Статистика, MVP и разбор урона ушли под кнопку: после победы игрок хочет
+   видеть добычу, а не таблицы. Разбор поражения остаётся снаружи — там это
+   как раз то, ради чего экран открывают. */
+.battle-outcome-details {
+  margin: 2px 0 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.battle-outcome-details__summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--text-dim, #9aa3ad);
+}
+
+.battle-outcome-details__summary::-webkit-details-marker { display: none; }
+
+.battle-outcome-details__chevron {
+  transition: transform 0.2s ease;
+}
+
+.battle-outcome-details[open] .battle-outcome-details__chevron {
+  transform: rotate(180deg);
+}
+
+.battle-outcome-details__body {
+  padding: 0 8px 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .battle-outcome-details__chevron { transition: none; }
 }

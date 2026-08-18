@@ -446,27 +446,11 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
     <>
       <VictorySparkles show={isWin} />
 
-      <BattleStatsStrip stats={stats} fmt={fmt} isWin={isWin} battleResult={battleResult} />
-
-      <BossDamageBlock boss={ctx.bossDamage} fmt={fmt} />
-
-      {isWin && <BattleMvpCard rows={heroDamage} fmt={fmt} />}
-
-      {/* Разбор — сразу под сводкой, а не в подвале: при проигрыше это главное,
-          ради чего экран вообще открывают. У мирового босса разбора нет: его
-          нельзя победить, и «почему не хватило» было бы советом ни о чём. */}
-      {!isWin && !isDraw && ctx.mode !== 'worldBoss' && (
-        <LossReasons reasons={lossReasons} fallback={lossHint} />
-      )}
-
-      <BattleHeroDamageTable rows={heroDamage} fmt={fmt} />
-
-      <CombatReportBreakdown
-        combatReport={ctx.combatReport}
-        teamSnapshot={ctx.teamSnapshot}
-        fmt={fmt}
-      />
-
+      {/* ДОБЫЧА ПЕРВОЙ (2.0.21, заказ владельца: «после победы награды должны
+          показываться, а потом уже всё остальное — сворачиваемое, чтоб не
+          отвлекало»). Раньше награда лежала под таблицей урона и разбором боя:
+          игрок закрывал экран, не досмотрев до того единственного, ради чего
+          бой и затевался. Разбор никуда не делся — он ниже, под раскрывашкой. */}
       {showRewards && (
         <BattleRewardList
           rewards={rewards}
@@ -475,6 +459,35 @@ export default function BattleOutcomePanel({ battleResult, context, fmt }) {
           variant={isWin ? 'win' : 'loss'}
         />
       )}
+
+      <BossDamageBlock boss={ctx.bossDamage} fmt={fmt} />
+
+      {/* Разбор поражения остаётся НАВЕРХУ и раскрытым: при проигрыше это и
+          есть главное, ради чего экран открывают, — прятать его под кнопку
+          значило бы оставить игрока без ответа «почему не хватило». */}
+      {!isWin && !isDraw && ctx.mode !== 'worldBoss' && (
+        <LossReasons reasons={lossReasons} fallback={lossHint} />
+      )}
+
+      <details className="battle-outcome-details">
+        <summary className="battle-outcome-details__summary">
+          <span>{t('battleReport.detailsToggle')}</span>
+          <span className="battle-outcome-details__chevron" aria-hidden>▾</span>
+        </summary>
+        <div className="battle-outcome-details__body">
+          <BattleStatsStrip stats={stats} fmt={fmt} isWin={isWin} battleResult={battleResult} />
+
+          {isWin && <BattleMvpCard rows={heroDamage} fmt={fmt} />}
+
+          <BattleHeroDamageTable rows={heroDamage} fmt={fmt} />
+
+          <CombatReportBreakdown
+            combatReport={ctx.combatReport}
+            teamSnapshot={ctx.teamSnapshot}
+            fmt={fmt}
+          />
+        </div>
+      </details>
 
       {ctx.pvpOutcome && (
         <div className="battle-outcome-panel__pvp">

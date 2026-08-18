@@ -22,6 +22,15 @@ const { REFORGE_MATERIAL, mapReforgeRunes } = require('../gear-reforge');
 // Шанс закалочного ядра на обычном этаже карты: 8% на первом, +3% за этаж
 // (до 32% на девятом). На боссе — всегда, и тем больше, чем дальше карта.
 const MAP_TEMPER_CORE_BASE_CHANCE = 0.08;
+/**
+ * Карты призыва за рубежный этаж башни (2.0.21, заказ владельца: «каждые 10
+ * уровней в наградах добавь 5 карточек призыва»).
+ *
+ * Рубеж — единственное место в башне, где падает валюта героев: обычные этажи
+ * платят золотом и алмазами. Отсюда и заметность — до десятого этажа игрок
+ * копит на призыв, а рубеж даёт сразу половину десятки.
+ */
+const TOWER_MILESTONE_CARDS = 5;
 const MAP_TEMPER_CORE_STEP = 0.03;
 const { ECON_SCALE } = require('../economy');
 const { consumeFarmBattle, applyFarmFactor } = require('../farm-limits');
@@ -670,7 +679,6 @@ function registerBattleRoutes(app, deps) {
       // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
       const farmFactorApplied = consumeFarmBattle(user);
       const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
-      if (scaledReward.crystals) scaledReward.crystals = scaledReward.crystals;
       ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_pve_win',
         requestId,
@@ -1109,10 +1117,16 @@ function registerBattleRoutes(app, deps) {
       // 1.9.38 (решение владельца): башня даёт ТОЛЬКО ЗОЛОТО — валюту героев.
       // Дерево и железо отсюда убраны и переехали в подземелье; чтобы ценность
       // этажа не упала, золото поднято в 1.4 раза.
+      // Каждый десятый этаж — рубеж (2.0.21, заказ владельца): сверх обычной
+      // награды идут 5 карт призыва. Только за ПЕРВОЕ прохождение: повтор
+      // этажа и так платит вдвое меньше, а карты — валюта героев, и раздавать
+      // их за рефарм значило бы обесценить призыв.
+      const isMilestoneFloor = isNewFloor && floor > 0 && floor % 10 === 0;
       reward = {
         // 1.9.70: повтор пройденного этажа — вдвое меньше золота и без алмазов.
         gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * 1.4 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em * (isNewFloor ? 1 : 0.5)),
         crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 0,
+        ...(isMilestoneFloor ? { summonCards: TOWER_MILESTONE_CARDS } : {}),
       };
       ensureAccountExpertise(user);
       // Затухание за гринд: после лимита боёв в день мягкие ресурсы урезаются

@@ -2165,6 +2165,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     summonCards: 'Карты призыва',
   },
   battleReport: {
+      detailsToggle: 'Подробности боя',
       gloryLabel: 'славы',
     modePvp: 'Арена PvP',
     modeTowerFloor: 'Башня · этаж {floor}',

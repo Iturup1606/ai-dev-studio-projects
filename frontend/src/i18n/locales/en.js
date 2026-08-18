@@ -2161,6 +2161,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     summonCards: 'Summon Cards',
   },
   battleReport: {
+      detailsToggle: 'Battle details',
       gloryLabel: 'glory',
     modePvp: 'PvP Arena',
     modeTowerFloor: 'Tower · floor {floor}',
