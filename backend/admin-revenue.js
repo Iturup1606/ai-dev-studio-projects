@@ -344,6 +344,10 @@ function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } =
         productId: r.productId,
         stars: r.stars || 0,
         status: r.status,
+        // 2.0.21: причина сбоя переносится в список звёздных заказов — иначе
+        // добавленный в строки отчёта код до панели не доезжал, и список
+        // «оплачено, но не выдано» снова оставался без объяснения.
+        errorCode: r.errorCode || null,
         at: r.at || null,
       })),
     // Последние покупки за звёзды: по ним видно, что именно берут в Telegram и
