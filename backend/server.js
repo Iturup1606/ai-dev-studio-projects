@@ -1148,6 +1148,13 @@ async function loadDataFromDisk() {
     const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
     const pickRandomHero = (pool) => pool[Math.floor(Math.random() * pool.length)];
     const awardFn = (u, { crystals, heroId }) => {
+      // Отметка «приз за этот цикл выдан» живёт В ПРОФИЛЕ ИГРОКА (2.0.21).
+      // Раньше защита от повторной выдачи была только одна — общая на всех, в
+      // maintenance-blob. Из-за этого повторить раздачу после сбоя было нельзя:
+      // второй проход выдал бы призы заново тем, кому они уже дошли. Отметка в
+      // профиле делает выдачу безопасной для повтора, а значит — восстановимой.
+      if ((Number(u.contestPrizeCycle) || -1) >= prevMonth) return;
+      u.contestPrizeCycle = prevMonth;
       u.resources = u.resources || {};
       // 1.5.8: приз приходит письмом с кнопкой «Забрать» (игрок офлайн). Герой
       // добавляется сразу в коллекцию, но упомянут в письме — чтобы игрок понимал,
@@ -1163,13 +1170,32 @@ async function loadDataFromDisk() {
     };
     const result = limitedOffer.distributeContestPrizes(allUsers, pickRandomHero, awardFn, state, Date.now());
     if (result.distributed) {
+      // Призы победителей сохраняем ПО-НАСТОЯЩЕМУ: сбой записи означает, что
+      // игрок остался без приза (профиль живёт в KV, а память инстанса умрёт
+      // вместе с ним). Раньше ошибка глоталась как best-effort, а цикл всё
+      // равно помечался розданным — приз в 5000 💎 и мифического героя терялся
+      // молча и навсегда.
+      const failed = [];
       for (const a of result.awards) {
         const winner = allUsers[a.userId];
-        if (winner && storage.saveUser) { try { await storage.saveUser(a.userId, winner); } catch { /* best-effort */ } }
+        if (!winner || !storage.saveUser) continue;
+        try {
+          await storage.saveUser(a.userId, winner);
+        } catch (saveErr) {
+          failed.push(a.userId);
+          console.error('⚠️  Кровавый Призыв: приз не сохранён', a.userId, saveErr && saveErr.message);
+        }
       }
-      blob.contestLastMonth = state.lastDistributedMonth;
-      await storage.saveMaintenanceBlob(blob).catch(() => {});
-      console.log(`🏆  Кровавый Призыв: раздано ${result.awards.length} призов за месяц ${result.month}`);
+      if (failed.length === 0) {
+        blob.contestLastMonth = state.lastDistributedMonth;
+        await storage.saveMaintenanceBlob(blob).catch(() => {});
+        console.log(`🏆  Кровавый Призыв: раздано ${result.awards.length} призов за цикл ${result.month}`);
+      } else {
+        // Цикл НЕ помечаем — следующий холодный старт повторит раздачу. Тем, у
+        // кого приз уже сохранён, повтор ничего не выдаст: их профиль помечен
+        // contestPrizeCycle.
+        console.error(`⚠️  Кровавый Призыв: ${failed.length} из ${result.awards.length} призов не сохранены — раздача будет повторена`);
+      }
     }
   } catch (e) {
     if (!e || !e.__skip) console.error('⚠️  contest distribute:', e && e.message);
