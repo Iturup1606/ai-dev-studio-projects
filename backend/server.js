@@ -87,6 +87,7 @@ const {
   resolvePveRubyContext,
   publicAccountTalentsState,
   upgradeAccountTalent,
+  refundExpertiseTree,
 } = require('./account-talents');
 const {
   inferRole, simulateBattle, estimateBattlerPower, buildCombatReport,
@@ -963,6 +964,9 @@ function migratePlayerProfile(u) {
   if (!u || typeof u !== 'object') return;
   ensureSecurityProfile(u);
   ensureSolanaUser(u);
+  // Древо мастерства закрыто (2.0.21): возвращаем вложенные рубины и снимаем
+  // его бонусы, обнуляя таланты. Одноразово — отметка внутри функции.
+  refundExpertiseTree(u);
   if (u.castleLevel === undefined) u.castleLevel = 1;
   if (!u.buildings || typeof u.buildings !== 'object') u.buildings = newBuildings();
   for (const key of Object.keys(BUILDINGS_META)) {

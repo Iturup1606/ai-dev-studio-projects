@@ -381,7 +381,50 @@ function upgradeAccountTalent(user, talentId) {
   return { ok: true, talentId, newLevel: current + 1, spent: cost };
 }
 
+/**
+ * Закрытие Древа мастерства (2.0.21, решение владельца).
+ *
+ * Вложенные РУБИНЫ возвращаются игроку — он зарабатывал их в боях и заданиях, и
+ * отнимать заработанное за наше решение закрыть раздел нечестно. Ресурсы замка
+ * (золото, дерево, камень, железо), потраченные в другой ветке прокачки, не
+ * возвращаются — так решил владелец.
+ *
+ * Обнуление талантов заодно СНИМАЕТ их боевые бонусы: формулы читают
+ * user.expertise и на нулях просто ничего не добавляют. Отдельно вырезать их из
+ * combat-формул не нужно — и не стоит: так возврат к системе, если он
+ * понадобится, остаётся вопросом одной миграции, а не переписывания боя.
+ *
+ * Идемпотентно: отметка expertiseRefundedAt не даёт вернуть рубины дважды при
+ * повторных загрузках профиля.
+ */
+function refundExpertiseTree(user) {
+  if (!user || user.expertiseRefundedAt) return 0;
+  const talents = user.expertise;
+  if (!talents || typeof talents !== 'object') {
+    user.expertiseRefundedAt = Date.now();
+    return 0;
+  }
+  let refund = 0;
+  for (const id of TALENT_IDS) {
+    const level = Math.max(0, Math.floor(Number(talents[id]) || 0));
+    // Цена каждого купленного уровня: с нулевого до текущего.
+    for (let lv = 0; lv < level; lv += 1) refund += talentUpgradeCost(lv);
+    talents[id] = 0;
+  }
+  if (refund > 0) {
+    // Начисляем НАПРЯМУЮ, мимо addBloodRubies: там действует дневной лимит
+    // заработка, и на нём возврат срезался с 2696 до 300 — игрок потерял бы
+    // девять десятых вложенного. Лимит существует против фарма, а это не
+    // заработок, а компенсация за закрытую нами механику.
+    if (!Number.isFinite(Number(user.bloodRubies))) user.bloodRubies = 0;
+    user.bloodRubies = Math.max(0, Math.floor(user.bloodRubies + refund));
+  }
+  user.expertiseRefundedAt = Date.now();
+  return refund;
+}
+
 module.exports = {
+  refundExpertiseTree,
   TALENT_IDS,
   TALENT_MAX_LEVEL,
   TALENT_DEFS,
