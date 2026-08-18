@@ -33,6 +33,69 @@ const FULFILL_ERRORS = {
   ORDER_CONFIRM_SAVE_FAILED: 'Подтверждение оплаты не сохранилось',
 };
 
+/**
+ * События телеметрии человеческим языком (2.0.21).
+ *
+ * В таблице стоял технический ключ (`battle_pvp_win`) и сырой JSON рядом —
+ * владелец справедливо сказал, что понять из этого ничего нельзя. Ключи, для
+ * которых перевода нет, показываем как есть: лучше непонятная строка, чем
+ * пропавшее событие.
+ */
+const EVENT_TITLES = {
+  battle_pvp_win: 'победил на арене',
+  battle_pve_win: 'прошёл этаж подземелья',
+  battle_tower_win: 'прошёл этаж башни',
+  daily_boss_win: 'одолел босса дня',
+  world_boss_attack: 'атаковал мирового босса',
+  world_boss_milestone: 'забрал порог урона по боссу',
+  world_boss_rank: 'получил награду за место в рейтинге',
+  quest_claim: 'забрал награду за задание',
+  daily_claim: 'забрал ежедневный вход',
+  season_pass_claim: 'забрал награду пропуска',
+  craft_stone: 'скрафтил камень заточки',
+  sell_materials: 'продал материалы',
+  dust_exchange: 'обменял пыль героев',
+  admin_grant: 'получил выдачу от администрации',
+  real_shop_fulfill: 'получил покупку',
+  mail_gift: 'забрал письмо с подарком',
+  mail_compensation: 'забрал компенсацию',
+};
+
+const eventKey = (ev) => String(ev?.event || ev?.name || ev?.type || '');
+
+function eventTitle(ev) {
+  const key = eventKey(ev);
+  return EVENT_TITLES[key] || key || 'неизвестное событие';
+}
+
+function eventWhen(ev) {
+  const raw = ev?.time || ev?.timestamp || ev?.createdAt || ev?.at;
+  if (!raw) return '—';
+  const ts = typeof raw === 'number' ? raw : Date.parse(raw);
+  return Number.isFinite(ts) ? new Date(ts).toLocaleString('ru-RU') : String(raw);
+}
+
+/** Meta в читаемом виде: «этаж 12 · золото 4 500» вместо JSON-строки. */
+const META_LABELS = {
+  floor: 'этаж', rank: 'место', gold: 'золото', crystals: 'алмазы', wood: 'дерево',
+  stone: 'камень', iron: 'железо', summonCards: 'карты', heroDust: 'пыль',
+  productId: 'товар', reason: 'причина', questId: 'задание', bossId: 'босс',
+  damage: 'урон', date: 'дата', isNewFloor: 'первое прохождение',
+};
+
+function eventDetails(ev) {
+  const meta = ev?.meta;
+  if (meta == null) return '';
+  if (typeof meta !== 'object') return String(meta);
+  const parts = [];
+  for (const [k, v] of Object.entries(meta)) {
+    if (v == null || v === '' || v === false) continue;
+    const label = META_LABELS[k] || k;
+    parts.push(`${label}: ${typeof v === 'object' ? JSON.stringify(v) : v}`);
+  }
+  return parts.join(' · ');
+}
+
 export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [report, setReport] = useState(null);
   const [stats, setStats] = useState(null);
@@ -510,6 +573,24 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
       setGrantResult(data.resources || data.result?.resources || data);
       setGrant({ resources: emptyGrant(), materials: {}, reason: '' });
       await loadPlayer();
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  const [worldBoss, setWorldBoss] = useState(null);
+
+  /** Сколько заходов игрок уже потратил за сутки — сумма по окнам. */
+  function worldBossAttacksUsed(data) {
+    const byWindow = data?.player?.attacksByWindow || {};
+    return Object.values(byWindow).reduce((sum, n) => sum + (Number(n) || 0), 0);
+  }
+
+  async function loadWorldBoss() {
+    if (!player) return;
+    setBusy(true); setError('');
+    try {
+      // Без тела adminRequest сам уходит в GET — как и ждёт роут диагностики.
+      setWorldBoss(await adminRequest(`/api/admin/players/${encodeURIComponent(player.id)}/world-boss`));
     } catch (e) { fail(e); }
     setBusy(false);
   }
@@ -1459,14 +1540,18 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         {analytics && (
           <div className="admin-economy__table-wrap">
             <table>
-              <thead><tr><th>Событие</th><th>userId</th><th>Время</th><th>Meta</th></tr></thead>
+              <thead><tr><th>Когда</th><th>Игрок</th><th>Что произошло</th><th>Подробности</th></tr></thead>
               <tbody>
                 {(analytics.events || []).map((ev, i) => (
                   <tr key={ev.id || `${ev.event}-${i}`}>
-                    <td>{ev.event || ev.name || ev.type}</td>
-                    <td>{ev.userId}</td>
-                    <td>{ev.time || ev.timestamp || ev.createdAt || ''}</td>
-                    <td className="admin-mod__meta">{ev.meta != null ? JSON.stringify(ev.meta) : ''}</td>
+                    <td>{eventWhen(ev)}</td>
+                    <td>{ev.userId || '—'}</td>
+                    {/* 2.0.21 (замечание владельца: «должно писать, такой-то
+                        сделал это, а там вообще непонятно»). Раньше в колонке
+                        стоял технический ключ события вида battle_pvp_win, а
+                        рядом — сырой JSON. Теперь строка читается по-русски. */}
+                    <td>{eventTitle(ev)}</td>
+                    <td className="admin-mod__meta">{eventDetails(ev)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -1588,6 +1673,26 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                   <div className="admin-economy__metric"><span>🌊 Побед в волнах</span><b>{fmt(player.progress.winsByMode.waves)}</b></div>
                   <div className="admin-economy__metric"><span>⚔ Побед в PvP</span><b>{fmt(player.progress.winsByMode.pvp)}</b></div>
                 </div>
+
+                {/* Мировой босс: сколько нанёс и сколько заходов сделал
+                    (2.0.21, замечание владельца «нет, кто сколько нанёс и
+                    сколько боёв сделал»). Данные лежали в состоянии события, и
+                    роут для них был, но панель их не показывала — приходилось
+                    верить игроку на слово. */}
+                <div className="admin-mail__heading" style={{ marginTop: 12 }}>
+                  <div><h3 style={{ margin: 0 }}>🐲 Мировой босс — сегодня</h3></div>
+                  <button type="button" disabled={busy} onClick={loadWorldBoss}>Показать урон и заходы</button>
+                </div>
+                {worldBoss && (
+                  <div className="admin-mail__rewards admin-player__resources">
+                    <div className="admin-economy__metric"><span>Нанесено урона</span><b>{fmt(worldBoss.player?.damage || 0)}</b></div>
+                    <div className="admin-economy__metric"><span>Лучший заход</span><b>{fmt(worldBoss.player?.best || 0)}</b></div>
+                    <div className="admin-economy__metric"><span>Место в рейтинге</span><b>{worldBoss.player?.rank ? `#${worldBoss.player.rank}` : '—'}</b></div>
+                    <div className="admin-economy__metric"><span>Заходов сделано</span><b>{worldBossAttacksUsed(worldBoss)}</b></div>
+                    <div className="admin-economy__metric"><span>Атак осталось</span><b>{worldBoss.attacksLeft ?? '—'}</b></div>
+                    <div className="admin-economy__metric"><span>Награда забрана</span><b>{worldBoss.player?.rankClaimed ? 'да' : 'нет'}</b></div>
+                  </div>
+                )}
               </>
             )}
 

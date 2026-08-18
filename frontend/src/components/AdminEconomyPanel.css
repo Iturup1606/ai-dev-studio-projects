@@ -1,4 +1,23 @@
-.admin-economy { min-height: 100vh; padding: 28px; color: #e9eef9; background: radial-gradient(circle at 20% 0, #202d48 0, #080c16 42%, #05070d 100%); font-family: Manrope, sans-serif; }
+/* Панель занимает ВЕСЬ экран ПК (2.0.21, замечание владельца: «сделай панель
+   на весь экран ПК, а также чтобы всё было видно»). Раньше содержимое жалось к
+   ширине, рассчитанной под планшет: на мониторе половина места пустовала, а
+   таблицы игроков и заказов при этом прокручивались вбок. */
+.admin-economy {
+  min-height: 100vh;
+  width: 100%;
+  max-width: none;
+  padding: 24px clamp(16px, 3vw, 48px);
+  color: #e9eef9;
+  background: radial-gradient(circle at 20% 0, #202d48 0, #080c16 42%, #05070d 100%);
+  font-family: Manrope, sans-serif;
+}
+
+/* На широком мониторе панели идут в две колонки — экран перестаёт быть
+   бесконечной лентой, по которой приходится прокручивать до нужного блока. */
+@media (min-width: 1500px) {
+  .admin-economy__panel { break-inside: avoid; }
+  .admin-shell[data-nav] { column-gap: 20px; }
+}
 .admin-economy__head, .admin-economy__auth, .admin-economy__split, .admin-economy__drill { display: flex; gap: 16px; align-items: center; justify-content: space-between; }
 .admin-economy__eyebrow { color: #d6a84f; font-size: 11px; letter-spacing: .18em; }
 .admin-economy h1 { margin: 4px 0 20px; font: 700 32px Cinzel, serif; }
@@ -141,9 +160,12 @@
    Панель выросла до 15+ блоков в одну ленту — нужный раздел приходилось
    искать скроллом. Группы переключаются по data-nav на корне: разделы с
    несовпадающей data-group скрываются, разметка при этом не переписывается. */
+/* Вкладки разделов: раньше при нехватке ширины они обрезались — часть кнопок
+   уезжала за край и была не видна вовсе. Теперь сетка переносит их строками, а
+   каждая кнопка занимает не меньше своей минимальной ширины. */
 .admin-shell__nav {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
   gap: 8px;
   margin: 0 0 16px;
 }
@@ -161,7 +183,9 @@
   text-align: left;
 }
 .admin-shell__navbtn b { font-size: 14px; font-weight: 600; }
-.admin-shell__navbtn small { font-size: 11px; opacity: 0.65; }
+/* Подпись раздела больше не обрезается на узком экране: она переносится, а не
+   исчезает — иначе игрок видит кнопку без объяснения, что за ней. */
+.admin-shell__navbtn small { font-size: 11px; opacity: 0.65; white-space: normal; overflow-wrap: anywhere; }
 .admin-shell__navbtn:hover { background: rgba(255, 255, 255, 0.08); }
 .admin-shell__navbtn.is-active {
   border-color: rgba(232, 185, 77, 0.7);
@@ -324,3 +348,9 @@
   border: 1px solid rgba(224, 122, 95, .35);
 }
 .admin-stars-pending h3 { margin: 0 0 4px; font-size: 13px; color: #f0b8a8; }
+
+
+/* Таблицы админки: прокрутка только внутри своего контейнера, страница вбок не
+   едет. Раньше широкая таблица заказов растягивала весь экран (2.0.21). */
+.admin-economy__table-wrap { overflow-x: auto; max-width: 100%; }
+.admin-economy table { min-width: max-content; }
