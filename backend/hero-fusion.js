@@ -1,0 +1,114 @@
+/**
+ * Слияние героев ради звёзд (2.0.21, ТЗ владельца).
+ *
+ * Прежняя механика требовала только карты-дубли из рюкзака: `звёзды + 1` штук.
+ * Новая просит два разных компонента — дубликаты И «любых других героев», —
+ * поэтому звезда становится решением, а не накоплением: игрок отдаёт кого-то
+ * из коллекции.
+ *
+ * Правило владельца:
+ *   1-я звезда — 1 такой же герой + 1 любой ЛЕГЕНДАРНЫЙ;
+ *   2-я звезда — 2 одинаковых + 2 любых других;
+ *   дальше лестница продолжается тем же шагом.
+ *
+ * САМОЕ ВАЖНОЕ здесь — не формула, а защита. Слияние сжигает героев
+ * безвозвратно, поэтому в жертвы годится только тот, кого игрок заведомо не
+ * растил: без звёзд, без прокачки характеристик, без надетых вещей и не в
+ * боевом отряде. Ошибиться и сжечь легендарку, которую человек выбивал неделю,
+ * нельзя — откатить это будет нечем.
+ */
+
+const { defaultStatLevels } = require('./hero-stats');
+
+/** Сколько и чего нужно для перехода на следующую звезду. */
+function fusionRequirements(currentStars) {
+  const star = Math.max(1, Math.floor(Number(currentStars) || 1));
+  return {
+    // Столько же дубликатов, сколько текущая звезда: 1 → 1, 2 → 2, 3 → 3.
+    sameHeroes: star,
+    // Столько же «любых других». На первой звезде они обязаны быть
+    // легендарными — цена первой звезды намеренно высока, дальше подойдёт
+    // любой герой.
+    otherHeroes: star,
+    otherRarity: star === 1 ? 'legendary' : null,
+  };
+}
+
+/** Прокачивал ли игрок характеристики этого героя. */
+function hasStatUpgrades(hero) {
+  const base = defaultStatLevels();
+  const lv = hero?.statLevels || {};
+  return Object.keys(base).some((k) => (Number(lv[k]) || base[k]) > base[k]);
+}
+
+/** Надета ли на герое хоть одна вещь. */
+function hasGear(hero) {
+  const gear = hero?.gear;
+  if (!gear || typeof gear !== 'object') return false;
+  return Object.values(gear).some(Boolean);
+}
+
+/**
+ * Можно ли отдать этого героя в слияние.
+ *
+ * Возвращает { ok, reason } — причина нужна интерфейсу: «нельзя» без
+ * объяснения игрок читает как поломку и идёт писать в поддержку.
+ */
+function canSacrifice(hero, user, { targetUid = null } = {}) {
+  if (!hero) return { ok: false, reason: 'HERO_NOT_FOUND' };
+  if (hero.uid === targetUid) return { ok: false, reason: 'SAME_HERO' };
+  if ((Number(hero.stars) || 1) > 1) return { ok: false, reason: 'HAS_STARS' };
+  if ((Number(hero.level) || 1) > 1) return { ok: false, reason: 'HAS_LEVELS' };
+  if (hasStatUpgrades(hero)) return { ok: false, reason: 'HAS_UPGRADES' };
+  if (hasGear(hero)) return { ok: false, reason: 'HAS_GEAR' };
+  const squad = [
+    ...(Array.isArray(user?.battleTeam) ? user.battleTeam : []),
+    ...(Array.isArray(user?.activeSquad) ? user.activeSquad : []),
+  ].filter(Boolean);
+  if (squad.includes(hero.uid)) return { ok: false, reason: 'IN_SQUAD' };
+  return { ok: true, reason: null };
+}
+
+/** Понятные игроку причины отказа. */
+const SACRIFICE_REASONS = {
+  HERO_NOT_FOUND: 'Герой не найден',
+  SAME_HERO: 'Нельзя отдать самого героя, которого улучшаешь',
+  HAS_STARS: 'У героя есть звёзды',
+  HAS_LEVELS: 'Герой прокачан по уровню',
+  HAS_UPGRADES: 'У героя куплены характеристики',
+  HAS_GEAR: 'На герое надета экипировка',
+  IN_SQUAD: 'Герой стоит в боевом отряде',
+};
+
+/**
+ * Кого игрок может отдать за звезду: отдельно дубликаты, отдельно остальные.
+ * Интерфейсу нужны оба списка сразу — иначе он не сможет показать, чего именно
+ * не хватает.
+ */
+function fusionCandidates(user, targetHero, { rarityOf = null } = {}) {
+  const heroes = Array.isArray(user?.heroes) ? user.heroes : [];
+  const same = [];
+  const others = [];
+  for (const hero of heroes) {
+    const check = canSacrifice(hero, user, { targetUid: targetHero?.uid });
+    if (!check.ok) continue;
+    const row = {
+      uid: hero.uid,
+      templateId: hero.templateId,
+      name: hero.name,
+      rarity: hero.rarity || (rarityOf ? rarityOf(hero.templateId) : null),
+    };
+    if (hero.templateId === targetHero?.templateId) same.push(row);
+    else others.push(row);
+  }
+  return { same, others };
+}
+
+module.exports = {
+  fusionRequirements,
+  canSacrifice,
+  fusionCandidates,
+  hasStatUpgrades,
+  hasGear,
+  SACRIFICE_REASONS,
+};
