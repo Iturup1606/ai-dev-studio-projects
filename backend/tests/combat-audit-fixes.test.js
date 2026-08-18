@@ -61,7 +61,13 @@ describe('combat-report: счётчик уклонений', () => {
     const dodgesOnB = result.log.filter((e) => e.kind === 'dodge' && e.target === 'Уклонист').length;
     assert.ok(dodgesOnB > 0, 'в seeded-бою с agi 500 против acc 1 уклонения гарантированы');
     assert.equal(report.sides.B.dodges, dodgesOnB);
-    assert.equal(report.sides.A.dodges, 0);
+    // 2.0.21: уклонение стало плавной функцией соотношения скорости и точности,
+    // поэтому нулевого уклонения больше не бывает ни у кого — даже боец с
+    // мизерными статами иногда промахивается мимо такого же. Сверяем счётчик с
+    // логом с ОБЕИХ сторон: тест сторожит согласованность отчёта, а не то, что
+    // одна из сторон не уклоняется вовсе.
+    const dodgesOnA = result.log.filter((e) => e.kind === 'dodge' && e.target === 'Атакующий').length;
+    assert.equal(report.sides.A.dodges, dodgesOnA);
   });
 });
 

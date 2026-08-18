@@ -5581,8 +5581,8 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveAtk": 0.16,
-            "passiveSpd": 0.09,
+            "passiveAtk": 0.22,
+            "passiveSpd": 0.16,
             "passiveCrit": 0.04,
             "passiveDef": 0.1
           }

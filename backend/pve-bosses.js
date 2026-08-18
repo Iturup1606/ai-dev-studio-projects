@@ -180,7 +180,7 @@ const BOSS_DIFF = { f10: 1.32, f20: 1.47, f30: 1.18 };
 // 2.0.20 (пятая правка): вес стойкости в защите поднят 0.4 → 1.4 — защита
 // наконец режет урон (30–35% вместо 14.5%), отряд держится дольше.
 // Замер: F10 81.5%, F20 66.3%, F30 50.7% — все три в своих коридорах.
-const BOSS_STAT_DIFF = { f10: 9.7, f20: 11.2, f30: 7.9 };
+const BOSS_STAT_DIFF = { f10: 9.27, f20: 10.95, f30: 7.65 };
 function bossDifficultyMult(floor) {
   if (floor <= 10) return BOSS_DIFF.f10;
   if (floor <= 20) return BOSS_DIFF.f20;

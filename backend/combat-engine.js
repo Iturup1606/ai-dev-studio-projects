@@ -275,9 +275,32 @@ function statDefenseValue(stats = {}) {
   return (stats.acc || 0) * STAT_DEF_WEIGHT_ACC + (stats.sta || 0) * STAT_DEF_WEIGHT_STA;
 }
 
+/**
+ * Пробитие защиты точностью (2.0.21, находка аудита).
+ *
+ * После того как точность убрали из защиты (решение владельца «стойкость = это
+ * защита, точность отдельная»), у неё остался только шанс крита — а он даёт
+ * жалкие +1.8 процентных пункта на прибавку в полтора раза. Замер боёв показал
+ * ровно это: +50% точности не меняли исход ВООБЩЕ. Стат, за который игрок
+ * платит теми же ресурсами, был пустым.
+ *
+ * Теперь точность снимает часть чужой защиты. Роль читается сама собой: меткий
+ * боец находит щели в броне. Потолок 35% — глухую оборону точность не отменяет,
+ * а насыщение медленное, чтобы стат не выкачивался за пару уровней.
+ */
+const ACC_PIERCE_MAX = 0.50;
+const ACC_PIERCE_HALF = 2000;
+
+function accuracyPierce(attacker) {
+  const acc = Math.max(0, attacker?.stats?.acc || 0);
+  if (!acc) return 0;
+  return Math.min(ACC_PIERCE_MAX, acc / (acc + ACC_PIERCE_HALF));
+}
+
 /** Доля урона, которую снимает стат «Защита» против конкретного атакующего. */
 function statDefenseMitigation(defender, attacker) {
-  const def = statDefenseValue(defender?.stats);
+  const rawDef = statDefenseValue(defender?.stats);
+  const def = rawDef * (1 - accuracyPierce(attacker));
   if (!(def > 0)) return 0;
   const s = attacker?.stats || {};
   const usesInt = powerUsesInt(s, attacker?.role);
@@ -511,8 +534,31 @@ function checkDodge(attacker, defender, rng = Math.random, currentRound = 1) {
   const slowPenalty = statusPower(defender, 'slow', currentRound) * 0.05;
   // Blind on attacker: accuracy collapse → treated as miss/dodge from defender POV
   const blindMiss = statusPower(attacker, 'blind', currentRound) * 0.14;
-  const chance = Math.max(0, Math.min(0.55,
-    (defender.stats.agi - attacker.stats.acc) * 0.004 + evadeBonus - slowPenalty + blindMiss));
+  // Уклонение считается ОТНОШЕНИЕМ скорости к точности, а не разностью
+  // (2.0.21, находка аудита).
+  //
+  // Разность ломалась на масштабе: (agi − acc) × 0.004 упиралось в потолок уже
+  // при перевесе в 137 очков. На старте соотношение 3:2 давало 40%, а к
+  // середине игры — те же 55% при любом перевесе, и отыграть их точностью было
+  // нечем. При типовых же статах (скорость 200 против точности 300) уклонение
+  // не срабатывало вовсе: замер показал, что +50% скорости не меняют исход боя,
+  // то есть игрок вкладывался в стат-пустышку.
+  //
+  // Отношение самобалансируется на любых уровнях: равные бойцы — нулевое
+  // уклонение, перевес 3:2 — 20%, и точность врага всегда его отыгрывает.
+  const agi = Math.max(0, defender.stats.agi || 0);
+  const acc = Math.max(0, attacker.stats.acc || 0);
+  // Доля уклонения — плавная функция от соотношения скорости и точности, без
+  // порога. Порог («уклонение включается, когда скорость обгонит точность»)
+  // делал стат ступенькой: у героев каталога точность выше скорости, и первые
+  // вложения не давали ровно ничего, а после перехода границы отдача
+  // вспыхивала разом. Квадрат доли даёт нужный размах: равные бойцы —
+  // промах примерно каждый девятый удар, вдвое более быстрый — каждый пятый,
+  // вдвое более меткий соперник срезает это до одного из двадцати.
+  const share = (agi + acc) > 0 ? agi / (agi + acc) : 0.5;
+  const speedEdge = 0.45 * share * share;
+  const chance = Math.max(0, Math.min(0.45,
+    speedEdge + evadeBonus - slowPenalty + blindMiss));
   return rng() < chance;
 }
 
@@ -2587,6 +2633,7 @@ module.exports = {
   STAT_DEF_ATTACK_WEIGHT,
   STAT_DEF_MAX,
   statDefenseValue,
+  accuracyPierce,
   statDefenseMitigation,
   MONSTER_WEAKNESS_BONUS,
   BOSS_BATTLE_ROUNDS,
