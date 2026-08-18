@@ -90,6 +90,12 @@ const {
   refundExpertiseTree,
 } = require('./account-talents');
 const {
+  fusionRequirements,
+  canSacrifice,
+  fusionCandidates,
+  SACRIFICE_REASONS,
+} = require('./hero-fusion');
+const {
   inferRole, simulateBattle, estimateBattlerPower, buildCombatReport,
   // 1.9.73: экран прокачки показывает проценты навыка по уровню — считаем их
   // теми же функциями, что и бой, а не копией шага в интерфейсе.
@@ -678,6 +684,10 @@ function syncHeroSkillCombatStats(hero) {
   });
 }
 
+/** Редкость по шаблону: первая звезда требует именно легендарную жертву. */
+const RARITY_BY_TEMPLATE = Object.fromEntries(
+  HERO_TEMPLATES.map((t) => [t.id, t.rarity || 'common']),
+);
 const HERO_PORTRAIT_BY_ID = Object.fromEntries(HERO_TEMPLATES.map((t) => [t.id, t.portrait || `/images/heroes/${t.id}.png`]));
 const getHeroTemplateById = (id) => HERO_TEMPLATES.find((t) => t.id === id) || null;
 const starterHeroDeps = () => ({
@@ -7726,6 +7736,139 @@ app.post('/api/backpack/expand', guardAsync(async (req, res) => {
 
 // Слияние: тратим (currentStars+1) карт этого героя из рюкзака, звезда +1.
 // До 5 звёзд (золото) можно всем, дальше (синие, до 10) — только maxStars>5 (эпик/легендарный).
+/**
+ * Слияние на новых правилах — вынесено из роута (2.0.21).
+ *
+ * В теле роута этот блок разросся настолько, что сохранение уехало за пределы
+ * окна, которое проверяет контракт персистентности, — верный знак, что логике
+ * пора жить отдельно. Возвращает готовый ответ или null, если игрок пришёл
+ * старым путём (без списка жертв).
+ */
+async function fuseHeroWithSacrifices(user, hero, rawSacrifice, req, markResult) {
+/**
+ * Новая система звёзд (2.0.21, ТЗ владельца): звезда стоит ДВУХ разных
+ * вещей — карт-дубликатов И живых героев из коллекции.
+ *
+ *   1-я звезда — 1 карта того же героя + 1 ЛЕГЕНДАРНЫЙ герой
+ *   2-я звезда — 2 карты + 2 любых героя
+ *
+ * Дубликаты берём картами не по прихоти, а потому что вторым экземпляром
+ * герой в коллекцию не попадает вовсе: выдача кладёт его картой в рюкзак
+ * (см. addHeroToUser). Проверено на живых профилях — записей-близнецов в
+ * базе нет ни у кого.
+ *
+ * Включается наличием списка героев-жертв. Без него работает старый путь
+ * по одним картам: пока экран выбора не готов, игроки не должны остаться
+ * без слияния.
+ *
+ * ПОРЯДОК КРИТИЧЕН: всё проверяем ДО единого списания. Слияние сжигает
+ * героев безвозвратно, и отказ на середине оставил бы игрока без жертв и
+ * без звезды.
+ */
+if (!Array.isArray(rawSacrifice)) return null;
+  const req2 = fusionRequirements(hero.stars);
+  const cards = backpackCount(user, 'card', hero.templateId);
+  if (cards < req2.sameHeroes) {
+    return {
+      status: 400,
+      body: {
+        error: `Нужно ${req2.sameHeroes} карт «${hero.name}», есть ${cards}`,
+        code: 'FUSION_NEED_CARDS',
+        need: req2,
+        have: cards,
+      },
+    };
+  }
+
+  const uids = [...new Set(rawSacrifice.map(String).filter(Boolean))];
+  const victims = [];
+  for (const uid of uids) {
+    const victim = user.heroes.find((h) => h.uid === uid);
+    const check = canSacrifice(victim, user, { targetUid: hero.uid });
+    if (!check.ok) {
+      return {
+        status: 400,
+        body: {
+          error: `${victim?.name || uid}: ${SACRIFICE_REASONS[check.reason] || 'нельзя отдать этого героя'}`,
+          code: check.reason,
+          heroUid: uid,
+        },
+      };
+    }
+    victims.push(victim);
+  }
+  if (victims.length !== req2.otherHeroes) {
+    return {
+      status: 400,
+      body: {
+        error: `Нужно отдать ${req2.otherHeroes} героев, выбрано ${victims.length}`,
+        code: 'FUSION_WRONG_COUNT',
+        need: req2,
+      },
+    };
+  }
+  if (req2.otherRarity) {
+    const wrong = victims.find((h) => (h.rarity || RARITY_BY_TEMPLATE[h.templateId]) !== req2.otherRarity);
+    if (wrong) {
+      return {
+        status: 400,
+        body: { error: `Для первой звезды нужен легендарный герой, а «${wrong.name}» — нет`, code: 'FUSION_NEED_LEGENDARY' },
+      };
+    }
+  }
+
+  // Проверки пройдены — списываем одним махом.
+  backpackRemoveItem(user, 'card', hero.templateId, req2.sameHeroes);
+  const burned = victims.map((h) => ({ uid: h.uid, templateId: h.templateId, name: h.name }));
+  const burnedUids = new Set(victims.map((h) => h.uid));
+  user.heroes = user.heroes.filter((h) => !burnedUids.has(h.uid));
+  hero.stars += 1;
+
+  const fused = {
+    status: 200,
+    body: {
+      hero: mapHeroForPublic(hero, user),
+      stars: hero.stars,
+      cardsUsed: req2.sameHeroes,
+      // Кого сожгли — и в ответе, и в логе: без этого разбирать жалобу
+      // «пропал герой» будет нечем.
+      burned,
+      user: publicState(user),
+    },
+  };
+  console.log('[hero-fuse]', JSON.stringify({ userId: user.id, hero: hero.uid, stars: hero.stars, cards: req2.sameHeroes, burned }));
+  markResult(fused);
+  await saveDataToDisk(user.id);
+  return fused;
+}
+
+/**
+ * Что нужно и кого можно отдать за звезду (2.0.21). Экран строится по этому
+ * ответу, а не фильтрует коллекцию сам: правило «кого нельзя жечь» должно жить
+ * в одном месте, иначе клиент рано или поздно предложит сжечь прокачанного.
+ */
+app.get('/api/hero/fusion-candidates/:userId/:heroUid', guardAsync(async (req, res) => {
+  const user = req.gameUser || users[req.params.userId];
+  if (!user) return res.status(404).json({ error: 'not found' });
+  const hero = (user.heroes || []).find((h) => h.uid === req.params.heroUid);
+  if (!hero) return res.status(404).json({ error: 'hero not found' });
+  const need = fusionRequirements(hero.stars);
+  const { others } = fusionCandidates(user, hero, { rarityOf: (tpl) => RARITY_BY_TEMPLATE[tpl] });
+  return res.json({
+    heroUid: hero.uid,
+    templateId: hero.templateId,
+    stars: hero.stars,
+    maxStars: hero.maxStars,
+    need,
+    // Дубликаты — карты в рюкзаке, а не записи коллекции.
+    cards: { have: backpackCount(user, 'card', hero.templateId), need: need.sameHeroes },
+    // Кандидаты в жертву: только те, кого игрок заведомо не растил.
+    heroes: need.otherRarity
+      ? others.filter((h) => h.rarity === need.otherRarity)
+      : others,
+  });
+}));
+
 app.post('/api/hero/fuse', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
@@ -7735,6 +7878,9 @@ app.post('/api/hero/fuse', guardAsync(async (req, res) => {
       const hero = user.heroes.find(h => h.uid === heroUid);
       if (!hero) return { status: 404, body: { error: 'hero not found' } };
       if (hero.stars >= hero.maxStars) return { status: 400, body: { error: 'max stars' } };
+
+      const fusedNew = await fuseHeroWithSacrifices(user, hero, req.body.sacrificeUids, req, markResult);
+      if (fusedNew) return fusedNew;
 
       const need = fusionCardsNeeded(hero.stars);
       const have = backpackCount(user, 'card', hero.templateId);
