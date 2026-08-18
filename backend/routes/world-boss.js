@@ -558,25 +558,33 @@ function registerWorldBossRoutes(app, deps) {
       await saveWorld();
 
       user.resources = user.resources || {};
-      if (reward.crystals) {
-        ac.applyResourceChange(user, { crystals: reward.crystals }, {
+      // Ресурсы за место (2.0.21): `res` — количество КАЖДОГО из четырёх, то
+      // есть у первого места 500 000 × 4 = два миллиона. Идут через леджер, как
+      // и всё остальное: событие обходит дневной кап алмазов, но не учёт.
+      const rankRes = Number(reward.res) || 0;
+      if (reward.crystals || rankRes) {
+        ac.applyResourceChange(user, {
+          ...(reward.crystals ? { crystals: reward.crystals } : {}),
+          ...(rankRes ? { gold: rankRes, wood: rankRes, stone: rankRes, iron: rankRes } : {}),
+        }, {
           actionType: 'world_boss_rank',
           requestId: req.securityContext?.requestId,
           meta: { date: state.date, rank, bypassDailyCap: true },
         });
       }
       if (reward.shards) addMaterial(user, 'world_boss_shard', reward.shards);
-      if (reward.frame) {
-        user.ownedCosmetics = Array.isArray(user.ownedCosmetics) ? user.ownedCosmetics : [];
-        if (!user.ownedCosmetics.includes(wb.CHAMPION_FRAME)) user.ownedCosmetics.push(wb.CHAMPION_FRAME);
-        // Рамка временная: держится до закрытия следующего рейтинга.
-        user.temporaryCosmetics = { ...(user.temporaryCosmetics || {}), [wb.CHAMPION_FRAME]: state.date };
-      }
 
       await saveDataToDisk(user.id);
       res.json({
         rank,
-        reward: { crystals: reward.crystals || 0, shards: reward.shards || 0, frame: reward.frame || null },
+        // Состав награды в ответе — тем же набором, что и выдача: игрок должен
+        // видеть ресурсы, которые ему пришли (2.0.21).
+        reward: {
+          crystals: reward.crystals || 0,
+          shards: reward.shards || 0,
+          res: rankRes,
+          gold: rankRes, wood: rankRes, stone: rankRes, iron: rankRes,
+        },
         worldBoss: wb.publicWorldBoss(world(), user.id, now, { teamPower: teamPowerOf(user), nameOf: await nameResolver() }),
         user: publicState(user),
       });

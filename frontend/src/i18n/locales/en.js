@@ -20,6 +20,7 @@ export default {
     wallet: 'Wallet',
     dailyBoss: 'Daily Boss',
       worldBoss: 'World Boss',
+    rankResHint: 'Gold, wood, stone and iron — this much of each',
       bossShop: 'Exchange',
     toBattle: 'To battle',
     floor: 'Floor {n}',

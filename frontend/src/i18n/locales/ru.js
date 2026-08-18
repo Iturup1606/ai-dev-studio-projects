@@ -20,6 +20,7 @@ export default {
     wallet: 'Кошелёк',
     dailyBoss: 'Босс дня',
       worldBoss: 'Мировой босс',
+    rankResHint: 'Золото, дерево, камень и железо — по столько каждого',
       bossShop: 'Обменник',
     toBattle: 'В бой',
     floor: 'Этаж {n}',

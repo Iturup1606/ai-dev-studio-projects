@@ -469,8 +469,15 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
                       {!!r.shards && (
                         <span className="wb-loot"><img src={SHARD_ICON} alt="" />{r.shards}</span>
                       )}
-                      {r.frame && (
-                        <span className="wb-loot wb-loot--frame"><img src={CHAMPION_FRAME_ICON} alt="" /></span>
+                      {/* Ресурсы за место (2.0.21): `res` — количество КАЖДОГО
+                          из четырёх, поэтому рядом подписываем общий итог —
+                          «×4» игрок в уме не считает. Рамка из наград убрана:
+                          она держалась лишь до следующего рейтинга. */}
+                      {!!r.res && (
+                        <span className="wb-loot wb-loot--res" title={t('worldBoss.rankResHint')}>
+                          <img src={RES_ICON_PATHS.gold} alt="" />
+                          {fmt(r.res)} ×4
+                        </span>
                       )}
                     </span>
                   </li>

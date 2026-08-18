@@ -215,14 +215,28 @@ const MILESTONES = [
   { pct: 100, gold: 100_000, crystals: 50, materials: { epic: 2 }, summonCards: 1, shards: 10 },
 ];
 
-/** Награды суточного рейтинга по месту. */
+/**
+ * Награды суточного рейтинга по месту (2.0.21, ТЗ владельца).
+ *
+ * Три правки разом:
+ *  • РЕСУРСЫ. Место в рейтинге теперь кормит город: первое даёт по 500 000
+ *    каждого из четырёх ресурсов — два миллиона одним заходом, — и дальше вниз
+ *    по лестнице до 50 000 у всех остальных. Число `res` — это количество
+ *    КАЖДОГО ресурса, а не сумма: раскладку по золоту, дереву, камню и железу
+ *    делает выдача (см. routes/world-boss.js).
+ *  • МАТЕРИАЛЫ. Осколки подняты втрое-вчетверо: они валюта обменника события, и
+ *    прежние 3–50 за сутки не окупали захода на босса.
+ *  • РАМКА УБРАНА. Косметика жила ровно до следующего рейтинга и исчезала —
+ *    награда, которую нельзя удержать, читается как насмешка.
+ */
 const RANK_REWARDS = [
-  { max: 1, crystals: 300, shards: 50, frame: 'world_boss_champion_frame' },
-  { max: 2, crystals: 200, shards: 35 },
-  { max: 3, crystals: 100, shards: 25 },
-  { max: 10, shards: 15 },
-  { max: 50, shards: 8 },
-  { max: Infinity, shards: 3 },
+  { max: 1, crystals: 300, shards: 200, res: 500_000 },
+  { max: 2, crystals: 200, shards: 150, res: 400_000 },
+  { max: 3, crystals: 100, shards: 120, res: 300_000 },
+  { max: 10, crystals: 60, shards: 80, res: 200_000 },
+  { max: 20, crystals: 40, shards: 50, res: 150_000 },
+  { max: 30, crystals: 25, shards: 35, res: 100_000 },
+  { max: Infinity, shards: 15, res: 50_000 },
 ];
 
 const CHAMPION_FRAME = 'world_boss_champion_frame';
@@ -648,7 +662,9 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
         to: Number.isFinite(r.max) ? r.max : null,
         crystals: r.crystals || 0,
         shards: r.shards || 0,
-        frame: r.frame || null,
+        // Рамка из наград убрана (2.0.21): она держалась лишь до следующего
+        // рейтинга, и «награда на сутки» читалась как насмешка.
+        res: r.res || 0,
       })),
     },
   };

@@ -20,6 +20,7 @@ export default {
     wallet: '钱包',
     dailyBoss: '每日首领',
       worldBoss: '世界boss',
+    rankResHint: '金币、木材、石头与铁矿——每种各此数量',
       bossShop: '兑换所',
     toBattle: '出战',
     floor: '第{n}层',

@@ -140,12 +140,32 @@ describe('суточный рейтинг', () => {
 
   it('награда по месту: 1/2/3 и хвост', () => {
     assert.equal(wb.rankRewardFor(1).crystals, 300);
-    assert.equal(wb.rankRewardFor(1).frame, wb.CHAMPION_FRAME);
     assert.equal(wb.rankRewardFor(2).crystals, 200);
     assert.equal(wb.rankRewardFor(3).crystals, 100);
-    assert.equal(wb.rankRewardFor(7).crystals, undefined, 'с 4 места алмазов нет');
     assert.ok(wb.rankRewardFor(7).shards > wb.rankRewardFor(30).shards);
     assert.ok(wb.rankRewardFor(500).shards > 0, 'участники без места тоже получают осколки');
+    // 2.0.21: рамка чемпиона убрана — она держалась лишь до следующего
+    // рейтинга, и «награда на сутки» читалась как насмешка.
+    assert.equal(wb.rankRewardFor(1).frame, undefined, 'рамка вернулась в награды');
+  });
+
+  it('место в рейтинге даёт ресурсы лестницей до 50 000 у хвоста', () => {
+    // ТЗ владельца: первое место — два миллиона одним заходом, то есть по
+    // 500 000 каждого из четырёх ресурсов, дальше вниз по местам.
+    const res = (rank) => wb.rankRewardFor(rank).res || 0;
+    assert.equal(res(1), 500_000, 'первое место — 500к каждого (2 млн всего)');
+    assert.equal(res(2), 400_000);
+    assert.equal(res(3), 300_000);
+    assert.equal(res(10), 200_000);
+    assert.equal(res(20), 150_000);
+    assert.equal(res(30), 100_000);
+    assert.equal(res(31), 50_000, 'все остальные участники');
+    assert.equal(res(5000), 50_000);
+    // Лестница обязана убывать: место выше не может платить меньше.
+    const ranks = [1, 2, 3, 10, 20, 30, 31];
+    for (let i = 1; i < ranks.length; i += 1) {
+      assert.ok(res(ranks[i - 1]) > res(ranks[i]), `место ${ranks[i]} платит не меньше, чем ${ranks[i - 1]}`);
+    }
   });
 
   it('три окна не создают три рейтинговые выплаты', () => {
@@ -258,8 +278,16 @@ describe('проводка роутов', () => {
       'сначала отметка, потом её запись в KV, и только потом выдача — иначе двойной клик задвоит награду');
   });
 
-  it('рамка чемпиона выдаётся как временная', () => {
-    assert.match(SRC, /temporaryCosmetics/);
-    assert.match(SRC, /CHAMPION_FRAME/);
+  it('рамка чемпиона больше не выдаётся за место', () => {
+    // 2.0.21 (решение владельца): косметика жила до следующего рейтинга и
+    // исчезала. Вместо неё место платит ресурсами — их у игрока не отнимут.
+    assert.doesNotMatch(SRC, /temporaryCosmetics/, 'временная рамка вернулась в выдачу');
+  });
+
+  it('ресурсы за место идут через леджер, а не прямой записью', () => {
+    // Тот же урок, что и с наградами событий: выдача мимо леджера не попадает
+    // ни в отчёты, ни в поле зрения анти-чита.
+    assert.match(SRC, /actionType: 'world_boss_rank'/);
+    assert.match(SRC, /gold: rankRes, wood: rankRes, stone: rankRes, iron: rankRes/);
   });
 });
