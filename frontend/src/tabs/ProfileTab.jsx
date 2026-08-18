@@ -1868,8 +1868,12 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
     <img className="profile-collapse__iconimg" src={assetUrl(`/images/ui/misc/icon-${name}.webp`)} alt="" aria-hidden loading="lazy" />
   );
 
+  // 2.0.21 (решение владельца): Древо мастерства убирается из игры. Первым
+  // шагом закрыт ВХОД — раздел исчез из меню профиля, вкладываться в него
+  // больше нельзя. Уже накопленные бонусы пока продолжают работать: вырезать
+  // их из боевых формул нужно отдельно и с замерами, иначе сила всех отрядов
+  // просядет посреди дня без предупреждения.
   const profileMenu = [
-    { id: 'expertise', img: '/images/ui/misc/icon-power.webp', action: onNavigateExpertise },
     { id: 'chests', img: '/images/ui/chest/chest-gold.webp', anchor: 'profile-rank-chests' },
     { id: 'friends', img: '/images/ui/misc/icon-vip.webp', anchor: 'profile-friends' },
   ];

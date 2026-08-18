@@ -7139,37 +7139,22 @@ app.get('/api/expertise', (req, res) => {
 // Идемпотентность: рубины — не ledger-ресурс (поле user.bloodRubies с
 // дневным капом), поэтому exactly-once даёт replay-кэш обёртки —
 // upgradeAccountTalent при повторе requestId не исполняется.
-app.post('/api/expertise/upgrade', guardAsync(async (req, res) => {
-  try {
-    const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
-      const { talentId } = req.body;
-      if (!user) return { status: 404, body: { error: 'not found' } };
-
-      const lock = ac.assertActionAllowed(user, 'progression');
-      if (!lock.ok) return { status: 403, body: lock };
-
-      const upgraded = upgradeAccountTalent(user, talentId);
-      if (!upgraded.ok) return { status: 400, body: { error: upgraded.error } };
-
-      ac.runAntiAbuseChecks(user, 'progression', req, { talentId, newLevel: upgraded.newLevel });
-      const result = {
-        status: 200,
-        body: {
-          ...publicAccountTalentsState(user),
-          upgraded: upgraded.talentId,
-          newLevel: upgraded.newLevel,
-          spent: upgraded.spent,
-          user: publicState(user),
-        },
-      };
-      markResult(result);
-      await saveDataToDisk(user.id);
-      return result;
-    });
-    res.status(status).json(body);
-  } catch (e) {
-    respondPersistError(res, e);
-  }
+/**
+ * Древо мастерства ЗАКРЫТО (2.0.21, решение владельца).
+ *
+ * Роут оставлен отвечающим 410, а не удалён: у игроков открыты старые экраны и
+ * закэшированный фронт, и молчаливая 404 выглядела бы для них поломкой игры.
+ * Явный код и текст объясняют, что произошло.
+ *
+ * Накопленные бонусы Древа пока продолжают действовать — их вырезание из
+ * боевых формул идёт отдельным шагом, с замерами: иначе сила всех отрядов
+ * просядет посреди дня без предупреждения.
+ */
+app.post('/api/expertise/upgrade', guardAsync(async (_req, res) => {
+  res.status(410).json({
+    error: 'Древо мастерства закрыто — рубины больше не тратятся здесь.',
+    code: 'EXPERTISE_TREE_CLOSED',
+  });
 }));
 
 // ============================================================
