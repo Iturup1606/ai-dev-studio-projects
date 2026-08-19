@@ -25,6 +25,8 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [picked, setPicked] = useState([]);
+  // Карты-жертвы: сколько каких выбрано, { templateId: count }.
+  const [pickedCards, setPickedCards] = useState({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -42,8 +44,12 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
   const need = data?.need || { sameHeroes: 0, otherHeroes: 0, otherRarity: null };
   const cards = data?.cards || { have: 0, need: 0 };
   const candidates = data?.heroes || [];
+  const cardCandidates = data?.cardHeroes || [];
+  const cardsGiven = Object.values(pickedCards).reduce((sum, n) => sum + n, 0);
   const enoughCards = cards.have >= cards.need;
-  const ready = enoughCards && picked.length === need.otherHeroes;
+  // Карты и герои считаются вместе: две карты и ноль героев так же законны,
+  // как наоборот.
+  const ready = enoughCards && picked.length + cardsGiven === need.otherHeroes;
 
   const pickedSet = useMemo(() => new Set(picked), [picked]);
 
@@ -53,8 +59,24 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
       if (prev.includes(uid)) return prev.filter((x) => x !== uid);
       // Больше нужного не набрать: лишний выбор игрок бы всё равно потерял на
       // отказе сервера, а так он сразу видит границу.
-      if (prev.length >= need.otherHeroes) return prev;
+      if (prev.length + cardsGiven >= need.otherHeroes) return prev;
       return [...prev, uid];
+    });
+  }
+
+  /** Карту можно отдать несколько раз подряд — их у игрока бывает по нескольку. */
+  function toggleCard(tpl, have) {
+    setError('');
+    setPickedCards((prev) => {
+      const cur = prev[tpl] || 0;
+      // По кругу: 0 → 1 → … → have → 0. Так игрок и добирает, и сбрасывает
+      // одним пальцем, без отдельной кнопки «минус».
+      if (cur >= have || picked.length + cardsGiven >= need.otherHeroes) {
+        const next = { ...prev };
+        delete next[tpl];
+        return next;
+      }
+      return { ...prev, [tpl]: cur + 1 };
     });
   }
 
@@ -62,7 +84,9 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
     if (!ready || busy) return;
     setBusy(true); setError('');
     try {
-      const res = await api('/api/hero/fuse', { userId, heroUid: hero.uid, sacrificeUids: picked });
+      const res = await api('/api/hero/fuse', {
+        userId, heroUid: hero.uid, sacrificeUids: picked, sacrificeCards: pickedCards,
+      });
       // Профиль первым: звезда и коллекция на экране должны обновиться сразу,
       // без ручной перезагрузки страницы.
       onUserUpdate?.(res.user);
@@ -71,6 +95,7 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
       // меньше, а требования выросли вместе со звездой. Без этого окно осталось
       // бы с прежними данными и предлагало отдать тех, кого уже нет.
       setPicked([]);
+      setPickedCards({});
       try {
         setData(await api(`/api/hero/fusion-candidates/${userId}/${hero.uid}`, null, 'GET'));
       } catch { /* окно закроется или обновится при следующем открытии */ }
@@ -106,10 +131,27 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
         <section className="fusion__block">
           <h4 className="fusion__blockTitle">
             {t('fusion.heroesTitle')}
-            <span className="fusion__counter">{picked.length} / {need.otherHeroes}</span>
+            <span className="fusion__counter">{picked.length + cardsGiven} / {need.otherHeroes}</span>
           </h4>
           {!candidates.length && <p className="fusion__hint">{t('fusion.noCandidates')}</p>}
           <div className="fusion__grid">
+            {/* Карты идут первыми: их обычно меньше и они «дешевле» для игрока,
+                чем живой герой из коллекции. */}
+            {cardCandidates.map((c) => (
+              <button
+                key={`card-${c.templateId}`}
+                type="button"
+                className={`fusion__hero fusion__hero--card${pickedCards[c.templateId] ? ' is-picked' : ''} rarity-${c.rarity || 'common'}`}
+                onClick={() => toggleCard(c.templateId, c.count)}
+              >
+                <img src={heroPortraitUrl(c.templateId)} alt="" aria-hidden loading="lazy" />
+                <span className="fusion__heroName">{c.name}</span>
+                <span className="fusion__cardBadge">×{c.count}</span>
+                {!!pickedCards[c.templateId] && (
+                  <span className="fusion__picked" aria-hidden>{pickedCards[c.templateId]}</span>
+                )}
+              </button>
+            ))}
             {candidates.map((c) => (
               <button
                 key={c.uid}

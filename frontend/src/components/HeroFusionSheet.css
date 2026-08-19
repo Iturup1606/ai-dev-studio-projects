@@ -106,3 +106,26 @@
   color: #c98a84;
   text-align: center;
 }
+
+/* Карта-жертва (2.0.21): у неё есть количество, поэтому в углу число «сколько
+   есть», а при выборе — сколько отдаём. Двух одинаковых героев в коллекции не
+   бывает, они приходят картами — без этого блока выбор был неполным. */
+.fusion__hero--card { border-style: dashed; }
+.fusion__cardBadge {
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  padding: 0 4px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 10px;
+  color: #cfc3ad;
+}
+.fusion__hero--card .fusion__picked {
+  min-width: 16px;
+  text-align: center;
+  border-radius: 8px;
+  background: rgba(232, 185, 77, 0.9);
+  color: #1a1208;
+  font-weight: 800;
+}

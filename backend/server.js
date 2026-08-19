@@ -7819,11 +7819,41 @@ if (!Array.isArray(rawSacrifice)) return null;
     }
     victims.push(victim);
   }
-  if (victims.length !== req2.otherHeroes) {
+  /**
+   * Карты как жертвы (2.0.21, замечание владельца: «надо указывать всех
+   * легендарок, даже дубликаты, игрок может выбрать в жертвы два одинаковых»).
+   *
+   * Двух одинаковых героев в коллекции не бывает — второй экземпляр приходит
+   * картой. Значит без карт выбор неполон: у игрока лежат три легендарные
+   * карты, а окно говорит «некого отдать». Карты считаются наравне с живыми
+   * героями: две карты и ноль героев так же законны, как наоборот.
+   */
+  const rawCards = (req.body?.sacrificeCards && typeof req.body.sacrificeCards === 'object')
+    ? req.body.sacrificeCards : {};
+  const cardVictims = {};
+  for (const [tpl, rawCount] of Object.entries(rawCards)) {
+    const count = Math.max(0, Math.floor(Number(rawCount) || 0));
+    if (!count) continue;
+    if (tpl === hero.templateId) {
+      return { status: 400, body: { error: 'Карты этого героя уже идут в цену звезды', code: 'FUSION_SAME_CARD' } };
+    }
+    const rarity = RARITY_BY_TEMPLATE[tpl] || 'common';
+    if (req2.otherRarity && rarity !== req2.otherRarity) {
+      return { status: 400, body: { error: 'Отдать можно только карты той же редкости', code: 'FUSION_RARITY_MISMATCH' } };
+    }
+    const haveCards = backpackCount(user, 'card', tpl);
+    if (haveCards < count) {
+      return { status: 400, body: { error: `Карт всего ${haveCards}, а выбрано ${count}`, code: 'FUSION_NOT_ENOUGH_CARDS' } };
+    }
+    cardVictims[tpl] = count;
+  }
+  const cardsGiven = Object.values(cardVictims).reduce((sum, n) => sum + n, 0);
+
+  if (victims.length + cardsGiven !== req2.otherHeroes) {
     return {
       status: 400,
       body: {
-        error: `Нужно отдать ${req2.otherHeroes} героев, выбрано ${victims.length}`,
+        error: `Нужно отдать ${req2.otherHeroes} — героев или карт, выбрано ${victims.length + cardsGiven}`,
         code: 'FUSION_WRONG_COUNT',
         need: req2,
       },
@@ -7841,6 +7871,7 @@ if (!Array.isArray(rawSacrifice)) return null;
 
   // Проверки пройдены — списываем одним махом.
   backpackRemoveItem(user, 'card', hero.templateId, req2.sameHeroes);
+  for (const [tpl, count] of Object.entries(cardVictims)) backpackRemoveItem(user, 'card', tpl, count);
   const burned = victims.map((h) => ({ uid: h.uid, templateId: h.templateId, name: h.name }));
   const burnedUids = new Set(victims.map((h) => h.uid));
   user.heroes = user.heroes.filter((h) => !burnedUids.has(h.uid));
@@ -7852,6 +7883,7 @@ if (!Array.isArray(rawSacrifice)) return null;
       hero: mapHeroForPublic(hero, user),
       stars: hero.stars,
       cardsUsed: req2.sameHeroes,
+      cardsBurned: cardVictims,
       // Кого сожгли — и в ответе, и в логе: без этого разбирать жалобу
       // «пропал герой» будет нечем.
       burned,
@@ -7888,6 +7920,29 @@ app.get('/api/hero/fusion-candidates/:userId/:heroUid', guardAsync(async (req, r
     heroes: need.otherRarity
       ? others.filter((h) => h.rarity === need.otherRarity)
       : others,
+    /**
+     * КАРТЫ подходящей редкости — тоже жертвы (2.0.21, замечание владельца:
+     * «надо указывать всех легендарок, которые есть, даже дубликаты, так как
+     * игрок может выбрать в жертвы два одинаковых»).
+     *
+     * Двух одинаковых героев в коллекции не бывает — второй экземпляр приходит
+     * картой. Значит без карт список неполон: у игрока лежат три легендарные
+     * карты, а окно говорит «некого отдать». Карты самого улучшаемого героя
+     * сюда не попадают — они уже учтены как дубликаты выше по цене.
+     */
+    cardHeroes: Object.entries(user.backpackItems || {})
+      .filter(([key, count]) => key.startsWith('card:') && count > 0)
+      .map(([key, count]) => {
+        const tpl = key.slice('card:'.length);
+        return {
+          templateId: tpl,
+          count,
+          name: HERO_TEMPLATES.find((h) => h.id === tpl)?.name || tpl,
+          rarity: RARITY_BY_TEMPLATE[tpl] || 'common',
+        };
+      })
+      .filter((c) => c.templateId !== hero.templateId
+        && (!need.otherRarity || c.rarity === need.otherRarity)),
   });
 }));
 
