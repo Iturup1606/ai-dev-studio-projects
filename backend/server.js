@@ -7787,7 +7787,8 @@ async function fuseHeroWithSacrifices(user, hero, rawSacrifice, req, markResult)
  * без звезды.
  */
 if (!Array.isArray(rawSacrifice)) return null;
-  const req2 = fusionRequirements(hero.stars);
+  const heroRarity = hero.rarity || RARITY_BY_TEMPLATE[hero.templateId] || null;
+  const req2 = fusionRequirements(hero.stars, heroRarity);
   const cards = backpackCount(user, 'card', hero.templateId);
   if (cards < req2.sameHeroes) {
     return {
@@ -7873,7 +7874,7 @@ app.get('/api/hero/fusion-candidates/:userId/:heroUid', guardAsync(async (req, r
   if (!user) return res.status(404).json({ error: 'not found' });
   const hero = (user.heroes || []).find((h) => h.uid === req.params.heroUid);
   if (!hero) return res.status(404).json({ error: 'hero not found' });
-  const need = fusionRequirements(hero.stars);
+  const need = fusionRequirements(hero.stars, hero.rarity || RARITY_BY_TEMPLATE[hero.templateId] || null);
   const { others } = fusionCandidates(user, hero, { rarityOf: (tpl) => RARITY_BY_TEMPLATE[tpl] });
   return res.json({
     heroUid: hero.uid,

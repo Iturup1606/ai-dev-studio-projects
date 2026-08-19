@@ -16,18 +16,27 @@ const clean = (extra = {}) => ({ uid: 'h1', templateId: 'tpl', name: 'Рекру
 const user = (extra = {}) => ({ heroes: [], battleTeam: [], activeSquad: [], ...extra });
 
 describe('цена звезды', () => {
-  it('первая звезда: один такой же и один легендарный', () => {
-    const r = f.fusionRequirements(1);
+  it('первая звезда: один такой же и один той же редкости', () => {
+    const r = f.fusionRequirements(1, 'legendary');
     assert.equal(r.sameHeroes, 1);
     assert.equal(r.otherHeroes, 1);
-    assert.equal(r.otherRarity, 'legendary', 'первая звезда стоит именно легендарного');
+    assert.equal(r.otherRarity, 'legendary');
   });
 
-  it('вторая звезда: двое одинаковых и двое любых', () => {
-    const r = f.fusionRequirements(2);
+  it('вторая звезда: двое одинаковых и двое той же редкости', () => {
+    const r = f.fusionRequirements(2, 'epic');
     assert.equal(r.sameHeroes, 2);
     assert.equal(r.otherHeroes, 2);
-    assert.equal(r.otherRarity, null, 'со второй звезды редкость жертвы не важна');
+    // 2.0.21 (замечание владельца): требование редкости действует на ВСЕХ
+    // звёздах, а не только на первой. Иначе легендарка растёт за счёт обычных
+    // новичков, которых у игрока десятки, и звезда ничего не стоит.
+    assert.equal(r.otherRarity, 'epic', 'у эпика жертвы должны быть эпическими');
+  });
+
+  it('редкость жертвы всегда равна редкости улучшаемого героя', () => {
+    for (const rarity of ['legendary', 'epic', 'rare', 'common']) {
+      assert.equal(f.fusionRequirements(3, rarity).otherRarity, rarity);
+    }
   });
 
   it('лестница растёт вместе со звездой', () => {

@@ -228,7 +228,10 @@ export default function GameTabContent(props) {
   } else if (activeTab === 'heroes') {
     content = (
       <Suspense fallback={<TabLoadingFallback />}>
-        <LazyHeroesTab heroes={user.heroes} onLevelUp={handleLevelUp} onSkillUp={handleSkillUp}
+        {/* onUserUpdate обязателен: слияние ради звезды меняет профиль целиком
+            (герой ушёл в жертву, звезда выросла), и без него экран оставался со
+            старыми данными — игроку приходилось обновлять страницу руками. */}
+        <LazyHeroesTab heroes={user.heroes} onUserUpdate={setUser} onLevelUp={handleLevelUp} onSkillUp={handleSkillUp}
                 onStatUpgrade={handleStatUpgrade} onHeroReset={handleHeroReset}
                 heroDust={user.heroDust || 0} onStarUp={handleStarUp}
                 backpack={user.backpack} backpackItems={user.backpackItems}

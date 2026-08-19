@@ -63,8 +63,17 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
     setBusy(true); setError('');
     try {
       const res = await api('/api/hero/fuse', { userId, heroUid: hero.uid, sacrificeUids: picked });
+      // Профиль первым: звезда и коллекция на экране должны обновиться сразу,
+      // без ручной перезагрузки страницы.
       onUserUpdate?.(res.user);
       onDone?.(res);
+      // Список кандидатов пересобираем: отданные герои исчезли, карт стало
+      // меньше, а требования выросли вместе со звездой. Без этого окно осталось
+      // бы с прежними данными и предлагало отдать тех, кого уже нет.
+      setPicked([]);
+      try {
+        setData(await api(`/api/hero/fusion-candidates/${userId}/${hero.uid}`, null, 'GET'));
+      } catch { /* окно закроется или обновится при следующем открытии */ }
       onClose?.();
     } catch (e) {
       setError(normalizeAppError(e, t));
