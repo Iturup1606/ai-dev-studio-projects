@@ -21,7 +21,7 @@ import './HeroFusionSheet.css';
  * Каждый кандидат показан портретом, а не безликой картой: игрок отдаёт героя
  * навсегда и должен видеть, кого именно.
  */
-export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, onDone }) {
+export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, onDone, inline = false }) {
   const { t } = useI18n();
   const [data, setData] = useState(null);
   const [picked, setPicked] = useState([]);
@@ -73,9 +73,8 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
     }
   }
 
-  return (
-    <ModalSheet title={t('fusion.title', { name: hero.name })} icon="★" onClose={onClose}>
-      <div className="fusion">
+  const body = (
+    <div className={`fusion${inline ? ' fusion--inline' : ''}`}>
         {/* Цена звезды — первым делом: игрок должен понимать, что отдаёт. */}
         <p className="fusion__price">
           {t('fusion.price', { cards: need.sameHeroes, heroes: need.otherHeroes })}
@@ -123,8 +122,17 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
           {busy ? '…' : t('fusion.action', { n: (hero.stars || 1) + 1 })}
         </GameButton>
         {/* Предупреждение у самой кнопки: отданных героев не вернуть. */}
-        <p className="fusion__warn">{t('fusion.warn')}</p>
-      </div>
+      <p className="fusion__warn">{t('fusion.warn')}</p>
+    </div>
+  );
+
+  // 2.0.21 (замечание владельца: «при нажатии звезды сразу появляется всё, что
+  // надо, а не нажимать опять слияние»). Во вкладке героя окно лишнее: игрок уже
+  // пришёл именно за звездой. Модалка осталась для вызова из других мест.
+  if (inline) return body;
+  return (
+    <ModalSheet title={t('fusion.title', { name: hero.name })} icon="★" onClose={onClose}>
+      {body}
     </ModalSheet>
   );
 }

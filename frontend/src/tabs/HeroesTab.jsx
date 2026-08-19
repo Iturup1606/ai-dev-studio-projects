@@ -468,27 +468,24 @@ export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpack
 
   return (
     <div className="star-up-wrap">
-      {/* Слияние — основной путь для всех героев */}
+      {/* 2.0.21: содержимое слияния показывается СРАЗУ — игрок открыл вкладку
+          «Звёзды» именно за этим, и лишнее нажатие «Слияние» его только
+          задерживало. Строка над окном оставлена как краткая сводка. */}
       <div className="star-up-card">
         <div className="star-up-left">
           <span className="star-up-icon">🧩</span>
           <div>
             <p className="star-up-title">{t('heroes.fusionTitle', { have: haveCards, need: needCards })}</p>
-            <p className="star-up-sub">{t('heroes.fusionNext', { from: hero.stars, to: hero.stars+1 })}</p>
+            <p className="star-up-sub">{t('heroes.fusionNext', { from: hero.stars, to: hero.stars + 1 })}</p>
           </div>
         </div>
-        <button className="btn-tiny" disabled={!canFuse} onClick={() => setFusionOpen((v) => !v)}>
-          {fusionOpen ? t('heroes.hide') : t('heroes.fusion')}
-        </button>
       </div>
-      {fusionOpen && (
-        <HeroFusionSheet
-          userId={userId}
-          hero={hero}
-          onClose={() => setFusionOpen(false)}
-          onUserUpdate={onUserUpdate}
-        />
-      )}
+      <HeroFusionSheet
+        inline
+        userId={userId}
+        hero={hero}
+        onUserUpdate={onUserUpdate}
+      />
     </div>
   );
 }
