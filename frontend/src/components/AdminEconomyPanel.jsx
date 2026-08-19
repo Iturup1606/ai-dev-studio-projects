@@ -499,6 +499,29 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
+  /**
+   * Повторить раздачу призов конкурса «Кровавый Призыв» (2.0.21).
+   *
+   * Нужна, когда раздача уже отмечена выполненной, а призы игрокам не дошли.
+   * Кнопка, а не команда в консоли: владелец не должен открывать терминал,
+   * чтобы починить выдачу игрокам.
+   */
+  const [contestResult, setContestResult] = useState(null);
+
+  async function redistributeContest() {
+    if (!window.confirm(
+      'Повторить раздачу призов «Кровавого Призыва»?\n\n'
+      + 'Отметка «роздано» будет снята, и призы разойдутся заново при следующем запуске сервера.\n'
+      + 'Кто уже получил приз — пропускается, второй раз никому не придёт.',
+    )) return;
+    setBusy(true); setError(''); setContestResult(null);
+    try {
+      const data = await adminRequest('/api/admin/contest/redistribute', {});
+      setContestResult(data);
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
   async function resetSeason() {
     if (!window.confirm(
       'ПОЛНЫЙ ВАЙП ВСЕХ ИГРОКОВ.\n\n'
@@ -2005,6 +2028,24 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         <div className="admin-mod__lookup">
           <label>Подтверждение<input value={seasonConfirm} onChange={(e) => setSeasonConfirm(e.target.value)} placeholder="RESET SEASON FULL WIPE" /></label>
           <button type="button" className="admin-danger-btn" disabled={busy || seasonConfirm !== 'RESET SEASON FULL WIPE'} onClick={resetSeason}>☠️ ПОЛНЫЙ ВАЙП (все игроки)</button>
+          {/* Восстановление призов конкурса: безопасная операция, поэтому без
+              подтверждающей фразы — только обычный вопрос «точно?». */}
+          <div className="admin-contest-fix">
+            <button type="button" disabled={busy} onClick={redistributeContest}>
+              🏆 Повторить раздачу призов «Кровавый Призыв»
+            </button>
+            <p className="admin-player__hint">
+              Если игроки говорят, что награды за конкурс не пришли. Отметка снимается,
+              призы уходят при следующем запуске сервера. Повторно никому не придёт.
+            </p>
+            {contestResult && (
+              <p className="admin-economy__status is-ok">
+                {contestResult.clearedCycle == null
+                  ? 'Отметки о раздаче не было — причина в другом, сообщите разработчику.'
+                  : `Готово: снята отметка цикла №${contestResult.clearedCycle}. Призы уйдут при следующем запуске сервера.`}
+              </p>
+            )}
+          </div>
         </div>
         {seasonResult && <div className="admin-mail__success"><strong>Вайп выполнен</strong><span>Игроков затронуто: {seasonResult.reset}</span></div>}
       </section>

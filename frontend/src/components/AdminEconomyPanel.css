@@ -354,3 +354,20 @@
    едет. Раньше широкая таблица заказов растягивала весь экран (2.0.21). */
 .admin-economy__table-wrap { overflow-x: auto; max-width: 100%; }
 .admin-economy table { min-width: max-content; }
+
+/* Восстановление призов конкурса (2.0.21): операция редкая, но нужная в спешке —
+   когда игроки уже написали, что наград нет. Поэтому отдельным блоком с
+   объяснением, а не ещё одной кнопкой в ряду опасных. */
+.admin-contest-fix {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(232, 185, 77, 0.35);
+  border-radius: 10px;
+  background: rgba(232, 185, 77, 0.06);
+}
+.admin-contest-fix button {
+  font-size: 14px;
+}
+.admin-contest-fix p {
+  margin: 6px 0 0;
+}
