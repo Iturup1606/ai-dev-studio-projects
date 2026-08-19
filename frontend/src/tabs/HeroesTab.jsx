@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import ElementIcon, { ElementBadge } from '../components/ElementIcon';
 import { useI18n } from '../i18n';
 import { useConfirm } from '../components/ConfirmDialog';
+import HeroFusionSheet from '../components/HeroFusionSheet';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
@@ -436,43 +437,34 @@ export function StatBar({ label, value, max, color, statKey, showHelp = true, di
   );
 }
 
-export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpackCount, onFuse }) {
+/**
+ * Раздел «Звёзды» карточки героя.
+ *
+ * 2.0.21: старая панель со слотами карт убрана — звезда теперь стоит и карт, и
+ * живых героев, а выбирать жертв в узкой полоске слотов невозможно. Кнопка
+ * открывает полноценное окно (HeroFusionSheet), где видно и то, и другое.
+ */
+export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpackCount, userId, onUserUpdate }) {
   const { t } = useI18n();
   const confirm = useConfirm();
   const [fusionOpen, setFusionOpen] = useState(false);
-  const [selectedCards, setSelectedCards] = useState(0);
 
   if (hero.stars >= hero.maxStars) {
     return <p className="empty-text" style={{margin:'0 0 14px'}}>{t('heroes.maxStars')}</p>;
   }
   const isCommonOrRare = hero.maxStars <= 5;
-  const needCards = hero.stars + 1;
+  // Карты нужны и в новой системе — их число показывает строка над кнопкой.
+  // Сколько именно и кого ещё отдать, считает и проверяет сервер: в окне
+  // слияния эти правила живут в одном месте, а не дублируются здесь.
+  const needCards = hero.stars;
   const haveCards = backpackCount || 0;
-  const canFuse   = haveCards >= needCards;
-  const canInsertCard = selectedCards < needCards && selectedCards < haveCards;
-  const canRemoveCard = selectedCards > 0;
-
-  // Эпик+ слияние стоит ещё и пыль; при нехватке — докупка за 💎.
-  const dustCost = hero.progression?.fusionDustCost || 0;
-  const topUpCrystals = hero.progression?.fusionDustTopUpCrystals || 0;
-  const hasDust = heroDust >= dustCost;
-  const canTopUp = topUpCrystals > 0 && crystals >= topUpCrystals;
-  const dustSatisfied = dustCost <= 0 || hasDust || canTopUp;
-  const canCombine = selectedCards === needCards && canFuse && dustSatisfied;
+  const canFuse = haveCards >= needCards;
 
   useEffect(() => {
-    // При смене героя/звезды/количества карт синхронизируем сессию слияния.
+    // Смена героя закрывает открытое окно: иначе оно осталось бы висеть с
+    // данными предыдущего.
     setFusionOpen(false);
-    setSelectedCards(0);
-  }, [hero.uid, hero.stars, haveCards, needCards]);
-
-  async function handleCombine() {
-    if (!canCombine) return;
-    if (!(await confirm({ title: t('confirm.fuseTitle'), message: t('confirm.fuseMsg'), confirmLabel: t('confirm.fuseOk') }))) return;
-    await onFuse(hero.uid, { payDiamonds: dustCost > 0 && !hasDust });
-    setFusionOpen(false);
-    setSelectedCards(0);
-  }
+  }, [hero.uid, hero.stars, haveCards]);
 
   return (
     <div className="star-up-wrap">
@@ -490,71 +482,13 @@ export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpack
         </button>
       </div>
       {fusionOpen && (
-        <div className="fusion-panel">
-          <div className="fusion-panel__slots" aria-label={t('heroes.fusionSlots')}>
-            {Array.from({ length: needCards }, (_, idx) => {
-              const filled = idx < selectedCards;
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  className={`fusion-slot ${filled ? 'fusion-slot--filled' : ''}`}
-                  onClick={() => {
-                    if (filled && canRemoveCard) setSelectedCards((v) => Math.max(0, v - 1));
-                    else if (!filled && canInsertCard) setSelectedCards((v) => Math.min(needCards, v + 1));
-                  }}
-                  aria-label={filled ? t('heroes.removeCard') : t('heroes.addCard')}
-                >
-                  {filled ? '🃏' : '＋'}
-                </button>
-              );
-            })}
-          </div>
-          <div className="fusion-panel__meta">
-            <span>{t('heroes.selectedCards', { n: selectedCards, need: needCards })}</span>
-            <span>{t('heroes.duplicates', { n: haveCards })}</span>
-          </div>
-          {dustCost > 0 && (
-            <div className={`fusion-dust-cost ${hasDust ? '' : 'fusion-dust-cost--short'}`}>
-              <span className="fusion-dust-cost__row">
-                <ResourceIcon type="heroDust" size="xs" />
-                <span>{t('heroes.fusionDustNeed', { need: fmt(dustCost), have: fmt(heroDust) })}</span>
-              </span>
-              {!hasDust && (
-                <span className="fusion-dust-cost__topup">
-                  {canTopUp
-                    ? <>{t('heroes.fusionDustTopUp')} <ResourceIcon type="crystals" size="xs" /> {topUpCrystals}</>
-                    : t('heroes.fusionDustTopUpNo', { n: topUpCrystals })}
-                </span>
-              )}
-            </div>
-          )}
-          <button className="btn btn-gold fusion-panel__combine" disabled={!canCombine} onClick={handleCombine}>
-            {dustCost > 0 && !hasDust && canTopUp ? t('heroes.mergeWithDiamonds', { n: topUpCrystals }) : t('heroes.merge')}
-          </button>
-        </div>
+        <HeroFusionSheet
+          userId={userId}
+          hero={hero}
+          onClose={() => setFusionOpen(false)}
+          onUserUpdate={onUserUpdate}
+        />
       )}
-
-      {/* Пыль — запасной путь только для обычных/редких героев */}
-      {isCommonOrRare && (() => {
-        // Backend is the source of truth for the star-up dust cost (heroProgressionCosts).
-        const cost = hero.progression?.starUpCost ?? null;
-        const canAfford = cost != null && heroDust >= cost;
-        return (
-          <div className="star-up-card">
-            <div className="star-up-left">
-              <span className="star-up-icon">🧪</span>
-              <div>
-                <p className="star-up-title">{t('heroes.orDust', { n: fmt(heroDust) })}</p>
-                <p className="star-up-sub">{t('heroes.dustFallback')}</p>
-              </div>
-            </div>
-            <button className="btn-tiny" disabled={!canAfford} onClick={() => onStarUp(hero.uid)}>
-              {cost != null ? t('heroes.upgradeFor', { cost }) : t('common.loading')}
-            </button>
-          </div>
-        );
-      })()}
     </div>
   );
 }
@@ -1252,7 +1186,7 @@ export default function HeroesTab({
                 pages={{
                   stars: (
                     <StarUpSection hero={hero} heroDust={heroDust} crystals={resources?.crystals || 0} onStarUp={onStarUp}
-                      backpackCount={dupCards} onFuse={onFuse} />
+                      backpackCount={dupCards} userId={userId} onUserUpdate={onUserUpdate} />
                   ),
                   skills: (
                     <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources}
