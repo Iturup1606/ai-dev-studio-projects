@@ -2153,6 +2153,17 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     free: 'Free',
     passHint: 'Season Pass ($10) and Elite ($30) — in the shop → season passes',
   },
+  fusion: {
+    title: 'Star for "{name}"',
+    price: 'Required: {cards} card(s) of this hero and {heroes} hero(es) to sacrifice',
+    legendaryOnly: '— legendary only',
+    cardsTitle: 'Hero cards',
+    heroesTitle: 'Heroes to give up',
+    needCards: 'Not enough cards — they drop from summons and chests.',
+    noCandidates: 'Nobody to give: only heroes with no stars, no upgrades, no gear and not in the squad.',
+    action: 'Raise to {n}★',
+    warn: 'Sacrificed heroes are gone for good.',
+  },
   battleReward: {
     gold: 'Gold',
     wood: 'Wood',

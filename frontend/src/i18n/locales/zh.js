@@ -2152,6 +2152,17 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     free: '免费',
     passHint: '赛季通行证（$10）与精英（$30）——在商店 → 赛季通行证',
   },
+  fusion: {
+    title: '为「{name}」升星',
+    price: '需要：该英雄卡牌 {cards} 张，献祭英雄 {heroes} 名',
+    legendaryOnly: '——仅限传说',
+    cardsTitle: '英雄卡牌',
+    heroesTitle: '献祭英雄',
+    needCards: '卡牌不足——可从召唤与宝箱中获得。',
+    noCandidates: '没有可献祭的英雄：仅限无星级、无强化、无装备且不在队伍中的英雄。',
+    action: '提升至 {n}★',
+    warn: '献祭的英雄将永久消失。',
+  },
   battleReward: {
     gold: '金币',
     wood: '木材',
