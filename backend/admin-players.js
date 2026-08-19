@@ -396,6 +396,31 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   // LIVE season reset for ALL players — irreversible mass op (per-user archive is
   // created by resetUserForGameSeason so progress is restorable). Guarded by an
   // explicit confirm phrase like wipe-all. Heavy in serverless; fine for a small base.
+  /**
+   * Повторить раздачу призов «Кровавого Призыва» (2.0.21).
+   *
+   * Нужен, когда раздача уже помечена выполненной, а призы игрокам не дошли —
+   * например, если она отработала на инстансе с недогруженной базой и нашла
+   * ноль победителей. Сбрасываем отметку цикла: следующий запуск сервера
+   * раздаст заново. Повторной выдачи не будет — у каждого игрока стоит своя
+   * отметка contestPrizeCycle, и уже получившие приз пропускаются.
+   */
+  app.post('/api/admin/contest/redistribute', adminAuth, gate('owner'), async (req, res) => {
+    if (!storage?.loadMaintenanceBlob || !storage?.saveMaintenanceBlob) {
+      return res.status(500).json({ error: 'Хранилище недоступно' });
+    }
+    const blob = (await storage.loadMaintenanceBlob().catch(() => null)) || {};
+    const before = Number.isFinite(blob.contestLastMonth) ? blob.contestLastMonth : null;
+    delete blob.contestLastMonth;
+    await storage.saveMaintenanceBlob(blob);
+    audit(req, 'contest.redistribute', null, { clearedCycle: before });
+    return res.json({
+      ok: true,
+      clearedCycle: before,
+      note: 'Отметка снята. Раздача повторится при следующем запуске сервера; уже получившие приз пропускаются.',
+    });
+  });
+
   app.post('/api/admin/season/reset', adminAuth, gate('owner'), async (req, res) => {
     if ((req.body && req.body.confirm) !== 'RESET SEASON FULL WIPE') {
       return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "RESET SEASON FULL WIPE" }' });

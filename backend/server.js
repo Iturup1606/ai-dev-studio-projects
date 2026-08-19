@@ -1161,7 +1161,23 @@ async function loadDataFromDisk() {
     const contestLastDone = Number.isFinite(blob.contestLastMonth) ? blob.contestLastMonth : -1;
     if (contestLastDone >= prevMonth) throw { __skip: true };
     const state = { lastDistributedMonth: contestLastDone };
-    const allUsers = (storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null) || users;
+    /**
+     * Ранжировать ОБЯЗАТЕЛЬНО по всей базе из KV (2.0.21).
+     *
+     * Раньше при сбое загрузки молча подставлялась память инстанса — а на
+     * холодном старте она почти пуста. Победителей находилось ноль, призы
+     * никому не уходили, но цикл всё равно помечался розданным: второй попытки
+     * уже не будет никогда. Похоже, именно так и пропали награды первого
+     * «Кровавого Призыва».
+     *
+     * Теперь при недоступной базе раздача откладывается до следующего запуска.
+     */
+    const loadedUsers = storage.loadAllUsers ? await storage.loadAllUsers().catch(() => null) : null;
+    if (!loadedUsers && storage.useKv) {
+      console.error('⚠️  Кровавый Призыв: база игроков недоступна — раздача отложена');
+      throw { __skip: true };
+    }
+    const allUsers = loadedUsers || users;
     const pickRandomHero = (pool) => pool[Math.floor(Math.random() * pool.length)];
     const awardFn = (u, { crystals, heroId }) => {
       // Отметка «приз за этот цикл выдан» живёт В ПРОФИЛЕ ИГРОКА (2.0.21).
@@ -1202,7 +1218,12 @@ async function loadDataFromDisk() {
           console.error('⚠️  Кровавый Призыв: приз не сохранён', a.userId, saveErr && saveErr.message);
         }
       }
-      if (failed.length === 0) {
+      // Пустой список победителей при живой базе — законный исход (никто не
+      // приглашал друзей). А вот если призы никому не ушли, ПОТОМУ ЧТО игроков
+      // не увидели, цикл помечать нельзя: это и есть потеря наград.
+      if (result.awards.length === 0 && Object.keys(allUsers || {}).length === 0) {
+        console.error('⚠️  Кровавый Призыв: в базе ноль игроков — цикл не помечаем, повторим позже');
+      } else if (failed.length === 0) {
         blob.contestLastMonth = state.lastDistributedMonth;
         await storage.saveMaintenanceBlob(blob).catch(() => {});
         console.log(`🏆  Кровавый Призыв: раздано ${result.awards.length} призов за цикл ${result.month}`);

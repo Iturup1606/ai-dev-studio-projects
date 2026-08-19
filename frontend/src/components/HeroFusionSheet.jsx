@@ -1,0 +1,130 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n';
+import { api } from '../utils/api';
+import { normalizeAppError } from '../utils/gameFormat';
+import { heroPortraitUrl } from '../data/heroesCatalog';
+import ModalSheet from './ModalSheet';
+import GameButton from './GameButton';
+import './HeroFusionSheet.css';
+
+/**
+ * Окно повышения звезды (2.0.21, ТЗ владельца).
+ *
+ * Звезда стоит двух разных вещей, и экран честно показывает обе:
+ *   • сверху — КАРТЫ того же героя со счётчиком «есть N из M». Вторым
+ *     экземпляром герой в коллекцию не попадает, он приходит картой, поэтому
+ *     дубликаты живут именно тут;
+ *   • снизу — ГЕРОИ, которых можно отдать. Их сервер уже отфильтровал: без
+ *     звёзд, без прокачки, без вещей и не в отряде. Клиент не решает, кого
+ *     можно жечь, — иначе рано или поздно предложит игроку сжечь любимца.
+ *
+ * Каждый кандидат показан портретом, а не безликой картой: игрок отдаёт героя
+ * навсегда и должен видеть, кого именно.
+ */
+export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, onDone }) {
+  const { t } = useI18n();
+  const [data, setData] = useState(null);
+  const [picked, setPicked] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const d = await api(`/api/hero/fusion-candidates/${userId}/${hero.uid}`, null, 'GET');
+        if (alive) setData(d);
+      } catch (e) { if (alive) setError(normalizeAppError(e, t)); }
+    })();
+    return () => { alive = false; };
+  }, [userId, hero.uid, t]);
+
+  const need = data?.need || { sameHeroes: 0, otherHeroes: 0, otherRarity: null };
+  const cards = data?.cards || { have: 0, need: 0 };
+  const candidates = data?.heroes || [];
+  const enoughCards = cards.have >= cards.need;
+  const ready = enoughCards && picked.length === need.otherHeroes;
+
+  const pickedSet = useMemo(() => new Set(picked), [picked]);
+
+  function toggle(uid) {
+    setError('');
+    setPicked((prev) => {
+      if (prev.includes(uid)) return prev.filter((x) => x !== uid);
+      // Больше нужного не набрать: лишний выбор игрок бы всё равно потерял на
+      // отказе сервера, а так он сразу видит границу.
+      if (prev.length >= need.otherHeroes) return prev;
+      return [...prev, uid];
+    });
+  }
+
+  async function fuse() {
+    if (!ready || busy) return;
+    setBusy(true); setError('');
+    try {
+      const res = await api('/api/hero/fuse', { userId, heroUid: hero.uid, sacrificeUids: picked });
+      onUserUpdate?.(res.user);
+      onDone?.(res);
+      onClose?.();
+    } catch (e) {
+      setError(normalizeAppError(e, t));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <ModalSheet title={t('fusion.title', { name: hero.name })} icon="★" onClose={onClose}>
+      <div className="fusion">
+        {/* Цена звезды — первым делом: игрок должен понимать, что отдаёт. */}
+        <p className="fusion__price">
+          {t('fusion.price', { cards: need.sameHeroes, heroes: need.otherHeroes })}
+          {need.otherRarity && <b className="fusion__legendary"> {t('fusion.legendaryOnly')}</b>}
+        </p>
+
+        <section className="fusion__block">
+          <h4 className="fusion__blockTitle">{t('fusion.cardsTitle')}</h4>
+          <div className={`fusion__cards${enoughCards ? ' is-ok' : ' is-missing'}`}>
+            <img src={heroPortraitUrl(hero.templateId)} alt="" aria-hidden />
+            <div>
+              <span className="fusion__cardsName">{hero.name}</span>
+              <b className="fusion__cardsCount">{cards.have} / {cards.need}</b>
+            </div>
+            <span className="fusion__cardsMark" aria-hidden>{enoughCards ? '✓' : '!'}</span>
+          </div>
+          {!enoughCards && <p className="fusion__hint">{t('fusion.needCards')}</p>}
+        </section>
+
+        <section className="fusion__block">
+          <h4 className="fusion__blockTitle">
+            {t('fusion.heroesTitle')}
+            <span className="fusion__counter">{picked.length} / {need.otherHeroes}</span>
+          </h4>
+          {!candidates.length && <p className="fusion__hint">{t('fusion.noCandidates')}</p>}
+          <div className="fusion__grid">
+            {candidates.map((c) => (
+              <button
+                key={c.uid}
+                type="button"
+                className={`fusion__hero${pickedSet.has(c.uid) ? ' is-picked' : ''} rarity-${c.rarity || 'common'}`}
+                onClick={() => toggle(c.uid)}
+              >
+                <img src={heroPortraitUrl(c.templateId)} alt="" aria-hidden loading="lazy" />
+                <span className="fusion__heroName">{c.name}</span>
+                {pickedSet.has(c.uid) && <span className="fusion__picked" aria-hidden>✓</span>}
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {error && <p className="fusion__error">{error}</p>}
+
+        <GameButton type="button" className="btn btn-gold fusion__cta" disabled={!ready || busy} onClick={fuse}>
+          {busy ? '…' : t('fusion.action', { n: (hero.stars || 1) + 1 })}
+        </GameButton>
+        {/* Предупреждение у самой кнопки: отданных героев не вернуть. */}
+        <p className="fusion__warn">{t('fusion.warn')}</p>
+      </div>
+    </ModalSheet>
+  );
+}
