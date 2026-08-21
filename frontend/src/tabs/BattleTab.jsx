@@ -40,7 +40,6 @@ import {
 } from '../utils/expertiseConfig';
 import WalletConnectChip from '../components/WalletConnectChip';
 import TabTitleRow from '../components/TabTitleRow';
-import SeasonFinalePanel from '../components/SeasonFinalePanel';
 import {
   fmt,
   fmtIncPerSec,
@@ -646,7 +645,7 @@ export default function BattleTab({
     <div className="tab-content tab-content--arena">
       <TabTitleRow titleImg={TAB_ICONS.battle} title={t('battle.arena.title')} helpId="tabs.arena" />
 
-      <SeasonFinalePanel userId={userId} finale={seasonFinale} onUserUpdate={onUserUpdate} />
+
 
       {!battleResult ? (
         <>
