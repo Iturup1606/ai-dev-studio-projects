@@ -46,6 +46,25 @@ function powerOf(u, heroPowerFn) {
   return heroPowerFn ? heroPowerFn(u) : 0;
 }
 
+/**
+ * Сезонные борта (застройка, арена) показывают ТОЛЬКО игроков текущего
+ * игрового сезона.
+ *
+ * Сезонный сброс ленивый — он срабатывает при заходе игрока. Пока лидер
+ * прошлого сезона не зашёл, в его профиле лежат прежние здания и рейтинг, и
+ * без этой проверки он держал бы первое место нового сезона с застройкой,
+ * которой у него уже нет. Несезонные борта (мощь, этажи, победы) сброса не
+ * знают и фильтра не требуют.
+ */
+function inCurrentGameSeason(u, now = Date.now()) {
+  const own = u?.gameSeasonId || null;
+  // Отметки нет (легаси-профиль, тестовая фикстура) — не знаем, значит не
+  // выбрасываем: молча опустевший рейтинг хуже одного лишнего участника.
+  if (!own) return true;
+  const { currentGameSeason } = require('./game-season');
+  return own === currentGameSeason(now).seasonId;
+}
+
 function prosperityOf(u) {
   if (isCardShape(u)) return Number(u.prosperity || 0);
   return require('./buildings-progression').calcProsperity(u);
@@ -294,14 +313,15 @@ function pvpEntry(u, heroPowerFn) {
  */
 function leaderboardScores(user, heroPowerFn) {
   const eligible = hasHeroes(user) && !isTestAccount(user.id);
-  const prosperity = isTestAccount(user.id) ? 0 : prosperityOf(user);
+  const seasonal = inCurrentGameSeason(user);
+  const prosperity = isTestAccount(user.id) || !seasonal ? 0 : prosperityOf(user);
   return {
     power: eligible ? powerOf(user, heroPowerFn) : null,
     floors: eligible ? floorSortScore(user) : null,
     wins: eligible ? winsSortScore(user) : null,
     prosperity: prosperity > 0 ? prosperity : null,
     aphrodites: eligible && user.gender === 'female' ? winsSortScore(user) : null,
-    pvp: eligible ? pvpSortScore(user) : null,
+    pvp: eligible && seasonal ? pvpSortScore(user) : null,
   };
 }
 
@@ -385,7 +405,7 @@ const ZSET_READERS = {
     entry: (u) => winsEntry(u),
   },
   prosperity: {
-    eligible: (u) => !isTestAccount(u.id) && prosperityOf(u) > 0,
+    eligible: (u) => !isTestAccount(u.id) && inCurrentGameSeason(u) && prosperityOf(u) > 0,
     entry: (u) => prosperityEntry(u),
   },
   aphrodites: {
@@ -393,7 +413,7 @@ const ZSET_READERS = {
     entry: (u) => winsEntry(u),
   },
   pvp: {
-    eligible: (u) => hasHeroes(u) && !isTestAccount(u.id),
+    eligible: (u) => hasHeroes(u) && !isTestAccount(u.id) && inCurrentGameSeason(u),
     entry: (u, heroPowerFn) => pvpEntry(u, heroPowerFn),
   },
 };
@@ -547,6 +567,7 @@ module.exports = {
   leaderboardScores,
   updateUserLeaderboards,
   removeUserFromLeaderboards,
+  inCurrentGameSeason,
   backfillLeaderboards,
   getZsetLeaderboard,
   getPowerLeaderboard,

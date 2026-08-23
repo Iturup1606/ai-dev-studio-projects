@@ -122,7 +122,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
 
   // Режим обслуживания — общий рубильник входа в игру
   const [maint, setMaint] = useState(null);
-  const [maintDraft, setMaintDraft] = useState({ message: '', etaMinutes: '' });
+  const [maintDraft, setMaintDraft] = useState({ message: '', etaMinutes: '', allowUserIds: '' });
 
   // Section 3 — player management
   const [playerId, setPlayerId] = useState('');
@@ -160,6 +160,9 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [seasonResult, setSeasonResult] = useState(null);
   // Награды сезонных рейтингов (1.9.79): сначала расчёт, потом выдача.
   const [ratingBoard, setRatingBoard] = useState('prosperity');
+  // Откуда брать победителей: 'previous' — таблица на момент закрытия сезона
+  // (её же показывает блок «Итоги прошлого сезона»), 'live' — текущий рейтинг.
+  const [ratingSource, setRatingSource] = useState('previous');
   const [ratingPayout, setRatingPayout] = useState(null);
 
   /** An expired cookie must bounce back to the login form, not surface as a dead error. */
@@ -219,7 +222,12 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   }
 
   async function loadMaintenance() {
-    try { setMaint(await adminRequest('/api/admin/maintenance')); } catch (e) { fail(e); }
+    try {
+      const state = await adminRequest('/api/admin/maintenance');
+      setMaint(state);
+      // Список допущенных подставляем в форму: иначе «Сохранить» затрёт его пустым.
+      setMaintDraft((d) => ({ ...d, allowUserIds: (state?.allowUserIds || []).join(', ') }));
+    } catch (e) { fail(e); }
   }
 
   async function toggleMaintenance(active) {
@@ -229,6 +237,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         active,
         message: maintDraft.message,
         etaMinutes: maintDraft.etaMinutes === '' ? null : Number(maintDraft.etaMinutes),
+        allowUserIds: maintDraft.allowUserIds,
       });
       setMaint(next);
     } catch (e) { fail(e); } finally { setBusy(false); }
@@ -545,15 +554,16 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
    */
   async function grantRatingRewards(dryRun) {
     const label = ratingBoard === 'prosperity' ? 'застройки' : 'арены';
+    const whence = ratingSource === 'previous' ? 'по таблице на момент закрытия сезона' : 'по текущему рейтингу';
     if (!dryRun && !window.confirm(
-      `Разослать награды рейтинга ${label}?\n\n`
+      `Разослать награды рейтинга ${label} ${whence}?\n\n`
       + 'Призы уйдут письмами в игру победителям с 1 по 50 место. '
       + 'Повторное нажатие ничего не удвоит — уже награждённые пропускаются, '
       + 'но отменить отправку нельзя.',
     )) return;
     setBusy(true); setError('');
     try {
-      const data = await adminRequest('/api/admin/rating/grant-rewards', { board: ratingBoard, dryRun });
+      const data = await adminRequest('/api/admin/rating/grant-rewards', { board: ratingBoard, dryRun, source: ratingSource });
       setRatingPayout(data);
     } catch (e) { fail(e); setRatingPayout(null); }
     setBusy(false);
@@ -1354,6 +1364,18 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             onChange={(e) => setMaintDraft((d) => ({ ...d, message: e.target.value }))}
           />
         </label>
+        <label>Кому играть можно (ID через запятую)
+          <input
+            type="text"
+            placeholder="например 123456789 — свой тестовый аккаунт"
+            value={maintDraft.allowUserIds}
+            onChange={(e) => setMaintDraft((d) => ({ ...d, allowUserIds: e.target.value }))}
+          />
+        </label>
+        <p className="admin-player__hint">
+          Эти аккаунты играют, пока игра закрыта для всех остальных. Пусто — закрыто для всех.
+          ID берётся из карточки игрока (поле «ID»). До 10 штук.
+        </p>
         <label>Ожидание, мин
           <input
             type="number"
@@ -1366,9 +1388,15 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         </label>
         <div className="admin-maint__actions">
           {maint?.active ? (
-            <button type="button" className="is-ok" disabled={busy} onClick={() => toggleMaintenance(false)}>
-              Открыть игру
-            </button>
+            <>
+              <button type="button" className="is-ok" disabled={busy} onClick={() => toggleMaintenance(false)}>
+                Открыть игру
+              </button>
+              {/* Режим уже включён: сохраняем текст и список допущенных, не выключая. */}
+              <button type="button" disabled={busy} onClick={() => toggleMaintenance(true)}>
+                Сохранить настройки
+              </button>
+            </>
           ) : (
             <button type="button" className="is-danger" disabled={busy} onClick={() => toggleMaintenance(true)}>
               Закрыть игру на обновление
@@ -1378,6 +1406,13 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         </div>
         {maint?.active && maint.since && (
           <p className="admin-maint__since">Включён {new Date(maint.since).toLocaleString('ru-RU')}</p>
+        )}
+        {maint?.active && (
+          <p className={`admin-economy__status ${maint.allowUserIds?.length ? 'is-ok' : 'is-negative'}`}>
+            {maint.allowUserIds?.length
+              ? `Играть могут: ${maint.allowUserIds.join(', ')}`
+              : 'Играть не может никто.'}
+          </p>
         )}
         <div className="admin-maint__actions" style={{ marginTop: 12, borderTop: '1px solid rgba(246,205,95,0.25)', paddingTop: 12 }}>
           <button type="button" className="is-danger" disabled={busy} onClick={startBetaTest}>
@@ -1991,6 +2026,12 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <option value="pvp">⚔ Арена</option>
             </select>
           </label>
+          <label>Источник
+            <select value={ratingSource} onChange={(e) => { setRatingSource(e.target.value); setRatingPayout(null); }}>
+              <option value="previous">🏁 Таблица закрытия сезона</option>
+              <option value="live">📈 Текущий рейтинг</option>
+            </select>
+          </label>
           {/* Обе кнопки за ролью владельца: ручка одна и она ownerOnly, так что
               саппорту и аналитику расчёт вернул бы 403, а не пустой список. */}
           <button type="button" disabled={busy || role !== 'owner'} onClick={() => grantRatingRewards(true)}>
@@ -2009,6 +2050,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
           <div className="admin-economy__table-wrap">
             <p className="admin-player__hint">
               Сезон <code>{ratingPayout.seasonId}</code> ·{' '}
+              {ratingPayout.source === 'previous' ? 'по таблице закрытия · ' : 'по текущему рейтингу · '}
               {ratingPayout.dryRun
                 ? `расчёт: призовых мест ${ratingPayout.granted.length} (ничего не начислено)`
                 : `разослано: ${ratingPayout.paid} · пропущено (уже награждены или профиль не найден): ${ratingPayout.granted.length - ratingPayout.paid}`}
@@ -2058,6 +2100,8 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <>
                 <p className="admin-economy__status">
                   Игроков просмотрено: {prevSeason.playersScanned} · с архивом сезона: {prevSeason.withArchive}
+                  {prevSeason.fromLiveProfile ? ` · из профиля (ещё не заходили после сброса): ${prevSeason.fromLiveProfile}` : ''}
+                  {prevSeason.previousSeasonId ? ` · сезон ${prevSeason.previousSeasonId}` : ''}
                 </p>
                 {['arena', 'building'].map((key) => (
                   <div key={key} className="admin-economy__table-wrap" style={{ marginTop: 8 }}>

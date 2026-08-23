@@ -8,7 +8,7 @@ const { effectiveLordAvatarId } = require('./leaderboards');
 // превратилось в копейки — приводим к общему масштабу.
 const { ECON_SCALE } = require('./economy');
 const { displayLordName } = require('./lord-name');
-const { currentGameSeason, ARENA_RATING_SOFT_RESET } = require('./game-season');
+const { currentGameSeason } = require('./game-season');
 const DEFAULT_RATING = 1000;
 const MIN_RATING = 800;
 /**
@@ -100,15 +100,19 @@ function ensurePvpSeasonUser(user, { applySeasonReset = true } = {}) {
 
   const season = currentSeasonInfo();
   if (applySeasonReset && user.seasonId !== season.seasonId) {
-    const prevRating = user.arenaRating || DEFAULT_RATING;
     user.seasonId = season.seasonId;
     user.seasonPoints = 0;
     user.seasonRewardsClaimed = [];
     user.seasonPremiumRewardsClaimed = [];
     user.seasonEliteRewardsClaimed = [];
-    // Единая с ролловером формула: половина отрыва от базы (та же константа,
-    // что в game-season.js), иначе лидерборд + ролловер давали двойной сброс.
-    user.arenaRating = Math.max(MIN_RATING, Math.round(DEFAULT_RATING + (prevRating - DEFAULT_RATING) * (1 - ARENA_RATING_SOFT_RESET)));
+    // 2.0.22: сброс ПОЛНЫЙ, до базы — как в rolloverUserSeason (требование
+    // владельца «с начала сезона сбросятся все рейтинги, вся арена»).
+    //
+    // Здесь стоял мягкий сброс (половина отрыва), и он тихо отменял жёсткий:
+    // ensurePvpSeasonUser вызывается раньше ролловера, ставит user.seasonId
+    // текущим — а rolloverUserSeason обнуляет рейтинг только при
+    // user.seasonId !== season.seasonId. Игрок с 3000 получал 2000 вместо 1000.
+    user.arenaRating = DEFAULT_RATING;
     user.seasonPvpWins = 0;
     user.seasonPvpLosses = 0;
   }

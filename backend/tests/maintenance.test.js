@@ -8,9 +8,9 @@ const {
   maintenanceMiddleware,
 } = require('../maintenance');
 
-function runMiddleware(path) {
+function runMiddleware(path, extra = {}) {
   return new Promise((resolve) => {
-    const req = { path };
+    const req = { path, ...extra };
     const res = {
       status(code) { this._code = code; return this; },
       json(body) { resolve({ blocked: true, code: this._code, body }); },
@@ -68,4 +68,41 @@ test('maintenance: сообщение обрезается до 300 символ
   const state = await setMaintenance({ active: true, message: 'x'.repeat(500) });
   assert.equal(state.message.length, 300);
   await setMaintenance({ active: false });
+});
+
+test('maintenance: допущенный аккаунт играет, остальные видят заглушку', async () => {
+  await setMaintenance({ active: true, message: 'Тест', allowUserIds: 'guest_777, 42' });
+  const state = await getMaintenance({ fresh: true });
+  assert.deepEqual(state.allowUserIds, ['guest_777', '42']);
+
+  const allowed = await runMiddleware('/api/user/guest_777/heroes');
+  assert.equal(allowed.blocked, false);
+
+  const byBody = await runMiddleware('/api/pvp/attack', { body: { userId: '42' } });
+  assert.equal(byBody.blocked, false);
+
+  const stranger = await runMiddleware('/api/user/guest_1/heroes');
+  assert.equal(stranger.blocked, true);
+  assert.equal(stranger.code, 503);
+  // Список допущенных ID наружу не отдаём — иначе его подставят в запрос.
+  assert.equal(stranger.body.maintenance.allowUserIds, undefined);
+
+  await setMaintenance({ active: false });
+});
+
+test('maintenance: список допущенных переживает правку сообщения', async () => {
+  const prev = await setMaintenance({ active: true, message: 'A', allowUserIds: ['guest_777'] });
+  const next = await setMaintenance({ active: true, message: 'B' }, prev);
+  assert.deepEqual(next.allowUserIds, ['guest_777']);
+  // Явно переданный пустой список — очищает.
+  const cleared = await setMaintenance({ active: true, message: 'B', allowUserIds: '' }, next);
+  assert.deepEqual(cleared.allowUserIds, []);
+  await setMaintenance({ active: false });
+});
+
+test('maintenance: выключение чистит список допущенных', async () => {
+  const on = await setMaintenance({ active: true, allowUserIds: ['guest_777'] });
+  assert.deepEqual(on.allowUserIds, ['guest_777']);
+  const off = await setMaintenance({ active: false }, on);
+  assert.deepEqual(off.allowUserIds, []);
 });

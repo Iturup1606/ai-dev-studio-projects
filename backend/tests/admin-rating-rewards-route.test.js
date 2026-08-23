@@ -129,7 +129,10 @@ describe('роут выдачи наград рейтинга', () => {
     assert.equal(h.calls.audit.length, 1);
     assert.equal(h.calls.audit[0].action, 'rating.grant-rewards');
     assert.equal(h.calls.audit[0].target, 'pvp');
-    assert.deepEqual(h.calls.audit[0].meta, { seasonId: SEASON, paid: 4, skipped: 0 });
+    // source — откуда взяты победители: 'live' (текущий рейтинг) или
+    // 'previous' (таблица на момент закрытия сезона). В журнале он обязателен:
+    // по нему потом видно, за какой сезон ушли призы.
+    assert.deepEqual(h.calls.audit[0].meta, { seasonId: SEASON, source: 'live', paid: 4, skipped: 0 });
   });
 
   it('без подключённых хелперов роут честно отвечает «не подключено»', async () => {

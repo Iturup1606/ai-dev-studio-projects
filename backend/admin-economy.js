@@ -9,6 +9,7 @@ const { RECIPE_BY_ID } = require('./equipment-data');
 const { buildRetentionReport } = require('./retention-analytics');
 const { simulateFirstSession } = require('./first-session-simulator');
 const { loadAdminUsers, dataQuality } = require('./admin-users-source');
+const { buildPreviousSeasonBoards, boardRows } = require('./season-previous');
 
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards', 'heroDust'];
 
@@ -219,9 +220,47 @@ function registerAdminEconomyRoutes(app, {
     if (typeof topPlayersForBoard !== 'function' || typeof deliverRewardMail !== 'function') {
       return res.status(501).json({ error: 'Выдача наград не подключена на сервере', code: 'RATING_GRANT_NOT_WIRED' });
     }
-    const seasonId = typeof currentSeasonId === 'function' ? currentSeasonId() : 'current';
-    // Призовая зона кончается на 50-м месте — глубже читать профили незачем.
-    const winners = await topPlayersForBoard(board, prizeDepth(board));
+    /**
+     * Откуда берём победителей.
+     *
+     * `source: 'previous'` (постановка владельца 2.0.22: «вернуть рейтинги до
+     * 20:50, по ним разошлём награды») — таблицы НА МОМЕНТ ЗАКРЫТИЯ сезона, те
+     * же, что показывает панель. Живые доски после сброса показывают уже новый
+     * сезон, и раздача по ним увезла бы призы не тем людям.
+     *
+     * Отметку о выдаче ставим сезоном ЗАКРЫТИЯ, а не текущим: иначе повторная
+     * раздача за новый сезон считалась бы уже выполненной.
+     */
+    const usePrevious = String(req.body?.source || '') === 'previous';
+    let seasonId = typeof currentSeasonId === 'function' ? currentSeasonId() : 'current';
+    let winners;
+    if (usePrevious) {
+      const src = await loadAdminUsers(storage, users, 'rating.grant.previous');
+      const boards = buildPreviousSeasonBoards(Object.values(src?.map || {}));
+      if (src?.complete === false) {
+        return res.status(503).json({
+          error: 'База игроков прочиталась не полностью — раздача по неполной таблице отменена',
+          code: 'RATING_SOURCE_INCOMPLETE',
+        });
+      }
+      const rows = boardRows(boards, board) || [];
+      seasonId = boards.previousSeasonId || seasonId;
+      /**
+       * Победителя обязательно кладём в общую карту users: saveDataToDisk
+       * сохраняет ИМЕННО её объекты (runSaveDataToDisk фильтрует по users[id]).
+       * Начисли мы награду в отдельный объект снимка — письмо ушло бы в никуда.
+       * Профиль, уже живущий в памяти инстанса, приоритетнее снимка: он свежее.
+       */
+      winners = rows.slice(0, prizeDepth(board)).map((r) => {
+        const live = users[r.userId];
+        if (live) return live;
+        users[r.userId] = r.user;
+        return r.user;
+      });
+    } else {
+      // Призовая зона кончается на 50-м месте — глубже читать профили незачем.
+      winners = await topPlayersForBoard(board, prizeDepth(board));
+    }
     if (dryRun) {
       const preview = winners.map((user, idx) => {
         const reward = rewardForPlace(board, idx + 1);
@@ -233,7 +272,7 @@ function registerAdminEconomyRoutes(app, {
         else if (alreadyGranted(user, board, seasonId)) skipped = 'already_granted';
         return { userId: user?.id || null, place: idx + 1, ...reward, skipped };
       }).filter(Boolean);
-      return res.json({ ok: true, board, seasonId, dryRun: true, granted: preview });
+      return res.json({ ok: true, board, seasonId, dryRun: true, source: usePrevious ? 'previous' : 'live', granted: preview });
     }
     const granted = grantRatingRewards(board, winners, deliverRewardMail, { seasonId, grantHero });
     const paid = granted.filter((g) => !g.skipped);
@@ -244,10 +283,10 @@ function registerAdminEconomyRoutes(app, {
     adminAudit?.record(req, {
       action: 'rating.grant-rewards',
       target: board,
-      meta: { seasonId, paid: paid.length, skipped: granted.length - paid.length },
+      meta: { seasonId, source: usePrevious ? 'previous' : 'live', paid: paid.length, skipped: granted.length - paid.length },
     });
     return res.json({
-      ok: true, board, seasonId, dryRun: false, granted, paid: paid.length,
+      ok: true, board, seasonId, dryRun: false, source: usePrevious ? 'previous' : 'live', granted, paid: paid.length,
     });
   });
 

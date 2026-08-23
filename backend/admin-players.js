@@ -4,6 +4,7 @@ const { addBloodRubies } = require('./account-talents');
 const { displayLordName } = require('./lord-name');
 const { isTestAccount } = require('./guest-auth');
 const { resetUserForGameSeason, setGameSeasonEpoch, resetUserForBeta } = require('./game-season');
+const { buildPreviousSeasonBoards, toPublicRow } = require('./season-previous');
 const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
@@ -12,7 +13,6 @@ const { REWARD_LIMITS } = require('./mail-system');
 const { MATERIAL_KEYS } = require('./craft-config');
 const { ensureUserMaterials } = require('./materials');
 const gearForging = require('./gear-forging');
-const { calcProsperity } = require('./buildings-progression');
 
 // Списки админки читают либо карточки (компактный индекс), либо полные профили —
 // эти три хелпера принимают обе формы, чтобы фолбэк на профили не менял ответ.
@@ -299,60 +299,22 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
    * позапрошлый сезон.
    */
   app.get('/api/admin/season/previous', adminAuth, gate('support'), async (req, res) => {
-    // loadAdminUsers отдаёт { map, source, complete, ... } — игроки лежат в
-    // map. Первая версия читала src.users, которого там нет, и перебирала поля
-    // самого ответа: панель честно показывала «просмотрено 7» — по числу
-    // ключей служебного объекта.
+    // Сборщик общий с раздачей наград (season-previous.js): панель обязана
+    // показывать ровно те места, по которым потом уедут призы.
     const src = await loadAdminUsers(storage, users, 'season.previous');
     const list = Object.values(src?.map || {});
-    const arena = [];
-    const building = [];
-    let withArchive = 0;
-
-    for (const u of list) {
-      if (!u?.id) continue;
-      const archive = (u.seasonArchives || [])[0];
-      if (!archive?.progress) continue;
-      withArchive += 1;
-      const p = archive.progress;
-      const row = {
-        userId: u.id,
-        lordName: displayLordName(u),
-        seasonId: archive.seasonId || null,
-        closedAt: archive.createdAt || null,
-      };
-      const rating = Number(p.arenaRating) || 0;
-      if (rating > 0) {
-        arena.push({ ...row, rating, points: Number(p.seasonPoints) || 0,
-          wins: Number(p.seasonPvpWins) || 0, losses: Number(p.seasonPvpLosses) || 0 });
-      }
-      /**
-       * «Стройка» считается ТОЙ ЖЕ формулой процветания, что и живой рейтинг
-       * (2.0.21, требование владельца «приведи к формуле»).
-       *
-       * Сумма уровней зданий давала похожий, но другой порядок мест: у зданий
-       * разная ценность за уровень, и дешёвая застройка вширь обгоняла бы
-       * глубокую. Награды раздаются по местам, поэтому метрика обязана
-       * совпадать с игровой до единицы, а не «примерно».
-       */
-      const castle = Number(p.castleLevel) || 1;
-      const prosperity = calcProsperity({ buildings: p.buildings || {} });
-      if (prosperity > 0) {
-        building.push({ ...row, castle, prosperity, lordLevel: Number(p.lordLevel) || 1 });
-      }
-    }
-
-    arena.sort((a, b) => b.rating - a.rating || b.points - a.points);
-    building.sort((a, b) => b.prosperity - a.prosperity || b.castle - a.castle);
+    const boards = buildPreviousSeasonBoards(list);
     const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
 
     return res.json({
       source: src?.source || 'memory',
       complete: src?.complete !== false,
-      playersScanned: list.length,
-      withArchive,
-      arena: arena.slice(0, limit).map((r, i) => ({ place: i + 1, ...r })),
-      building: building.slice(0, limit).map((r, i) => ({ place: i + 1, ...r })),
+      playersScanned: boards.playersScanned,
+      withArchive: boards.withArchive,
+      fromLiveProfile: boards.fromLiveProfile,
+      previousSeasonId: boards.previousSeasonId,
+      arena: boards.arena.slice(0, limit).map(toPublicRow),
+      building: boards.building.slice(0, limit).map(toPublicRow),
     });
   });
 

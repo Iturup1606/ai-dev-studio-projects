@@ -10,18 +10,42 @@ const storage = require('./storage');
 
 const CACHE_MS = 5000;
 const DEFAULT_MESSAGE = 'Идёт обновление игры. Скоро вернёмся — прогресс сохранён.';
+const ALLOW_LIMIT = 10;
 
 let cache = null;
 let cacheAt = 0;
 
+/** Список допущенных ID: строки, без пустых и дублей, не длиннее ALLOW_LIMIT. */
+function normalizeAllowList(raw) {
+  const list = Array.isArray(raw) ? raw : String(raw || '').split(/[\s,;]+/);
+  const out = [];
+  for (const item of list) {
+    const id = String(item || '').trim();
+    if (!id || out.includes(id)) continue;
+    out.push(id);
+    if (out.length >= ALLOW_LIMIT) break;
+  }
+  return out;
+}
+
 function normalize(raw) {
-  if (!raw || !raw.active) return { active: false, message: '', since: null, etaMinutes: null };
+  if (!raw || !raw.active) {
+    return { active: false, message: '', since: null, etaMinutes: null, allowUserIds: [] };
+  }
   return {
     active: true,
     message: String(raw.message || DEFAULT_MESSAGE).slice(0, 300),
     since: raw.since || null,
     etaMinutes: Number.isFinite(raw.etaMinutes) ? raw.etaMinutes : null,
+    // Кому играть можно, пока закрыто для всех: тестовые аккаунты владельца.
+    allowUserIds: normalizeAllowList(raw.allowUserIds),
   };
+}
+
+/** Публичный вид статуса: список допущенных ID наружу не отдаём. */
+function publicMaintenance(state) {
+  const { allowUserIds, ...rest } = state || {};
+  return rest;
 }
 
 /** Кэшированное чтение — для middleware на каждом запросе. */
@@ -34,15 +58,18 @@ async function getMaintenance({ fresh = false } = {}) {
   return cache;
 }
 
-async function setMaintenance({ active, message, etaMinutes }, prev) {
+async function setMaintenance({ active, message, etaMinutes, allowUserIds }, prev) {
   const next = active
     ? {
       active: true,
       message: String(message || DEFAULT_MESSAGE).slice(0, 300),
       since: prev?.active ? prev.since : Date.now(),
       etaMinutes: Number.isFinite(Number(etaMinutes)) ? Math.max(0, Math.round(Number(etaMinutes))) : null,
+      // Не передали список — сохраняем прежний, чтобы правка текста не выбила
+      // тестовый аккаунт из игры.
+      allowUserIds: normalizeAllowList(allowUserIds === undefined ? prev?.allowUserIds : allowUserIds),
     }
-    : { active: false, message: '', since: null, etaMinutes: null };
+    : { active: false, message: '', since: null, etaMinutes: null, allowUserIds: [] };
   await storage.saveMaintenanceBlob(next);
   cache = normalize(next);
   cacheAt = Date.now();
@@ -73,16 +100,49 @@ function isAllowedDuringMaintenance(path) {
   return ALWAYS_ALLOWED.some((prefix) => path.startsWith(prefix));
 }
 
+/**
+ * ID игрока из запроса — до authMiddleware, поэтому берём его из пути
+ * (`/api/user/<id>/...`), тела и query. Подделать ID мало: дальше по цепочке
+ * стоит настоящая проверка подписи, и чужой аккаунт всё равно не откроется.
+ * Здесь это только пропуск через шлагбаум обслуживания.
+ */
+function requestUserIds(req, path) {
+  const ids = [];
+  const fromPath = /\/api\/(?:user|users|pvp|guild)\/([^/?]+)/.exec(path || '');
+  if (fromPath) ids.push(decodeURIComponent(fromPath[1]));
+  const body = req?.body;
+  if (body && typeof body === 'object') {
+    for (const key of ['userId', 'uid', 'id', 'attackerId']) {
+      if (body[key]) ids.push(String(body[key]));
+    }
+  }
+  const q = req?.query;
+  if (q && typeof q === 'object') {
+    for (const key of ['userId', 'uid']) {
+      if (q[key]) ids.push(String(q[key]));
+    }
+  }
+  return ids;
+}
+
+/** Пускать ли этот запрос при включённом обслуживании (тестовый аккаунт). */
+function isUserAllowedDuringMaintenance(state, req, path) {
+  const allow = state?.allowUserIds || [];
+  if (!allow.length) return false;
+  return requestUserIds(req, path).some((id) => allow.includes(String(id).trim()));
+}
+
 function maintenanceMiddleware(req, res, next) {
   const path = req.path || req.url?.split('?')[0] || '';
   if (isAllowedDuringMaintenance(path)) return next();
   getMaintenance()
     .then((state) => {
       if (!state.active) return next();
+      if (isUserAllowedDuringMaintenance(state, req, path)) return next();
       return res.status(503).json({
         error: state.message,
         code: 'MAINTENANCE',
-        maintenance: state,
+        maintenance: publicMaintenance(state),
       });
     })
     .catch(() => next()); // сбой чтения флага не должен ронять игру
@@ -91,7 +151,7 @@ function maintenanceMiddleware(req, res, next) {
 function registerMaintenanceRoutes(app, { adminAuth }) {
   app.get('/api/maintenance', async (_req, res) => {
     const state = await getMaintenance();
-    res.json(state);
+    res.json(publicMaintenance(state));
   });
 
   app.get('/api/admin/maintenance', adminAuth, async (_req, res) => {
@@ -104,8 +164,10 @@ function registerMaintenanceRoutes(app, { adminAuth }) {
       active: !!req.body?.active,
       message: req.body?.message,
       etaMinutes: req.body?.etaMinutes,
+      allowUserIds: req.body?.allowUserIds,
     }, prev);
-    console.log(`🛠  Режим обслуживания: ${state.active ? 'ВКЛЮЧЁН' : 'выключен'}`);
+    const allowNote = state.allowUserIds?.length ? ` (допущены: ${state.allowUserIds.join(', ')})` : '';
+    console.log(`🛠  Режим обслуживания: ${state.active ? 'ВКЛЮЧЁН' : 'выключен'}${allowNote}`);
     res.json(state);
   });
 }
@@ -115,6 +177,8 @@ module.exports = {
   getMaintenance,
   setMaintenance,
   isAllowedDuringMaintenance,
+  isUserAllowedDuringMaintenance,
+  publicMaintenance,
   maintenanceMiddleware,
   registerMaintenanceRoutes,
 };

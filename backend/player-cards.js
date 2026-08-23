@@ -32,7 +32,7 @@ const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
  * отдавал 1 запись вместо 50. Теперь карточка чужой версии считается
  * ОТСУТСТВУЮЩЕЙ: читатель берёт профиль, а индекс перезаписывается.
  */
-const CARD_VERSION = 3;
+const CARD_VERSION = 4;
 
 /**
  * Причина бана в карточке урезается: setAdminBan разрешает 300 символов, а в
@@ -115,6 +115,11 @@ function buildPlayerCard(user, heroPowerFn) {
     __card: true,
     cardVersion: CARD_VERSION,
     id: user.id,
+    // Сезон, к которому относятся сезонные метрики карточки (процветание и
+    // арена). Сезонный сброс ленивый: у не заходившего игрока в профиле лежат
+    // прошлосезонные здания и рейтинг, и без этой отметки он занимал бы верх
+    // таблиц нового сезона (см. leaderboards.inCurrentGameSeason).
+    gameSeasonId: user.gameSeasonId || null,
     name,
     // firstName-алиас: потребители, которые зовут displayLordName(u), работают с
     // карточкой без правок (в ней уже готовое отображаемое имя).
