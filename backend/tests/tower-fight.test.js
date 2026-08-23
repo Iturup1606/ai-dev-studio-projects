@@ -116,7 +116,9 @@ test('победа на этаже 1: награды начислены, эта�
   // Точные числа по формуле роута: avg=10 (один боец 10 уровня), этаж 1, не босс.
   // 1.9.38: башня даёт ТОЛЬКО золото (валюта героев), дерево и железо уехали
   // в подземелье. Золото поднято ×1.4, чтобы ценность этажа не упала.
-  assert.equal(user.resources.gold, Math.round((70 + 1 * 15 + 40) * 1.4 * ECON_SCALE * ACTIVE));
+  // 2.0.22: ресурсные награды за бои подняты на 50% (RESOURCE_REWARD_BOOST) —
+  // в паре с уменьшением пассивного дохода зданий вдвое.
+  assert.equal(user.resources.gold, Math.round((70 + 1 * 15 + 40) * 1.4 * ECON_SCALE * ACTIVE * 1.5));
   assert.equal(user.resources.wood, 0, 'дерева в башне больше нет');
   assert.equal(user.resources.iron, 0, 'железа в башне больше нет');
   assert.equal(user.resources.crystals, 5, 'новый небоссовый этаж — 5 кристаллов');

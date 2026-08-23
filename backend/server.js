@@ -1880,6 +1880,17 @@ function getVipProgress(user) {
   return { ...tier, spent, next: nextTier || null };
 }
 
+/**
+ * Пассивный доход зданий урезан вдвое (2.0.22, решение владельца) — в паре с
+ * подъёмом ресурсных наград за бои на 50% (RESOURCE_REWARD_BOOST в
+ * routes/battle.js). Город должен кормиться игрой, а не временем в офлайне.
+ *
+ * Множитель стоит здесь, в единственной точке расчёта дохода: и пассивное
+ * начисление, и превью «доход в час» в интерфейсе читают calcIncome, поэтому
+ * цифра на экране не разойдётся с тем, что реально капает.
+ */
+const BUILDING_INCOME_MULT = 0.5;
+
 function calcIncome(buildings, user = null) {
   const researchBonus = user ? getResearchEffect(user, 'production') : 0;
   const metallurgyBonus = user ? getResearchEffect(user, 'metallurgy') : 0;
@@ -1887,7 +1898,7 @@ function calcIncome(buildings, user = null) {
   const resourceBoost = user ? globalResourceBoostMultiplier(user) : 1;
   const talentGain = user ? accountResourceGainMultiplier(user.expertise) : 1;
   const investBonus = user ? castleInvestmentBonus(user) : 0;
-  const bonus = (1 + researchBonus + vipBonus + investBonus) * resourceBoost * talentGain;
+  const bonus = (1 + researchBonus + vipBonus + investBonus) * resourceBoost * talentGain * BUILDING_INCOME_MULT;
   const production = resourceProductionIncome(buildings);
   const treasuryGoldBonus = 1 + Math.max(0, (buildings.sokrovischnitsa?.level || 1) - 1) * 0.03;
   return {

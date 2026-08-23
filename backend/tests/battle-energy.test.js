@@ -424,7 +424,8 @@ test('/api/battle/pve: рефарм пройденного этажа разре
   // 1.9.70 (решение владельца): за ПОВТОРНОЕ прохождение мягкие ресурсы вдвое
   // меньше, а алмазов нет вовсе — фарм пройденного перестаёт быть равноценным
   // продвижению вперёд. Первое прохождение не изменилось.
-  const each = Math.round(Math.round(10000 * 0.7) * 0.5);
+  // 2.0.22: ресурсные награды за бои подняты на 50% (RESOURCE_REWARD_BOOST).
+  const each = Math.round(Math.round(10000 * 0.7 * 1.5) * 0.5);
   assert.equal(res.body.reward.gold, undefined, 'золота в подземелье нет');
   assert.equal(res.body.reward.wood, each, 'дерево по лестнице этажа F3, вдвое за повтор');
   assert.equal(res.body.reward.stone, each, 'камень наравне с деревом');
@@ -460,7 +461,7 @@ test('/api/battle/pve: этажи платят деревом, камнем и �
     const res = await h.call('POST /api/battle/pve', { battleId: session.battleId, floor });
     assert.equal(res.statusCode, 200, `F${floor}: бой прошёл`);
     assert.equal(res.body.isNewFloor, true, `F${floor}: новый этаж`);
-    const each = Math.round(Math.round(ladder * 0.7) * (isBossFloor ? 1.25 : 1));
+    const each = Math.round(Math.round(ladder * 0.7 * 1.5) * (isBossFloor ? 1.25 : 1));
     assert.equal(res.body.reward.gold, undefined, `F${floor}: золота в подземелье нет`);
     assert.equal(res.body.reward.wood, each, `F${floor}: дерево`);
     assert.equal(res.body.reward.stone, each, `F${floor}: камень`);
@@ -486,8 +487,8 @@ test('/api/battle/pve: рефарм с затуханием за гринд — 
 
   assert.equal(res.statusCode, 200);
   assert.equal(res.body.reward.gold, undefined, '1.9.38: золота в подземелье нет');
-  assert.equal(res.body.reward.wood, Math.floor(Math.round(Math.round(10000 * 0.7) * 0.5) * 0.35), 'дерево: половина за повтор, затем затухание 0.35');
-  assert.equal(res.body.reward.stone, Math.floor(Math.round(Math.round(10000 * 0.7) * 0.5) * 0.35), 'камень с затуханием 0.35');
+  assert.equal(res.body.reward.wood, Math.floor(Math.round(Math.round(10000 * 0.7 * 1.5) * 0.5) * 0.35), 'дерево: половина за повтор, затем затухание 0.35');
+  assert.equal(res.body.reward.stone, Math.floor(Math.round(Math.round(10000 * 0.7 * 1.5) * 0.5) * 0.35), 'камень с затуханием 0.35');
   // 1.9.70: за повтор алмазов нет вовсе (было 2), поэтому и затухать нечему.
   assert.equal(res.body.reward.crystals, 0, 'за повторный этаж алмазов нет');
 });

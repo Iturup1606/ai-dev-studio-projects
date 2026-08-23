@@ -39,6 +39,16 @@ const { recordPvpAttack, pvpWinStreak } = require('../pvp-history');
 const { getPveBattleSession } = require('../anti-cheat/battle-sessions');
 const { cfg } = require('../remote-config');
 const ACTIVE_REWARD_MULTIPLIER = 3;
+/**
+ * Ресурсные награды за БОИ подняты на 50% (2.0.22, решение владельца) — вместе
+ * с уменьшением пассивного дохода зданий вдвое (BUILDING_INCOME_MULT в
+ * server.js). Смысл пары правок один: город должен кормиться боями, а не
+ * временем, проведённым вне игры.
+ *
+ * Множитель трогает ТОЛЬКО мягкие ресурсы (золото, дерево, камень, железо).
+ * Алмазы, рубины, пыль и карты идут своими путями и не меняются.
+ */
+const RESOURCE_REWARD_BOOST = 1.5;
 /** Множитель наград ивента («x2 дропа»), пока ивент включён. */
 const eventMult = () => (cfg('events.active', false) ? cfg('events.dropMultiplier', 1) : 1);
 
@@ -632,7 +642,7 @@ function registerBattleRoutes(app, deps) {
         // 1.5.7: сложность карты поднята → награда ×1.5. Ресурсы — 2 случайных
         // из 4 (gold/wood/stone/iron) + алмазы всегда.
         ? (() => {
-          const s = 1.5 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER;
+          const s = 1.5 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * RESOURCE_REWARD_BOOST;
           const amounts = {
             gold: Math.round((80 + worldIdx * 80 + stageIdx * 40) * s),
             wood: Math.round((28 + worldIdx * 12 + stageIdx * 6) * s),
@@ -660,7 +670,7 @@ function registerBattleRoutes(app, deps) {
           // даёт золота. Золото зарабатывается в башне — так у каждого режима
           // свой смысл: подземелье кормит город, башня кормит героев.
           const base = dungeonGoldForFloor(resolvedFloor);
-          const share = Math.round(base * 0.7);
+          const share = Math.round(base * 0.7 * RESOURCE_REWARD_BOOST);
           const bossBonus = ctx.isBoss ? 1.25 : 1;
           const repeatFactor = isNewFloor ? 1 : 0.5;
           return {
@@ -904,7 +914,7 @@ function registerBattleRoutes(app, deps) {
     // а не за то, что соперник подвернулся слабее. Заодно исчезает соблазн
     // крутить рейтинг ради валюты: дневной потолок алмазов держался ровно на
     // этот случай и теперь не нужен.
-    const reward = won ? { gold: 150 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER } : {};
+    const reward = won ? { gold: Math.round(150 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * RESOURCE_REWARD_BOOST) } : {};
     if (won) {
       ac.applyResourceChange(user, reward, {
         actionType: 'battle_pvp_win',
@@ -1124,7 +1134,7 @@ function registerBattleRoutes(app, deps) {
       const isMilestoneFloor = isNewFloor && floor > 0 && floor % 10 === 0;
       reward = {
         // 1.9.70: повтор пройденного этажа — вдвое меньше золота и без алмазов.
-        gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * 1.4 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * em * (isNewFloor ? 1 : 0.5)),
+        gold: Math.round((70 + floor * 15 + Math.round(avg * 4)) * 1.4 * ECON_SCALE * ACTIVE_REWARD_MULTIPLIER * RESOURCE_REWARD_BOOST * em * (isNewFloor ? 1 : 0.5)),
         crystals: isNewFloor ? (ctx.isBoss ? 15 : 5) : 0,
         ...(isMilestoneFloor ? { summonCards: TOWER_MILESTONE_CARDS } : {}),
       };
