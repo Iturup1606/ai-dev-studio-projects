@@ -252,7 +252,27 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   user.gameSeasonId = season.seasonId;
   user.gameSeasonStartedAt = season.startAt;
   user.gameSeasonResetAt = now;
-  user.heroes = (user.heroes || []).map(resetHeroToSeasonStart);
+  /**
+   * Мифические герои НЕ переживают сезон (2.0.21, решение владельца: «после
+   * сезона остаются только герои до легендарных, мифические у всех исчезают»).
+   *
+   * Мифик — вершина сезонной гонки, и перенос его в новый сезон делал бы старт
+   * неравным: у одних отряд с нуля, у других готовая вершина. Легендарные и
+   * ниже остаются — их игрок собирает заново каждый сезон, но не с пустыми
+   * руками.
+   *
+   * Карты мификов в рюкзаке чистятся тем же правилом (backpackItems обнуляется
+   * выше), поэтому воскресить героя слиянием после сброса нельзя.
+   */
+  const keptHeroes = (user.heroes || []).filter((h) => String(h?.rarity || '').toLowerCase() !== 'mythic');
+  user.heroes = keptHeroes.map(resetHeroToSeasonStart);
+  // Игрок, у которого весь отряд был мифическим, не должен остаться без единого
+  // бойца: пустая коллекция ломает бой, отряды и сам вход в игру.
+  user.battleTeam = (user.battleTeam || []).filter((uid) => user.heroes.some((h) => h.uid === uid));
+  user.activeSquad = (user.activeSquad || []).filter((uid) => user.heroes.some((h) => h.uid === uid));
+  user.activeHeroId = user.heroes.some((h) => h.uid === user.activeHeroId)
+    ? user.activeHeroId
+    : (user.heroes[0]?.uid || null);
 
   return { reset: true, previousSeasonId, archiveId: archive.archiveId, ...season };
 }
