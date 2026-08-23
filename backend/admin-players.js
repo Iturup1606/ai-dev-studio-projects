@@ -567,8 +567,21 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     } catch (e) {
       return res.status(500).json({ error: `Снимок не собрался: ${e.message}`, code: 'VIEW_SNAPSHOT_FAILED' });
     }
+    /**
+     * Почта в снимок входит отдельно: она живёт своей ручкой (/api/mail/<id>),
+     * а в режиме просмотра личные запросы в сеть не уходят — без этого раздел
+     * «Вестник» оставался пустым, и переписку игрока посмотреть было нельзя.
+     */
+    let mail = null;
+    try {
+      const { publicMailbox, publicMailSummary } = require('./mail-system');
+      mail = { messages: publicMailbox(user), summary: publicMailSummary(user) };
+    } catch { mail = null; }
     audit(req, 'player.view', req.params.userId, {});
-    return res.json({ ok: true, readOnly: true, userId: user.id, lordName: displayLordName(user), state: snapshot });
+    return res.json({
+      ok: true, readOnly: true, userId: user.id, lordName: displayLordName(user),
+      state: snapshot, mail,
+    });
   });
 
   // Delete ONE account by id (KV keys + index + username index + in-memory).

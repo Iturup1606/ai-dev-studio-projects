@@ -728,7 +728,7 @@ function AdminViewerApp() {
     adminGet(`/api/admin/players/${encodeURIComponent(ADMIN_VIEW_ID)}/view`)
       .then((data) => {
         if (cancelled) return;
-        setViewerSnapshot(data.state);
+        setViewerSnapshot(data.state, data.mail);
         setWho({ id: data.userId, lordName: data.lordName });
         setReady(true);
       })

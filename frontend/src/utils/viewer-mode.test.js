@@ -46,6 +46,15 @@ describe('просмотр чужого аккаунта', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('почта игрока читается из снимка', async () => {
+    const mail = { messages: [{ id: 'm1', title: 'Награда' }], summary: { unread: 1 } };
+    setViewerSnapshot(SNAPSHOT, mail);
+    await expect(api('/api/mail/guest_777')).resolves.toEqual(mail);
+    // Без почты в снимке раздел просто пуст — не падает.
+    setViewerSnapshot(SNAPSHOT);
+    await expect(api('/api/mail/guest_777')).resolves.toEqual({});
+  });
+
   it('снимок снимается — обычная игра работает как раньше', () => {
     setViewerSnapshot(SNAPSHOT);
     expect(isViewerMode()).toBe(true);

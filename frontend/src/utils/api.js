@@ -23,9 +23,11 @@ let maintenanceHandler = null;
  * и выглядело в аудите как действие самого игрока.
  */
 let viewerSnapshot = null;
+let viewerMail = null;
 
-export function setViewerSnapshot(snapshot) {
+export function setViewerSnapshot(snapshot, mail = null) {
   viewerSnapshot = snapshot || null;
+  viewerMail = snapshot ? (mail || null) : null;
 }
 
 export function isViewerMode() {
@@ -107,6 +109,8 @@ export async function api(path, body, opts = {}) {
     // /api/user/<id> — сам профиль. Путаница здесь = пустой экран загрузки.
     if (endpoint === '/api/init') return { user: viewerSnapshot };
     if (/^\/api\/user\//.test(endpoint)) return viewerSnapshot;
+    // Почта приходит своей ручкой и лежит в снимке отдельным полем.
+    if (/^\/api\/mail\//.test(endpoint) && viewerMail) return viewerMail;
     // Всё остальное с телом — действие. Никуда не уходит.
     if (body) throw new ViewerModeError();
     /**
