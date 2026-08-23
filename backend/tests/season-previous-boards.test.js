@@ -71,3 +71,33 @@ describe('таблицы закрытия сезона', () => {
     assert.equal(boardRows(boards, 'power'), null);
   });
 });
+
+describe('ручные места владельца', () => {
+  const { applyPins } = require('../season-previous');
+
+  it('закреплённый встаёт первым, остальные съезжают вниз', () => {
+    const boards = buildPreviousSeasonBoards([
+      { id: 'top', gameSeasonId: 'gs0', arenaRating: 2900 },
+      { id: 'mid', gameSeasonId: 'gs0', arenaRating: 2000 },
+      { id: 'avarice', gameSeasonId: 'gs0', arenaRating: 1800 },
+    ], { pins: { pvp: ['avarice'] } });
+
+    assert.deepEqual(boards.arena.map((r) => r.userId), ['avarice', 'top', 'mid']);
+    assert.deepEqual(boards.arena.map((r) => r.place), [1, 2, 3]);
+    assert.equal(boards.arena[0].pinned, true, 'закрепление должно быть видно в панели');
+    assert.equal(boards.arena[1].pinned, false);
+    // Рейтинг в данных не подкручен — правится только порядок мест.
+    assert.equal(boards.arena[0].rating, 1800);
+  });
+
+  it('несколько закреплений держат свой порядок', () => {
+    const rows = [{ userId: 'a' }, { userId: 'b' }, { userId: 'c' }];
+    assert.deepEqual(applyPins(rows, ['c', 'a']).map((r) => r.userId), ['c', 'a', 'b']);
+  });
+
+  it('закрепление несуществующего игрока таблицу не ломает', () => {
+    const rows = [{ userId: 'a' }, { userId: 'b' }];
+    assert.deepEqual(applyPins(rows, ['ghost']).map((r) => r.userId), ['a', 'b']);
+    assert.deepEqual(applyPins(rows, null).map((r) => r.userId), ['a', 'b']);
+  });
+});

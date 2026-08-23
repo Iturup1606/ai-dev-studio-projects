@@ -303,7 +303,8 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     // показывать ровно те места, по которым потом уедут призы.
     const src = await loadAdminUsers(storage, users, 'season.previous');
     const list = Object.values(src?.map || {});
-    const boards = buildPreviousSeasonBoards(list);
+    const pins = await storage?.loadSeasonPinsBlob?.().catch(() => null);
+    const boards = buildPreviousSeasonBoards(list, { pins });
     const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
 
     return res.json({
@@ -313,9 +314,36 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       withArchive: boards.withArchive,
       fromLiveProfile: boards.fromLiveProfile,
       previousSeasonId: boards.previousSeasonId,
+      pins: { pvp: pins?.pvp || [], prosperity: pins?.prosperity || [] },
       arena: boards.arena.slice(0, limit).map(toPublicRow),
       building: boards.building.slice(0, limit).map(toPublicRow),
     });
+  });
+
+  /**
+   * Закрепить игрока за местом в таблице закрытия сезона. Порядок мест — то,
+   * по чему уходят призы, поэтому ручная правка живёт отдельным списком, а не
+   * подкруткой рейтинга в профиле: исторические цифры остаются нетронутыми, а
+   * закрепление всегда видно и снимается одним нажатием.
+   */
+  app.post('/api/admin/season/previous/pin', adminAuth, gate('owner'), async (req, res) => {
+    const board = String(req.body?.board || '');
+    const userId = String(req.body?.userId || '').trim();
+    const remove = !!req.body?.remove;
+    if (board !== 'pvp' && board !== 'prosperity') {
+      return res.status(400).json({ error: 'Доска только pvp или prosperity', code: 'PIN_BAD_BOARD' });
+    }
+    if (!userId) return res.status(400).json({ error: 'Не указан игрок', code: 'PIN_NO_USER' });
+    if (typeof storage?.saveSeasonPinsBlob !== 'function') {
+      return res.status(501).json({ error: 'Хранилище закреплений недоступно', code: 'PIN_NOT_WIRED' });
+    }
+    const prev = (await storage.loadSeasonPinsBlob().catch(() => null)) || {};
+    const list = (prev[board] || []).filter((id) => id !== userId);
+    // Закреплённый встаёт первым: «поднять на 1 место» — единственный сценарий,
+    // ради которого это делалось. Уже закреплённый выше просто переезжает наверх.
+    const next = { ...prev, [board]: remove ? list : [userId, ...list] };
+    await storage.saveSeasonPinsBlob(next);
+    return res.json({ ok: true, board, userId, removed: remove, pins: next[board] });
   });
 
   app.get('/api/admin/players', adminAuth, async (req, res) => {

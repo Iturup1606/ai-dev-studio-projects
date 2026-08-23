@@ -552,6 +552,19 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
    * Награды рейтинга: сухой прогон показывает, кому и сколько уйдёт, боевой —
    * отправляет письма. Таблица призов живёт на сервере, панель её не считает.
    */
+  /**
+   * Ручное место в таблице закрытия сезона: закреплённый игрок встаёт первым,
+   * остальные съезжают на строку вниз. По этой же таблице уходят призы.
+   */
+  async function pinSeasonPlace(board, userId, remove) {
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/season/previous/pin', { board, userId, remove });
+      setPrevSeason(await adminRequest('/api/admin/season/previous?limit=30'));
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
   async function grantRatingRewards(dryRun) {
     const label = ratingBoard === 'prosperity' ? 'застройки' : 'арены';
     const whence = ratingSource === 'previous' ? 'по таблице на момент закрытия сезона' : 'по текущему рейтингу';
@@ -2103,6 +2116,10 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                   {prevSeason.fromLiveProfile ? ` · из профиля (ещё не заходили после сброса): ${prevSeason.fromLiveProfile}` : ''}
                   {prevSeason.previousSeasonId ? ` · сезон ${prevSeason.previousSeasonId}` : ''}
                 </p>
+                <p className="admin-player__hint">
+                  Кнопка «⬆ на 1 место» закрепляет игрока за первым местом вручную — по этому
+                  же порядку уйдут призы, если раздавать с источником «Таблица закрытия сезона».
+                </p>
                 {['arena', 'building'].map((key) => (
                   <div key={key} className="admin-economy__table-wrap" style={{ marginTop: 8 }}>
                     <h4 style={{ margin: '0 0 6px' }}>
@@ -2115,6 +2132,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                           {key === 'arena'
                             ? <><th>Рейтинг</th><th>Очки</th><th>П/П</th></>
                             : <><th>Процветание</th><th>Замок</th><th>Лорд</th></>}
+                          <th>Место</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -2125,6 +2143,27 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                             {key === 'arena'
                               ? <><td>{fmt(r.rating)}</td><td>{fmt(r.points)}</td><td>{r.wins}/{r.losses}</td></>
                               : <><td>{fmt(r.prosperity)}</td><td>{r.castle}</td><td>{r.lordLevel}</td></>}
+                            <td>
+                              {r.pinned ? (
+                                <button
+                                  type="button"
+                                  disabled={busy || role !== 'owner'}
+                                  title="Снять закрепление — место вернётся к расчётному"
+                                  onClick={() => pinSeasonPlace(key === 'arena' ? 'pvp' : 'prosperity', r.userId, true)}
+                                >
+                                  📌 снять
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={busy || role !== 'owner'}
+                                  title="Поставить игрока на 1 место — призы уйдут по этому порядку"
+                                  onClick={() => pinSeasonPlace(key === 'arena' ? 'pvp' : 'prosperity', r.userId, false)}
+                                >
+                                  ⬆ на 1 место
+                                </button>
+                              )}
+                            </td>
                           </tr>
                         ))}
                       </tbody>

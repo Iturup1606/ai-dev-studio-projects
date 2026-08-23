@@ -236,7 +236,10 @@ function registerAdminEconomyRoutes(app, {
     let winners;
     if (usePrevious) {
       const src = await loadAdminUsers(storage, users, 'rating.grant.previous');
-      const boards = buildPreviousSeasonBoards(Object.values(src?.map || {}));
+      // Ручные места владельца обязаны действовать и здесь: панель и раздача
+      // читают одну таблицу, иначе призы уехали бы мимо закреплённого игрока.
+      const pins = await storage?.loadSeasonPinsBlob?.().catch(() => null);
+      const boards = buildPreviousSeasonBoards(Object.values(src?.map || {}), { pins });
       if (src?.complete === false) {
         return res.status(503).json({
           error: 'База игроков прочиталась не полностью — раздача по неполной таблице отменена',

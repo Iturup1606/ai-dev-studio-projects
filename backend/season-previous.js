@@ -28,7 +28,28 @@ function snapshotOf(user, nowSeasonId) {
   return null;
 }
 
-function buildPreviousSeasonBoards(list, { now = Date.now() } = {}) {
+/**
+ * Ручные места владельца. Закреплённые игроки встают в начало таблицы в том
+ * порядке, в каком записаны, остальные идут следом по своим очкам.
+ *
+ * Нужно там, где данных недостаточно: спорный бой, компенсация, договорённость
+ * вне игры. Порядок мест — то, по чему раздаются призы, поэтому закрепление
+ * работает и в панели, и в выдаче наград: они читают одну и ту же таблицу.
+ */
+function applyPins(rows, pinnedIds) {
+  const pins = (pinnedIds || []).map((id) => String(id || '').trim()).filter(Boolean);
+  if (!pins.length) return rows;
+  const pinned = [];
+  for (const id of pins) {
+    const found = rows.find((r) => r.userId === id);
+    if (found && !pinned.includes(found)) pinned.push(found);
+  }
+  if (!pinned.length) return rows;
+  const rest = rows.filter((r) => !pinned.includes(r));
+  return [...pinned, ...rest];
+}
+
+function buildPreviousSeasonBoards(list, { now = Date.now(), pins = null } = {}) {
   const nowSeasonId = currentGameSeason(now).seasonId;
   const arena = [];
   const building = [];
@@ -87,8 +108,10 @@ function buildPreviousSeasonBoards(list, { now = Date.now() } = {}) {
 
   arena.sort((a, b) => b.rating - a.rating || b.points - a.points);
   building.sort((a, b) => b.prosperity - a.prosperity || b.castle - a.castle);
-  arena.forEach((r, i) => { r.place = i + 1; });
-  building.forEach((r, i) => { r.place = i + 1; });
+  const finalArena = applyPins(arena, pins?.pvp);
+  const finalBuilding = applyPins(building, pins?.prosperity);
+  finalArena.forEach((r, i) => { r.place = i + 1; r.pinned = (pins?.pvp || []).includes(r.userId); });
+  finalBuilding.forEach((r, i) => { r.place = i + 1; r.pinned = (pins?.prosperity || []).includes(r.userId); });
 
   // Сезон закрытия — самый частый среди снимков (единичные легаси-профили с
   // чужой отметкой не должны переименовывать весь отчёт).
@@ -99,8 +122,8 @@ function buildPreviousSeasonBoards(list, { now = Date.now() } = {}) {
   }
 
   return {
-    arena,
-    building,
+    arena: finalArena,
+    building: finalBuilding,
     playersScanned: scanned,
     withArchive,
     fromLiveProfile,
@@ -122,4 +145,4 @@ function boardRows(boards, board) {
   return null;
 }
 
-module.exports = { buildPreviousSeasonBoards, toPublicRow, boardRows };
+module.exports = { buildPreviousSeasonBoards, toPublicRow, boardRows, applyPins };

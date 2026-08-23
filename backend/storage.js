@@ -1507,6 +1507,46 @@ async function loadMaintenanceBlob() {
   }
 }
 
+/**
+ * Ручные места в таблицах закрытия сезона: { pvp: [userId, ...],
+ * prosperity: [...] }. Владелец закрепляет игрока за местом, когда знает то,
+ * чего нет в данных (спорный бой, компенсация). Порядок в массиве и есть
+ * порядок мест; остальные игроки идут следом по своим очкам.
+ */
+const SEASON_PINS_KEY = 'aob:season-pins';
+const SEASON_PINS_FILE = path.join(path.dirname(LOCAL_DATA_FILE), 'season-pins.json');
+
+async function loadSeasonPinsBlob() {
+  if (!useKv) {
+    try { return JSON.parse(fs.readFileSync(SEASON_PINS_FILE, 'utf8')); } catch { return null; }
+  }
+  try {
+    const redis = getRedis();
+    const data = await redis.get(SEASON_PINS_KEY);
+    if (!data) return null;
+    return typeof data === 'string' ? JSON.parse(data) : data;
+  } catch (e) {
+    console.error('⚠️  loadSeasonPinsBlob:', e.message);
+    return null;
+  }
+}
+
+async function saveSeasonPinsBlob(state) {
+  const payload = { ...state, _savedAt: Date.now() };
+  if (!useKv) {
+    try {
+      fs.writeFileSync(SEASON_PINS_FILE, JSON.stringify(payload));
+    } catch (e) {
+      console.error('⚠️  saveSeasonPinsBlob:', e.message);
+      return { ok: false, mode: 'local' };
+    }
+    return { ok: true, mode: 'local' };
+  }
+  const redis = getRedis();
+  await redis.set(SEASON_PINS_KEY, payload);
+  return { ok: true, mode: 'kv' };
+}
+
 async function saveMaintenanceBlob(state) {
   const payload = { ...state, _savedAt: Date.now() };
   localMaintenance = payload;
@@ -2668,6 +2708,8 @@ module.exports = {
   SECURITY_BLOB_WARN_BYTES,
   loadMaintenanceBlob,
   saveMaintenanceBlob,
+  loadSeasonPinsBlob,
+  saveSeasonPinsBlob,
   loadMeta,
   saveMeta,
   loadShopOrder,
