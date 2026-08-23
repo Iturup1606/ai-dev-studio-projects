@@ -9,8 +9,19 @@
  * INVARIANT: chances sum to exactly 100. Enforced by tests/summon-odds.test.js.
  */
 const SUMMON_ODDS = [
-  { rarity: 'mythic', chance: 0.4 },
-  { rarity: 'legendary', chance: 2.6 },
+  /**
+   * Мифики убраны из призыва (2.0.21, решение владельца перед сменой сезона).
+   *
+   * Они больше не переживают сезон, и выпадать из алтаря им незачем: игрок
+   * платил бы за героя, который сгорит на сбросе. Мифик остаётся наградой за
+   * место в сезонном рейтинге — то есть за результат, а не за удачу.
+   *
+   * Их 0.4% отданы легендарным: сумма обязана оставаться ровно 100 (это
+   * сторожит tests/summon-odds.test.js), и терять эту долю в пользу общего
+   * мусора значило бы молча ухудшить призыв.
+   */
+  { rarity: 'mythic', chance: 0 },
+  { rarity: 'legendary', chance: 3.0 },
   { rarity: 'epic', chance: 10 },
   { rarity: 'rare', chance: 15 },
   { rarity: 'uncommon', chance: 27 },
