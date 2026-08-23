@@ -14370,4 +14370,10 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 .admin-viewer-bar a {
   color: #f6cd5f;
   white-space: nowrap;
+  margin-left: 12px;
+}
+/* Плашка перекрывала верх интерфейса — сдвигаем игру под неё. :has() держит
+   правило рядом с самой плашкой: отдельного класса на body для этого не надо. */
+body:has(.admin-viewer-bar) #root {
+  padding-top: 30px;
 }

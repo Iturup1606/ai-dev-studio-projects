@@ -87,6 +87,14 @@ const ALWAYS_ALLOWED_EXACT = new Set([
   '/api/maintenance',
   '/api/health',
   '/health',
+  // Общие справочники — не игровой прогресс, а описание контента. Их блокировка
+  // ничего не бережёт, зато ломает интерфейс всем, кто смотрит игру во время
+  // обновления (в том числе админский просмотр аккаунта): плитки остаются без
+  // картинок и подписей.
+  '/api/game-config',
+  '/api/config',
+  '/api/catalog',
+  '/api/craft-config',
   // Telegram Bot API webhook — не игрок, показывать ему «идёт обновление»
   // нечего. Хуже: 503 на message.successful_payment нарушает контракт роута
   // «всегда 200» (telegram-webhook.js) — Telegram будет бесконечно ретраить
