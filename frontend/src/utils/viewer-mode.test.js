@@ -30,6 +30,22 @@ describe('просмотр чужого аккаунта', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
+  it('загрузка игры получает профиль вместо обрыва связи', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    setViewerSnapshot(SNAPSHOT);
+    // /api/init формально POST, но по смыслу «дай профиль»: без подмены
+    // просмотр падал на «Не удалось подключиться к игровому серверу».
+    await expect(api('/api/init', { userId: 'guest_777' })).resolves.toEqual({ user: SNAPSHOT });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('личное чтение не уходит в сеть — сессии игрока у админа нет', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    setViewerSnapshot(SNAPSHOT);
+    await expect(api('/api/mail/list')).resolves.toEqual({});
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
   it('снимок снимается — обычная игра работает как раньше', () => {
     setViewerSnapshot(SNAPSHOT);
     expect(isViewerMode()).toBe(true);

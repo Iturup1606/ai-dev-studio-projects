@@ -32,6 +32,9 @@ export function isViewerMode() {
   return !!viewerSnapshot;
 }
 
+// Справочники без привязки к игроку — их можно читать и в режиме просмотра.
+const VIEWER_SHARED_GETS = ['/api/game-config', '/api/config', '/api/catalog', '/api/craft-config'];
+
 class ViewerModeError extends Error {
   constructor() {
     super('Режим просмотра: действия отключены');
@@ -91,10 +94,31 @@ function makeRequestId() {
 export async function api(path, body, opts = {}) {
   const endpoint = path.startsWith('/') ? path : `/${path}`;
   if (viewerSnapshot) {
-    // Мутации не уходят никуда — ни в сеть, ни в чужой профиль.
-    if (body) throw new ViewerModeError();
-    // Профиль игрока отдаём из снимка: своей сессии у админа нет.
+    /**
+     * Загрузка игры начинается с POST /api/init — он «мутирующий» по форме, но
+     * по смыслу это «дай мне профиль». Не подменив его снимком, просмотр падал
+     * на «Не удалось подключиться к игровому серверу»: запрос обрывался, а
+     * загрузчик читал это как обрыв связи.
+     *
+     * Сессию и гостевой секрет НЕ отдаём: админ смотрит чужой аккаунт, и
+     * записать в localStorage чужие ключи — это уже вход под игроком.
+     */
+    // Форма ответа у двух ручек разная: /api/init отдаёт профиль в поле user,
+    // /api/user/<id> — сам профиль. Путаница здесь = пустой экран загрузки.
+    if (endpoint === '/api/init') return { user: viewerSnapshot };
     if (/^\/api\/user\//.test(endpoint)) return viewerSnapshot;
+    // Всё остальное с телом — действие. Никуда не уходит.
+    if (body) throw new ViewerModeError();
+    /**
+     * Чтение тоже не пускаем в сеть, кроме общих справочников: игровой сессии у
+     * админа нет, любой личный GET вернул бы 401 и выбросил его из просмотра
+     * (а при включённом обслуживании — 503 и экран «идёт обновление»).
+     * Вкладки, которым нужны свои данные, покажут пустоту — это честнее, чем
+     * выкидывать из просмотра целиком.
+     */
+    if (!VIEWER_SHARED_GETS.some((p) => endpoint === p || endpoint.startsWith(`${p}/`))) {
+      return {};
+    }
   }
   const headers = { 'Content-Type': 'application/json' };
   const session = getSessionToken();
