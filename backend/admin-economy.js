@@ -119,9 +119,14 @@ function sampleUsers(users, sampleSize) {
   return rows.slice(0, Math.max(1, Math.min(50, Math.floor(sampleSize || 20))));
 }
 
+/**
+ * Что обязано пережить сезонный сброс. Звёзд здесь БОЛЬШЕ НЕТ (2.0.22): они
+ * сбрасываются вместе с уровнями и навыками — сезон начинается с героев без
+ * вложений. Остаётся личность героя (uid/templateId), оплаченное и альянс.
+ */
 function preservedFingerprint(user) {
   return {
-    heroes: (user.heroes || []).map((hero) => ({ uid: hero.uid, templateId: hero.templateId, stars: hero.stars || 1 })),
+    heroes: (user.heroes || []).map((hero) => ({ uid: hero.uid, templateId: hero.templateId })),
     purchasedCrystalsBalance: Math.max(0, Math.floor(user.purchasedCrystalsBalance || 0)),
     ownedCosmetics: [...(user.ownedCosmetics || [])],
     founderBadge: !!user.founderBadge,

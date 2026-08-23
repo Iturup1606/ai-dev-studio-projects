@@ -27,7 +27,7 @@ describe('unified 30-day game season', () => {
     assert.equal(first.endAt, second.startAt);
   });
 
-  it('preserves only hero identity and stars from hero progression', () => {
+  it('preserves only hero identity from hero progression', () => {
     const now = GAME_SEASON_EPOCH + GAME_SEASON_LENGTH_MS + 1000;
     const user = {
       gameSeasonId: 'gs0',
@@ -41,7 +41,10 @@ describe('unified 30-day game season', () => {
     resetUserForGameSeason(user, now);
     assert.equal(user.heroes[0].uid, 'h1');
     assert.equal(user.heroes[0].templateId, 'knight');
-    assert.equal(user.heroes[0].stars, 5);
+    // 2.0.22: звёзды сбрасываются вместе с остальной прокачкой — сезон
+    // начинается с героев без вложений (постановка владельца). Базовое
+    // значение 1: от него считается звёздный множитель.
+    assert.equal(user.heroes[0].stars, 1);
     assert.equal(user.heroes[0].level, 1);
     assert.equal(user.heroes[0].skills[0].level, 0);
     assert.equal(user.resources.crystals, 125);

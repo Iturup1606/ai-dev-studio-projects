@@ -27,7 +27,7 @@ function veteran() {
     purchasedCrystalsBalance: 500,
     guildId: 'guild_1',
     heroes: [
-      { uid: 'h1', rarity: 'legendary', level: 60, skills: [{ id: 's1', level: 5 }], statLevels: { str: 40 } },
+      { uid: 'h1', rarity: 'legendary', level: 60, stars: 4, skills: [{ id: 's1', level: 5 }], statLevels: { str: 40 } },
       { uid: 'h2', rarity: 'mythic', level: 75, skills: [{ id: 's2', level: 5 }] },
       { uid: 'h3', rarity: 'epic', level: 45, expertise: { str: 8, int: 4, sta: 6, agi: 3, acc: 2 } },
     ],
@@ -72,11 +72,14 @@ describe('старт бета-теста', () => {
     assert.equal(u.bloodRubies, 0);
   });
 
-  it('обнуляет уровни героев, навыки и обе экспертизы', () => {
+  it('обнуляет уровни героев, звёзды, навыки и обе экспертизы', () => {
     const u = veteran();
     resetUserForBeta(u);
     for (const hero of u.heroes) {
       assert.equal(hero.level, 1, `${hero.uid}: уровень не сброшен`);
+      // Звёзды тоже уходят: сезон начинается с героев без вложений. Базовое
+      // значение 1, а не 0 — от него считается звёздный множитель.
+      assert.equal(hero.stars, 1, `${hero.uid}: звёзды не сброшены`);
       (hero.skills || []).forEach((s) => assert.equal(s.level, 0, `${hero.uid}: навык не сброшен`));
       assert.deepEqual(hero.expertise, { str: 0, int: 0, sta: 0, agi: 0, acc: 0 });
     }
