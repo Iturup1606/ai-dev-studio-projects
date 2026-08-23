@@ -257,8 +257,11 @@ describe('сезонный ролловер: город обнуляется, к
   assert.equal(user.seasonPoints, 0);
   assert.equal(user.seasonPvpWins, 0);
   assert.equal(user.seasonPvpLosses, 0);
-  // мягкий сброс: 1600 → 1000 + 600*0.5 = 1300
-  assert.equal(user.arenaRating, 1300);
+  // 2.0.21 (решение владельца «с начала сезона сбрасываются все рейтинги, вся
+  // арена»): сброс полный, а не мягкий. Прежние 1600 → 1300 давали игроку
+  // фору в 300 очков над теми, кто начинает с базы, — гонка за место
+  // заканчивалась, не начавшись.
+  assert.equal(user.arenaRating, 1000);
 });
 
   it('сезонный ролловер НЕ обнуляет claimedRankTiers — награды за ранг одноразовые', () => {
@@ -347,9 +350,13 @@ describe('сезонный ролловер: город обнуляется, к
   assert.equal(user.arenaRating, 1600, 'лидерборд не трогает рейтинг до ролловера');
   assert.equal(user.seasonId, staleSeasonId, 'лидерборд не проставляет seasonId');
 
-  // Вход игрока: ролловер применяет 50%-формулу ровно один раз (1600 → 1300, не 1264).
+  // 2.0.21: сброс арены полный, но по-прежнему ОДНОРАЗОВЫЙ — повторный вход в
+  // том же сезоне рейтинг не трогает (проверка по seasonId).
   ensureUserGameSeason(user, now);
-  assert.equal(user.arenaRating, 1300);
+  assert.equal(user.arenaRating, 1000);
+  user.arenaRating = 1450;
+  ensureUserGameSeason(user, now);
+  assert.equal(user.arenaRating, 1450, 'второй вход не должен сбрасывать заново');
 });
 
   it('авторолловер создаёт лёгкий архив с returningCampaign и seasonFinale (1.4.9)', () => {

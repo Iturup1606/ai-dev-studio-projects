@@ -299,8 +299,12 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
    * позапрошлый сезон.
    */
   app.get('/api/admin/season/previous', adminAuth, gate('support'), async (req, res) => {
+    // loadAdminUsers отдаёт { map, source, complete, ... } — игроки лежат в
+    // map. Первая версия читала src.users, которого там нет, и перебирала поля
+    // самого ответа: панель честно показывала «просмотрено 7» — по числу
+    // ключей служебного объекта.
     const src = await loadAdminUsers(storage, users, 'season.previous');
-    const list = Array.isArray(src?.users) ? src.users : Object.values(src?.users || src || {});
+    const list = Object.values(src?.map || {});
     const arena = [];
     const building = [];
     let withArchive = 0;
@@ -344,6 +348,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
 
     return res.json({
       source: src?.source || 'memory',
+      complete: src?.complete !== false,
       playersScanned: list.length,
       withArchive,
       arena: arena.slice(0, limit).map((r, i) => ({ place: i + 1, ...r })),
