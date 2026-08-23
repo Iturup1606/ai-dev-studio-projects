@@ -2783,6 +2783,10 @@ registerAdminStatsRoutes(app, { users, adminAuth, storage });
 registerAdminPlayerRoutes(app, {
   users, adminAuth, requireRole, ROLES, adminAudit, ac, saveDataToDisk, storage,
   getVipProgress, addHeroToUser, heroTemplates: HERO_TEMPLATES, deliverRewardMail,
+  // 2.0.22: разбор мощи по слагаемым — без него «почему у него 200к» отвечать
+  // нечем: непонятно, пришла мощь с уровней, звёзд, характеристик, экспертизы
+  // или снаряжения.
+  heroPowerParts, heroPower,
   // 2.0.20: состояние мирового босса нужно диагностике «куда делась атака» —
   // отличить «не дошла» от «дошла, но экран показал старый снимок».
   getWorld: () => worldBossHolder.get(),

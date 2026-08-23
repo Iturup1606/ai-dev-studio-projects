@@ -36,6 +36,29 @@ const STAT_LABELS = {
   intellect: 'Интеллект',
 };
 
+// Экспертиза ГЕРОЯ — вложения в базовые статы.
+const HERO_EXP_LABELS = { str: 'Сила', int: 'Интеллект', sta: 'Стойкость', agi: 'Ловкость', acc: 'Точность' };
+
+// Экспертиза АККАУНТА — проценты на весь отряд.
+const ACC_EXP_LABELS = {
+  power: 'Мощь', vitality: 'Живучесть', defense: 'Защита', agility: 'Ловкость',
+  critChance: 'Крит.шанс', critDamage: 'Крит.урон', resourceGain: 'Добыча', luck: 'Удача',
+};
+
+// Слагаемые мощи — те же названия, что видит игрок в разборе героя.
+const POWER_PART_LABELS = {
+  base: 'база', level: 'уровень', stars: 'звёзды', rarity: 'редкость',
+  expertise: 'экспертиза', accountTalents: 'таланты аккаунта', statLevels: 'характеристики',
+};
+
+/** «Атака 12 · Здоровье 8» — только то, что реально прокачано выше базы. */
+function describeLevels(map, labels, base = 0) {
+  const parts = Object.entries(map || {})
+    .filter(([, v]) => Number(v) > base)
+    .map(([k, v]) => `${labels[k] || k} ${v}`);
+  return parts.length ? parts.join(' · ') : '—';
+}
+
 const FULFILL_ERRORS = {
   BACKPACK_FULL: 'Рюкзак полон — выдача пройдёт сама, когда игрок освободит слоты',
   STARS_USER_NOT_FOUND: 'Профиль игрока не найден',
@@ -1859,8 +1882,8 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <table className="admin-table">
                 <thead>
                   <tr>
-                    <th>Имя</th><th>Редкость</th><th>Ур.</th><th>★</th>
-                    <th>Характеристики</th><th>Навыки</th><th>Экспертиза</th><th>Надето</th>
+                    <th>Имя</th><th>Редкость</th><th>Ур.</th><th>★</th><th>Мощь</th>
+                    <th>Характеристики</th><th>Навыки</th><th>Экспертиза героя</th><th>Надето</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1872,21 +1895,35 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                           правки или старого бага, а не обычной прокачки. */}
                       <td className={h.level > 50 ? 'is-negative' : undefined}>{h.level}</td>
                       <td>{h.stars}</td>
-                      <td title={Object.entries(h.statLevels || {}).map(([k, v]) => `${k}: ${v}`).join('\n')}>
-                        {Object.entries(h.statLevels || {})
-                          .filter(([, v]) => Number(v) > 1)
-                          .map(([k, v]) => `${STAT_LABELS[k] || k} ${v}`)
-                          .join(' · ') || '—'}
+                      {/* Разбор мощи: по нему видно, ЧЕМ набрана цифра —
+                          уровнями, звёздами, характеристиками или снаряжением. */}
+                      <td title={h.powerParts
+                        ? Object.entries(POWER_PART_LABELS)
+                          .map(([k, label]) => `${label}: ${fmt(h.powerParts[k] || 0)}`).join('\n')
+                        : 'разбор недоступен'}>
+                        {h.powerParts ? fmt(h.powerParts.total) : '—'}
+                        {h.powerParts && (
+                          <small style={{ display: 'block', color: '#8997ae' }}>
+                            {Object.entries(POWER_PART_LABELS)
+                              .filter(([k]) => Number(h.powerParts[k]) > 0)
+                              .map(([k, label]) => `${label} ${fmt(h.powerParts[k])}`)
+                              .join(' · ')}
+                          </small>
+                        )}
                       </td>
-                      <td>
+                      {/* Характеристики: базовый уровень — 1, поэтому «выше 1»
+                          и значит «вложено». Полный список — в подсказке. */}
+                      <td title={Object.entries(h.statLevels || {})
+                        .map(([k, v]) => `${STAT_LABELS[k] || k}: ${v}`).join('\n')}>
+                        {describeLevels(h.statLevels, STAT_LABELS, 1)}
+                        {h.statLevelsSum > 8 && (
+                          <small style={{ display: 'block', color: '#8997ae' }}>сумма {h.statLevelsSum}</small>
+                        )}
+                      </td>
+                      <td title={(h.skills || []).map((sk) => `${sk.name}: ${sk.level}`).join('\n')}>
                         {(h.skills || []).filter((sk) => sk.level > 0).map((sk) => `${sk.name} ${sk.level}`).join(' · ') || '—'}
                       </td>
-                      <td>
-                        {Object.entries(h.expertise || {})
-                          .filter(([, v]) => Number(v) > 0)
-                          .map(([k, v]) => `${k} ${v}`)
-                          .join(' · ') || '—'}
-                      </td>
+                      <td>{describeLevels(h.expertise, HERO_EXP_LABELS, 0)}</td>
                       <td>
                         {(h.equipped || []).length
                           ? (h.equipped || []).map((it) => `${it.slot}: заточка ${it.sharpenLevel}/ковка ${it.forgeLevel}`).join(' · ')
@@ -1904,8 +1941,9 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               Складывается с экспертизой каждого героя — при разборе аномальной мощи смотреть надо обе.
             </p>
             <p className="admin-economy__status">
-              {Object.entries(player.expertise || {}).filter(([, v]) => Number(v) > 0)
-                .map(([k, v]) => `${k}: ${v}`).join(' · ') || 'Ничего не прокачано.'}
+              {describeLevels(player.expertise, ACC_EXP_LABELS, 0) === '—'
+                ? 'Ничего не прокачано.'
+                : describeLevels(player.expertise, ACC_EXP_LABELS, 0)}
             </p>
 
             <h3>Город</h3>

@@ -189,7 +189,17 @@ function playerReport(user, helpers = {}) {
      */
     heroes: heroes.slice(0, HERO_CAP).map((hero) => {
       const equippedBySlot = user.equipped?.[hero.uid] || {};
+      /**
+       * Разбор мощи по слагаемым — тот же, что видит игрок в карточке героя.
+       * Отвечает на вопрос «откуда 200к»: база, уровень, звёзды, редкость,
+       * экспертиза героя, таланты аккаунта, прокачка характеристик.
+       */
+      let powerParts = null;
+      if (typeof helpers.heroPowerParts === 'function') {
+        try { powerParts = helpers.heroPowerParts(hero, user); } catch { powerParts = null; }
+      }
       return {
+        powerParts,
         id: hero.uid || hero.templateId,
         templateId: hero.templateId || null,
         name: hero.name,
@@ -360,7 +370,9 @@ async function resolvePlayer(users, storage, rawId) {
 
 function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, ROLES = null, adminAudit = null,
   ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null,
-  getWorld = null, persistWorld = null }) {
+  getWorld = null, persistWorld = null,
+  // Разбор мощи героя — приходит из server.js, где живёт боевая математика.
+  heroPowerParts = null, heroPower = null }) {
   // Гейт роли: без переданного requireRole ведём себя как раньше (всё владельцу).
   const gate = (role) => (requireRole && ROLES ? requireRole(role) : (_req, _res, next) => next());
   const audit = (req, action, target, meta) => { if (adminAudit) adminAudit.record(req, { action, target, meta }); };
@@ -519,7 +531,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   app.get('/api/admin/players/:userId', adminAuth, async (req, res) => {
     const user = await resolvePlayer(users, storage, req.params.userId);
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
-    return res.json(playerReport(user, { getVipProgress }));
+    return res.json(playerReport(user, { getVipProgress, heroPowerParts, heroPower }));
   });
 
   // Delete ONE account by id (KV keys + index + username index + in-memory).
