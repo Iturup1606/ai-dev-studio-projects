@@ -2062,7 +2062,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                 {['arena', 'building'].map((key) => (
                   <div key={key} className="admin-economy__table-wrap" style={{ marginTop: 8 }}>
                     <h4 style={{ margin: '0 0 6px' }}>
-                      {key === 'arena' ? '⚔ Арена — по рейтингу' : '🏰 Стройка — по зданиям'}
+                      {key === 'arena' ? '⚔ Арена — по рейтингу' : '🏰 Стройка — по процветанию'}
                     </h4>
                     <table className="admin-table">
                       <thead>
@@ -2070,7 +2070,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                           <th>#</th><th>Игрок</th>
                           {key === 'arena'
                             ? <><th>Рейтинг</th><th>Очки</th><th>П/П</th></>
-                            : <><th>Уровни зданий</th><th>Замок</th><th>Лорд</th></>}
+                            : <><th>Процветание</th><th>Замок</th><th>Лорд</th></>}
                         </tr>
                       </thead>
                       <tbody>
@@ -2080,7 +2080,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                             <td>{r.lordName || r.userId}</td>
                             {key === 'arena'
                               ? <><td>{fmt(r.rating)}</td><td>{fmt(r.points)}</td><td>{r.wins}/{r.losses}</td></>
-                              : <><td>{fmt(r.buildings)}</td><td>{r.castle}</td><td>{r.lordLevel}</td></>}
+                              : <><td>{fmt(r.prosperity)}</td><td>{r.castle}</td><td>{r.lordLevel}</td></>}
                           </tr>
                         ))}
                       </tbody>

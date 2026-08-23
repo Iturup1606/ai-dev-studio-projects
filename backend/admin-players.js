@@ -12,6 +12,7 @@ const { REWARD_LIMITS } = require('./mail-system');
 const { MATERIAL_KEYS } = require('./craft-config');
 const { ensureUserMaterials } = require('./materials');
 const gearForging = require('./gear-forging');
+const { calcProsperity } = require('./buildings-progression');
 
 // Списки админки читают либо карточки (компактный индекс), либо полные профили —
 // эти три хелпера принимают обе формы, чтобы фолбэк на профили не менял ответ.
@@ -321,16 +322,24 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
         arena.push({ ...row, rating, points: Number(p.seasonPoints) || 0,
           wins: Number(p.seasonPvpWins) || 0, losses: Number(p.seasonPvpLosses) || 0 });
       }
-      // «Стройка» — та же метрика, что и в игровом рейтинге процветания:
-      // считается из уровней зданий, а не хранится отдельным числом.
+      /**
+       * «Стройка» считается ТОЙ ЖЕ формулой процветания, что и живой рейтинг
+       * (2.0.21, требование владельца «приведи к формуле»).
+       *
+       * Сумма уровней зданий давала похожий, но другой порядок мест: у зданий
+       * разная ценность за уровень, и дешёвая застройка вширь обгоняла бы
+       * глубокую. Награды раздаются по местам, поэтому метрика обязана
+       * совпадать с игровой до единицы, а не «примерно».
+       */
       const castle = Number(p.castleLevel) || 1;
-      const buildings = Object.values(p.buildings || {})
-        .reduce((sum, b) => sum + (Number(b?.level) || 0), 0);
-      if (buildings > 0) building.push({ ...row, castle, buildings, lordLevel: Number(p.lordLevel) || 1 });
+      const prosperity = calcProsperity({ buildings: p.buildings || {} });
+      if (prosperity > 0) {
+        building.push({ ...row, castle, prosperity, lordLevel: Number(p.lordLevel) || 1 });
+      }
     }
 
     arena.sort((a, b) => b.rating - a.rating || b.points - a.points);
-    building.sort((a, b) => b.buildings - a.buildings || b.castle - a.castle);
+    building.sort((a, b) => b.prosperity - a.prosperity || b.castle - a.castle);
     const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
 
     return res.json({
