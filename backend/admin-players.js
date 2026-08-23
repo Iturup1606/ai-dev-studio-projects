@@ -584,6 +584,71 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     });
   });
 
+  /**
+   * Снять дубли призов конкурса «Кровавый Призыв».
+   *
+   * Из-за двух ошибок (см. contest-prize-once.test.js) победителям приходило по
+   * письму на каждый холодный старт. Здесь оставляем САМОЕ СТАРОЕ письмо
+   * конкурса на игрока, лишние НЕЗАБРАННЫЕ удаляем. Уже забранные не трогаем:
+   * кристаллы по ним начислены, и снос письма ничего не вернёт — такие случаи
+   * попадают в отчёт, чтобы решение принимал владелец, а не скрипт.
+   *
+   * `dryRun` (по умолчанию) ничего не меняет — только считает.
+   */
+  app.post('/api/admin/contest/dedupe', adminAuth, gate('owner'), async (req, res) => {
+    const dryRun = req.body?.dryRun !== false;
+    const src = await loadAdminUsers(storage, users, 'contest.dedupe');
+    if (src?.complete === false) {
+      return res.status(503).json({
+        error: 'База прочиталась не полностью — чистка отменена',
+        code: 'DEDUPE_SOURCE_INCOMPLETE',
+      });
+    }
+    const list = Object.values(src?.map || {});
+    const touched = [];
+    let removed = 0;
+    let claimedExtra = 0;
+    let claimedCrystals = 0;
+
+    for (const u of list) {
+      if (!u?.id || !Array.isArray(u.mailbox)) continue;
+      const prizes = u.mailbox.filter((m) => m?.source === 'contest');
+      if (prizes.length < 2) continue;
+      // Старейшее письмо — то, что игрок и должен был получить.
+      const sorted = [...prizes].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+      const keep = sorted[0];
+      const extras = sorted.slice(1);
+      const claimed = extras.filter((m) => m.claimedAt);
+      const unclaimed = extras.filter((m) => !m.claimedAt);
+      claimedExtra += claimed.length;
+      claimedCrystals += claimed.reduce((sum, m) => sum + (Number(m.rewards?.crystals) || 0), 0);
+      touched.push({
+        userId: u.id,
+        lordName: displayLordName(u),
+        prizes: prizes.length,
+        removing: unclaimed.length,
+        alreadyClaimed: claimed.length,
+        claimedCrystals: claimed.reduce((sum, m) => sum + (Number(m.rewards?.crystals) || 0), 0),
+      });
+      if (dryRun) continue;
+      const drop = new Set(unclaimed.map((m) => m.id));
+      u.mailbox = u.mailbox.filter((m) => !drop.has(m.id));
+      removed += unclaimed.length;
+      users[u.id] = u; // saveDataToDisk сохраняет объекты из общей карты
+      void keep;
+    }
+
+    if (!dryRun && touched.length) {
+      await saveDataToDisk(...touched.map((t) => t.userId));
+      audit(req, 'contest.dedupe', null, { players: touched.length, removed });
+    }
+    return res.json({
+      ok: true, dryRun, players: touched.length, removed,
+      claimedExtra, claimedCrystals,
+      details: touched.slice(0, 50),
+    });
+  });
+
   // Delete ONE account by id (KV keys + index + username index + in-memory).
   app.delete('/api/admin/players/:userId', adminAuth, gate('owner'), async (req, res) => {
     const id = req.params.userId;

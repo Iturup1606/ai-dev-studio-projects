@@ -209,6 +209,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   // Откуда брать победителей: 'previous' — таблица на момент закрытия сезона
   // (её же показывает блок «Итоги прошлого сезона»), 'live' — текущий рейтинг.
   const [ratingSource, setRatingSource] = useState('previous');
+  const [contestDedupe, setContestDedupe] = useState(null);
   const [ratingPayout, setRatingPayout] = useState(null);
 
   /** An expired cookie must bounce back to the login form, not surface as a dead error. */
@@ -634,6 +635,20 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     try {
       await adminRequest('/api/admin/season/previous/freeze', { release });
       setPrevSeason(await adminRequest('/api/admin/season/previous?limit=30'));
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  /** Снять дубли призов конкурса: сначала расчёт, потом удаление. */
+  async function dedupeContest(dryRun) {
+    if (!dryRun && !window.confirm(
+      'Удалить лишние письма с призами конкурса?\n\n'
+      + 'У каждого победителя останется одно, самое раннее. Уже забранные письма '
+      + 'не трогаются — по ним кристаллы начислены, их видно в отчёте.',
+    )) return;
+    setBusy(true); setError('');
+    try {
+      setContestDedupe(await adminRequest('/api/admin/contest/dedupe', { dryRun }));
     } catch (e) { fail(e); }
     setBusy(false);
   }
@@ -2385,6 +2400,57 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                     {!(prevSeason[key] || []).length && <p className="admin-mod__empty">Пусто — архивов с данными нет.</p>}
                   </div>
                 ))}
+              </>
+            )}
+          </div>
+
+          <div className="admin-contest-fix">
+            <button type="button" disabled={busy || role !== 'owner'} onClick={() => dedupeContest(true)}>
+              🔍 Посчитать дубли призов конкурса
+            </button>
+            <button
+              type="button"
+              className="admin-danger-btn"
+              disabled={busy || role !== 'owner' || !contestDedupe?.players}
+              onClick={() => dedupeContest(false)}
+            >
+              🧹 Удалить дубли
+            </button>
+            <p className="admin-player__hint">
+              Из-за ошибки в защите от повторной выдачи победители получали по письму на каждый
+              перезапуск сервера. Остаётся самое раннее письмо; забранные не трогаются.
+            </p>
+            {contestDedupe && (
+              <>
+                <p className={`admin-economy__status ${contestDedupe.players ? 'is-negative' : 'is-ok'}`}>
+                  {contestDedupe.players
+                    ? `Игроков с дублями: ${contestDedupe.players} · ${contestDedupe.dryRun ? 'к удалению' : 'удалено'} писем: ${contestDedupe.dryRun ? contestDedupe.details.reduce((s, d) => s + d.removing, 0) : contestDedupe.removed}`
+                    : 'Дублей нет.'}
+                </p>
+                {contestDedupe.claimedExtra > 0 && (
+                  <p className="admin-economy__status is-negative">
+                    Уже забрано лишних писем: {contestDedupe.claimedExtra} на {fmt(contestDedupe.claimedCrystals)} алмазов —
+                    эти начисления удалением не отменяются.
+                  </p>
+                )}
+                {!!contestDedupe.details?.length && (
+                  <div className="admin-economy__table-wrap">
+                    <table className="admin-table">
+                      <thead><tr><th>Игрок</th><th>Писем</th><th>Лишних</th><th>Забрано</th><th>Алмазов забрано</th></tr></thead>
+                      <tbody>
+                        {contestDedupe.details.map((d) => (
+                          <tr key={d.userId}>
+                            <td>{d.lordName || d.userId}</td>
+                            <td>{d.prizes}</td>
+                            <td>{d.removing}</td>
+                            <td>{d.alreadyClaimed}</td>
+                            <td>{fmt(d.claimedCrystals)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </>
             )}
           </div>
