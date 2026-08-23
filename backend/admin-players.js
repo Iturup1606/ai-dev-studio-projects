@@ -196,7 +196,12 @@ function playerReport(user, helpers = {}) {
        */
       let powerParts = null;
       if (typeof helpers.heroPowerParts === 'function') {
-        try { powerParts = helpers.heroPowerParts(hero, user); } catch { powerParts = null; }
+        try {
+          // Считаем на КОПИИ: heroPowerParts дозаполняет герою statLevels
+          // (ensureHeroStatLevels), и на живом объекте это была бы тихая запись
+          // в чужой профиль из read-only отчёта.
+          powerParts = helpers.heroPowerParts(JSON.parse(JSON.stringify(hero)), user);
+        } catch { powerParts = null; }
       }
       return {
         powerParts,
