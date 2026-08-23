@@ -18,10 +18,19 @@ import { useGameSync } from './hooks/useGameSync';
 import LoadingScreen from './components/LoadingScreen';
 import GameLayout from './app/GameLayout';
 import AdminGate from './components/AdminLogin';
+import { adminGet } from './utils/adminApi';
+import { setViewerSnapshot } from './utils/api';
 
 // Real path, not ?admin= — a query string lands in logs, Referer and history.
 // The vercel.json catch-all already rewrites /admin/* to index.html.
 const ADMIN_PAGE = window.location.pathname.startsWith('/admin');
+/**
+ * /admin/view/<userId> — просмотр аккаунта игрока ГЛАЗАМИ ИГРОКА, только чтение.
+ * Состояние приходит одним снимком с админского роута, действия отключены на
+ * уровне api() (см. setViewerSnapshot). Полного входа в аккаунт нет намеренно:
+ * там любое нажатие уходило бы в чужой профиль.
+ */
+const ADMIN_VIEW_ID = (window.location.pathname.match(/^\/admin\/view\/([^/?]+)/) || [])[1] || null;
 
 import { resolveLordAvatar } from './data/heroesCatalog';
 import { useConfirm } from './components/ConfirmDialog';
@@ -709,7 +718,53 @@ function AuthGatedApp() {
   return <GameApp />;
 }
 
+function AdminViewerApp() {
+  const [error, setError] = useState('');
+  const [ready, setReady] = useState(false);
+  const [who, setWho] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    adminGet(`/api/admin/players/${encodeURIComponent(ADMIN_VIEW_ID)}/view`)
+      .then((data) => {
+        if (cancelled) return;
+        setViewerSnapshot(data.state);
+        setWho({ id: data.userId, lordName: data.lordName });
+        setReady(true);
+      })
+      .catch((e) => { if (!cancelled) setError(e?.message || 'Не удалось открыть аккаунт'); });
+    // Снимок живёт ровно столько, сколько открыт просмотр: иначе он «прилип»
+    // бы к обычной игре в той же вкладке и подменил бы собственный профиль.
+    return () => { cancelled = true; setViewerSnapshot(null); };
+  }, []);
+
+  if (error) {
+    return (
+      <div style={{ padding: 24, color: '#ff8c98', fontFamily: 'Manrope, sans-serif' }}>
+        <p>{error}</p>
+        <a href="/admin" style={{ color: '#f0cf8a' }}>← вернуться в панель</a>
+      </div>
+    );
+  }
+  if (!ready) {
+    return <div style={{ padding: 24, color: '#aeb9ce', fontFamily: 'Manrope, sans-serif' }}>Открываю аккаунт…</div>;
+  }
+
+  return (
+    <>
+      {/* Плашка поверх игры: без неё через минуту забываешь, что смотришь
+          чужой аккаунт, а не свой — и удивляешься чужим ресурсам. */}
+      <div className="admin-viewer-bar">
+        <span>👁 Просмотр аккаунта <b>{who?.lordName || who?.id}</b> — только чтение, действия отключены</span>
+        <a href="/admin">Выйти в панель</a>
+      </div>
+      <GameApp />
+    </>
+  );
+}
+
 function App() {
+  if (ADMIN_VIEW_ID) return <AdminViewerApp />;
   return ADMIN_PAGE ? <AdminGate /> : <AuthGatedApp />;
 }
 

@@ -372,7 +372,9 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   ac, saveDataToDisk, storage, getVipProgress, addHeroToUser, heroTemplates = [], deliverRewardMail = null,
   getWorld = null, persistWorld = null,
   // Разбор мощи героя — приходит из server.js, где живёт боевая математика.
-  heroPowerParts = null, heroPower = null }) {
+  heroPowerParts = null, heroPower = null,
+  // Снимок состояния в том виде, в каком его получает клиент игрока.
+  publicState = null }) {
   // Гейт роли: без переданного requireRole ведём себя как раньше (всё владельцу).
   const gate = (role) => (requireRole && ROLES ? requireRole(role) : (_req, _res, next) => next());
   const audit = (req, action, target, meta) => { if (adminAudit) adminAudit.record(req, { action, target, meta }); };
@@ -532,6 +534,36 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     const user = await resolvePlayer(users, storage, req.params.userId);
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
     return res.json(playerReport(user, { getVipProgress, heroPowerParts, heroPower }));
+  });
+
+  /**
+   * ПРОСМОТР ГЛАЗАМИ ИГРОКА — только чтение.
+   *
+   * Отдаёт ровно тот снимок, который клиент получает у себя (publicState), но
+   * добытый по админ-сессии и без единой мутации: ни энергии, ни пассивного
+   * дохода, ни автосбора стройки. Поэтому «посмотреть аккаунт» не может ни
+   * сломать чужой профиль, ни оставить в его журнале действий чужой след.
+   *
+   * Полноценного входа в аккаунт здесь НЕТ намеренно: любое действие уходило бы
+   * в профиль игрока и выглядело бы в аудите как его собственное.
+   */
+  app.get('/api/admin/players/:userId/view', adminAuth, gate('support'), async (req, res) => {
+    if (typeof publicState !== 'function') {
+      return res.status(501).json({ error: 'Просмотр не подключён на сервере', code: 'VIEW_NOT_WIRED' });
+    }
+    const user = await resolvePlayer(users, storage, req.params.userId);
+    if (!user) return res.status(404).json({ error: 'Игрок не найден' });
+    let snapshot;
+    try {
+      // Снимок делаем с КОПИИ: publicState умеет дозаполнять поля профиля
+      // (нормализация экипировки, дефолты), и на живом объекте это была бы
+      // тихая запись в чужой аккаунт из read-only ручки.
+      snapshot = publicState(JSON.parse(JSON.stringify(user)));
+    } catch (e) {
+      return res.status(500).json({ error: `Снимок не собрался: ${e.message}`, code: 'VIEW_SNAPSHOT_FAILED' });
+    }
+    audit(req, 'player.view', req.params.userId, {});
+    return res.json({ ok: true, readOnly: true, userId: user.id, lordName: displayLordName(user), state: snapshot });
   });
 
   // Delete ONE account by id (KV keys + index + username index + in-memory).

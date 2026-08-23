@@ -1884,6 +1884,21 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               </div>
             )}
 
+            {/* Просмотр глазами игрока: игра открывается с его состоянием, но
+                любое действие заблокировано — ни ресурсы, ни прогресс не
+                изменятся, и в журнале игрока не появится чужих следов. */}
+            <div className="admin-mod__lookup" style={{ marginBottom: 8 }}>
+              <a
+                className="admin-shell__navbtn"
+                href={`/admin/view/${encodeURIComponent(player.id)}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{ textDecoration: 'none' }}
+              >
+                👁 Открыть глазами игрока (только чтение)
+              </a>
+            </div>
+
             <h3>Герои</h3>
             <div className="admin-mod__lookup" style={{ marginBottom: 8 }}>
               <button type="button" disabled={busy} onClick={() => grantHeroes('legendary')}>👑 Выдать все легендарки</button>

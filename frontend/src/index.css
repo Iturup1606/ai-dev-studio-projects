@@ -14345,3 +14345,29 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
 /* Прибавка от заточки в карточке предмета (2.0.20): отделена рамкой сверху —
    это не свойства вещи, а то, что игрок в неё вложил ядрами. */
 .equip-reveal__section--forge { border-top: 1px solid rgba(212, 175, 55, .25); padding-top: 10px; }
+
+/* ── Просмотр чужого аккаунта из админки (/admin/view/<id>) ──────────────
+   Плашка поверх игры: без неё через минуту забываешь, что смотришь чужой
+   профиль, и удивляешься чужим ресурсам. Держим её fixed поверх всего, но
+   с pointer-events только на самой полосе — игра под ней остаётся кликабельной
+   (клики всё равно упрутся в режим просмотра на уровне api()). */
+.admin-viewer-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 99999;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 14px;
+  background: rgba(120, 30, 40, 0.95);
+  color: #ffe9c9;
+  font: 500 12px/1.4 Manrope, sans-serif;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+}
+.admin-viewer-bar a {
+  color: #f6cd5f;
+  white-space: nowrap;
+}

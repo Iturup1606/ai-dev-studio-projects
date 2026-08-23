@@ -12,6 +12,33 @@ let initHandler = null;
 let authFailHandler = null;
 let maintenanceHandler = null;
 
+/**
+ * РЕЖИМ ПРОСМОТРА (админ смотрит чужой аккаунт).
+ *
+ * Снимок состояния приходит один раз с админского роута; игра рисует его как
+ * обычный профиль. Любой мутирующий запрос отсюда обязан умереть НА КЛИЕНТЕ:
+ * сессии игрока у админа нет, и запрос всё равно не прошёл бы — но упасть он
+ * должен понятной надписью, а не «требуется авторизация». Полный вход в
+ * аккаунт сознательно не делаем: там любое действие уходило бы в чужой профиль
+ * и выглядело в аудите как действие самого игрока.
+ */
+let viewerSnapshot = null;
+
+export function setViewerSnapshot(snapshot) {
+  viewerSnapshot = snapshot || null;
+}
+
+export function isViewerMode() {
+  return !!viewerSnapshot;
+}
+
+class ViewerModeError extends Error {
+  constructor() {
+    super('Режим просмотра: действия отключены');
+    this.code = 'VIEW_ONLY';
+  }
+}
+
 /** Регистрирует колбэк для повторной инициализации при USER_NOT_INITIALIZED. */
 export function setApiInitHandler(fn) {
   initHandler = typeof fn === 'function' ? fn : null;
@@ -63,6 +90,12 @@ function makeRequestId() {
 
 export async function api(path, body, opts = {}) {
   const endpoint = path.startsWith('/') ? path : `/${path}`;
+  if (viewerSnapshot) {
+    // Мутации не уходят никуда — ни в сеть, ни в чужой профиль.
+    if (body) throw new ViewerModeError();
+    // Профиль игрока отдаём из снимка: своей сессии у админа нет.
+    if (/^\/api\/user\//.test(endpoint)) return viewerSnapshot;
+  }
   const headers = { 'Content-Type': 'application/json' };
   const session = getSessionToken();
   if (session) headers.Authorization = `Bearer ${session}`;
