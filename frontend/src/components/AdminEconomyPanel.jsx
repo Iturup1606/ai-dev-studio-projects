@@ -618,6 +618,21 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
+  /**
+   * Таблицы закрывшегося сезона (2.0.21). После сброса живые рейтинги
+   * показывают уже новый сезон, и понять, кто победил, стало неоткуда —
+   * а награды раздаются именно по прошлому.
+   */
+  const [prevSeason, setPrevSeason] = useState(null);
+
+  async function loadPrevSeason() {
+    setBusy(true); setError('');
+    try {
+      setPrevSeason(await adminRequest('/api/admin/season/previous?limit=30'));
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
   async function loadReport() {
     setBusy(true); setError('');
     try {
@@ -2030,6 +2045,53 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
           <button type="button" className="admin-danger-btn" disabled={busy || seasonConfirm !== 'RESET SEASON FULL WIPE'} onClick={resetSeason}>☠️ ПОЛНЫЙ ВАЙП (все игроки)</button>
           {/* Восстановление призов конкурса: безопасная операция, поэтому без
               подтверждающей фразы — только обычный вопрос «точно?». */}
+          {/* Итоги прошлого сезона: обе доски на момент закрытия, собранные
+              из архивов игроков. По ним и раздаются награды. */}
+          <div className="admin-contest-fix" style={{ marginBottom: 12 }}>
+            <button type="button" disabled={busy} onClick={loadPrevSeason}>
+              🏁 Показать таблицы прошлого сезона
+            </button>
+            <p className="admin-player__hint">
+              Рейтинги на момент закрытия — из архивов игроков. Живые таблицы уже показывают новый сезон.
+            </p>
+            {prevSeason && (
+              <>
+                <p className="admin-economy__status">
+                  Игроков просмотрено: {prevSeason.playersScanned} · с архивом сезона: {prevSeason.withArchive}
+                </p>
+                {['arena', 'building'].map((key) => (
+                  <div key={key} className="admin-economy__table-wrap" style={{ marginTop: 8 }}>
+                    <h4 style={{ margin: '0 0 6px' }}>
+                      {key === 'arena' ? '⚔ Арена — по рейтингу' : '🏰 Стройка — по зданиям'}
+                    </h4>
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>#</th><th>Игрок</th>
+                          {key === 'arena'
+                            ? <><th>Рейтинг</th><th>Очки</th><th>П/П</th></>
+                            : <><th>Уровни зданий</th><th>Замок</th><th>Лорд</th></>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(prevSeason[key] || []).map((r) => (
+                          <tr key={r.userId}>
+                            <td>{r.place}</td>
+                            <td>{r.lordName || r.userId}</td>
+                            {key === 'arena'
+                              ? <><td>{fmt(r.rating)}</td><td>{fmt(r.points)}</td><td>{r.wins}/{r.losses}</td></>
+                              : <><td>{fmt(r.buildings)}</td><td>{r.castle}</td><td>{r.lordLevel}</td></>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {!(prevSeason[key] || []).length && <p className="admin-mod__empty">Пусто — архивов с данными нет.</p>}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
           <div className="admin-contest-fix">
             <button type="button" disabled={busy} onClick={redistributeContest}>
               🏆 Повторить раздачу призов «Кровавый Призыв»

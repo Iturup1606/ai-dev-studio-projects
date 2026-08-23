@@ -285,6 +285,63 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   const audit = (req, action, target, meta) => { if (adminAudit) adminAudit.record(req, { action, target, meta }); };
   // List / search players so the admin can discover ids (name/email/id substring).
   // Reads the KV user index in production, falls back to the in-memory map locally.
+  /**
+   * Таблицы ЗАКРЫВШЕГОСЯ сезона (2.0.21).
+   *
+   * После сброса живые показатели обнулены, и рейтинги показывают уже новый
+   * сезон — узнать, кто победил, стало неоткуда. Но у каждого игрока при сбросе
+   * создаётся архив со всем прогрессом: рейтингом арены, очками сезона,
+   * зданиями и замком. Этот роут собирает из архивов обе доски на момент
+   * закрытия — по ним и раздаются награды.
+   *
+   * Берём САМЫЙ СВЕЖИЙ архив каждого игрока: их хранится два, и второй — это
+   * позапрошлый сезон.
+   */
+  app.get('/api/admin/season/previous', adminAuth, gate('support'), async (req, res) => {
+    const src = await loadAdminUsers(storage, users, 'season.previous');
+    const list = Array.isArray(src?.users) ? src.users : Object.values(src?.users || src || {});
+    const arena = [];
+    const building = [];
+    let withArchive = 0;
+
+    for (const u of list) {
+      if (!u?.id) continue;
+      const archive = (u.seasonArchives || [])[0];
+      if (!archive?.progress) continue;
+      withArchive += 1;
+      const p = archive.progress;
+      const row = {
+        userId: u.id,
+        lordName: displayLordName(u),
+        seasonId: archive.seasonId || null,
+        closedAt: archive.createdAt || null,
+      };
+      const rating = Number(p.arenaRating) || 0;
+      if (rating > 0) {
+        arena.push({ ...row, rating, points: Number(p.seasonPoints) || 0,
+          wins: Number(p.seasonPvpWins) || 0, losses: Number(p.seasonPvpLosses) || 0 });
+      }
+      // «Стройка» — та же метрика, что и в игровом рейтинге процветания:
+      // считается из уровней зданий, а не хранится отдельным числом.
+      const castle = Number(p.castleLevel) || 1;
+      const buildings = Object.values(p.buildings || {})
+        .reduce((sum, b) => sum + (Number(b?.level) || 0), 0);
+      if (buildings > 0) building.push({ ...row, castle, buildings, lordLevel: Number(p.lordLevel) || 1 });
+    }
+
+    arena.sort((a, b) => b.rating - a.rating || b.points - a.points);
+    building.sort((a, b) => b.buildings - a.buildings || b.castle - a.castle);
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
+
+    return res.json({
+      source: src?.source || 'memory',
+      playersScanned: list.length,
+      withArchive,
+      arena: arena.slice(0, limit).map((r, i) => ({ place: i + 1, ...r })),
+      building: building.slice(0, limit).map((r, i) => ({ place: i + 1, ...r })),
+    });
+  });
+
   app.get('/api/admin/players', adminAuth, async (req, res) => {
     const q = String(req.query.q || '').toLowerCase().trim();
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
