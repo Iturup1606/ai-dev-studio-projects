@@ -59,8 +59,21 @@ async function getMaintenance({ fresh = false } = {}) {
 }
 
 async function setMaintenance({ active, message, etaMinutes, allowUserIds }, prev) {
+  /**
+   * В этом же блобе живут ЧУЖИЕ отметки: contestLastMonth (какой цикл конкурса
+   * уже роздан) и betaStartAt. Раньше сохранялся объект «с нуля», и каждое
+   * включение-выключение обслуживания стирало их — а значит, следующий холодный
+   * старт раздавал призы конкурса ЗАНОВО. Поэтому пишем поверх прочитанного.
+   */
+  // Читаем СЫРОЙ блоб, а не prev: prev уже прошёл normalize(), который знает
+  // только про свои поля и чужие отметки отбрасывает.
+  const raw = await storage.loadMaintenanceBlob().catch(() => null);
+  const carry = { ...(raw || {}) };
+  delete carry.active; delete carry.message; delete carry.since;
+  delete carry.etaMinutes; delete carry.allowUserIds; delete carry._savedAt;
   const next = active
     ? {
+      ...carry,
       active: true,
       message: String(message || DEFAULT_MESSAGE).slice(0, 300),
       since: prev?.active ? prev.since : Date.now(),
@@ -69,7 +82,7 @@ async function setMaintenance({ active, message, etaMinutes, allowUserIds }, pre
       // тестовый аккаунт из игры.
       allowUserIds: normalizeAllowList(allowUserIds === undefined ? prev?.allowUserIds : allowUserIds),
     }
-    : { active: false, message: '', since: null, etaMinutes: null, allowUserIds: [] };
+    : { ...carry, active: false, message: '', since: null, etaMinutes: null, allowUserIds: [] };
   await storage.saveMaintenanceBlob(next);
   cache = normalize(next);
   cacheAt = Date.now();

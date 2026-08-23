@@ -1185,7 +1185,18 @@ async function loadDataFromDisk() {
       // maintenance-blob. Из-за этого повторить раздачу после сбоя было нельзя:
       // второй проход выдал бы призы заново тем, кому они уже дошли. Отметка в
       // профиле делает выдачу безопасной для повтора, а значит — восстановимой.
-      if ((Number(u.contestPrizeCycle) || -1) >= prevMonth) return;
+      /**
+       * `|| -1` здесь врал ровно там, где защита нужнее всего: у ПЕРВОГО цикла
+       * индекс 0, а `0 || -1` даёт -1 — «приз не выдавался». Отметка сама себя
+       * стирала, и каждый холодный старт слал победителю ещё одно письмо с
+       * призом. Та же ошибка уже ловилась в limited-offer (2.0.21), здесь
+       * осталась.
+       */
+      const rawCycle = u.contestPrizeCycle;
+      // null/undefined = «не выдавался» (Number(null) даёт 0, то есть «цикл 0
+      // уже оплачен» — ровно противоположный смысл).
+      const paidCycle = rawCycle == null || !Number.isFinite(Number(rawCycle)) ? -1 : Number(rawCycle);
+      if (paidCycle >= prevMonth) return;
       u.contestPrizeCycle = prevMonth;
       u.resources = u.resources || {};
       // 1.5.8: приз приходит письмом с кнопкой «Забрать» (игрок офлайн). Герой

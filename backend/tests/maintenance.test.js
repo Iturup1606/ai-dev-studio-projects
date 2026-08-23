@@ -106,3 +106,22 @@ test('maintenance: выключение чистит список допущен
   const off = await setMaintenance({ active: false }, on);
   assert.deepEqual(off.allowUserIds, []);
 });
+
+test('maintenance: чужие отметки в блобе переживают переключение режима', async () => {
+  // В этом же блобе живут contestLastMonth (какой цикл конкурса уже роздан) и
+  // betaStartAt. Раньше setMaintenance писал объект «с нуля» и стирал их — а
+  // затёртая отметка конкурса означает повторную раздачу призов на следующем
+  // холодном старте. Игрок получал ещё одно письмо с кристаллами за тот же цикл.
+  const storage = require('../storage');
+  await storage.saveMaintenanceBlob({ active: false, contestLastMonth: 0, betaStartAt: 12345 });
+
+  await setMaintenance({ active: true, message: 'Обновляемся' }, await getMaintenance({ fresh: true }));
+  let raw = await storage.loadMaintenanceBlob();
+  assert.equal(raw.contestLastMonth, 0, 'отметка конкурса стёрта включением обслуживания');
+  assert.equal(raw.betaStartAt, 12345);
+
+  await setMaintenance({ active: false }, await getMaintenance({ fresh: true }));
+  raw = await storage.loadMaintenanceBlob();
+  assert.equal(raw.contestLastMonth, 0, 'отметка конкурса стёрта выключением обслуживания');
+  assert.equal(raw.betaStartAt, 12345);
+});
