@@ -51,6 +51,17 @@ const POWER_PART_LABELS = {
   expertise: 'экспертиза', accountTalents: 'таланты аккаунта', statLevels: 'характеристики',
 };
 
+/**
+ * Сколько уровней характеристик реально куплено. Базовый уровень каждой — 1,
+ * поэтому вложения = сумма минус количество характеристик: у нетронутого героя
+ * получается 0, а не «8».
+ */
+function statPointsSpent(hero) {
+  const levels = Object.values(hero?.statLevels || {});
+  const sum = levels.reduce((acc, v) => acc + (Number(v) || 0), 0);
+  return Math.max(0, sum - levels.length);
+}
+
 /** «Атака 12 · Здоровье 8» — только то, что реально прокачано выше базы. */
 function describeLevels(map, labels, base = 0) {
   const parts = Object.entries(map || {})
@@ -1913,17 +1924,32 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                       </td>
                       {/* Характеристики: базовый уровень — 1, поэтому «выше 1»
                           и значит «вложено». Полный список — в подсказке. */}
+                      {/* Везде сначала ЧИСЛО вложенных уровней, потом расшифровка.
+                          Прочерк читался как «панель не показывает», хотя
+                          означал «не прокачано» — теперь видно 0 и из скольких. */}
                       <td title={Object.entries(h.statLevels || {})
                         .map(([k, v]) => `${STAT_LABELS[k] || k}: ${v}`).join('\n')}>
-                        {describeLevels(h.statLevels, STAT_LABELS, 1)}
-                        {h.statLevelsSum > 8 && (
-                          <small style={{ display: 'block', color: '#8997ae' }}>сумма {h.statLevelsSum}</small>
-                        )}
+                        <b>{statPointsSpent(h)}</b> ур.
+                        <small style={{ display: 'block', color: '#8997ae' }}>
+                          {describeLevels(h.statLevels, STAT_LABELS, 1)}
+                        </small>
                       </td>
                       <td title={(h.skills || []).map((sk) => `${sk.name}: ${sk.level}`).join('\n')}>
-                        {(h.skills || []).filter((sk) => sk.level > 0).map((sk) => `${sk.name} ${sk.level}`).join(' · ') || '—'}
+                        <b>{(h.skills || []).reduce((sum, sk) => sum + Number(sk.level || 0), 0)}</b> ур.
+                        <small style={{ display: 'block', color: '#8997ae' }}>
+                          {(h.skills || []).filter((sk) => sk.level > 0).length} из {(h.skills || []).length} навыков
+                          {(h.skills || []).some((sk) => sk.level > 0)
+                            ? `: ${(h.skills || []).filter((sk) => sk.level > 0).map((sk) => `${sk.name} ${sk.level}`).join(' · ')}`
+                            : ''}
+                        </small>
                       </td>
-                      <td>{describeLevels(h.expertise, HERO_EXP_LABELS, 0)}</td>
+                      <td title={Object.entries(h.expertise || {})
+                        .map(([k, v]) => `${HERO_EXP_LABELS[k] || k}: ${v}`).join('\n')}>
+                        <b>{Object.values(h.expertise || {}).reduce((sum, v) => sum + Number(v || 0), 0)}</b> очк.
+                        <small style={{ display: 'block', color: '#8997ae' }}>
+                          {describeLevels(h.expertise, HERO_EXP_LABELS, 0)}
+                        </small>
+                      </td>
                       <td>
                         {(h.equipped || []).length
                           ? (h.equipped || []).map((it) => `${it.slot}: заточка ${it.sharpenLevel}/ковка ${it.forgeLevel}`).join(' · ')
