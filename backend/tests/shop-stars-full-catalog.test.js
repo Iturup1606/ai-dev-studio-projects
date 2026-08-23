@@ -21,20 +21,25 @@ const { ensureSeasonPassUser } = require('../season-pass');
 const NEW_STARS_PRICES = {
   resources_starter: 300,
   starter_summon_10: 400,
-  cosmetic_arena_crown: 450,
   chest_epic: 600,
-  cosmetic_exclusive_frame: 600,
   chest_rare_pack: 700,
   blood_rubies_pack: 700,
-  season_pass_standard: 750,
   season_pass_gold: 750,
   starter_epic_bundle: 900,
   craft_master_pack: 900,
   resources_war_chest: 900,
   battle_pass_premium: 1400,
-  vip_bundle: 1550,
   season_pass_diamond: 2300,
   resources_vault: 2300,
+};
+
+// Сняты с продажи (2.0.22, решение владельца): цена в каталоге остаётся, чтобы
+// резолвились старые заказы и история покупок, но в витринах их больше нет.
+const RETIRED_STARS_PRICES = {
+  cosmetic_arena_crown: 450,
+  cosmetic_exclusive_frame: 600,
+  season_pass_standard: 750,
+  vip_bundle: 1550,
   founder_pack: 3100,
 };
 
@@ -47,8 +52,8 @@ const DIAMOND_STARS_PRICES = {
 };
 
 describe('shop-catalog — starsPrice на весь каталог', () => {
-  it('каждый из 17 товаров несёт точную Stars-цену из каталога', () => {
-    for (const [productId, expected] of Object.entries(NEW_STARS_PRICES)) {
+  it('каждый товар несёт точную Stars-цену из каталога', () => {
+    for (const [productId, expected] of Object.entries({ ...NEW_STARS_PRICES, ...RETIRED_STARS_PRICES })) {
       const product = getRealShopProduct(productId);
       assert.ok(product, `${productId} должен резолвиться`);
       assert.equal(product.starsPrice, expected, `${productId} starsPrice`);
@@ -56,12 +61,15 @@ describe('shop-catalog — starsPrice на весь каталог', () => {
     }
   });
 
-  it('каждый из 17 товаров появляется в listStarsCatalog() с той же ценой', () => {
+  it('каждый продающийся товар появляется в listStarsCatalog() с той же ценой', () => {
     const byId = new Map(listStarsCatalog().map((p) => [p.productId, p]));
     for (const [productId, expected] of Object.entries(NEW_STARS_PRICES)) {
       const p = byId.get(productId);
       assert.ok(p, `${productId} должен быть в listStarsCatalog()`);
       assert.equal(p.starsPrice, expected, `${productId} в витрине Stars`);
+    }
+    for (const productId of Object.keys(RETIRED_STARS_PRICES)) {
+      assert.equal(byId.has(productId), false, `${productId} снят с продажи — в витрине его быть не должно`);
     }
   });
 
@@ -202,6 +210,8 @@ describe('oneTime-лимит остаётся общим между Stars и к�
 
     const again = canPurchaseProduct(user, product);
     assert.equal(again.ok, false);
-    assert.equal(again.error, 'Рамка уже у вас — она входит в Founder Pack');
+    // С 2.0.22 рамка снята с продажи, и отказ приходит раньше проверки владения:
+    // выданная косметика при этом остаётся у игрока (проверено выше).
+    assert.equal(again.error, 'Товар больше не продаётся');
   });
 });

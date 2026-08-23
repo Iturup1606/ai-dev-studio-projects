@@ -118,6 +118,9 @@ const REAL_SHOP_CATALOG = {
   },
   season_pass_standard: {
     productId: 'season_pass_standard',
+    // СНЯТ С ПРОДАЖИ (2.0.22, решение владельца). Старые покупки продолжают
+    // действовать, апгрейд до элитного за разницу владельцам остаётся.
+    retired: true,
     name: 'Стандартный боевой пропуск',
     nameEn: 'Standard Battle Pass',
     category: 'season_pass',
@@ -318,6 +321,8 @@ const REAL_SHOP_CATALOG = {
   },
   cosmetic_arena_crown: {
     productId: 'cosmetic_arena_crown',
+    // СНЯТ С ПРОДАЖИ (2.0.22, решение владельца). Косметика у купивших остаётся.
+    retired: true,
     name: 'Корона арены',
     category: 'cosmetics',
     priceUsd: 6,
@@ -327,6 +332,8 @@ const REAL_SHOP_CATALOG = {
   },
   cosmetic_exclusive_frame: {
     productId: 'cosmetic_exclusive_frame',
+    // СНЯТ С ПРОДАЖИ (2.0.22, решение владельца). Рамка у купивших остаётся.
+    retired: true,
     name: 'Эксклюзивная рамка',
     category: 'cosmetics',
     priceUsd: 8,
@@ -336,6 +343,8 @@ const REAL_SHOP_CATALOG = {
   },
   vip_bundle: {
     productId: 'vip_bundle',
+    // СНЯТ С ПРОДАЖИ (2.0.22, решение владельца). Начисленный VIP не отзывается.
+    retired: true,
     name: 'VIP-бандл',
     category: 'vip',
     priceUsd: 20,
@@ -345,6 +354,8 @@ const REAL_SHOP_CATALOG = {
   },
   founder_pack: {
     productId: 'founder_pack',
+    // СНЯТ С ПРОДАЖИ (2.0.22, решение владельца). Значок и награды у купивших остаются.
+    retired: true,
     name: 'Founder Pack',
     category: 'founder',
     priceUsd: 40,

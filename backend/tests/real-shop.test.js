@@ -42,7 +42,10 @@ describe('real shop catalog', () => {
 
   it('sells chests, resources, cosmetics, battle pass and hero packs (crypto, USD-priced)', () => {
     const list = listPublicCatalog();
-    for (const id of ['chest_epic', 'resources_starter', 'cosmetic_arena_crown', 'battle_pass_premium', 'hero_pack_epic', 'special_offer_starter']) {
+    // cosmetic_arena_crown снят с продажи (2.0.22) — витрина его больше не
+    // показывает, проверяем на оставшейся косметике-эквиваленте нет: категория
+    // косметики опустела целиком, поэтому её здесь и не ждём.
+    for (const id of ['chest_epic', 'resources_starter', 'battle_pass_premium', 'hero_pack_epic', 'special_offer_starter']) {
       const p = list.find((x) => x.productId === id);
       assert.ok(p, `missing ${id}`);
       assert.equal(p.paymentType, 'crypto', `${id} should be crypto`);

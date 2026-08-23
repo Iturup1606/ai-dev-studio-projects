@@ -244,7 +244,19 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   }
 
   async function startBetaTest() {
-    if (!window.confirm('Начать 30-дневный БЕТА-ТЕСТ сейчас?\n\nСезон стартует заново (День 1/30), у ВСЕХ игроков сбросятся рейтинг и ресурсы. Герои, здания, прокачка, кристаллы и покупки сохранятся.\n\nДействие необратимо.')) return;
+    if (!window.confirm(
+      'Начать 30-дневный БЕТА-ТЕСТ сейчас?\n\n'
+      + 'Сезон стартует заново (День 1/30). У ВСЕХ игроков сбрасывается ПОЛНОСТЬЮ:\n'
+      + '• рейтинг арены, сезонные очки, победы и поражения\n'
+      + '• здания и замок, исследования, территории\n'
+      + '• этажи башни, тир данжа, прогресс карты\n'
+      + '• уровни героев, их навыки и экспертиза\n'
+      + '• экспертиза аккаунта, снаряжение, ковка, материалы, рюкзак\n'
+      + '• уровень лорда, рубины, мягкие ресурсы\n\n'
+      + 'Остаются: герои до легендарной (МИФИЧЕСКИЕ ИСЧЕЗАЮТ), альянс и его состав, '
+      + 'кристаллы, купленные за реальные деньги.\n\n'
+      + 'Профили архивируются перед сбросом, но действие необратимо.',
+    )) return;
     setBusy(true); setError('');
     try {
       const r = await adminRequest('/api/admin/beta/start', { confirm: 'START BETA TEST' });
@@ -560,6 +572,21 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(true); setError('');
     try {
       await adminRequest('/api/admin/season/previous/pin', { board, userId, remove });
+      setPrevSeason(await adminRequest('/api/admin/season/previous?limit=30'));
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+
+  /** Заморозить таблицы закрытия, чтобы их не переписал следующий сброс. */
+  async function freezeSeasonBoards(release) {
+    if (!release && !window.confirm(
+      'Заморозить таблицы прошлого сезона?\n\n'
+      + 'Панель и раздача наград будут показывать этот снимок, пока заморозку не снимут. '
+      + 'Так рейтинги переживут старт бета-теста и любой массовый сброс.',
+    )) return;
+    setBusy(true); setError('');
+    try {
+      await adminRequest('/api/admin/season/previous/freeze', { release });
       setPrevSeason(await adminRequest('/api/admin/season/previous?limit=30'));
     } catch (e) { fail(e); }
     setBusy(false);
@@ -1429,7 +1456,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         )}
         <div className="admin-maint__actions" style={{ marginTop: 12, borderTop: '1px solid rgba(246,205,95,0.25)', paddingTop: 12 }}>
           <button type="button" className="is-danger" disabled={busy} onClick={startBetaTest}>
-            🧪 Начать бета-тест (30 дней, сброс рейтинга и ресурсов)
+            🧪 Начать бета-тест (30 дней, ПОЛНЫЙ сброс прогресса)
           </button>
         </div>
       </section>
@@ -2106,11 +2133,27 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             <button type="button" disabled={busy} onClick={loadPrevSeason}>
               🏁 Показать таблицы прошлого сезона
             </button>
+            {prevSeason && (prevSeason.frozen ? (
+              <button type="button" disabled={busy || role !== 'owner'} onClick={() => freezeSeasonBoards(true)}>
+                🔓 Снять заморозку
+              </button>
+            ) : (
+              <button type="button" disabled={busy || role !== 'owner'} onClick={() => freezeSeasonBoards(false)}>
+                🧊 Заморозить таблицы
+              </button>
+            ))}
             <p className="admin-player__hint">
               Рейтинги на момент закрытия — из архивов игроков. Живые таблицы уже показывают новый сезон.
             </p>
             {prevSeason && (
               <>
+                {prevSeason.frozen && (
+                  <p className="admin-economy__status is-ok">
+                    🧊 Снимок заморожен{prevSeason.frozenAt ? ` ${new Date(prevSeason.frozenAt).toLocaleString('ru-RU')}` : ''}
+                    {prevSeason.frozenReason === 'beta.start' ? ' (автоматически перед стартом беты)' : ''} —
+                    сброс прогресса эти таблицы больше не затронет.
+                  </p>
+                )}
                 <p className="admin-economy__status">
                   Игроков просмотрено: {prevSeason.playersScanned} · с архивом сезона: {prevSeason.withArchive}
                   {prevSeason.fromLiveProfile ? ` · из профиля (ещё не заходили после сброса): ${prevSeason.fromLiveProfile}` : ''}

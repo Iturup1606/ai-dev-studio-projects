@@ -65,6 +65,8 @@ const SAVE_RE = /saveDataToDisk|saveRequestUserWithRetry|saveSecondaryUser|stora
  * тест упадёт) и документирует, ЧТЕМ роут сохраняется вместо основного пути.
  */
 const WHITELIST = [
+  { route: "POST /api/admin/season/previous/freeze", marker: /saveSeasonBoardsBlob/,
+    why: 'снимок таблиц закрытия сезона живёт своим KV-ключом (season-boards), профили не мутируются' },
   { route: "POST /api/admin/season/previous/pin", marker: /saveSeasonPinsBlob/,
     why: 'ручные места в таблице закрытия сезона живут своим KV-ключом (season-pins), профили игроков не трогаются — рейтинг в них остаётся историческим' },
   { route: "POST /api/admin/contest/redistribute", marker: /saveMaintenanceBlob/,

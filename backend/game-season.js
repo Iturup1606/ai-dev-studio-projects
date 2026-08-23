@@ -210,6 +210,9 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   user.equipmentRolls = {};
   user.equipmentInstances = {};
   user.equipped = {};
+  // Уровни кузницы переживали даже полный вайп: поле было в архиве, но не в
+  // сбросе. «Ковка сбрасывается тоже» — постановка владельца 2.0.22.
+  user.forgeLevels = {};
   user.craftBuffs = [];
   user.castleTreasury = null;
   user.castleInvestment = null;
@@ -432,25 +435,33 @@ function ensureUserGameSeason(user, now = Date.now()) {
 // политике). Кристаллы/премиум не трогаем.
 const BETA_DEFAULT_RATING = 1000;
 const BETA_START_RESOURCES = { gold: 1200 * 10, wood: 600 * 10, stone: 450 * 10, iron: 0 };
+/**
+ * Старт бета-теста: профиль откатывается ПОЛНОСТЬЮ, до состояния первого дня.
+ *
+ * Раньше здесь сбрасывались только рейтинг арены и мягкие ресурсы, а здания,
+ * уровни героев, навыки, экспертиза, снаряжение, ковка, башня и данж
+ * оставались как были — «новый» тест начинался с прокачанными аккаунтами, и
+ * сравнивать баланс было не с чем. Теперь бета зовёт тот же полный вайп, что и
+ * ручной сброс сезона (постановка владельца 2.0.22).
+ *
+ * Что переживает сброс, и почему именно это:
+ *   • герои до легендарной включительно (мифики исчезают) — иначе старт неравный;
+ *   • альянс и его состав — членство не является прогрессом игрока;
+ *   • кристаллы, купленные за реальные деньги (purchasedCrystalsBalance) —
+ *     оплаченное сбрасывать нельзя ни при каком тесте.
+ * Всё остальное — включая уровни героев, их навыки и экспертизу — обнуляется.
+ */
 function resetUserForBeta(user, now = Date.now()) {
-  if (!user) return;
-  // Рейтинг и сезонный зачёт арены → в базу.
+  if (!user) return null;
+  const result = hardResetUserForGameSeason(user, now);
+  // Бета стартует со своим запасом ресурсов — он щедрее обычного сезонного,
+  // чтобы тестировать стройку, не упираясь в добычу с первого часа.
   user.arenaRating = BETA_DEFAULT_RATING;
-  user.seasonPoints = 0;
-  user.seasonPvpWins = 0;
-  user.seasonPvpLosses = 0;
-  // Мягкие ресурсы → стартовые (крист./карты призыва остаются).
-  user.resources = user.resources || {};
   user.resources.gold = BETA_START_RESOURCES.gold;
   user.resources.wood = BETA_START_RESOURCES.wood;
   user.resources.stone = BETA_START_RESOURCES.stone;
   user.resources.iron = BETA_START_RESOURCES.iron;
-  // Привязываем к текущему сезону, чтобы ensureUserGameSeason не устроил ещё
-  // один ролловер поверх.
-  const season = currentGameSeason(now);
-  user.gameSeasonId = season.seasonId;
-  user.gameSeasonStartedAt = season.startAt;
-  user.seasonId = season.seasonId;
+  return result;
 }
 
 module.exports = {

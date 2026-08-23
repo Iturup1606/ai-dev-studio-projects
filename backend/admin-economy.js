@@ -9,7 +9,7 @@ const { RECIPE_BY_ID } = require('./equipment-data');
 const { buildRetentionReport } = require('./retention-analytics');
 const { simulateFirstSession } = require('./first-session-simulator');
 const { loadAdminUsers, dataQuality } = require('./admin-users-source');
-const { buildPreviousSeasonBoards, boardRows } = require('./season-previous');
+const { buildPreviousSeasonBoards, boardRows, repin } = require('./season-previous');
 
 const RESOURCE_KEYS = ['gold', 'wood', 'stone', 'iron', 'crystals', 'summonCards', 'heroDust'];
 
@@ -236,18 +236,31 @@ function registerAdminEconomyRoutes(app, {
     let winners;
     if (usePrevious) {
       const src = await loadAdminUsers(storage, users, 'rating.grant.previous');
-      // Ручные места владельца обязаны действовать и здесь: панель и раздача
-      // читают одну таблицу, иначе призы уехали бы мимо закреплённого игрока.
-      const pins = await storage?.loadSeasonPinsBlob?.().catch(() => null);
-      const boards = buildPreviousSeasonBoards(Object.values(src?.map || {}), { pins });
       if (src?.complete === false) {
         return res.status(503).json({
           error: 'База игроков прочиталась не полностью — раздача по неполной таблице отменена',
           code: 'RATING_SOURCE_INCOMPLETE',
         });
       }
-      const rows = boardRows(boards, board) || [];
-      seasonId = boards.previousSeasonId || seasonId;
+      // Ручные места владельца обязаны действовать и здесь: панель и раздача
+      // читают одну таблицу, иначе призы уехали бы мимо закреплённого игрока.
+      const pins = await storage?.loadSeasonPinsBlob?.().catch(() => null);
+      // Замороженный снимок приоритетнее пересчёта — ровно как в панели. После
+      // сброса пересчёт дал бы уже другой сезон, и призы уехали бы не тем.
+      const frozen = await storage?.loadSeasonBoardsBlob?.().catch(() => null);
+      let rows;
+      if (frozen?.arena || frozen?.building) {
+        const frozenRows = board === 'pvp' ? (frozen.arena || []) : (frozen.building || []);
+        rows = repin(frozenRows, board === 'pvp' ? pins?.pvp : pins?.prosperity)
+          // Профиль в снимке не хранится (он бы устарел) — берём живой по id.
+          .map((r) => ({ ...r, user: src?.map?.[r.userId] || users[r.userId] || null }))
+          .filter((r) => r.user);
+        seasonId = frozen.previousSeasonId || seasonId;
+      } else {
+        const boards = buildPreviousSeasonBoards(Object.values(src?.map || {}), { pins });
+        rows = boardRows(boards, board) || [];
+        seasonId = boards.previousSeasonId || seasonId;
+      }
       /**
        * Победителя обязательно кладём в общую карту users: saveDataToDisk
        * сохраняет ИМЕННО её объекты (runSaveDataToDisk фильтрует по users[id]).

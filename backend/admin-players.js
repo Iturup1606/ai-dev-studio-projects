@@ -4,7 +4,7 @@ const { addBloodRubies } = require('./account-talents');
 const { displayLordName } = require('./lord-name');
 const { isTestAccount } = require('./guest-auth');
 const { resetUserForGameSeason, setGameSeasonEpoch, resetUserForBeta } = require('./game-season');
-const { buildPreviousSeasonBoards, toPublicRow } = require('./season-previous');
+const { buildPreviousSeasonBoards, toPublicRow, freezeBoards, repin } = require('./season-previous');
 const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
@@ -301,15 +301,39 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
   app.get('/api/admin/season/previous', adminAuth, gate('support'), async (req, res) => {
     // Сборщик общий с раздачей наград (season-previous.js): панель обязана
     // показывать ровно те места, по которым потом уедут призы.
+    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
+    const pins = await storage?.loadSeasonPinsBlob?.().catch(() => null);
+    /**
+     * Замороженный снимок приоритетнее живого пересчёта: после старта беты
+     * (и любого массового сброса) архивы игроков переписываются, и пересчёт
+     * показал бы уже не тот сезон. Снимок — то, по чему раздаются награды.
+     */
+    const frozen = await storage?.loadSeasonBoardsBlob?.().catch(() => null);
+    if (frozen?.arena || frozen?.building) {
+      return res.json({
+        source: 'frozen',
+        complete: true,
+        frozen: true,
+        frozenAt: frozen.frozenAt || frozen._savedAt || null,
+        frozenReason: frozen.reason || '',
+        playersScanned: frozen.playersScanned || 0,
+        withArchive: frozen.withArchive || 0,
+        fromLiveProfile: frozen.fromLiveProfile || 0,
+        previousSeasonId: frozen.previousSeasonId || null,
+        pins: { pvp: pins?.pvp || [], prosperity: pins?.prosperity || [] },
+        arena: repin(frozen.arena || [], pins?.pvp).slice(0, limit),
+        building: repin(frozen.building || [], pins?.prosperity).slice(0, limit),
+      });
+    }
+
     const src = await loadAdminUsers(storage, users, 'season.previous');
     const list = Object.values(src?.map || {});
-    const pins = await storage?.loadSeasonPinsBlob?.().catch(() => null);
     const boards = buildPreviousSeasonBoards(list, { pins });
-    const limit = Math.max(1, Math.min(100, Number(req.query.limit) || 30));
 
     return res.json({
       source: src?.source || 'memory',
       complete: src?.complete !== false,
+      frozen: false,
       playersScanned: boards.playersScanned,
       withArchive: boards.withArchive,
       fromLiveProfile: boards.fromLiveProfile,
@@ -510,6 +534,28 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "START BETA TEST" }' });
     }
     const now = Date.now();
+    /**
+     * СНАЧАЛА замораживаем таблицы закрытившегося сезона, потом сбрасываем.
+     *
+     * Полный вайп кладёт свежий архив поверх старого, а профили ещё не
+     * тронутых игроков обнуляет — оба источника таблицы «до» исчезают
+     * безвозвратно. Заморозка до сброса и есть ответ на вопрос владельца
+     * «старые рейтинги не пропадут?»: они переезжают в отдельный ключ KV.
+     * Уже замороженный снимок не перезаписываем — он старше и ценнее.
+     */
+    try {
+      if (typeof storage?.saveSeasonBoardsBlob === 'function') {
+        const already = await storage.loadSeasonBoardsBlob?.().catch(() => null);
+        if (!already?.arena && !already?.building) {
+          const snapSrc = await loadAdminUsers(storage, users, 'season.freeze');
+          const snapshot = buildPreviousSeasonBoards(Object.values(snapSrc?.map || {}));
+          await storage.saveSeasonBoardsBlob(freezeBoards(snapshot, { frozenAt: now, reason: 'beta.start' }));
+          console.log(`🧊 Таблицы сезона заморожены: арена ${snapshot.arena.length}, стройка ${snapshot.building.length}`);
+        }
+      }
+    } catch (e) {
+      console.error('⚠️  freeze season boards:', e.message);
+    }
     setGameSeasonEpoch(now);
     // Персист старта беты в maintenance-блоб.
     try {
@@ -521,7 +567,8 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     } catch (e) {
       console.error('⚠️  beta/start persist:', e.message);
     }
-    // Сброс всех профилей (рейтинг + мягкие ресурсы).
+    // Сброс всех профилей — ПОЛНЫЙ (resetUserForBeta зовёт вайп сезона):
+    // здания, герои, навыки, экспертиза, снаряжение, ковка, башня и данж.
     const src = await loadAdminUsers(storage, users, 'players.massOp');
     const allUsers = Object.values(src.map);
     const ids = [];
@@ -533,6 +580,36 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     await saveDataToDisk(...ids);
     audit(req, 'beta.start', null, { reset: ids.length });
     return res.json({ ok: true, betaStartAt: now, reset: ids.length });
+  });
+
+  /**
+   * Заморозить таблицы закрытия вручную — на случай, когда сброс делают не
+   * кнопкой беты. `release: true` снимает заморозку и возвращает живой пересчёт.
+   */
+  app.post('/api/admin/season/previous/freeze', adminAuth, gate('owner'), async (req, res) => {
+    if (typeof storage?.saveSeasonBoardsBlob !== 'function') {
+      return res.status(501).json({ error: 'Хранилище снимков недоступно', code: 'FREEZE_NOT_WIRED' });
+    }
+    if (req.body?.release) {
+      await storage.saveSeasonBoardsBlob({});
+      return res.json({ ok: true, frozen: false });
+    }
+    const src = await loadAdminUsers(storage, users, 'season.freeze');
+    if (src?.complete === false) {
+      return res.status(503).json({
+        error: 'База прочиталась не полностью — заморозка отменена, иначе снимок будет с дырами',
+        code: 'FREEZE_SOURCE_INCOMPLETE',
+      });
+    }
+    const boards = buildPreviousSeasonBoards(Object.values(src?.map || {}));
+    const now = Date.now();
+    await storage.saveSeasonBoardsBlob(freezeBoards(boards, { frozenAt: now, reason: 'manual' }));
+    audit(req, 'season.freeze', null, { arena: boards.arena.length, building: boards.building.length });
+    return res.json({
+      ok: true, frozen: true, frozenAt: now,
+      arena: boards.arena.length, building: boards.building.length,
+      previousSeasonId: boards.previousSeasonId,
+    });
   });
 
   // Grant / adjust resources through the audited resource ledger.

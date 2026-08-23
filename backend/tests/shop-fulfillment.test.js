@@ -329,27 +329,35 @@ describe('real shop level gate (Lord level 3)', () => {
 
 // 1.4.9: cosmetic_exclusive_frame ($8) выдаёт ту же founder_frame, что
 // Founder Pack ($40) — покупки взаимоисключающие в обе стороны.
-describe('cosmetic_exclusive_frame vs Founder Pack — взаимоисключение', () => {
+describe('cosmetic_exclusive_frame и Founder Pack сняты с продажи', () => {
   const { canPurchaseProduct } = require('../shop-fulfillment');
 
-  it('рамка не продаётся владельцу Founder Pack', () => {
-    const user = { ownedCosmetics: ['founder_frame'], founderBadge: true };
-    const r = canPurchaseProduct(user, getRealShopProduct('cosmetic_exclusive_frame'));
-    assert.equal(r.ok, false);
-    assert.match(r.error, /Founder Pack/);
+  /**
+   * Оба товара сняты владельцем (2.0.22), поэтому взаимоисключение рамки и
+   * Founder Pack больше не наблюдаемо: отказ приходит раньше, на проверке
+   * retired. Сама логика взаимоисключения из shop-fulfillment НЕ удалена —
+   * она снова заработает, если товары вернут в продажу.
+   */
+  it('рамка не продаётся никому — ни владельцу Founder Pack, ни новичку', () => {
+    const withPack = canPurchaseProduct(
+      { ownedCosmetics: ['founder_frame'], founderBadge: true },
+      getRealShopProduct('cosmetic_exclusive_frame'),
+    );
+    assert.equal(withPack.ok, false);
+    const fresh = canPurchaseProduct({ ownedCosmetics: [] }, getRealShopProduct('cosmetic_exclusive_frame'));
+    assert.equal(fresh.ok, false);
+    assert.equal(fresh.error, 'Товар больше не продаётся');
   });
 
-  it('Founder Pack не продаётся при купленной отдельно рамке', () => {
-    const user = { ownedCosmetics: ['founder_frame'], founderBadge: false };
-    const r = canPurchaseProduct(user, getRealShopProduct('founder_pack'));
-    assert.equal(r.ok, false);
-    assert.match(r.error, /рамка/i);
+  it('Founder Pack не продаётся никому', () => {
+    const fresh = canPurchaseProduct({ ownedCosmetics: [] }, getRealShopProduct('founder_pack'));
+    assert.equal(fresh.ok, false);
+    assert.equal(fresh.error, 'Товар больше не продаётся');
   });
 
-  it('без рамки оба товара доступны', () => {
-    const user = { ownedCosmetics: [] };
-    assert.equal(canPurchaseProduct(user, getRealShopProduct('cosmetic_exclusive_frame')).ok, true);
-    assert.equal(canPurchaseProduct(user, getRealShopProduct('founder_pack')).ok, true);
+  it('но старые заказы по ним всё ещё резолвятся', () => {
+    assert.ok(getRealShopProduct('cosmetic_exclusive_frame'), 'история покупок должна читаться');
+    assert.ok(getRealShopProduct('founder_pack'));
   });
 });
 

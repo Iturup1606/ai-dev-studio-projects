@@ -49,6 +49,17 @@ function applyPins(rows, pinnedIds) {
   return [...pinned, ...rest];
 }
 
+/**
+ * Закрепить места и пронумеровать таблицу заново. Отдельно от applyPins, потому
+ * что номера нужно проставлять и замороженному снимку: закрепление может
+ * появиться уже после заморозки.
+ */
+function repin(rows, pinnedIds) {
+  const ordered = applyPins(rows || [], pinnedIds);
+  const pins = (pinnedIds || []).map(String);
+  return ordered.map((r, i) => ({ ...r, place: i + 1, pinned: pins.includes(r.userId) }));
+}
+
 function buildPreviousSeasonBoards(list, { now = Date.now(), pins = null } = {}) {
   const nowSeasonId = currentGameSeason(now).seasonId;
   const arena = [];
@@ -108,10 +119,8 @@ function buildPreviousSeasonBoards(list, { now = Date.now(), pins = null } = {})
 
   arena.sort((a, b) => b.rating - a.rating || b.points - a.points);
   building.sort((a, b) => b.prosperity - a.prosperity || b.castle - a.castle);
-  const finalArena = applyPins(arena, pins?.pvp);
-  const finalBuilding = applyPins(building, pins?.prosperity);
-  finalArena.forEach((r, i) => { r.place = i + 1; r.pinned = (pins?.pvp || []).includes(r.userId); });
-  finalBuilding.forEach((r, i) => { r.place = i + 1; r.pinned = (pins?.prosperity || []).includes(r.userId); });
+  const finalArena = repin(arena, pins?.pvp);
+  const finalBuilding = repin(building, pins?.prosperity);
 
   // Сезон закрытия — самый частый среди снимков (единичные легаси-профили с
   // чужой отметкой не должны переименовывать весь отчёт).
@@ -132,6 +141,26 @@ function buildPreviousSeasonBoards(list, { now = Date.now(), pins = null } = {})
   };
 }
 
+/**
+ * Заморозить таблицы: снимок без ссылок на профили, пригодный для KV.
+ *
+ * Хранится только порядок и цифры мест. Профили при раздаче наград берутся из
+ * базы по userId — иначе снимок весил бы мегабайты и устаревал бы вместе с
+ * почтой игрока.
+ */
+function freezeBoards(boards, { frozenAt = null, reason = '' } = {}) {
+  return {
+    frozenAt,
+    reason,
+    previousSeasonId: boards?.previousSeasonId || null,
+    playersScanned: boards?.playersScanned || 0,
+    withArchive: boards?.withArchive || 0,
+    fromLiveProfile: boards?.fromLiveProfile || 0,
+    arena: (boards?.arena || []).map(toPublicRow),
+    building: (boards?.building || []).map(toPublicRow),
+  };
+}
+
 /** Строка без ссылки на профиль — то, что уходит в панель. */
 function toPublicRow(row) {
   const { user, ...rest } = row || {};
@@ -145,4 +174,4 @@ function boardRows(boards, board) {
   return null;
 }
 
-module.exports = { buildPreviousSeasonBoards, toPublicRow, boardRows, applyPins };
+module.exports = { buildPreviousSeasonBoards, toPublicRow, boardRows, applyPins, repin, freezeBoards };

@@ -90,12 +90,16 @@ describe('commercial balance — battle pass ladder', () => {
     const elite = getRealShopProduct('battle_pass_premium');
 
     const none = { battlePass: {} };
-    assert.equal(canPurchaseProduct(none, std).ok, true, 'can buy standard');
+    // Стандартный пропуск снят с продажи (2.0.22, решение владельца): купить
+    // его больше нельзя ни в каком состоянии, но апгрейд до элитного для тех,
+    // кто успел купить раньше, продолжает работать по цене разницы.
+    assert.equal(canPurchaseProduct(none, std).ok, false, 'standard is retired');
     assert.equal(canPurchaseProduct(none, elite).ok, true, 'can buy elite outright');
     assert.equal(isPassUpgrade(none, elite), false, 'no pass → full price');
 
     const standard = { battlePass: { [sid]: { premium: true } } };
     assert.equal(canPurchaseProduct(standard, std).ok, false, 'standard not buyable twice');
+
     assert.equal(canPurchaseProduct(standard, elite).ok, true, 'elite upgrade allowed');
     assert.equal(isPassUpgrade(standard, elite), true, 'standard → upgrade price');
 

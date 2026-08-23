@@ -101,3 +101,38 @@ describe('ручные места владельца', () => {
     assert.deepEqual(applyPins(rows, null).map((r) => r.userId), ['a', 'b']);
   });
 });
+
+describe('заморозка таблиц перед сбросом', () => {
+  const { freezeBoards, repin } = require('../season-previous');
+
+  it('снимок хранит места и цифры, но не профили', () => {
+    const boards = buildPreviousSeasonBoards([
+      { id: 'a', gameSeasonId: 'gs0', arenaRating: 2400, ...city(12) },
+      { id: 'b', gameSeasonId: 'gs0', arenaRating: 1900, ...city(7) },
+    ]);
+    const frozen = freezeBoards(boards, { frozenAt: 777, reason: 'beta.start' });
+
+    assert.equal(frozen.frozenAt, 777);
+    assert.equal(frozen.reason, 'beta.start');
+    assert.equal(frozen.previousSeasonId, 'gs0');
+    assert.deepEqual(frozen.arena.map((r) => r.userId), ['a', 'b']);
+    assert.equal(frozen.arena[0].rating, 2400);
+    // Профиль в снимок не кладём: он весит мегабайты и мгновенно устаревает.
+    assert.equal(frozen.arena[0].user, undefined);
+    assert.equal(frozen.building[0].user, undefined);
+    // Снимок обязан быть сериализуемым — он уезжает в KV как JSON.
+    assert.doesNotThrow(() => JSON.parse(JSON.stringify(frozen)));
+  });
+
+  it('закрепление места работает и поверх снимка', () => {
+    const frozen = freezeBoards(buildPreviousSeasonBoards([
+      { id: 'top', gameSeasonId: 'gs0', arenaRating: 2900 },
+      { id: 'avarice', gameSeasonId: 'gs0', arenaRating: 1800 },
+    ]), { frozenAt: 1 });
+
+    const shown = repin(frozen.arena, ['avarice']);
+    assert.deepEqual(shown.map((r) => r.userId), ['avarice', 'top']);
+    assert.deepEqual(shown.map((r) => r.place), [1, 2]);
+    assert.equal(shown[0].pinned, true);
+  });
+});

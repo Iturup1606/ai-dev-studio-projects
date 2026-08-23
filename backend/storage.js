@@ -1547,6 +1547,49 @@ async function saveSeasonPinsBlob(state) {
   return { ok: true, mode: 'kv' };
 }
 
+/**
+ * Замороженный снимок таблиц закрытия сезона.
+ *
+ * Таблицы собираются из архивов игроков и профилей, которые сброс ещё не
+ * тронул, — и то и другое ПЕРЕЗАПИСЫВАЕТСЯ при следующем сбросе (старт беты
+ * кладёт свежий архив поверх, и таблица закрытия превращается в таблицу
+ * состояния на момент беты). Поэтому перед любым массовым сбросом снимок
+ * замораживается сюда: по нему потом раздаются награды.
+ */
+const SEASON_BOARDS_KEY = 'aob:season-boards';
+const SEASON_BOARDS_FILE = path.join(path.dirname(LOCAL_DATA_FILE), 'season-boards.json');
+
+async function loadSeasonBoardsBlob() {
+  if (!useKv) {
+    try { return JSON.parse(fs.readFileSync(SEASON_BOARDS_FILE, 'utf8')); } catch { return null; }
+  }
+  try {
+    const redis = getRedis();
+    const data = await redis.get(SEASON_BOARDS_KEY);
+    if (!data) return null;
+    return typeof data === 'string' ? JSON.parse(data) : data;
+  } catch (e) {
+    console.error('⚠️  loadSeasonBoardsBlob:', e.message);
+    return null;
+  }
+}
+
+async function saveSeasonBoardsBlob(state) {
+  const payload = { ...state, _savedAt: Date.now() };
+  if (!useKv) {
+    try {
+      fs.writeFileSync(SEASON_BOARDS_FILE, JSON.stringify(payload));
+    } catch (e) {
+      console.error('⚠️  saveSeasonBoardsBlob:', e.message);
+      return { ok: false, mode: 'local' };
+    }
+    return { ok: true, mode: 'local' };
+  }
+  const redis = getRedis();
+  await redis.set(SEASON_BOARDS_KEY, payload);
+  return { ok: true, mode: 'kv' };
+}
+
 async function saveMaintenanceBlob(state) {
   const payload = { ...state, _savedAt: Date.now() };
   localMaintenance = payload;
@@ -2710,6 +2753,8 @@ module.exports = {
   saveMaintenanceBlob,
   loadSeasonPinsBlob,
   saveSeasonPinsBlob,
+  loadSeasonBoardsBlob,
+  saveSeasonBoardsBlob,
   loadMeta,
   saveMeta,
   loadShopOrder,
