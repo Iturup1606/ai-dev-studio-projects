@@ -4,6 +4,7 @@ const { addBloodRubies } = require('./account-talents');
 const { displayLordName } = require('./lord-name');
 const { isTestAccount } = require('./guest-auth');
 const { resetUserForGameSeason, setGameSeasonEpoch, resetUserForBeta } = require('./game-season');
+const { calcProsperity } = require('./buildings-progression');
 const { buildPreviousSeasonBoards, toPublicRow, freezeBoards, repin } = require('./season-previous');
 const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
@@ -130,6 +131,10 @@ function splitRewardsIntoMails(rewards) {
   return { mails: mails.filter((m) => Object.keys(m).length), leftover };
 }
 const HERO_CAP = 60;
+// Снаряжение режем так же, как героев: у собирателя в рюкзаке бывают сотни
+// предметов, и полный список раздул бы ответ до мегабайтов. Счётчик рядом
+// (inventoryCount) остаётся точным — по нему видно, что список подрезан.
+const GEAR_CAP = 80;
 
 function resourceSnapshot(user) {
   const snap = {};
@@ -173,13 +178,54 @@ function playerReport(user, helpers = {}) {
     guildId: user.guildId || null,
     resources: resourceSnapshot(user),
     heroesCount: heroes.length,
-    heroes: heroes.slice(0, HERO_CAP).map((hero) => ({
-      id: hero.uid || hero.templateId,
-      name: hero.name,
-      rarity: hero.rarity,
-      level: hero.level,
-      stars: hero.stars,
-    })),
+    /**
+     * ПОЛНЫЙ разбор героя: уровень, звёзды, прокачка характеристик, уровни
+     * навыков, экспертиза и что на нём надето.
+     *
+     * Раньше отчёт отдавал пять полей (имя, редкость, уровень, звёзды), и
+     * аномальную мощь по нему проверить было нечем: непонятно, откуда взялась —
+     * из уровней, характеристик, навыков или снаряжения. Разбор «от а до я»
+     * начинается ровно здесь.
+     */
+    heroes: heroes.slice(0, HERO_CAP).map((hero) => {
+      const equippedBySlot = user.equipped?.[hero.uid] || {};
+      return {
+        id: hero.uid || hero.templateId,
+        templateId: hero.templateId || null,
+        name: hero.name,
+        rarity: hero.rarity,
+        element: hero.element || null,
+        level: hero.level,
+        stars: hero.stars,
+        maxStars: hero.maxStars ?? null,
+        base: hero.base || null,
+        // Прокачка характеристик — потолок MAX_STAT_LEVEL (hero-stats.js).
+        // Уровень выше потолка = след ручной правки или старого бага.
+        statLevels: { ...(hero.statLevels || {}) },
+        statLevelsSum: Object.values(hero.statLevels || {})
+          .reduce((sum, lv) => sum + (Number(lv) || 0), 0),
+        expertise: { ...(hero.expertise || {}) },
+        skills: (hero.skills || []).map((skill) => ({
+          slot: skill.slot ?? null,
+          name: skill.name || null,
+          level: Number(skill.level || 0),
+          unlockLevel: skill.unlockLevel ?? null,
+        })),
+        equipped: Object.entries(equippedBySlot).map(([slot, itemUid]) => {
+          const roll = user.equipmentRolls?.[itemUid] || null;
+          return {
+            slot,
+            itemUid,
+            // Заточка и уровень ковки — главный вклад снаряжения в мощь.
+            sharpenLevel: Number(roll?.sharpen?.level || 0),
+            forgeLevel: Number(user.forgeLevels?.[itemUid] || 0),
+            props: (roll?.props || []).map((pr) => ({
+              key: pr.key, label: pr.label, value: pr.value, display: pr.display || null, tier: pr.tier || null,
+            })),
+          };
+        }),
+      };
+    }),
     // Profile cosmetics / progression (read-only).
     avatar: {
       templateId: user.lordAvatarTemplateId || null,
@@ -229,6 +275,40 @@ function playerReport(user, helpers = {}) {
     // просто не показывал: печати, материалы и журнал трат приходилось смотреть
     // в сыром KV. Всё три блока — только чтение.
     //
+    // Экспертиза АККАУНТА (не героя): общие проценты к мощи, живучести, добыче.
+    // При разборе аномальной мощи смотреть надо обе — они складываются.
+    expertise: { ...(user.expertise || {}) },
+    // Город: уровни зданий и очки процветания — та же формула, что в рейтинге
+    // застройки. Резкий скачок при пустом кошельке виден только здесь.
+    buildings: {
+      castleLevel: Number(user.castleLevel || 1),
+      levels: Object.fromEntries(
+        Object.entries(user.buildings || {}).map(([id, b]) => [id, Number(b?.level ?? b ?? 0)]),
+      ),
+      prosperity: (() => {
+        try { return calcProsperity(user); } catch { return 0; }
+      })(),
+      queue: user.constructionQueue || null,
+      queue2: user.constructionQueue2 || null,
+    },
+    // Снаряжение целиком: сколько предметов лежит, что заточено и на каком
+    // уровне ковки. Считаем по всему инвентарю, а не только по надетому.
+    equipment: {
+      inventoryCount: (user.equipmentInventory || []).length,
+      instances: Object.keys(user.equipmentInstances || {}).length,
+      forgeLevels: { ...(user.forgeLevels || {}) },
+      items: (user.equipmentInventory || []).slice(0, GEAR_CAP).map((itemUid) => {
+        const roll = user.equipmentRolls?.[itemUid] || null;
+        return {
+          itemUid,
+          sharpenLevel: Number(roll?.sharpen?.level || 0),
+          sharpenStat: roll?.sharpen?.label || null,
+          sharpenValue: Number(roll?.sharpen?.value || 0),
+          forgeLevel: Number(user.forgeLevels?.[itemUid] || 0),
+          props: (roll?.props || []).map((pr) => `${pr.label} ${pr.display || pr.value}`),
+        };
+      }),
+    },
     // amulets: уровни печатей кузницы (жалоба «купил печать, золото ушло,
     // осталось Lv.0/10»). Пустой объект при списанном золоте = покупка не
     // сохранилась.

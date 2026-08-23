@@ -24,6 +24,18 @@ const emptyGrant = () => Object.fromEntries(GRANT_FIELDS.map((key) => [key, 0]))
  * Код пишется в заказ при сбое, но в панели раньше не показывался: владелец
  * видел количество проблемных заказов и ничего больше.
  */
+// Ключи прокачки характеристик героя — как их зовёт игрок в интерфейсе.
+const STAT_LABELS = {
+  attack: 'Атака',
+  health: 'Здоровье',
+  defense: 'Защита',
+  attackSpeed: 'Скорость',
+  critChance: 'Крит.шанс',
+  critDamage: 'Крит.урон',
+  resourceBoost: 'Добыча',
+  intellect: 'Интеллект',
+};
+
 const FULFILL_ERRORS = {
   BACKPACK_FULL: 'Рюкзак полон — выдача пройдёт сама, когда игрок освободит слоты',
   STARS_USER_NOT_FOUND: 'Профиль игрока не найден',
@@ -1844,15 +1856,95 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               <button type="button" disabled={busy} onClick={() => grantHeroes('mythic')}>✦ Выдать всех мификов</button>
             </div>
             <div className="admin-economy__table-wrap">
-              <table>
-                <thead><tr><th>Имя</th><th>Редкость</th><th>Уровень</th><th>Звёзды</th></tr></thead>
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Имя</th><th>Редкость</th><th>Ур.</th><th>★</th>
+                    <th>Характеристики</th><th>Навыки</th><th>Экспертиза</th><th>Надето</th>
+                  </tr>
+                </thead>
                 <tbody>
                   {(player.heroes || []).map((h) => (
-                    <tr key={h.id}><td>{h.name}</td><td>{h.rarity}</td><td>{h.level}</td><td>{h.stars}</td></tr>
+                    <tr key={h.id}>
+                      <td>{h.name}</td>
+                      <td>{h.rarity}</td>
+                      {/* Уровень выше потолка подсвечиваем: это след ручной
+                          правки или старого бага, а не обычной прокачки. */}
+                      <td className={h.level > 50 ? 'is-negative' : undefined}>{h.level}</td>
+                      <td>{h.stars}</td>
+                      <td title={Object.entries(h.statLevels || {}).map(([k, v]) => `${k}: ${v}`).join('\n')}>
+                        {Object.entries(h.statLevels || {})
+                          .filter(([, v]) => Number(v) > 1)
+                          .map(([k, v]) => `${STAT_LABELS[k] || k} ${v}`)
+                          .join(' · ') || '—'}
+                      </td>
+                      <td>
+                        {(h.skills || []).filter((sk) => sk.level > 0).map((sk) => `${sk.name} ${sk.level}`).join(' · ') || '—'}
+                      </td>
+                      <td>
+                        {Object.entries(h.expertise || {})
+                          .filter(([, v]) => Number(v) > 0)
+                          .map(([k, v]) => `${k} ${v}`)
+                          .join(' · ') || '—'}
+                      </td>
+                      <td>
+                        {(h.equipped || []).length
+                          ? (h.equipped || []).map((it) => `${it.slot}: заточка ${it.sharpenLevel}/ковка ${it.forgeLevel}`).join(' · ')
+                          : '—'}
+                      </td>
+                    </tr>
                   ))}
                 </tbody>
               </table>
               {!(player.heroes || []).length && <p className="admin-mod__empty">Героев нет.</p>}
+            </div>
+
+            <h3>Экспертиза аккаунта</h3>
+            <p className="admin-player__hint">
+              Складывается с экспертизой каждого героя — при разборе аномальной мощи смотреть надо обе.
+            </p>
+            <p className="admin-economy__status">
+              {Object.entries(player.expertise || {}).filter(([, v]) => Number(v) > 0)
+                .map(([k, v]) => `${k}: ${v}`).join(' · ') || 'Ничего не прокачано.'}
+            </p>
+
+            <h3>Город</h3>
+            <p className="admin-economy__status">
+              Замок {player.buildings?.castleLevel ?? 1} · процветание {fmt(player.buildings?.prosperity || 0)}
+              {player.buildings?.queue ? ' · идёт стройка' : ''}
+            </p>
+            <div className="admin-economy__table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>Здание</th><th>Уровень</th></tr></thead>
+                <tbody>
+                  {Object.entries(player.buildings?.levels || {}).map(([id, lv]) => (
+                    <tr key={id}><td>{id}</td><td>{lv}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <h3>Снаряжение</h3>
+            <p className="admin-economy__status">
+              В рюкзаке: {player.equipment?.inventoryCount ?? 0}
+              {player.equipment?.items?.length < (player.equipment?.inventoryCount ?? 0)
+                ? ` · показаны первые ${player.equipment.items.length}` : ''}
+            </p>
+            <div className="admin-economy__table-wrap">
+              <table className="admin-table">
+                <thead><tr><th>Предмет</th><th>Заточка</th><th>Ковка</th><th>Свойства</th></tr></thead>
+                <tbody>
+                  {(player.equipment?.items || []).map((it) => (
+                    <tr key={it.itemUid}>
+                      <td>{it.itemUid}</td>
+                      <td>{it.sharpenLevel}{it.sharpenStat ? ` (${it.sharpenStat} +${fmt(it.sharpenValue)})` : ''}</td>
+                      <td>{it.forgeLevel}</td>
+                      <td>{(it.props || []).join(' · ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {!(player.equipment?.items || []).length && <p className="admin-mod__empty">Снаряжения нет.</p>}
             </div>
 
             <div className="admin-player__grant">
