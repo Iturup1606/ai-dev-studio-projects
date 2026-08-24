@@ -190,7 +190,17 @@ function registerAdminAllianceRoutes(app, deps) {
     if (!user) return res.status(404).json({ error: 'Игрок не найден' });
     const ag = alliance.ensureAllianceGuild(guild);
     if ((guild.members || []).includes(userId)) {
-      return res.json({ ok: true, alreadyMember: true, guildId: guild.id, userId });
+      // В ростере есть, а в профиле guildId потерян — обратный десинк
+      // (прод 2026-08-24, guest_10000195): /api/guild/mine для него отдавал
+      // { guild: null }, хотя клан его видел. Лечим и эту сторону.
+      let healedProfile = false;
+      if (!user.guildId) {
+        user.guildId = guild.id;
+        saveDataToDisk(userId);
+        healedProfile = true;
+        audit(req, 'alliance.restore_member', guild.id, { userId, healedProfile: true, reason });
+      }
+      return res.json({ ok: true, alreadyMember: true, guildId: guild.id, userId, healedProfile });
     }
     if (user.guildId && user.guildId !== guild.id) {
       return res.status(409).json({ error: 'Игрок состоит в другом альянсе', code: 'IN_OTHER_GUILD', guildId: user.guildId });

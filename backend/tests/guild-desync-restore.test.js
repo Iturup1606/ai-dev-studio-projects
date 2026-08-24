@@ -175,4 +175,33 @@ describe('admin alliances raw + restore-member', () => {
       server.close();
     }
   });
+
+  it('restore-member: в ростере есть, но guildId в профиле потерян — лечит профиль', async () => {
+    // Обратный десинк (прод 2026-08-24, guest_10000195): игрок в members,
+    // а /api/guild/mine для него отдаёт { guild: null }. alreadyMember-путь
+    // обязан восстановить привязку, иначе ручка отвечает ok, ничего не чиня.
+    const guild = mkGuild();
+    guild.members.push('u_ghost');
+    const kvProfiles = { u_ghost: { id: 'u_ghost', resources: {} } }; // guildId нет
+    const auditLog = [];
+    const server = await listen(makeAdminApp({ users: {}, guild, auditLog, kvProfiles }));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const { status, body } = await post(base, '/api/admin/alliances/g1/restore-member', {
+        userId: 'u_ghost', reason: 'обратный десинк: в members, guildId=null',
+      });
+      assert.equal(status, 200);
+      assert.equal(body.alreadyMember, true, 'в ростере он и так был');
+      assert.equal(body.healedProfile, true, 'профиль вылечен');
+      assert.equal(kvProfiles.u_ghost.guildId, 'g1', 'привязка восстановлена');
+      assert.equal(auditLog[0].action, 'alliance.restore_member');
+      // Повтор — уже ничего не чинит:
+      const again = await post(base, '/api/admin/alliances/g1/restore-member', {
+        userId: 'u_ghost', reason: 'повтор',
+      });
+      assert.equal(again.body.healedProfile, false);
+    } finally {
+      server.close();
+    }
+  });
 });

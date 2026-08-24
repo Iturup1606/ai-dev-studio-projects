@@ -429,9 +429,11 @@ function registerGuildRoutes(app, deps) {
     }
     // Блок «Сегодня» на обзоре (1.9.22): арена, атаки босса и помощь — те же
     // дневные лимиты, что уже ограничивают игрока, а не отдельные счётчики.
+    // arenaMax — персональный кап (maxFor): у Elite сезонного пропуска он 15,
+    // а не 10, иначе кольцо арены на обзоре врёт владельцам Elite.
     guild.today = alliance.todayActivityFor(user, {
       arenaLeft: pvpEnergy.get(user),
-      arenaMax: pvpEnergy.max,
+      arenaMax: pvpEnergy.maxFor(user),
       bossAttacksLeft: bossLeft,
     });
     res.json({ guild });
