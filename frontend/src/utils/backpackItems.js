@@ -96,6 +96,9 @@ export const CRAFT_MATERIALS = {
   // рюкзаке не видел. Нашлось тестом синхронности каталогов.
   reforge_rune: { name: 'Руна перековки', nameKey: 'material.name.reforge_rune', icon: '⚒️', rarity: 'epic', description: 'Стирает память металла: позволяет перековать характеристики вещи.', descriptionKey: 'material.desc.reforge_rune' },
   oath_seal: { name: 'Печать зарока', nameKey: 'material.name.oath_seal', icon: '🛡️', rarity: 'legendary', description: 'Камень заточки: при провале уровень не падает, но шанс вдесятеро меньше.', descriptionKey: 'material.desc.oath_seal' },
+  // Камень верной руки (2.0.22): без записи здесь материал не показывался ни в
+  // рюкзаке, ни в каталоге — тест синхронности каталогов это и ловит.
+  steady_hand_stone: { name: 'Камень верной руки', nameKey: 'material.name.steady_hand_stone', icon: '🎯', rarity: 'rare', description: '+10% к шансу удачной ковки. Кладётся один за попытку.', descriptionKey: 'material.desc.steady_hand_stone' },
 };
 
 export const CRAFTED_ITEM_META = {

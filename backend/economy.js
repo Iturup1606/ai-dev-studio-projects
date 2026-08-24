@@ -145,12 +145,15 @@ function upgradeCost(building, level) {
 //
 // Алмазы берём только за легендарки и ровно GEAR_CRYSTAL_CAP (3000💎).
 const GEAR_CRYSTAL_CAP = 3000; // алмазы за легендарный крафт — фикс, не растёт
+// 2.0.22 (решение владельца): золото из ковки убрано — оно зарабатывается в
+// башне и идёт на прокачку героев, а не на снаряжение. Барьер снаряжения — это
+// материалы (сердце босса и именные трофеи), а не мягкие ресурсы.
 const GEAR_FLAT_COST = {
-  common:    { wood: 200000,  stone: 200000,  gold: 200000 },
-  uncommon:  { wood: 400000,  stone: 400000,  gold: 400000 },
-  rare:      { wood: 600000,  stone: 600000,  gold: 600000 },
-  epic:      { wood: 1400000, stone: 1400000, gold: 1400000, iron: 1400000 },
-  legendary: { wood: 3200000, stone: 3200000, gold: 3200000, iron: 3200000, crystals: GEAR_CRYSTAL_CAP },
+  common:    { wood: 200000,  stone: 200000 },
+  uncommon:  { wood: 400000,  stone: 400000 },
+  rare:      { wood: 600000,  stone: 600000 },
+  epic:      { wood: 1400000, stone: 1400000, iron: 1400000 },
+  legendary: { wood: 3200000, stone: 3200000, iron: 3200000, crystals: GEAR_CRYSTAL_CAP },
 };
 
 /** Цена крафта по редкости. tierIndex оставлен в сигнатуре — он больше не влияет. */
@@ -173,16 +176,23 @@ function gearCraftCost(recipe, _tierIndex = 0) {
  * До эпического уровня редкий материал нужен в штуках (1–2), у эпических и
  * легендарных счёт идёт на десятки: разрыв между «поковырялся» и «собирал».
  */
+// Базовые (не именные) материалы редкости. Осколки мирового босса убраны
+// совсем (2.0.22, решение владельца) — их роль забрало сердце босса, которое
+// нужно КАЖДОЙ вещи (см. GEAR_BOSS_HEART).
 const GEAR_MATERIAL_BASE = {
   common:    { iron_ore: 12, wood_mat: 8 },
   uncommon:  { iron_ore: 20, wood_mat: 14, beast_leather: 10 },
-  // Сердце босса нужно КАЖДОЙ редкой и эпической вещи (решение владельца):
-  // падает оно только с мирового босса, поэтому редкая экипировка требует
-  // участия в общем бою, а не одиночного фарма подземелья.
-  rare:      { iron_ore: 30, stone_dust: 20, silver_shard: 6, boss_heart: 2 },
-  epic:      { blood_crystal: 14, magic_essence: 12, world_boss_shard: 4, boss_heart: 10 },
-  legendary: { ancient_seal: 10, dark_relic: 8, world_boss_shard: 12 },
+  rare:      { iron_ore: 30, stone_dust: 20, silver_shard: 6 },
+  epic:      { blood_crystal: 14, magic_essence: 12 },
+  legendary: {}, // весь набор легендарки — три именных эпических материала ниже
 };
+
+/**
+ * Сердце босса — в КАЖДОМ рецепте, фиксированно по редкости (2.0.22, решение
+ * владельца): обычные 1, редкие 3, эпические 5, легендарные 8. Единственный
+ * материал, общий для всей экипировки; именные трофеи у каждого предмета свои.
+ */
+const GEAR_BOSS_HEART = { common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8 };
 
 /**
  * ИМЕННОЙ материал предмета (2.0.22, решение владельца): «одному нужно сердце
@@ -193,21 +203,32 @@ const GEAR_MATERIAL_BASE = {
  * всегда один и тот же материал, а не новый после каждого перезапуска) и при
  * этом ровное по всему каталогу.
  */
-const GEAR_SIGNATURE_POOL = {
-  // Сердце босса здесь НЕ участвует: оно базовое у всей редкой и эпической
-  // экипировки. Руна перековки и закалочное ядро не участвуют нигде — у них
-  // своё назначение (перековка и заточка), и тратить их ещё и на крафт значило
-  // бы отобрать эти механики у игрока.
-  rare:      [{ rune_shard: 2 }, { blood_crystal: 2 }, { magic_essence: 1 }, { silver_shard: 4 }],
-  epic:      [{ dark_relic: 10 }, { dragon_shard: 12 }, { ancient_seal: 9 }, { crimson_lot: 3 }],
-  legendary: [{ dark_relic: 20 }, { dragon_shard: 22 }, { crimson_lot: 6, oath_seal: 2 }, { ancient_seal: 24 }],
+const EPIC_SIGNATURE_POOL = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
+const RARE_SIGNATURE_POOL = ['rune_shard', 'blood_crystal', 'magic_essence', 'silver_shard'];
+const GEAR_SIGNATURE = {
+  rare:      { pool: RARE_SIGNATURE_POOL, pick: 1, qty: 4 },
+  epic:      { pool: EPIC_SIGNATURE_POOL, pick: 2, qty: 6 },
+  legendary: { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 9 },
 };
 
-function signatureIndex(recipeId, poolSize) {
-  const id = String(recipeId || '');
+function hashInt(str) {
   let hash = 0;
-  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) % 100000;
-  return poolSize ? hash % poolSize : 0;
+  const str2 = String(str || '');
+  for (let i = 0; i < str2.length; i += 1) hash = (hash * 31 + str2.charCodeAt(i)) % 1000000007;
+  return hash;
+}
+
+/** Выбрать `pick` РАЗНЫХ элементов пула детерминированно по id рецепта. */
+function pickSignature(recipeId, pool, pick) {
+  const out = [];
+  const avail = [...pool];
+  let seed = hashInt(recipeId) + 1;
+  for (let i = 0; i < pick && avail.length; i += 1) {
+    const idx = seed % avail.length;
+    out.push(avail.splice(idx, 1)[0]);
+    seed = Math.floor(seed / avail.length) + hashInt(recipeId + ':' + i) + 1;
+  }
+  return out;
 }
 
 const GEAR_MATERIAL_COST = GEAR_MATERIAL_BASE; // совместимость с прежним именем
@@ -239,11 +260,13 @@ function gearCraftChance(recipe, { luckStones = 0 } = {}) {
 function gearMaterialCost(recipe) {
   const rarity = recipe?.rarity || 'common';
   const base = { ...(GEAR_MATERIAL_BASE[rarity] || GEAR_MATERIAL_BASE.common) };
-  const pool = GEAR_SIGNATURE_POOL[rarity];
-  if (!pool || !pool.length) return base;
-  const signature = pool[signatureIndex(recipe?.id, pool.length)];
-  for (const [mat, qty] of Object.entries(signature)) {
-    base[mat] = (base[mat] || 0) + qty;
+  const heart = GEAR_BOSS_HEART[rarity];
+  if (heart) base.boss_heart = (base.boss_heart || 0) + heart; // сердце босса — всегда
+  const sig = GEAR_SIGNATURE[rarity];
+  if (sig) {
+    for (const mat of pickSignature(recipe?.id, sig.pool, sig.pick)) {
+      base[mat] = (base[mat] || 0) + sig.qty;
+    }
   }
   return base;
 }
@@ -546,6 +569,7 @@ module.exports = {
   attachGearCosts,
   gearCraftChance,
   gearMaterialCost,
+  GEAR_BOSS_HEART,
   GEAR_CRAFT_CHANCE,
   GEAR_MATERIAL_COST,
   LUCK_STONE_ID,

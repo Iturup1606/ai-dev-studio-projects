@@ -83,9 +83,12 @@ const LOTS = [
   { id: 'crystals_big', kind: 'resource', key: 'crystals', amount: 200, cost: 190, limit: 2 },
 
   // ── Материалы кузницы (редкостью, как в наградах босса) ──
-  { id: 'mat_common', kind: 'rarity', key: 'common', amount: 10, cost: 16, limit: 10 },
-  { id: 'mat_rare', kind: 'rarity', key: 'rare', amount: 5, cost: 36, limit: 8 },
-  { id: 'mat_epic', kind: 'rarity', key: 'epic', amount: 2, cost: 80, limit: 4 },
+  // 2.0.22 (решение владельца): материалы в обменнике стоят по 500 осколков, а
+  // эпический даёт ОДИН, не два — чтобы снаряжение нельзя было собрать закупкой,
+  // минуя фарм. Обменник остаётся добавкой, а не заменой добыче.
+  { id: 'mat_common', kind: 'rarity', key: 'common', amount: 10, cost: 500, limit: 10 },
+  { id: 'mat_rare', kind: 'rarity', key: 'rare', amount: 5, cost: 500, limit: 8 },
+  { id: 'mat_epic', kind: 'rarity', key: 'epic', amount: 1, cost: 500, limit: 4 },
 
   // ── Ресурсы замка: утешительная полка ──
   { id: 'res_gold', kind: 'resource', key: 'gold', amount: 150_000, cost: 20, limit: 10 },

@@ -14,29 +14,21 @@ const wb = require('../world-boss');
 const DAY = '2026-07-30';
 const at = (h, m = 0) => Date.parse(`${DAY}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00Z`);
 
-describe('окна события', () => {
-  it('три окна в сутки по часу', () => {
+describe('окно события (одно на сутки, 2.0.22)', () => {
+  it('одно окно на весь день, начинается в 00:00 UTC', () => {
     const windows = wb.windowsForDay(at(0));
-    assert.equal(windows.length, 3);
-    for (const w of windows) assert.equal(w.end - w.start, wb.WINDOW_MS);
-    assert.deepEqual(windows.map((w) => new Date(w.start).getUTCHours()), wb.WINDOW_HOURS_UTC);
+    assert.equal(windows.length, 1);
+    assert.equal(windows[0].end - windows[0].start, wb.WINDOW_MS);
+    assert.equal(new Date(windows[0].start).getUTCHours(), 0);
+    assert.equal(wb.WINDOW_MS, 24 * 60 * 60 * 1000, 'окно длится сутки');
   });
 
-  it('внутри окна атака открыта, между окнами — закрыта', () => {
-    const inside = wb.windowState(at(6, 30));
-    assert.ok(inside.active, 'в 06:30 UTC окно должно идти');
-    assert.equal(inside.activeIndex, 0);
-    assert.ok(inside.msLeft > 0);
-
-    const outside = wb.windowState(at(9));
-    assert.equal(outside.active, null);
-    assert.ok(outside.msUntilNext > 0, 'должно быть время до следующего окна');
-  });
-
-  it('после третьего окна следующее — завтрашнее первое', () => {
-    const late = wb.windowState(at(23));
-    assert.equal(late.active, null);
-    assert.ok(late.msUntilNext > 6 * 3600 * 1000, `до утра должно быть больше 6 часов: ${late.msUntilNext}`);
+  it('босс доступен в любой час суток', () => {
+    for (const h of [0, 6, 12, 18, 23]) {
+      const s = wb.windowState(at(h, 30));
+      assert.ok(s.active, `в ${h}:30 UTC босс должен быть доступен`);
+      assert.ok(s.msLeft > 0);
+    }
   });
 });
 
@@ -45,9 +37,9 @@ describe('общий запас HP и личный урон', () => {
     const state = wb.emptyState(at(6), 0);
     wb.applyDamage(state, 'u1', 1000, at(6, 5));
     wb.applyDamage(state, 'u2', 2500, at(6, 6));
-    wb.applyDamage(state, 'u1', 500, at(12, 5)); // второе окно тех же суток
+    wb.applyDamage(state, 'u1', 500, at(12, 5)); // тот же день, позже
     assert.equal(state.maxHp - state.hp, 4000, 'общий запас уменьшился на суммарный урон');
-    assert.equal(state.damage.u1, 1500, 'личный урон копится за все окна суток');
+    assert.equal(state.damage.u1, 1500, 'личный урон копится за сутки');
     assert.equal(state.best.u1, 1000, 'лучший удар — максимум, а не последний');
   });
 
@@ -64,15 +56,23 @@ describe('общий запас HP и личный урон', () => {
     assert.equal(state.hp, 0, 'запас босса не уходит в минус');
   });
 
-  it('атаки ограничены по окну и восстанавливаются в следующем', () => {
-    const state = wb.emptyState(at(6), 0);
+  it('3 атаки в день, лимит держится весь день (2.0.22)', () => {
+    const state = wb.emptyState(at(0), 0);
     for (let i = 0; i < wb.ATTACKS_PER_WINDOW; i += 1) {
       assert.ok(wb.spendAttack(state, 'u1', at(6, 10)), `атака ${i + 1} должна пройти`);
     }
-    assert.equal(wb.spendAttack(state, 'u1', at(6, 20)), false, 'сверх лимита окна атаковать нельзя');
-    assert.equal(wb.attacksLeft(state, 'u1', at(6, 20)), 0);
-    assert.equal(wb.attacksLeft(state, 'u1', at(12, 5)), wb.ATTACKS_PER_WINDOW, 'новое окно — новые атаки');
-    assert.equal(wb.attacksLeft(state, 'u1', at(9)), 0, 'вне окна атак нет');
+    assert.equal(wb.spendAttack(state, 'u1', at(18, 20)), false, 'сверх дневного лимита атаковать нельзя');
+    assert.equal(wb.attacksLeft(state, 'u1', at(23)), 0, 'лимит держится до конца дня');
+  });
+
+  it('покупная попытка добавляет к дневному лимиту (макс +2)', () => {
+    const state = wb.emptyState(at(0), 0);
+    assert.equal(wb.attackCap(state, 'u1'), wb.ATTACKS_PER_WINDOW);
+    assert.ok(wb.grantPurchasedAttack(state, 'u1'));
+    assert.ok(wb.grantPurchasedAttack(state, 'u1'));
+    assert.equal(wb.grantPurchasedAttack(state, 'u1'), false, 'больше 2 попыток купить нельзя');
+    assert.equal(wb.attackCap(state, 'u1'), wb.ATTACKS_PER_WINDOW + wb.PURCHASABLE_ATTACKS);
+    assert.equal(wb.attacksLeft(state, 'u1', at(12)), wb.ATTACKS_PER_WINDOW + 2);
   });
 });
 

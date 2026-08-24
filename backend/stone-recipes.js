@@ -25,7 +25,7 @@ const STONE_RECIPES = [
     rarity: 'rare',
     // Осколки мирового босса в рецепте намеренно: камень должен стоить участия
     // в общем бою, иначе он превратится в бесплатную страховку для крафта.
-    cost: { stone_dust: 25, iron_ore: 20, silver_shard: 6, world_boss_shard: 2 },
+    cost: { stone_dust: 25, iron_ore: 20, silver_shard: 6, boss_heart: 1 },
   },
   {
     id: 'crimson_lot',

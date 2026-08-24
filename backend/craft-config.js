@@ -259,7 +259,7 @@ const MATERIAL_CRAFT_RECIPES = [
     outputId: 'steady_hand_stone',
     // Осколки мирового босса в рецепте намеренно: камень должен стоить
     // участия в боссе, иначе он превратится в бесплатную страховку.
-    cost: { stone_dust: 25, iron_ore: 20, silver_shard: 6, world_boss_shard: 2 },
+    cost: { stone_dust: 25, iron_ore: 20, silver_shard: 6, boss_heart: 1 },
   },
   {
     id: 'iron_sword',

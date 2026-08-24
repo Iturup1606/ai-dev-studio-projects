@@ -453,6 +453,59 @@ function registerWorldBossRoutes(app, deps) {
     return response;
   }
 
+  /**
+   * Купить доп. попытку боя с мировым боссом за алмазы (2.0.22). Лимит покупок
+   * на сутки — PURCHASABLE_ATTACKS; счётчик живёт в суточном состоянии босса и
+   * обнуляется вместе с ним. Списываем алмазы ТОЛЬКО после успешной отметки —
+   * иначе на упёртом лимите игрок платил бы за воздух.
+   */
+  app.post('/api/world-boss/buy-attempt', async (req, res) => {
+    try {
+      const { status, body } = await withIdempotentResult(
+        req.body?.userId,
+        req.securityContext?.requestId,
+        async (user, markResult) => {
+          if (!user) return { status: 404, body: { error: 'not found' } };
+          await syncWorld();
+          const now = Date.now();
+          const state = stateFor(now);
+          if (wb.purchasedAttacks(state, user.id) >= wb.PURCHASABLE_ATTACKS) {
+            return {
+              status: 400,
+              body: { error: 'Больше попыток на сегодня купить нельзя', code: 'WORLD_BOSS_BUY_LIMIT' },
+            };
+          }
+          const cost = wb.ATTACK_PURCHASE_COST;
+          const charge = ac.chargeResources(user, { crystals: cost }, {
+            actionType: 'world_boss_buy_attempt',
+            requestId: req.securityContext?.requestId,
+            meta: { date: state.date },
+          });
+          if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'NOT_ENOUGH_CRYSTALS' } };
+          // Отметку ставим ПОСЛЕ списания: если оно не прошло, попытку не даём.
+          wb.grantPurchasedAttack(state, user.id);
+          await saveWorld();
+          const result = {
+            status: 200,
+            body: {
+              ok: true,
+              attacksLeft: wb.attacksLeft(state, user.id, now),
+              purchased: wb.purchasedAttacks(state, user.id),
+              cost,
+              user: publicState(user),
+            },
+          };
+          markResult(result);
+          await saveDataToDisk(user.id);
+          return result;
+        },
+      );
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
+  });
+
   app.post('/api/world-boss/attack', async (req, res) => {
     try {
       const { status, body } = await withIdempotentResult(

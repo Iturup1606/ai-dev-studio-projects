@@ -8,12 +8,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "violet",
     "nameKey": "equip.name.iron_sword",
@@ -83,12 +83,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "red",
     "nameKey": "equip.name.rusty_axe",
@@ -158,12 +158,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "gold",
     "nameKey": "equip.name.hunter_bow",
@@ -233,15 +233,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 6,
-      "boss_heart": 2,
-      "rune_shard": 2
+      "boss_heart": 3,
+      "rune_shard": 4
     },
     "color": "red",
     "nameKey": "equip.name.steel_blade",
@@ -311,14 +310,13 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 10,
-      "boss_heart": 2
+      "boss_heart": 3
     },
     "color": "gold",
     "nameKey": "equip.name.silver_saber",
@@ -388,15 +386,13 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
-      "silver_shard": 6,
-      "boss_heart": 2,
-      "blood_crystal": 2
+      "silver_shard": 10,
+      "boss_heart": 3
     },
     "color": "violet",
     "nameKey": "equip.name.frost_halberd",
@@ -467,15 +463,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "crimson_lot": 3
+      "boss_heart": 5,
+      "ancient_seal": 6,
+      "crimson_lot": 6
     },
     "color": "red",
     "nameKey": "equip.name.chaos_axe",
@@ -546,15 +541,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "dark_relic": 10
+      "boss_heart": 5,
+      "dark_relic": 6,
+      "ancient_seal": 6
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_fang",
@@ -625,15 +619,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "crimson_lot": 3
+      "boss_heart": 5,
+      "dragon_shard": 6,
+      "dark_relic": 6
     },
     "color": "violet",
     "nameKey": "equip.name.soul_reaper",
@@ -704,16 +697,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 8,
-      "world_boss_shard": 12,
-      "crimson_lot": 6,
-      "oath_seal": 2
+      "boss_heart": 8,
+      "dragon_shard": 9,
+      "ancient_seal": 9,
+      "crimson_lot": 9
     },
     "color": "violet",
     "nameKey": "equip.name.doom_blade",
@@ -784,16 +775,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 8,
-      "world_boss_shard": 12,
-      "crimson_lot": 6,
-      "oath_seal": 2
+      "boss_heart": 8,
+      "dark_relic": 9,
+      "crimson_lot": 9,
+      "dragon_shard": 9
     },
     "color": "gold",
     "nameKey": "equip.name.godslayer",
@@ -864,16 +853,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 8,
-      "world_boss_shard": 12,
-      "crimson_lot": 6,
-      "oath_seal": 2
+      "boss_heart": 8,
+      "crimson_lot": 9,
+      "dark_relic": 9,
+      "dragon_shard": 9
     },
     "color": "red",
     "nameKey": "equip.name.blood_reaver",
@@ -943,12 +930,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "gold",
     "nameKey": "equip.name.leather_armor",
@@ -1018,12 +1005,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "red",
     "nameKey": "equip.name.iron_cuirass",
@@ -1093,12 +1080,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "violet",
     "nameKey": "equip.name.padded_vest",
@@ -1168,15 +1155,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 6,
-      "boss_heart": 2,
-      "blood_crystal": 2
+      "boss_heart": 3,
+      "magic_essence": 4
     },
     "color": "gold",
     "nameKey": "equip.name.chain_mail",
@@ -1246,15 +1232,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 6,
-      "boss_heart": 2,
-      "magic_essence": 1
+      "boss_heart": 3,
+      "rune_shard": 4
     },
     "color": "violet",
     "nameKey": "equip.name.scale_armor",
@@ -1324,15 +1309,13 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
-      "silver_shard": 6,
-      "boss_heart": 2,
-      "rune_shard": 2
+      "silver_shard": 10,
+      "boss_heart": 3
     },
     "color": "red",
     "nameKey": "equip.name.knight_plate",
@@ -1403,15 +1386,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "ancient_seal": 9
+      "boss_heart": 5,
+      "dark_relic": 6,
+      "ancient_seal": 6
     },
     "color": "violet",
     "nameKey": "equip.name.plate_armor",
@@ -1482,15 +1464,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "ancient_seal": 9
+      "boss_heart": 5,
+      "dark_relic": 6,
+      "crimson_lot": 6
     },
     "color": "red",
     "nameKey": "equip.name.demon_plate",
@@ -1561,15 +1542,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "ancient_seal": 9
+      "boss_heart": 5,
+      "dark_relic": 6,
+      "ancient_seal": 6
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_scale",
@@ -1640,14 +1620,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 28,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "crimson_lot": 9,
+      "dragon_shard": 9,
+      "dark_relic": 9
     },
     "color": "violet",
     "nameKey": "equip.name.void_armor",
@@ -1718,14 +1698,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 34,
-      "dark_relic": 8,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "dragon_shard": 9,
+      "dark_relic": 9,
+      "crimson_lot": 9
     },
     "color": "gold",
     "nameKey": "equip.name.titan_plate",
@@ -1796,14 +1776,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 34,
-      "dark_relic": 8,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "dark_relic": 9,
+      "dragon_shard": 9,
+      "ancient_seal": 9
     },
     "color": "red",
     "nameKey": "equip.name.phoenix_mail",
@@ -1873,12 +1853,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "violet",
     "nameKey": "equip.name.iron_helm",
@@ -1948,12 +1928,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "red",
     "nameKey": "equip.name.bone_helm",
@@ -2023,12 +2003,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "gold",
     "nameKey": "equip.name.scout_hood",
@@ -2098,15 +2078,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 6,
-      "boss_heart": 2,
-      "blood_crystal": 2
+      "boss_heart": 3,
+      "magic_essence": 4
     },
     "color": "red",
     "nameKey": "equip.name.battle_helm",
@@ -2176,14 +2155,13 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 10,
-      "boss_heart": 2
+      "boss_heart": 3
     },
     "color": "gold",
     "nameKey": "equip.name.horned_helm",
@@ -2253,14 +2231,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
-      "silver_shard": 10,
-      "boss_heart": 2
+      "silver_shard": 6,
+      "boss_heart": 3,
+      "blood_crystal": 4
     },
     "color": "violet",
     "nameKey": "equip.name.mage_circlet",
@@ -2331,15 +2309,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "crimson_lot": 3
+      "boss_heart": 5,
+      "ancient_seal": 6,
+      "dark_relic": 6
     },
     "color": "violet",
     "nameKey": "equip.name.crown_shadows",
@@ -2410,15 +2387,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "dragon_shard": 12
+      "boss_heart": 5,
+      "dark_relic": 6,
+      "ancient_seal": 6
     },
     "color": "red",
     "nameKey": "equip.name.skull_crown",
@@ -2489,15 +2465,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "dark_relic": 10
+      "boss_heart": 5,
+      "crimson_lot": 6,
+      "ancient_seal": 6
     },
     "color": "gold",
     "nameKey": "equip.name.arcane_visage",
@@ -2568,14 +2543,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 34,
-      "dark_relic": 8,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "dragon_shard": 9,
+      "dark_relic": 9,
+      "crimson_lot": 9
     },
     "color": "gold",
     "nameKey": "equip.name.divine_crown",
@@ -2646,14 +2621,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 28,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "crimson_lot": 9,
+      "ancient_seal": 9,
+      "dragon_shard": 9
     },
     "color": "violet",
     "nameKey": "equip.name.crown_eternity",
@@ -2724,14 +2699,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 28,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "crimson_lot": 9,
+      "dragon_shard": 9,
+      "ancient_seal": 9
     },
     "color": "red",
     "nameKey": "equip.name.mind_guard",
@@ -2801,12 +2776,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "violet",
     "nameKey": "equip.name.leather_boots",
@@ -2876,12 +2851,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "red",
     "nameKey": "equip.name.runner_boots",
@@ -2951,12 +2926,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "gold",
     "nameKey": "equip.name.traveler_boots",
@@ -3026,15 +3001,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 6,
-      "boss_heart": 2,
-      "blood_crystal": 2
+      "boss_heart": 3,
+      "magic_essence": 4
     },
     "color": "violet",
     "nameKey": "equip.name.swift_boots",
@@ -3104,15 +3078,13 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
-      "silver_shard": 6,
-      "boss_heart": 2,
-      "magic_essence": 1
+      "silver_shard": 10,
+      "boss_heart": 3
     },
     "color": "red",
     "nameKey": "equip.name.hunter_boots",
@@ -3182,15 +3154,13 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
-      "silver_shard": 6,
-      "boss_heart": 2,
-      "rune_shard": 2
+      "silver_shard": 10,
+      "boss_heart": 3
     },
     "color": "gold",
     "nameKey": "equip.name.wind_treads",
@@ -3261,15 +3231,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "ancient_seal": 9
+      "boss_heart": 5,
+      "dragon_shard": 6,
+      "crimson_lot": 6
     },
     "color": "red",
     "nameKey": "equip.name.shadow_boots",
@@ -3340,15 +3309,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "crimson_lot": 3
+      "boss_heart": 5,
+      "dark_relic": 6,
+      "dragon_shard": 6
     },
     "color": "violet",
     "nameKey": "equip.name.phantom_boots",
@@ -3419,15 +3387,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "dark_relic": 10
+      "boss_heart": 5,
+      "ancient_seal": 6,
+      "crimson_lot": 6
     },
     "color": "gold",
     "nameKey": "equip.name.thunder_steps",
@@ -3498,14 +3465,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 34,
-      "dark_relic": 8,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "crimson_lot": 9,
+      "dark_relic": 9,
+      "dragon_shard": 9
     },
     "color": "red",
     "nameKey": "equip.name.storm_boots",
@@ -3576,16 +3543,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 8,
-      "world_boss_shard": 12,
-      "crimson_lot": 6,
-      "oath_seal": 2
+      "boss_heart": 8,
+      "dragon_shard": 9,
+      "crimson_lot": 9,
+      "dark_relic": 9
     },
     "color": "gold",
     "nameKey": "equip.name.boots_of_god",
@@ -3656,14 +3621,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 28,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "dark_relic": 9,
+      "ancient_seal": 9,
+      "dragon_shard": 9
     },
     "color": "violet",
     "nameKey": "equip.name.void_treads",
@@ -3733,12 +3698,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "red",
     "nameKey": "equip.name.copper_ring",
@@ -3808,12 +3773,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "violet",
     "nameKey": "equip.name.silver_ring",
@@ -3883,12 +3848,12 @@
     "bonus": {},
     "cost": {
       "wood": 200000,
-      "stone": 200000,
-      "gold": 200000
+      "stone": 200000
     },
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8
+      "wood_mat": 8,
+      "boss_heart": 1
     },
     "color": "gold",
     "nameKey": "equip.name.signet_ring",
@@ -3958,15 +3923,13 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
-      "silver_shard": 6,
-      "boss_heart": 2,
-      "rune_shard": 2
+      "silver_shard": 10,
+      "boss_heart": 3
     },
     "color": "violet",
     "nameKey": "equip.name.mystic_ring",
@@ -4036,14 +3999,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
-      "silver_shard": 10,
-      "boss_heart": 2
+      "silver_shard": 6,
+      "boss_heart": 3,
+      "blood_crystal": 4
     },
     "color": "gold",
     "nameKey": "equip.name.sage_ring",
@@ -4113,15 +4076,14 @@
     "bonus": {},
     "cost": {
       "wood": 600000,
-      "stone": 600000,
-      "gold": 600000
+      "stone": 600000
     },
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
       "silver_shard": 6,
-      "boss_heart": 2,
-      "rune_shard": 2
+      "boss_heart": 3,
+      "blood_crystal": 4
     },
     "color": "red",
     "nameKey": "equip.name.ember_ring",
@@ -4192,15 +4154,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "dragon_shard": 12
+      "boss_heart": 5,
+      "crimson_lot": 6,
+      "ancient_seal": 6
     },
     "color": "violet",
     "nameKey": "equip.name.arcane_ring",
@@ -4271,15 +4232,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "crimson_lot": 3
+      "boss_heart": 5,
+      "ancient_seal": 6,
+      "crimson_lot": 6
     },
     "color": "red",
     "nameKey": "equip.name.ring_of_souls",
@@ -4350,15 +4310,14 @@
     "cost": {
       "wood": 1400000,
       "stone": 1400000,
-      "gold": 1400000,
       "iron": 1400000
     },
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "world_boss_shard": 4,
-      "boss_heart": 10,
-      "dragon_shard": 12
+      "boss_heart": 5,
+      "dragon_shard": 6,
+      "ancient_seal": 6
     },
     "color": "gold",
     "nameKey": "equip.name.star_ring",
@@ -4429,14 +4388,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 28,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "crimson_lot": 9,
+      "ancient_seal": 9,
+      "dragon_shard": 9
     },
     "color": "red",
     "nameKey": "equip.name.ring_of_power",
@@ -4507,14 +4466,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 34,
-      "dark_relic": 8,
-      "world_boss_shard": 12
+      "boss_heart": 8,
+      "dark_relic": 9,
+      "ancient_seal": 9,
+      "dragon_shard": 9
     },
     "color": "violet",
     "nameKey": "equip.name.ring_infinity",
@@ -4585,16 +4544,14 @@
     "cost": {
       "wood": 3200000,
       "stone": 3200000,
-      "gold": 3200000,
       "iron": 3200000,
       "crystals": 3000
     },
     "materials": {
-      "ancient_seal": 10,
-      "dark_relic": 8,
-      "world_boss_shard": 12,
-      "crimson_lot": 6,
-      "oath_seal": 2
+      "boss_heart": 8,
+      "ancient_seal": 9,
+      "dark_relic": 9,
+      "dragon_shard": 9
     },
     "color": "gold",
     "nameKey": "equip.name.aegis_ring",

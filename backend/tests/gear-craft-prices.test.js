@@ -45,28 +45,36 @@ test('позиция предмета в линии слота на цену н�
   assert.deepEqual(gearCraftCost(leg, 0), gearCraftCost(leg, 2), 'tierIndex не должен менять цену');
 });
 
-test('легендарка = 3.2M каждого ресурса, эпик дешевле, common самый дешёвый', () => {
+test('легендарка = 3.2M дерева/камня/железа, БЕЗ золота (2.0.22)', () => {
+  // Золото из ковки убрано (решение владельца): оно кормит прокачку героев.
   assert.deepEqual(RECIPE_BY_ID.doom_blade.cost, {
-    wood: 3200000, stone: 3200000, gold: 3200000, iron: 3200000, crystals: 3000,
+    wood: 3200000, stone: 3200000, iron: 3200000, crystals: 3000,
   });
-  assert.equal(GEAR_FLAT_COST.epic.gold, 1400000);
-  assert.equal(GEAR_FLAT_COST.common.gold, 200000);
-  assert.ok(GEAR_FLAT_COST.common.gold < GEAR_FLAT_COST.rare.gold);
-  assert.ok(GEAR_FLAT_COST.rare.gold < GEAR_FLAT_COST.epic.gold);
-  assert.ok(GEAR_FLAT_COST.epic.gold < GEAR_FLAT_COST.legendary.gold);
+  for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
+    assert.equal(GEAR_FLAT_COST[rarity].gold, undefined, `${rarity}: золото должно быть убрано`);
+  }
+  assert.ok(GEAR_FLAT_COST.common.wood < GEAR_FLAT_COST.rare.wood);
+  assert.ok(GEAR_FLAT_COST.rare.wood < GEAR_FLAT_COST.epic.wood);
+  assert.ok(GEAR_FLAT_COST.epic.wood < GEAR_FLAT_COST.legendary.wood);
 });
 
-test('крафт снаряжения снова тратит материалы, включая осколки босса', () => {
-  // 2.0.22 (решение владельца): материалы вернулись в ковку — до этого добыча с
-  // боссов не расходовалась НИГДЕ и копилась мёртвым грузом. Осколки мирового
-  // босса входят в эпик и легендарку: у босса появился смысл помимо рейтинга.
+test('сердце босса в каждом рецепте: 1/3/5/8, осколков босса нет (2.0.22)', () => {
+  // Сердце босса — единственный общий материал; осколки мирового босса из
+  // рецептов убраны (решение владельца).
+  const need = { common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8 };
   for (const r of CRAFT_RECIPES) {
     assert.ok(Object.keys(r.materials || {}).length > 0, `${r.id}: рецепт без материалов`);
+    assert.equal(r.materials.world_boss_shard, undefined, `${r.id}: осколок босса должен быть убран`);
+    assert.equal(r.materials.boss_heart, need[r.rarity], `${r.id}: сердец должно быть ${need[r.rarity]}`);
   }
-  const epic = CRAFT_RECIPES.find((r) => r.rarity === 'epic');
-  const legendary = CRAFT_RECIPES.find((r) => r.rarity === 'legendary');
-  assert.ok(epic.materials.world_boss_shard > 0, 'эпик без осколков мирового босса');
-  assert.ok(legendary.materials.world_boss_shard > 0, 'легендарка без осколков мирового босса');
+});
+
+test('у легендарки три РАЗНЫХ именных эпических материала', () => {
+  const EPIC = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
+  for (const r of CRAFT_RECIPES.filter((x) => x.rarity === 'legendary')) {
+    const named = Object.keys(r.materials).filter((m) => EPIC.includes(m));
+    assert.equal(named.length, 3, `${r.id}: должно быть 3 именных материала, а не ${named.length}`);
+  }
 });
 
 test('шанс ковки: 95/82/72/65 и +10% от камня верной руки', () => {

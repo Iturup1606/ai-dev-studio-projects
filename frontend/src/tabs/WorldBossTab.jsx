@@ -150,6 +150,24 @@ export function BossDossier({ boss, upcoming, t }) {
         </>
       )}
 
+      {/* Как достаётся сердце босса (2.0.22): единственный материал, общий для
+          всей экипировки, поэтому его добыча вынесена прямо в досье. */}
+      <p className="wb-dossier__title">{t('worldBoss.dossier.dropTitle')}</p>
+      <ul className="wb-dossier__drops">
+        <li className="wb-dossier__trait">
+          <b>{t('worldBoss.dossier.heartFromBattle')}</b>
+          <span>{t('worldBoss.dossier.heartFromBattleBody')}</span>
+        </li>
+        <li className="wb-dossier__trait">
+          <b>{t('worldBoss.dossier.heartFromBoss')}</b>
+          <span>{t('worldBoss.dossier.heartFromBossBody')}</span>
+        </li>
+        <li className="wb-dossier__trait">
+          <b>{t('worldBoss.dossier.heartNeed')}</b>
+          <span>{t('worldBoss.dossier.heartNeedBody')}</span>
+        </li>
+      </ul>
+
       <p className="wb-dossier__title">{t('worldBoss.dossier.traits')}</p>
       <ul className="wb-dossier__traits">
         {d.traits.map((key) => (
@@ -230,6 +248,22 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     const poll = setInterval(load, 60000);
     return () => { clearInterval(tick); clearInterval(poll); };
   }, [load, state, receivedAt]);
+
+  async function buyAttempt() {
+    if (busy) return;
+    setBusy(true);
+    setMsg('');
+    try {
+      const data = await api('/api/world-boss/buy-attempt', { userId });
+      if (data.user) onUserUpdate?.(data.user);
+      // Состояние попыток свежее приходит следующим опросом; здесь достаточно
+      // обновить профиль (списанные алмазы) и снять блокировку кнопки.
+      setMsg(t('worldBoss.buyDone', { cost: data.cost }));
+    } catch (e) {
+      setMsg(normalizeAppError(e, t));
+    }
+    setBusy(false);
+  }
 
   async function attack() {
     if (busy) return;
@@ -384,9 +418,25 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
               {t('worldBoss.attempts', { left: attemptsLeft, max: win.attacksPerWindow })}
             </p>
 
-            <button type="button" className={`wb-attack ${canAttack ? '' : 'is-locked'}`} disabled={!canAttack} onClick={attack}>
-              {win.active ? t('worldBoss.attackBtn') : t('worldBoss.waitWindow')}
-            </button>
+            <div className="wb-attack-row">
+              <button type="button" className={`wb-attack ${canAttack ? '' : 'is-locked'}`} disabled={!canAttack} onClick={attack}>
+                {win.active ? t('worldBoss.attackBtn') : t('worldBoss.waitWindow')}
+              </button>
+              {/* Докупить попытку за алмазы — квадратная кнопка «+» справа от
+                  «Атаковать» (2.0.22, замечание владельца). Пока есть что купить. */}
+              {win.active && (win.attacksPurchasable ?? 0) > 0 && (
+                <button
+                  type="button"
+                  className="wb-buy-plus"
+                  disabled={busy || (resources.crystals || 0) < (win.attackPurchaseCost || 0)}
+                  onClick={buyAttempt}
+                  title={t('worldBoss.buyAttempt', { cost: win.attackPurchaseCost || 0, left: win.attacksPurchasable })}
+                >
+                  <span className="wb-buy-plus__sign">+</span>
+                  <span className="wb-buy-plus__cost">{win.attackPurchaseCost}💎</span>
+                </button>
+              )}
+            </div>
           </>
         )}
 

@@ -27,8 +27,10 @@
  * cold start, отдельного хранилища заводить не нужно.
  */
 
-const WINDOW_HOURS_UTC = [6, 12, 18];
-const WINDOW_MS = 60 * 60 * 1000;
+// 2.0.22 (решение владельца): босс появляется в 00:00 и виден ВЕСЬ день —
+// одно окно на сутки вместо трёх часовых. «Так удобнее»: не нужно ловить час.
+const WINDOW_HOURS_UTC = [0];
+const WINDOW_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Навыки боссов (2.0.5, просьба игроков «хочу знать, какие у него скиллы»).
@@ -100,8 +102,14 @@ const WORLD_BOSSES = [
   { id: 'gravemaw_colossus_prime', name: 'Первородный Колосс Могильной Пасти', role: 'tank', element: 'earth', weakTo: 'cavalry' },
 ].map((b) => ({ ...b, skills: BOSS_SKILLS[b.id] || [] }));
 
-/** Атак на окно; всего за сутки — ×3 окна. Три медальона на экране = три попытки. */
+/**
+ * Атаки за сутки: 3 бесплатные + до 2 покупных за алмазы (2.0.22, решение
+ * владельца). Окно теперь одно на день, поэтому ATTACKS_PER_WINDOW — это и есть
+ * дневная норма.
+ */
 const ATTACKS_PER_WINDOW = 3;
+const PURCHASABLE_ATTACKS = 2;
+const ATTACK_PURCHASE_COST = 300; // алмазов за одну доп. попытку
 /** Сколько строк рейтинга отдаём наружу (своя строка добавляется сверх лимита). */
 const WORLD_BOSS_RANK_VISIBLE = 50;
 /** Норма личного урона за сутки = мощь отряда × это число. */
@@ -479,11 +487,21 @@ function worldBossDailyNorm(teamPower) {
 }
 
 /** Сколько атак осталось игроку в ТЕКУЩЕМ окне. */
+/** Сколько доп. попыток игрок купил сегодня (0..PURCHASABLE_ATTACKS). */
+function purchasedAttacks(state, userId) {
+  return Math.max(0, Math.min(PURCHASABLE_ATTACKS, Number(state?.purchased?.[userId]) || 0));
+}
+
+/** Дневной лимит попыток игрока: база + купленные. */
+function attackCap(state, userId) {
+  return ATTACKS_PER_WINDOW + purchasedAttacks(state, userId);
+}
+
 function attacksLeft(state, userId, now = Date.now()) {
   const { activeIndex } = windowState(now);
   if (activeIndex < 0) return 0;
   const spent = state?.attacks?.[userId]?.[activeIndex] || 0;
-  return Math.max(0, ATTACKS_PER_WINDOW - spent);
+  return Math.max(0, attackCap(state, userId) - spent);
 }
 
 function spendAttack(state, userId, now = Date.now()) {
@@ -492,8 +510,21 @@ function spendAttack(state, userId, now = Date.now()) {
   state.attacks = state.attacks || {};
   state.attacks[userId] = state.attacks[userId] || {};
   const spent = state.attacks[userId][activeIndex] || 0;
-  if (spent >= ATTACKS_PER_WINDOW) return false;
+  if (spent >= attackCap(state, userId)) return false;
   state.attacks[userId][activeIndex] = spent + 1;
+  return true;
+}
+
+/**
+ * Отметить купленную попытку. Возвращает false, если лимит покупок исчерпан
+ * (списывать алмазы в этом случае нельзя). Счётчик живёт в суточном состоянии
+ * босса и обнуляется вместе с ним при смене даты.
+ */
+function grantPurchasedAttack(state, userId) {
+  const have = purchasedAttacks(state, userId);
+  if (have >= PURCHASABLE_ATTACKS) return false;
+  state.purchased = state.purchased || {};
+  state.purchased[userId] = have + 1;
   return true;
 }
 
@@ -610,6 +641,10 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
       msUntilNext: win.msUntilNext,
       attacksLeft: attacksLeft(state, userId, now),
       attacksPerWindow: ATTACKS_PER_WINDOW,
+      // Покупка доп. попыток за алмазы (2.0.22): клиент рисует кнопку по этим полям.
+      attacksPurchased: purchasedAttacks(state, userId),
+      attacksPurchasable: Math.max(0, PURCHASABLE_ATTACKS - purchasedAttacks(state, userId)),
+      attackPurchaseCost: ATTACK_PURCHASE_COST,
     },
     personal: {
       damage,
@@ -692,6 +727,11 @@ module.exports = {
   WINDOW_HOURS_UTC,
   WINDOW_MS,
   ATTACKS_PER_WINDOW,
+  PURCHASABLE_ATTACKS,
+  ATTACK_PURCHASE_COST,
+  purchasedAttacks,
+  attackCap,
+  grantPurchasedAttack,
   WORLD_BOSS_RANK_VISIBLE,
   DAILY_NORM_PER_POWER,
   DAILY_NORM_POWER_EXPONENT,

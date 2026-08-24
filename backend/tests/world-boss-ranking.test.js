@@ -83,9 +83,10 @@ describe('рейтинг не теряет тех, чей урон доехал 
 });
 
 describe('рейтинг живёт СУТКИ, а не одно появление босса', () => {
-  it('в сутках три окна, урон копится через все', () => {
-    assert.equal(wb.WINDOW_HOURS_UTC.length, 3);
+  it('одно окно на сутки, 3 атаки в день (2.0.22)', () => {
+    assert.equal(wb.WINDOW_HOURS_UTC.length, 1);
     assert.equal(wb.ATTACKS_PER_WINDOW, 3);
+    assert.equal(wb.PURCHASABLE_ATTACKS, 2);
   });
 
   it('состояние пересоздаётся только при смене UTC-даты', () => {
