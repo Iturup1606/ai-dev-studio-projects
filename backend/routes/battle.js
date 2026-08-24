@@ -201,20 +201,6 @@ function registerBattleRoutes(app, deps) {
     return { materialId: 'beast_leather', count: qty, name: 'Кожа зверя' };
   }
 
-  /**
-   * Сердце босса с обычного боя (2.0.22, решение владельца): его требует каждая
-   * вещь, поэтому источник должен быть массовым, но НЕ частым — иначе легендарки
-   * куются пачками. Шанс 12% за победу, ровно одно сердце. При энергии ~30 боёв
-   * в день это ≈3–4 сердца — на редкую вещь за день, на легендарку за пару.
-   * Дроп идёт ТОЛЬКО с побед PvE (подземелье/башня/карта), не с арены.
-   */
-  function rollBossHeartDrop(user, { won = false, isPvp = false } = {}) {
-    if (!won || isPvp || !addMaterial) return null;
-    if (Math.random() >= 0.12) return null;
-    ensureUserMaterials(user);
-    addMaterial(user, 'boss_heart', 1);
-    return { materialId: 'boss_heart', count: 1, name: 'Сердце босса' };
-  }
 
   // 1.6.0: сохранение ЗАЩИТНИКА после PvP-боя — best-effort, отдельно от
   // атакующего. Раньше оба сохранялись одним saveGameData: CAS-конфликт чужого
@@ -742,9 +728,6 @@ function registerBattleRoutes(app, deps) {
       isBoss: ctx.isBoss,
       bossTier: bossTier || 'normal',
     });
-    // Сердце босса может выпасть с любой победы PvE (сверх основного дропа).
-    const heartDrop = rollBossHeartDrop(user, { won: result.winner === 'A', isPvp: false });
-    if (heartDrop && !materialDrop) materialDrop = heartDrop;
 
     // 1.9.38 (решение владельца): закалочные ядра для ковки падают с КАРТЫ.
     // С босса карты — всегда, с обычных этажей 1–9 — с шансом, растущим по
@@ -1188,9 +1171,6 @@ function registerBattleRoutes(app, deps) {
       isBoss: ctx.isBoss,
       bossTier: bossTier || 'normal',
     });
-    // Сердце босса может выпасть с любой победы PvE (сверх основного дропа).
-    const heartDrop = rollBossHeartDrop(user, { won: result.winner === 'A', isPvp: false });
-    if (heartDrop && !materialDrop) materialDrop = heartDrop;
 
     appendBattleLog(user, {
       battleId,

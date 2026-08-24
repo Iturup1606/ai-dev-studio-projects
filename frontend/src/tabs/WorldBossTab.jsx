@@ -217,6 +217,37 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
   // Момент получения состояния: остатки окна сервер отдаёт НА ЭТУ МЕТКУ, от неё
   // и отсчитываем (см. utils/windowClock).
   const [receivedAt, setReceivedAt] = useState(0);
+  // Режим правки положения арта босса (2.0.22): владелец двигает фигуру мышью,
+  // смещение хранится локально — это подгонка вида, а не игровое состояние.
+  const [editBoss, setEditBoss] = useState(false);
+  const [bossOffset, setBossOffset] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('wb_boss_offset') || '{"x":0,"y":0}'); }
+    catch { return { x: 0, y: 0 }; }
+  });
+  const dragRef = React.useRef(null);
+
+  const onBossPointerDown = useCallback((e) => {
+    if (!editBoss) return;
+    e.preventDefault();
+    dragRef.current = { sx: e.clientX, sy: e.clientY, ox: bossOffset.x, oy: bossOffset.y };
+  }, [editBoss, bossOffset]);
+
+  useEffect(() => {
+    if (!editBoss) return undefined;
+    const move = (e) => {
+      if (!dragRef.current) return;
+      const { sx, sy, ox, oy } = dragRef.current;
+      setBossOffset({ x: ox + (e.clientX - sx), y: oy + (e.clientY - sy) });
+    };
+    const up = () => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      setBossOffset((o) => { try { localStorage.setItem('wb_boss_offset', JSON.stringify(o)); } catch { /* ignore */ } return o; });
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+    return () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
+  }, [editBoss]);
 
   const locked = lordLevel < UNLOCK_LORD_LEVEL;
 
@@ -251,6 +282,9 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
 
   async function buyAttempt() {
     if (busy) return;
+    // Списываем алмазы — спрашиваем подтверждение (замечание владельца).
+    const cost = state?.window?.attackPurchaseCost || 0;
+    if (!window.confirm(t('worldBoss.buyConfirm', { cost }))) return;
     setBusy(true);
     setMsg('');
     try {
@@ -368,6 +402,37 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
           ?
         </button>
 
+        {/* Правка положения босса (2.0.22): ✎ включает перетаскивание арта.
+            Сброс — долгим смыслом не нужен, двойной клик возвращает в центр. */}
+        {section === 'boss' && (
+          <button
+            type="button"
+            className={`wb-edit-btn ${editBoss ? 'is-active' : ''}`}
+            onClick={() => setEditBoss((v) => !v)}
+            onDoubleClick={() => { setBossOffset({ x: 0, y: 0 }); try { localStorage.removeItem('wb_boss_offset'); } catch { /* ignore */ } }}
+            title={t('worldBoss.editBoss')}
+            aria-pressed={editBoss}
+          >
+            ✎
+          </button>
+        )}
+
+        {/* Докупить попытку боя за алмазы (2.0.22): отдельной кнопкой под «?»,
+            ярким цветом — раньше «+» сливался с фоном. Нажатие спрашивает
+            подтверждение перед списанием алмазов. */}
+        {section === 'boss' && win.active && (win.attacksPurchasable ?? 0) > 0 && (
+          <button
+            type="button"
+            className="wb-buy-fab"
+            disabled={busy || (resources.crystals || 0) < (win.attackPurchaseCost || 0)}
+            onClick={buyAttempt}
+            title={t('worldBoss.buyAttempt', { cost: win.attackPurchaseCost || 0, left: win.attacksPurchasable })}
+          >
+            <span className="wb-buy-fab__plus">+</span>
+            <span className="wb-buy-fab__cost">{win.attackPurchaseCost}💎</span>
+          </button>
+        )}
+
         {/* Заголовок — верхняя плита фона. «Призы» и «Рейтинг» открываются
             отдельными экранами, поэтому в плите стоит имя раздела. */}
         <h2 className="wb-title">{section === 'boss' ? t('worldBoss.title') : t(`worldBoss.tab.${section}`)}</h2>
@@ -383,9 +448,14 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
                 : t('worldBoss.windowSoon', { time: clock(win.msUntilNext) })}
             </p>
 
-            {/* Рунный круг: арт босса внутри */}
-            <div className="wb-ring">
-              <img src={assetUrl(boss.art)} alt={bossName} className="wb-ring__art" />
+            {/* Рунный круг: арт босса внутри. В режиме правки — перетаскивается. */}
+            <div
+              className={`wb-ring ${editBoss ? 'is-editing' : ''}`}
+              style={{ transform: `translate(${bossOffset.x}px, ${bossOffset.y}px)` }}
+              onPointerDown={onBossPointerDown}
+            >
+              <img src={assetUrl(boss.art)} alt={bossName} className="wb-ring__art" draggable={false} />
+              {editBoss && <span className="wb-ring__edit-hint">{t('worldBoss.editHint')}</span>}
             </div>
 
             <div className="wb-total">
@@ -418,25 +488,9 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
               {t('worldBoss.attempts', { left: attemptsLeft, max: win.attacksPerWindow })}
             </p>
 
-            <div className="wb-attack-row">
-              <button type="button" className={`wb-attack ${canAttack ? '' : 'is-locked'}`} disabled={!canAttack} onClick={attack}>
-                {win.active ? t('worldBoss.attackBtn') : t('worldBoss.waitWindow')}
-              </button>
-              {/* Докупить попытку за алмазы — квадратная кнопка «+» справа от
-                  «Атаковать» (2.0.22, замечание владельца). Пока есть что купить. */}
-              {win.active && (win.attacksPurchasable ?? 0) > 0 && (
-                <button
-                  type="button"
-                  className="wb-buy-plus"
-                  disabled={busy || (resources.crystals || 0) < (win.attackPurchaseCost || 0)}
-                  onClick={buyAttempt}
-                  title={t('worldBoss.buyAttempt', { cost: win.attackPurchaseCost || 0, left: win.attacksPurchasable })}
-                >
-                  <span className="wb-buy-plus__sign">+</span>
-                  <span className="wb-buy-plus__cost">{win.attackPurchaseCost}💎</span>
-                </button>
-              )}
-            </div>
+            <button type="button" className={`wb-attack ${canAttack ? '' : 'is-locked'}`} disabled={!canAttack} onClick={attack}>
+              {win.active ? t('worldBoss.attackBtn') : t('worldBoss.waitWindow')}
+            </button>
           </>
         )}
 

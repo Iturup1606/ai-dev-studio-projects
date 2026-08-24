@@ -266,15 +266,25 @@ export default function ForgeAltar({
           {busy ? t('forge.altarForging') : ctaLabel}
         </button>
 
-        {/* Шанс — ПОД кнопкой (замечание владельца): сверху он налезал на
-            предмет. Здесь его читают перед вторым нажатием и понимают, почему
-            предыдущее не дало вещи. */}
-        <div className="fa-chance">
-          <span className="fa-chance__label">{t('forge.chanceLabel')}</span>
-          <b className={`fa-chance__value${chancePct >= 90 ? ' is-high' : chancePct >= 75 ? ' is-mid' : ' is-low'}`}>
-            {chancePct}%
-          </b>
-          <span className="fa-chance__stone-note">🎯 {stoneCount}</span>
+        {/* Шанс ковки и камень — заметной панелью ПОД кнопкой (замечание
+            владельца): раньше строка терялась на тёмном арте. */}
+        <div className="fa-chance-panel">
+          <div className="fa-chance-panel__row">
+            <span className="fa-chance-panel__label">{t('forge.chanceLabel')}</span>
+            <b className={`fa-chance-panel__pct${chancePct >= 90 ? ' is-high' : chancePct >= 75 ? ' is-mid' : ' is-low'}`}>
+              {chancePct}%
+            </b>
+          </div>
+          <div className="fa-chance-panel__stone">
+            <img
+              className="fa-chance-panel__stone-icon"
+              src="/images/materials/steady_hand_stone.webp"
+              alt=""
+              onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement('span'), { textContent: '🎯', className: 'fa-chance-panel__stone-emoji' })); }}
+            />
+            <span className="fa-chance-panel__stone-name">{t('material.name.steady_hand_stone')}</span>
+            <b className="fa-chance-panel__stone-count">×{stoneCount}</b>
+          </div>
         </div>
 
         <div className="fa-tabs" role="tablist" aria-label={t('forge.altarSlotAria')}>

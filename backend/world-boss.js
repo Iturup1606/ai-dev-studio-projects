@@ -215,12 +215,15 @@ const BASE_BOSS_HP = 40_000_000;
 const HP_PER_ACTIVE_PLAYER = 900_000;
 
 /** Пороги личного урона: доля нормы → награда. */
+// 2.0.22 (решение владельца): эпический материал из наград порогов убран —
+// эпик добывается только целенаправленно (обменник по 500 / именной трофей),
+// а не капает попутно за проценты урона.
 const MILESTONES = [
   { pct: 10, gold: 20_000, materials: { common: 8 } },
   { pct: 25, gold: 35_000, materials: { rare: 5 } },
-  { pct: 50, gold: 50_000, crystals: 20, materials: { epic: 1 } },
+  { pct: 50, gold: 50_000, crystals: 20, materials: { rare: 8 } },
   { pct: 75, gold: 75_000, crystals: 30, summonCards: 1 },
-  { pct: 100, gold: 100_000, crystals: 50, materials: { epic: 2 }, summonCards: 1, shards: 10 },
+  { pct: 100, gold: 100_000, crystals: 50, summonCards: 1, shards: 10 },
 ];
 
 /**
