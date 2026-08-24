@@ -1733,8 +1733,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     amulet: '护符',
   },
   material: {
-    name: { iron_ore: '铁矿石', wood_mat: '木料（材料）', stone_dust: '石粉', beast_leather: '野兽皮革', silver_shard: '银碎片', blood_crystal: '血晶', rune_shard: '符文碎片', magic_essence: '魔法精华', boss_heart: '首领之心', ancient_seal: '远古印记', dragon_shard: '龙鳞碎片', dark_relic: '黑暗遗物' , world_boss_shard: '世界boss碎片', temper_core: '淬火核心', reforge_rune: '重铸符文', crimson_lot: '猩红骰印', oath_seal: '誓约之印' },
-    desc: { iron_ore: '矿井中的原矿。', wood_mat: '锻造材料，非城堡资源。', stone_dust: '磨碎的石头。', beast_leather: '被击败野兽的兽皮。', silver_shard: '一块银碎片。', blood_crystal: '源自敌人心脏的水晶。', rune_shard: '远古符文的碎片。', magic_essence: '凝聚的魔法。', boss_heart: '陨落霸主的心脏。', ancient_seal: '被遗忘时代的印记。', dragon_shard: '龙鳞的碎片。', dark_relic: '源自暗影的神器。' , world_boss_shard: '击败世界boss后留下的水晶，跨赛季保留。', temper_core: '用于锻造的炽热核心。从首领和深层稀有掉落。', reforge_rune: '抹去金属的记忆，用于重铸装备属性。', crimson_lot: '以血定运：强化成功率 +10%，上限 95%。', oath_seal: '誓约守住所得：失败不掉等级，但成功率降至十分之一。' },
+    name: { iron_ore: '铁矿石', wood_mat: '木料（材料）', stone_dust: '石粉', beast_leather: '野兽皮革', silver_shard: '银碎片', blood_crystal: '血晶', rune_shard: '符文碎片', magic_essence: '魔法精华', boss_heart: '首领之心', ancient_seal: '远古印记', dragon_shard: '龙鳞碎片', dark_relic: '黑暗遗物' , world_boss_shard: '世界boss碎片', temper_core: '淬火核心', reforge_rune: '重铸符文', crimson_lot: '猩红骰印', oath_seal: '誓约之印' , steady_hand_stone: '稳手之石' },
+    desc: { iron_ore: '矿井中的原矿。', wood_mat: '锻造材料，非城堡资源。', stone_dust: '磨碎的石头。', beast_leather: '被击败野兽的兽皮。', silver_shard: '一块银碎片。', blood_crystal: '源自敌人心脏的水晶。', rune_shard: '远古符文的碎片。', magic_essence: '凝聚的魔法。', boss_heart: '陨落霸主的心脏。', ancient_seal: '被遗忘时代的印记。', dragon_shard: '龙鳞的碎片。', dark_relic: '源自暗影的神器。' , world_boss_shard: '击败世界boss后留下的水晶，跨赛季保留。', temper_core: '用于锻造的炽热核心。从首领和深层稀有掉落。', reforge_rune: '抹去金属的记忆，用于重铸装备属性。', crimson_lot: '以血定运：强化成功率 +10%，上限 95%。', oath_seal: '誓约守住所得：失败不掉等级，但成功率降至十分之一。' , steady_hand_stone: '老匠人铁砧的温热碎片：打造成功率 +10%。每次锻造只能放入一枚。' },
     warehouse: '📦 材料仓库',
     total: '共计：{n}',
     received: '获得：{reward}',
@@ -2707,8 +2707,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     desc: { leather_armor: '消耗品：5 场战斗内 +8% 防御。', sharpening_stone: '消耗品：5 场战斗内 +10% 伤害。', blood_amulet: '消耗品：5 场战斗内 +12% 最大生命。', rune_elixir: '消耗品：5 场战斗内 +6% 暴击和 +10% 攻击速度。', hero_seal: '消耗品：3 场战斗内 +10% 伤害、防御和生命。', dragon_bulwark: '消耗品：3 场战斗内 +15% 防御和 +10% 吸收。' },
   },
   recipe: {
-    name: { iron_sword: '铁剑', leather_armor: '皮甲', sharpening_stone: '磨刀石', blood_amulet: '血之护符', rune_elixir: '符文药剂', hero_seal: '英雄印记', dragon_bulwark: '巨龙壁垒' },
-    desc: { iron_sword: '简单却可靠的铁匠之刃。', leather_armor: '兽皮制成的轻甲。', sharpening_stone: '暂时提升英雄的攻击。', blood_amulet: '以敌人鲜血为食的护符。', rune_elixir: '在一次刷本中提升暴击和速度。', hero_seal: '强化战士精神的远古印记。', dragon_bulwark: '由龙鳞碎片制成的强力防护神器。' },
+    name: { iron_sword: '铁剑', leather_armor: '皮甲', sharpening_stone: '磨刀石', blood_amulet: '血之护符', rune_elixir: '符文药剂', hero_seal: '英雄印记', steady_hand_stone: '稳手之石', dragon_bulwark: '巨龙壁垒' },
+    desc: { iron_sword: '简单却可靠的铁匠之刃。', leather_armor: '兽皮制成的轻甲。', sharpening_stone: '暂时提升英雄的攻击。', blood_amulet: '以敌人鲜血为食的护符。', rune_elixir: '在一次刷本中提升暴击和速度。', hero_seal: '强化战士精神的远古印记。', steady_hand_stone: '打造成功率 +10%。每次锻造只能放入一枚。', dragon_bulwark: '由龙鳞碎片制成的强力防护神器。' },
   },
   amulet: {
     name: { seal_piercing: '穿透印记', seal_thorns: '荆棘印记', seal_vampire: '吸血印记', seal_endurance: '坚韧印记' },
