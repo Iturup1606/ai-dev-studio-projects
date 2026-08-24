@@ -5,7 +5,7 @@ import AllianceOnboarding from '../components/AllianceOnboarding';
 import AllianceBrowser from '../components/AllianceBrowser';
 import AllianceMembersStage from '../components/AllianceMembersStage';
 import AllianceWarRoom from '../components/AllianceWarRoom';
-import AllianceOverviewPanel from '../components/AllianceOverviewPanel';
+import AllianceRedesignStage from '../components/AllianceRedesignStage';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
 import AllianceTechTree from '../components/AllianceTechTree';
@@ -979,6 +979,29 @@ function AllianceScreen({
     );
   }
 
+  // «Обзор» — редизайн этап 1 (design-previews/alliance-redesign): своя
+  // потоковая вёрстка по дизайн-системе партнёра вместо сцены на нарисованном
+  // фоне. Остальные экраны пока живут на прежнем каркасе AllianceStage с
+  // полосой пяти вкладок — она даёт дорогу назад и между экранами, включая
+  // «Настройки» (с обзора туда же ведёт нижний ряд нового экрана).
+  if (tab === 'overview') {
+    return (
+      <div className="tab-content alliance-tab alliance-v2">
+        <AllianceOnboarding userId={userId} />
+        <AllianceRedesignStage
+          userId={userId}
+          guild={guild}
+          resources={resources}
+          canManage={canManage}
+          onHome={onHome}
+          onTab={(id) => { setTab(id); setBattleView(null); }}
+          onUpdate={updateGuild}
+          onUserUpdate={onUserUpdate}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="tab-content alliance-tab alliance-v2">
       <AllianceOnboarding userId={userId} />
@@ -995,17 +1018,6 @@ function AllianceScreen({
         onHome={onHome}
         onTab={(id) => { setTab(id); setBattleView(null); }}
       >
-        {tab === 'overview' && (
-          <AllianceOverviewPanel
-            userId={userId}
-            guild={guild}
-            resources={resources}
-            canManage={canManage}
-            onUpdate={updateGuild}
-            onUserUpdate={onUserUpdate}
-          />
-        )}
-
         {tab === 'battles' && !battleView && (
           <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
         )}

@@ -520,6 +520,15 @@ export default {
 toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: 'Reset edits' },
     sectionTitle: 'Alliance',
     topBar: { home: 'Home' },
+    // Overview banner (redesign, stage 1): level, roster and alliance XP.
+    banner: {
+      level: 'Alliance level',
+      xp: '{used} / {next} · Alliance XP',
+      maxLevel: 'MAX',
+    },
+    // Activity rings title: counters are PERSONAL (player limits), so
+    // "your activity", not "alliance activity".
+    today: { personalTitle: 'Your activity today' },
     dev: {
       techLearned: 'Nodes researched: {n}',
       techMaxed: 'Node fully researched',
@@ -555,6 +564,9 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       today_help: 'Help',
       weekActivity: 'Weekly activity',
       treasury: 'Treasury',
+      // Treasury cap indicator: the server silently trims donations into a
+      // full treasury, so the player needs to see why.
+      treasuryFull: 'Treasury is full — upgrade the Vault',
       announcement: 'Announcement',
       announcementEmpty: 'No announcement yet',
       announcementEdit: 'Edit announcement',
@@ -652,7 +664,6 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       crimson_throne: 'Gothic citadel',
     },
     glory: 'Your glory',
-    donate: 'Donate',
     helpAll: 'Help all',
     leave: 'Leave alliance',
     bossAttack: 'Attack boss',

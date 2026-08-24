@@ -99,26 +99,25 @@ beforeEach(() => {
 describe('альянс: каркас по макету', () => {
   it('четыре раздела и шапка с гербом, уровнем и составом', async () => {
     // 1.9.26: чата в альянсе нет — переписка живёт в почте на главной.
-    renderTab();
+    const { container } = renderTab();
     for (const name of ['Обзор', 'Развитие', 'Битвы', 'Участники']) {
       expect(await screen.findByRole('button', { name: new RegExp(name) })).toBeTruthy();
     }
     expect(screen.queryByRole('button', { name: /Чат/ })).toBeNull();
     expect(await screen.findByText(/\[WRTH\] Wrath Vanguard/)).toBeTruthy();
-    // «24 / 32» есть и в шапке, и в карточке показателей — это ожидаемо.
-    expect(screen.getAllByText(/24 \/ 32/).length).toBeGreaterThan(0);
+    // Состав в баннере редизайна: число и максимум разнесены по элементам,
+    // поэтому проверяем собранный текст строки.
+    expect(container.textContent).toContain('24 / 32');
   });
 
-  it('сверху — планка «‹ ДОМОЙ» и пять ячеек казны в рамке фона', async () => {
+  it('сверху — планка «‹ ДОМОЙ» и пять ячеек казны', async () => {
     const { container } = renderTab();
     await screen.findByText(/\[WRTH\] Wrath Vanguard/);
-    // 1.9.27: планка разобрана поэлементно — «Домой» и каждый ресурс это
-    // самостоятельный блок сцены, который можно двигать отдельно.
-    expect(container.querySelector('.al-stage__home')).toBeTruthy();
-    const values = [...container.querySelectorAll('.al-stage__res')].map((n) => n.textContent);
-    // 2.0.8: пятой ячейкой добавились АЛМАЗЫ — ими оплачиваются высокие
-    // уровни зданий (казарма и совет с 5-го, сокровищница со 2-го) и сильные
-    // технологии, а запаса в казне не было видно нигде.
+    // Редизайн (этап 1): планка живёт в новом экране обзора, состав прежний —
+    // «Домой» и пять ресурсов казны (пятая ячейка — алмазы, ими оплачиваются
+    // высокие уровни зданий и сильные технологии).
+    expect(container.querySelector('.alrd__home')).toBeTruthy();
+    const values = [...container.querySelectorAll('.alrd__res')].map((n) => n.textContent);
     expect(values.length).toBe(5);
     expect(values[0]).toMatch(/5\.2/); // 5 240 000 золота
   });
@@ -132,19 +131,22 @@ describe('альянс: каркас по макету', () => {
 });
 
 describe('альянс: обзор', () => {
-  it('четыре показателя: слава, мощь, участники, уровень', async () => {
+  it('баннер: уровень, состав и полоса опыта альянса (редизайн, этап 1)', async () => {
     const { container } = renderTab();
     await screen.findByText(/\[WRTH\] Wrath Vanguard/);
-    const labels = [...container.querySelectorAll('.al-ov__stat-label')].map((n) => n.textContent);
-    expect(labels).toEqual(['Слава', 'Мощь', 'Участники', 'Уровень']);
-    const values = [...container.querySelectorAll('.al-ov__stat-value')].map((n) => n.textContent);
-    expect(values[3]).toBe('8');
+    // Осознанное изменение поведения: прежние четыре стат-карточки
+    // (слава/мощь/участники/уровень) убраны макетом этапа 1 — уровень и состав
+    // переехали в баннер, слава и мощь вернутся своим блоком позже.
+    expect(container.querySelector('.al-ov__stat')).toBeNull();
+    expect(container.querySelector('.alrd__b-lvl').textContent).toBe('8');
+    expect(container.querySelector('.alrd__banner').textContent).toContain('24 / 32');
+    expect(container.querySelector('.alrd__b-xp-fill')).toBeTruthy();
   });
 
-  it('«Сегодня» показывает арену, атаки босса и помощь по дневным лимитам', async () => {
+  it('кольца «Твоя активность сегодня»: арена, атаки босса и помощь по лимитам', async () => {
     const { container } = renderTab();
-    await screen.findByText('Сегодня');
-    const cells = [...container.querySelectorAll('.al-ov__today-value')].map((n) => n.textContent);
+    await screen.findByText('Твоя активность сегодня');
+    const cells = [...container.querySelectorAll('.alrd__ring-value')].map((n) => n.textContent);
     expect(cells).toEqual(['4 / 10', '3 / 5', '8 / 20']);
   });
 
@@ -175,7 +177,7 @@ describe('альянс: обзор', () => {
 
   it('рейтинга славы на обзоре нет — пакет требует держать его в общих рейтингах', async () => {
     const { container } = renderTab();
-    await screen.findByText('Сегодня');
+    await screen.findByText('Твоя активность сегодня');
     expect(container.querySelector('.al-ov__leaderboard')).toBeNull();
     expect(screen.queryByText(/Таблица лидеров|Рейтинг альянсов/i)).toBeNull();
   });

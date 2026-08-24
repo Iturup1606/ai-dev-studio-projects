@@ -141,6 +141,16 @@ describe('объявление альянса', () => {
     assert.deepEqual(pub.activity.chests.map((c) => c.reached), [true, false, false]);
     assert.deepEqual(pub.activity.chests.map((c) => c.claimed), [false, false, false]);
   });
+
+  it('вместимость казны уезжает клиенту (состояние «казна полна» на фронте)', () => {
+    // Донат в полную казну молча отклоняется сервером — без treasuryCap фронт
+    // не мог показать, почему «не идёт донат» (два клана из четырёх в капе).
+    const g = mkGuild();
+    g.buildings = { council_hall: 1, barracks: 1, treasury: 3, academy: 1 };
+    const users = { u1: { id: 'u1', firstName: 'Магистр', lordLevel: 10 }, u2: { id: 'u2', firstName: 'Рекрут', lordLevel: 5 } };
+    const pub = alliance.publicAlliance(g, users, () => 1000, { forUserId: 'u1' });
+    assert.equal(pub.treasuryCap, alliance.treasuryCapacity(g));
+  });
 });
 
 describe('TTL сундуков шкалы', () => {

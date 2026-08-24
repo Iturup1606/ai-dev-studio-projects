@@ -1,0 +1,619 @@
+/* «Обзор» альянса — редизайн, этап 1 (design-previews/alliance-redesign).
+ *
+ * Токены и метрики буквально из DESIGN.md эталона. Они НЕ совпадают с
+ * глобальными переменными index.css (там --gold другого оттенка), поэтому
+ * палитра объявлена локально под .alrd и за пределы экрана не утекает.
+ *
+ * Сквозные мотивы системы: тонкая бронзовая рамка + внутренняя золотая
+ * «гравировка» (inset), ромб-заклёпка на грани каждой карточки, заголовки
+ * секций с флеронами, кнопка Donate формой ленты (clip-path) и тонкие
+ * линии-разделители между колонками вместо отступов.
+ */
+
+.alrd {
+  --alrd-ink: #0b0705;
+  --alrd-line: #4a3a22;
+  --alrd-gold: #d4af37;
+  --alrd-gold-dim: #8a6d2a;
+  --alrd-cream: #e9dfc7;
+  --alrd-cream-dim: #a99a80;
+  --alrd-red: #c0392b;
+  --alrd-red-glow: #e2402f;
+  --alrd-green: #5fae5f;
+  --alrd-amber: #d99a3a;
+  --alrd-blue: #5b8fd6;
+
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 10px 10px 14px;
+  box-sizing: border-box;
+  font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+  color: var(--alrd-cream);
+}
+
+.alrd button { font-family: inherit; }
+
+.alrd__error {
+  margin: 0 0 10px;
+  text-align: center;
+  font-size: 12px;
+  color: #ff8a72;
+}
+
+/* Ромб-заклёпка по центру верхней грани карточки. */
+.alrd__diamond {
+  position: absolute;
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 8px;
+  height: 8px;
+  background: linear-gradient(135deg, #e2402f, #7a1c14);
+  border: 1px solid #d4af37;
+  z-index: 2;
+}
+
+/* ── 1. Планка ресурсов ── */
+.alrd__resbar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  background: linear-gradient(180deg, #171210, #0d0907);
+  border: 1px solid var(--alrd-line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.06);
+}
+.alrd__home {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--alrd-cream-dim);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding: 0 6px 0 0;
+  white-space: nowrap;
+}
+.alrd__home span { font-size: 15px; line-height: 1; }
+.alrd__home:active { filter: brightness(1.3); }
+.alrd__res {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+.alrd__res + .alrd__res::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -6px;
+  bottom: -6px;
+  width: 1px;
+  background: var(--alrd-line);
+}
+.alrd__res img,
+.alrd__res svg { width: 17px; height: 17px; object-fit: contain; flex: none; }
+.alrd__res b {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  font-size: 11.5px;
+  color: var(--alrd-cream);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ── 2. Баннер альянса ── */
+.alrd__banner {
+  position: relative;
+  border: 1px solid var(--alrd-gold-dim);
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 10px;
+  min-height: 172px;
+  background:
+    radial-gradient(90% 90% at 18% 100%, rgba(122, 28, 20, 0.4), transparent 70%),
+    linear-gradient(180deg, #161010, #0b0807);
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.12);
+}
+.alrd__banner-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  min-height: 172px;
+}
+.alrd__banner-emblem {
+  position: relative;
+  width: 34%;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.alrd__banner-emblem::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 60%;
+  background: radial-gradient(80% 100% at 30% 100%, rgba(210, 40, 20, 0.55), transparent 70%);
+  pointer-events: none;
+}
+.alrd__banner-emblem img,
+.alrd__banner-emblem .alliance-emblem {
+  position: relative;
+  z-index: 1;
+  width: 78% !important;
+  height: auto !important;
+  max-height: 86%;
+  object-fit: contain;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.7));
+}
+.alrd__banner-body {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 12px 12px 4px;
+  display: flex;
+  flex-direction: column;
+}
+.alrd__b-name {
+  font-weight: 700;
+  font-size: 21px;
+  letter-spacing: 0.01em;
+  color: var(--alrd-cream);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 10px;
+}
+.alrd__b-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--alrd-cream-dim);
+  margin-bottom: 9px;
+}
+.alrd__b-row img { width: 15px; height: 15px; object-fit: contain; opacity: 0.85; }
+.alrd__b-row b { color: var(--alrd-cream); font-weight: 600; }
+/* Слава/мощь — второй значок в строке отделяем, чтобы пара не слипалась. */
+.alrd__b-stats img + span + span + img { margin-left: 12px; }
+.alrd__b-lvl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 1px solid var(--alrd-gold-dim);
+  color: var(--alrd-gold);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.alrd__b-xp-track {
+  position: relative;
+  height: 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(233, 223, 199, 0.5);
+  background: rgba(0, 0, 0, 0.5);
+  margin-top: auto;
+  margin-bottom: 7px;
+  overflow: hidden;
+}
+.alrd__b-xp-fill {
+  position: absolute;
+  left: 1px;
+  top: 1px;
+  bottom: 1px;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #e2402f, #8a1c14);
+  transition: width 0.35s ease;
+}
+.alrd__b-xp-label {
+  text-align: center;
+  font-size: 11px;
+  color: var(--alrd-cream-dim);
+  letter-spacing: 0.02em;
+}
+.alrd__b-xp-max {
+  margin-top: auto;
+  color: var(--alrd-gold);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+
+/* ── 3. Карточки-вкладки ── */
+.alrd__navcards {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.alrd__navcard {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--alrd-line);
+  border-radius: 7px;
+  background: linear-gradient(180deg, #161110, #0d0908);
+  padding: 8px 4px 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.06);
+  cursor: pointer;
+  color: inherit;
+}
+.alrd__navcard:active { filter: brightness(1.25); }
+.alrd__navcard img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 4px;
+  margin-bottom: 3px;
+  filter: brightness(0.95) saturate(0.85) contrast(1.04);
+}
+.alrd__navcard span {
+  font-size: 8.5px;
+  letter-spacing: 0.01em;
+  color: var(--alrd-cream-dim);
+  text-align: center;
+  text-transform: uppercase;
+  line-height: 1.15;
+}
+/* Текущий экран: золотой контур вместо бронзового — без плашки поверх. */
+.alrd__navcard.is-current {
+  border-color: var(--alrd-gold-dim);
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.2);
+}
+.alrd__navcard.is-current span { color: var(--alrd-cream); }
+.alrd__navcard-bottom-diamond {
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%) rotate(45deg);
+  width: 7px;
+  height: 7px;
+  background: linear-gradient(135deg, #e2402f, #7a1c14);
+  border: 1px solid #d4af37;
+}
+
+/* ── Универсальная карточка ── */
+.alrd__card {
+  position: relative;
+  border: 1px solid var(--alrd-line);
+  background: linear-gradient(180deg, #141010, #0b0807);
+  border-radius: 10px;
+  padding: 12px 10px 13px;
+  margin-bottom: 10px;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.06);
+}
+.alrd__card-title-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.alrd__flourish {
+  flex: 1;
+  max-width: 56px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--alrd-gold-dim));
+}
+.alrd__flourish--r { background: linear-gradient(90deg, var(--alrd-gold-dim), transparent); }
+.alrd__card-title {
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--alrd-gold);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.alrd__count { color: var(--alrd-cream-dim); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+
+/* ── 4. Кольца активности ── */
+.alrd__rings { display: flex; }
+.alrd__ring-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.alrd__ring-col + .alrd__ring-col::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--alrd-line), transparent);
+}
+.alrd__ring-col--btn { cursor: pointer; }
+.alrd__ring-col--btn:active { filter: brightness(1.25); }
+.alrd__ring-col--btn:disabled { cursor: default; opacity: 0.6; }
+.alrd__ring-label {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--alrd-cream-dim);
+  text-transform: uppercase;
+  margin-bottom: 10px;
+  text-align: center;
+}
+.alrd__ring-wrap {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  display: block;
+}
+.alrd__ring-wrap svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.alrd__ring-track { stroke: #231a13; }
+.alrd__ring-wrap img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+}
+.alrd__ring-value {
+  margin-top: 9px;
+  font-size: 13px;
+  color: var(--alrd-cream);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 5. Казна ── */
+.alrd__treas-row {
+  display: flex;
+  margin-bottom: 14px;
+}
+.alrd__treas-item {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.alrd__treas-item + .alrd__treas-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: linear-gradient(180deg, transparent, var(--alrd-line), transparent);
+}
+.alrd__treas-item img,
+.alrd__treas-item svg { width: 30px; height: 30px; object-fit: contain; }
+.alrd__treas-item b {
+  font-size: 12px;
+  color: var(--alrd-cream);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Ресурс на потолке вместимости — визуальный стейт «казна полна». */
+.alrd__treas-item.is-full b { color: var(--alrd-amber); }
+.alrd__treas-full {
+  margin: -6px 0 10px;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--alrd-amber);
+}
+.alrd__donate {
+  position: relative;
+  display: block;
+  width: 100%;
+  text-align: center;
+  padding: 12px 10px;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: #3a2408;
+  text-transform: uppercase;
+  background: linear-gradient(180deg, #f2d98a 0%, #d4af37 45%, #a3801c 100%);
+  border: 1px solid #7a5f16;
+  clip-path: polygon(3% 0%, 97% 0%, 100% 50%, 97% 100%, 3% 100%, 0% 50%);
+  box-shadow: 0 4px 14px rgba(201, 162, 39, 0.3);
+  cursor: pointer;
+}
+.alrd__donate:active { filter: brightness(1.12); }
+
+/* ── 6. Нижний ряд ── */
+.alrd__footer {
+  position: relative;
+  display: flex;
+  border: 1px solid var(--alrd-line);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #141010, #0b0807);
+  padding: 12px 8px 10px;
+  margin-bottom: 10px;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.06);
+}
+.alrd__foot-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+.alrd__foot-item + .alrd__foot-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 2px;
+  bottom: 2px;
+  width: 1px;
+  background: repeating-linear-gradient(180deg, var(--alrd-line) 0 3px, transparent 3px 6px);
+}
+.alrd__foot-item img { width: 24px; height: 24px; object-fit: contain; }
+.alrd__foot-item span {
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  color: var(--alrd-cream-dim);
+  text-align: center;
+  text-transform: uppercase;
+  line-height: 1.3;
+}
+.alrd__foot-item--btn { cursor: pointer; }
+.alrd__foot-item--btn:active { filter: brightness(1.25); }
+.alrd__foot-item.is-disabled img { filter: brightness(0.72) saturate(0.55) contrast(0.94); }
+.alrd__foot-item.is-disabled { cursor: default; }
+.alrd__soon {
+  font-style: normal;
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d08a5a;
+  border: 1px solid rgba(208, 138, 90, 0.5);
+  border-radius: 3px;
+  padding: 1px 6px;
+}
+
+/* ── Живые механики прежнего обзора, одетые в систему ── */
+
+/* Недельная шкала. */
+.alrd__week-bar {
+  position: relative;
+  height: 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(233, 223, 199, 0.5);
+  background: rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  margin-bottom: 12px;
+}
+.alrd__week-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b8892f, #f0c866);
+  transition: width 0.35s ease;
+}
+.alrd__chests {
+  display: flex;
+  gap: 7px;
+}
+.alrd .al-ov__chest {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--alrd-line);
+  border-radius: 7px;
+  background: linear-gradient(180deg, #161110, #0d0908);
+  padding: 8px 4px;
+  cursor: pointer;
+  color: inherit;
+  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.06);
+}
+.alrd .al-ov__chest:disabled { cursor: default; }
+.alrd .al-ov__chest-img {
+  width: 44px;
+  height: 44px;
+  object-fit: contain;
+  /* Арт сундука тёмно-бронзовый и на тёмном фоне пропадал — поднимаем
+     яркость и даём тёплое свечение, готовый порог светится сильнее. */
+  filter: drop-shadow(0 0 4px rgba(240, 170, 70, 0.45)) brightness(2.1) contrast(1.15) saturate(1.3);
+}
+.alrd .al-ov__chest-need { font-size: 10px; color: var(--alrd-cream-dim); font-variant-numeric: tabular-nums; }
+.alrd .al-ov__chest-mark { position: absolute; right: 8%; top: 4%; font-size: 14px; color: #7ee0a0; }
+.alrd .al-ov__chest.is-claimed .al-ov__chest-img { filter: grayscale(0.6); }
+.alrd .al-ov__chest:not(.is-ready) .al-ov__chest-img { filter: brightness(1.5) contrast(1.1) saturate(0.9); opacity: 0.85; }
+.alrd .al-ov__chest.is-ready .al-ov__chest-img { filter: drop-shadow(0 0 7px rgba(255, 190, 90, 0.75)) brightness(2.3) contrast(1.2) saturate(1.4); }
+
+/* Объявление. */
+.alrd__announce { text-align: center; }
+.alrd .al-ov__announce-text {
+  border: 0;
+  background: transparent;
+  color: var(--alrd-cream);
+  font-size: 12.5px;
+  line-height: 1.35;
+  text-align: center;
+  cursor: pointer;
+  padding: 0;
+  font-family: inherit;
+}
+.alrd .al-ov__announce-text:disabled { cursor: default; }
+.alrd__announce-edit { display: flex; flex-direction: column; gap: 8px; }
+.alrd__announce-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--alrd-line);
+  background: rgba(10, 8, 6, 0.9);
+  color: var(--alrd-cream);
+  font-size: 12px;
+  font-family: inherit;
+  resize: none;
+}
+.alrd__announce-actions { display: flex; gap: 16px; justify-content: center; }
+.alrd__announce-actions button {
+  border: 0;
+  background: transparent;
+  color: var(--alrd-cream-dim);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+/* Витрина соперничества (перенесена из AllianceOverviewPanel.css без
+ * изменений: место, разрыв до следующей строчки, цель недели и топ
+ * вкладчиков — соревнование видно без похода в рейтинг). */
+.alrd .al-rivalry {
+  position: relative;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: linear-gradient(180deg, #141010, #0b0807);
+}
+.alrd .al-rivalry__row { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.alrd .al-rivalry__rank { font-size: 18px; font-weight: 800; color: var(--alrd-gold); }
+.alrd .al-rivalry__glory { font-size: 12px; color: var(--alrd-cream); }
+.alrd .al-rivalry__gap { margin-left: auto; font-size: 11px; font-weight: 700; color: #ff9a5c; }
+.alrd .al-rivalry__gap--top { color: #8fbf7a; }
+.alrd .al-rivalry__behind { margin: 2px 0 0; font-size: 10px; color: var(--alrd-cream-dim); }
+.alrd .al-rivalry__goal { margin-top: 6px; }
+.alrd .al-rivalry__goal-label { font-size: 10px; color: var(--alrd-cream-dim); }
+.alrd .al-rivalry__goal-track { height: 5px; margin-top: 3px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); overflow: hidden; }
+.alrd .al-rivalry__goal-fill { height: 100%; background: linear-gradient(90deg, #c0392b, #d4af37); }
+.alrd .al-rivalry__top { list-style: none; display: flex; gap: 10px; margin: 6px 0 0; padding: 0; font-size: 10px; color: var(--alrd-cream); }
+.alrd .al-rivalry__top li { display: inline-flex; align-items: baseline; gap: 3px; }
+.alrd .al-rivalry__uid { opacity: 0.7; }
+.alrd .al-rivalry__top em { font-style: normal; font-weight: 800; color: var(--alrd-gold); }

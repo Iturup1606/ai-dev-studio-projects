@@ -520,6 +520,14 @@ export default {
 toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重置' },
     sectionTitle: '联盟',
     topBar: { home: '主页' },
+    // 概览横幅（重设计，第一阶段）：等级、成员与联盟经验。
+    banner: {
+      level: '联盟等级',
+      xp: '{used} / {next} · 联盟经验',
+      maxLevel: 'MAX',
+    },
+    // 活动圆环标题：计数器是个人每日限制，因此是“你的活动”，而非联盟活动。
+    today: { personalTitle: '你今日的活动' },
     dev: {
       techLearned: '已研究节点：{n}',
       techMaxed: '该节点已满级',
@@ -555,6 +563,9 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       today_help: '协助',
       weekActivity: '本周活跃',
       treasury: '国库',
+      // 国库容量上限提示：服务器会静默截断向已满国库的捐献，
+      // 需要让玩家看到原因。
+      treasuryFull: '国库已满——请升级宝库',
       announcement: '公告',
       announcementEmpty: '暂无公告',
       announcementEdit: '修改公告',
@@ -652,7 +663,6 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       crimson_throne: '哥特城堡',
     },
     glory: '你的荣耀',
-    donate: '捐献',
     helpAll: '帮助全部',
     leave: '离开联盟',
     bossAttack: '攻击首领',

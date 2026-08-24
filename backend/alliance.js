@@ -1229,6 +1229,9 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
       }
       : null,
     treasury: guild.treasury,
+    // Вместимость казны на ресурс — фронту для состояния «казна полна»
+    // (донат в полную казну молча отклоняется, игрок должен видеть почему).
+    treasuryCap: treasuryCapacity(guild),
     applications: (guild.applications || []).map((a) => ({
       ...a,
       userName: users[a.userId]?.firstName || 'Лорд',
