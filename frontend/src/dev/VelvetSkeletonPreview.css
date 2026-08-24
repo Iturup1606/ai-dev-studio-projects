@@ -1,0 +1,90 @@
+:root { color: #f4e8d4; font-family: Manrope, system-ui, sans-serif; background: #080606; }
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input { font: inherit; }
+.skeletal-preview {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: radial-gradient(circle at 50% 42%, rgba(142, 26, 20, .24), transparent 38%), #080606;
+}
+.skeletal-preview__card {
+  width: min(760px, 100%);
+  padding: 20px;
+  border: 1px solid rgba(223, 157, 82, .35);
+  border-radius: 18px;
+  background: rgba(20, 12, 11, .94);
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .58);
+  text-align: center;
+}
+.skeletal-preview__eyebrow { margin: 0 0 5px; color: #ca9251; font-size: 11px; font-weight: 800; letter-spacing: .18em; }
+.skeletal-preview h1 { margin: 0; font-family: Cinzel, serif; font-size: clamp(26px, 6vw, 42px); }
+.skeletal-preview__hierarchy { margin: 6px 0; color: #d8a45e; font: 700 12px/1.4 ui-monospace, monospace; }
+.skeletal-preview__state { min-height: 22px; margin: 6px 0 12px; color: #c9bbaa; }
+.skeletal-preview__arena {
+  position: relative;
+  height: 420px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(6, 5, 5, .1), rgba(34, 10, 6, .42)), radial-gradient(ellipse at 50% 100%, #75402b 0, #3a1d17 43%, #100a09 79%);
+}
+.skeletal-preview__arena::after { content: ''; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 58px rgba(0, 0, 0, .68); z-index: 10; }
+.skeletal-preview__unit { position: absolute; right: 54px; bottom: 48px; z-index: 4; --dash-x: clamp(105px, calc(100vw - 273px), 380px); }
+.skeletal-preview__sprite-wrap.battle-unit__sprite-wrap { width: 152px; height: 262px; }
+.skeletal-preview__sprite-wrap .velvet-skeleton { height: 100%; }
+.skeletal-preview__unit.battle-unit--approach .battle-unit__sprite-wrap { animation-duration: 1.25s; }
+.skeletal-preview__enemy {
+  position: absolute;
+  left: 54px;
+  bottom: 55px;
+  z-index: 3;
+  width: 145px;
+  height: 225px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.skeletal-preview__enemy img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 10px 13px rgba(0, 0, 0, .62)); }
+.skeletal-preview__enemy--hit { animation: skeletal-enemy-hit .3s ease; }
+@keyframes skeletal-enemy-hit {
+  0%, 100% { transform: translateX(0); filter: none; }
+  35% { transform: translateX(-14px) rotate(-3deg); filter: brightness(1.9) saturate(.45); }
+}
+.skeletal-preview__arena--bones .velvet-skeleton__bone { outline: 1px dashed rgba(73, 215, 255, .82); background: rgba(22, 177, 218, .035); }
+.skeletal-preview__arena--bones .velvet-skeleton__joint {
+  z-index: 20;
+  opacity: 1;
+  border: 2px solid #fff4b0;
+  background: #ec3d3d;
+  box-shadow: 0 0 0 3px rgba(236, 61, 61, .22), 0 0 8px rgba(255, 227, 110, .95);
+}
+.skeletal-preview__arena--bones .velvet-skeleton__bone--upper::before,
+.skeletal-preview__arena--bones .velvet-skeleton__bone--forearm::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 4%;
+  bottom: 6%;
+  width: 1px;
+  background: rgba(255, 234, 123, .72);
+}
+.skeletal-preview__controls { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; margin-top: 15px; }
+.skeletal-preview__controls button {
+  min-height: 42px;
+  padding: 0 17px;
+  border: 1px solid #975130;
+  border-radius: 9px;
+  color: #fff0d5;
+  background: linear-gradient(#76341f, #431a13);
+  cursor: pointer;
+}
+.skeletal-preview__controls label { display: inline-flex; align-items: center; gap: 7px; color: #c7b9a7; }
+@media (max-width: 600px) {
+  .skeletal-preview { padding: 7px; }
+  .skeletal-preview__card { padding: 12px; }
+  .skeletal-preview__arena { height: 365px; }
+  .skeletal-preview__unit { right: 2px; bottom: 45px; }
+  .skeletal-preview__sprite-wrap.battle-unit__sprite-wrap { width: 135px; height: 232px; }
+  .skeletal-preview__enemy { left: 2px; bottom: 49px; width: 125px; height: 198px; }
+}

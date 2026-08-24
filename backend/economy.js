@@ -168,13 +168,49 @@ function gearCraftCost(recipe, _tierIndex = 0) {
  * (world_boss_shard) входят в эпик и легендарку: у босса появляется смысл
  * помимо рейтинга.
  */
-const GEAR_MATERIAL_COST = {
+/**
+ * Базовые материалы редкости — то, что тратит ЛЮБОЙ предмет этого уровня.
+ * До эпического уровня редкий материал нужен в штуках (1–2), у эпических и
+ * легендарных счёт идёт на десятки: разрыв между «поковырялся» и «собирал».
+ */
+const GEAR_MATERIAL_BASE = {
   common:    { iron_ore: 12, wood_mat: 8 },
   uncommon:  { iron_ore: 20, wood_mat: 14, beast_leather: 10 },
-  rare:      { iron_ore: 30, stone_dust: 20, silver_shard: 8, rune_shard: 5 },
-  epic:      { blood_crystal: 14, magic_essence: 12, dragon_shard: 6, world_boss_shard: 4 },
-  legendary: { ancient_seal: 10, dark_relic: 8, boss_heart: 6, world_boss_shard: 12, oath_seal: 2 },
+  // Сердце босса нужно КАЖДОЙ редкой и эпической вещи (решение владельца):
+  // падает оно только с мирового босса, поэтому редкая экипировка требует
+  // участия в общем бою, а не одиночного фарма подземелья.
+  rare:      { iron_ore: 30, stone_dust: 20, silver_shard: 6, boss_heart: 2 },
+  epic:      { blood_crystal: 14, magic_essence: 12, world_boss_shard: 4, boss_heart: 10 },
+  legendary: { ancient_seal: 10, dark_relic: 8, world_boss_shard: 12 },
 };
+
+/**
+ * ИМЕННОЙ материал предмета (2.0.22, решение владельца): «одному нужно сердце
+ * босса, другому тёмная реликвия». Иначе вся редкость собиралась одним и тем же
+ * набором, и добыча делилась на «нужную» и «мусор» — а мусор копился горой.
+ *
+ * Кому что достанется, решает хеш id рецепта: распределение стабильное (у меча
+ * всегда один и тот же материал, а не новый после каждого перезапуска) и при
+ * этом ровное по всему каталогу.
+ */
+const GEAR_SIGNATURE_POOL = {
+  // Сердце босса здесь НЕ участвует: оно базовое у всей редкой и эпической
+  // экипировки. Руна перековки и закалочное ядро не участвуют нигде — у них
+  // своё назначение (перековка и заточка), и тратить их ещё и на крафт значило
+  // бы отобрать эти механики у игрока.
+  rare:      [{ rune_shard: 2 }, { blood_crystal: 2 }, { magic_essence: 1 }, { silver_shard: 4 }],
+  epic:      [{ dark_relic: 10 }, { dragon_shard: 12 }, { ancient_seal: 9 }, { crimson_lot: 3 }],
+  legendary: [{ dark_relic: 20 }, { dragon_shard: 22 }, { crimson_lot: 6, oath_seal: 2 }, { ancient_seal: 24 }],
+};
+
+function signatureIndex(recipeId, poolSize) {
+  const id = String(recipeId || '');
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) hash = (hash * 31 + id.charCodeAt(i)) % 100000;
+  return poolSize ? hash % poolSize : 0;
+}
+
+const GEAR_MATERIAL_COST = GEAR_MATERIAL_BASE; // совместимость с прежним именем
 
 /**
  * Шанс успешной ковки по редкости (решение владельца). Неудача забирает
@@ -201,7 +237,15 @@ function gearCraftChance(recipe, { luckStones = 0 } = {}) {
 }
 
 function gearMaterialCost(recipe) {
-  return { ...(GEAR_MATERIAL_COST[recipe?.rarity] || GEAR_MATERIAL_COST.common) };
+  const rarity = recipe?.rarity || 'common';
+  const base = { ...(GEAR_MATERIAL_BASE[rarity] || GEAR_MATERIAL_BASE.common) };
+  const pool = GEAR_SIGNATURE_POOL[rarity];
+  if (!pool || !pool.length) return base;
+  const signature = pool[signatureIndex(recipe?.id, pool.length)];
+  for (const [mat, qty] of Object.entries(signature)) {
+    base[mat] = (base[mat] || 0) + qty;
+  }
+  return base;
 }
 
 function attachGearCosts(recipes) {

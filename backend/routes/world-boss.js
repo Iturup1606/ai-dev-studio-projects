@@ -524,6 +524,15 @@ function registerWorldBossRoutes(app, deps) {
         });
       }
       if (granted.shards) addMaterial(user, 'world_boss_shard', granted.shards);
+      /**
+       * Сердце босса (2.0.22, решение владельца): падает ТОЛЬКО здесь, из
+       * сундуков убрано. Его требует каждая редкая (2 шт.) и эпическая (10 шт.)
+       * вещь, поэтому счёт держим сдержанным: за рубеж — по одному сердцу на
+       * каждые два осколка. Так редкая вещь стоит примерно одного дня боя, а
+       * эпическая — недели участия, но добыча не упирается в единственный ранг.
+       */
+      const milestoneHearts = Math.max(1, Math.floor((granted.shards || 0) / 2));
+      addMaterial(user, 'boss_heart', milestoneHearts);
       // Трофеи охоты — валюта обменника события (1.9.57).
 
       await saveDataToDisk(user.id);
@@ -573,6 +582,10 @@ function registerWorldBossRoutes(app, deps) {
         });
       }
       if (reward.shards) addMaterial(user, 'world_boss_shard', reward.shards);
+      // Награда за место: сердец вдвое меньше осколков, минимум одно — даже
+      // хвост таблицы уносит материал на редкую вещь.
+      const rankHearts = Math.max(1, Math.floor((reward.shards || 0) / 2));
+      addMaterial(user, 'boss_heart', rankHearts);
 
       await saveDataToDisk(user.id);
       res.json({

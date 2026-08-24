@@ -1,5 +1,45 @@
 import React, { useState } from 'react';
 
+const VELVET_SKELETON_RE = /\/velvet_hellblade_rig_v4\/body\.webp(?:\?|$)/i;
+
+/** Две независимые цепочки костей: плечо → предплечье → кисть с мечом. */
+function VelvetSkeletonRig({ src, alt, flip, onError }) {
+  const base = src.replace(/body\.webp(?:\?.*)?$/i, '');
+  const armSrc = `${base}upper-arm.webp`;
+  const swordSrc = `${base}forearm-sword.webp`;
+
+  const ArmChain = ({ side }) => (
+    <span className={`velvet-skeleton__bone velvet-skeleton__bone--upper velvet-skeleton__bone--${side}-upper`} data-bone={`${side}-upper-arm`}>
+      <img className="velvet-skeleton__part velvet-skeleton__part--upper" src={armSrc} alt="" draggable={false} />
+      <span className="velvet-skeleton__joint velvet-skeleton__joint--elbow" aria-hidden />
+      <span className={`velvet-skeleton__bone velvet-skeleton__bone--forearm velvet-skeleton__bone--${side}-forearm`} data-bone={`${side}-forearm`}>
+        <img className="velvet-skeleton__part velvet-skeleton__part--sword" src={swordSrc} alt="" draggable={false} />
+      </span>
+    </span>
+  );
+
+  return (
+    <span
+      className={`battle-sprite-img battle-sprite-img--stance velvet-skeleton${flip ? ' battle-sprite-img--flip velvet-skeleton--flip' : ''}`}
+      role="img"
+      aria-label={alt}
+    >
+      <ArmChain side="rear" />
+      <img
+        className="velvet-skeleton__part velvet-skeleton__part--body"
+        src={src}
+        alt=""
+        draggable={false}
+        data-bone="body"
+        onError={onError}
+      />
+      <ArmChain side="front" />
+      <span className="velvet-skeleton__joint velvet-skeleton__joint--rear-shoulder" aria-hidden />
+      <span className="velvet-skeleton__joint velvet-skeleton__joint--front-shoulder" aria-hidden />
+    </span>
+  );
+}
+
 /** Спрайт героя в бою — боковая стойка (battle-stance/). */
 export default function BattleSprite({
   src,
@@ -20,6 +60,10 @@ export default function BattleSprite({
         {isBoss ? '☠' : '👹'}
       </span>
     );
+  }
+
+  if (!failed && isStance && VELVET_SKELETON_RE.test(src)) {
+    return <VelvetSkeletonRig src={src} alt={alt} flip={flip} onError={() => setFailed(true)} />;
   }
 
   return (

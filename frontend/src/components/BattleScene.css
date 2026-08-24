@@ -850,18 +850,18 @@
 }
 
 .battle-unit--approach.battle-unit--ally .battle-unit__sprite-wrap {
-  animation: battle-approach-ally 0.62s cubic-bezier(0.32, 0.02, 0.24, 1);
+  animation: battle-approach-ally var(--melee-motion-duration, .62s) cubic-bezier(0.32, 0.02, 0.24, 1);
   z-index: 6;
 }
 .battle-unit--approach.battle-unit--enemy .battle-unit__sprite-wrap {
-  animation: battle-approach-enemy 0.62s cubic-bezier(0.32, 0.02, 0.24, 1);
+  animation: battle-approach-enemy var(--melee-motion-duration, .62s) cubic-bezier(0.32, 0.02, 0.24, 1);
   z-index: 6;
 }
 .battle-scene--3d .battle-unit--approach.battle-unit--ally .battle-unit__sprite-wrap {
-  animation: battle-approach-ally-3d 0.62s cubic-bezier(0.32, 0.02, 0.24, 1);
+  animation: battle-approach-ally-3d var(--melee-motion-duration, .62s) cubic-bezier(0.32, 0.02, 0.24, 1);
 }
 .battle-scene--3d .battle-unit--approach.battle-unit--enemy .battle-unit__sprite-wrap {
-  animation: battle-approach-enemy-3d 0.62s cubic-bezier(0.32, 0.02, 0.24, 1);
+  animation: battle-approach-enemy-3d var(--melee-motion-duration, .62s) cubic-bezier(0.32, 0.02, 0.24, 1);
 }
 @keyframes battle-phase-windup {
   from { transform: translateX(0) scale(1); }
@@ -1277,6 +1277,145 @@
 .battle-unit--approach .battle-sprite-img,
 .battle-unit--hit .battle-sprite-img {
   animation: none;
+}
+
+/* ── Velvet Hellblade: иерархический cutout-риг ───────────────────────────
+   Корпус не содержит рук. Каждая рука — дерево shoulder → forearm → sword:
+   нижняя кость наследует движение плеча и поворачивается вокруг локтя. */
+.velvet-skeleton {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  height: 83%;
+  max-height: none;
+  aspect-ratio: 383 / 768;
+  overflow: visible;
+  isolation: isolate;
+}
+.battle-arena--cinematic .velvet-skeleton { height: 86%; }
+.velvet-skeleton--flip { transform: scaleX(-1); }
+.velvet-skeleton__part {
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.velvet-skeleton__part--body {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.velvet-skeleton__bone {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  will-change: transform;
+}
+.velvet-skeleton__bone--upper {
+  top: 23.5%;
+  width: 14%;
+  height: 18%;
+  transform-origin: 50% 5%;
+}
+.velvet-skeleton__bone--rear-upper {
+  left: 21.8%;
+  z-index: 1;
+  transform: rotate(4deg);
+}
+.velvet-skeleton__bone--front-upper {
+  left: 61.8%;
+  top: 24.5%;
+  z-index: 4;
+  transform: rotate(-4deg);
+}
+.velvet-skeleton__part--upper {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.velvet-skeleton__bone--rear-upper > .velvet-skeleton__part--upper,
+.velvet-skeleton__bone--rear-forearm > .velvet-skeleton__part--sword {
+  transform: scaleX(-1);
+}
+.velvet-skeleton__bone--forearm {
+  left: 50%;
+  top: 73%;
+  width: 150%;
+  height: 315%;
+  transform: translateX(-50%) rotate(-1deg);
+  transform-origin: 50% 4%;
+}
+.velvet-skeleton__bone--front-forearm {
+  transform: translateX(-50%) rotate(1deg);
+}
+.velvet-skeleton__part--sword {
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.velvet-skeleton__joint {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.velvet-skeleton__joint--rear-shoulder { left: 28.8%; top: 24.8%; }
+.velvet-skeleton__joint--front-shoulder { left: 68.8%; top: 25.8%; }
+.velvet-skeleton__joint--elbow { left: 50%; top: 73%; }
+
+/* В референсе основное движение даёт проход всем корпусом. Руки выполняют
+   небольшой замах только возле цели, без неестественных круговых вращений. */
+@keyframes velvet-rear-upper-attack {
+  0%, 35% { transform: rotate(4deg); }
+  42% { transform: rotate(30deg) translate(-3%, -2%); }
+  49% { transform: rotate(-43deg) translate(6%, 1%); }
+  60% { transform: rotate(-17deg) translate(2%, 0); }
+  76%, 100% { transform: rotate(4deg); }
+}
+@keyframes velvet-rear-forearm-attack {
+  0%, 35% { transform: translateX(-50%) rotate(-1deg); }
+  42% { transform: translateX(-50%) rotate(18deg); }
+  49% { transform: translateX(-50%) rotate(-24deg); }
+  60% { transform: translateX(-50%) rotate(-9deg); }
+  76%, 100% { transform: translateX(-50%) rotate(-1deg); }
+}
+@keyframes velvet-front-upper-attack {
+  0%, 38% { transform: rotate(-4deg); }
+  45% { transform: rotate(-29deg) translate(4%, -2%); }
+  54% { transform: rotate(41deg) translate(-5%, 1%); }
+  64% { transform: rotate(15deg) translate(-2%, 0); }
+  79%, 100% { transform: rotate(-4deg); }
+}
+@keyframes velvet-front-forearm-attack {
+  0%, 38% { transform: translateX(-50%) rotate(1deg); }
+  45% { transform: translateX(-50%) rotate(-17deg); }
+  54% { transform: translateX(-50%) rotate(23deg); }
+  64% { transform: translateX(-50%) rotate(8deg); }
+  79%, 100% { transform: translateX(-50%) rotate(1deg); }
+}
+.battle-unit--approach .velvet-skeleton__bone--rear-upper {
+  animation: velvet-rear-upper-attack var(--velvet-attack-duration, .64s) linear both;
+}
+.battle-unit--approach .velvet-skeleton__bone--rear-forearm {
+  animation: velvet-rear-forearm-attack var(--velvet-attack-duration, .64s) linear both;
+}
+.battle-unit--approach .velvet-skeleton__bone--front-upper {
+  animation: velvet-front-upper-attack var(--velvet-attack-duration, .64s) linear both;
+}
+.battle-unit--approach .velvet-skeleton__bone--front-forearm {
+  animation: velvet-front-forearm-attack var(--velvet-attack-duration, .64s) linear both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .velvet-skeleton,
+  .velvet-skeleton__bone { animation: none !important; }
 }
 
 /* Глубина сцены: тёмный vignette по углам арены.
@@ -3366,3 +3505,51 @@
 .battle-unit__weak--archer { --weak-color: #6fcf97; }
 .battle-unit__weak--assassin { --weak-color: #e0533f; }
 .battle-unit__weak--cavalry { --weak-color: #5aa7e0; }
+
+/* ═══════════════════════════════════════════════════════════════════════
+   IDLE-ДЫХАНИЕ ЖИВОГО БОЙЦА
+   ───────────────────────────────────────────────────────────────────────
+   Между ходами бойцы стояли как вкопанные — строй читался набором наклеек.
+   Дыхание оживляет их, ничего не ломая.
+
+   ГДЕ ВИСИТ. На самом спрайте (.battle-sprite-img--stance), а НЕ на
+   .battle-unit__sprite-wrap: на обёртке уже живут lunge / hit / phase-удар,
+   и второй `animation` там затёр бы их. Спрайт вложен в обёртку, поэтому
+   рывок (двигает обёртку) и дыхание (масштабирует спрайт) складываются, а не
+   спорят за одно свойство.
+
+   ЯКОРЬ ВНИЗУ обязателен: без него фигура растёт от центра и «подпрыгивает»,
+   отрываясь от земли. С bottom center грудь поднимается, ноги стоят.
+
+   velvet_hellblade ИСКЛЮЧЁН: у него собственный cutout-риг с анимацией
+   костей, и наш scaleY поверх смазал бы стыки плеч и меча.
+═══════════════════════════════════════════════════════════════════════ */
+@keyframes battle-idle-breathe {
+  0%, 100% { transform: scaleY(1); }
+  50%      { transform: scaleY(1.019); }
+}
+.battle-unit__sprite-wrap .battle-sprite-img--stance:not(.velvet-skeleton) {
+  transform-origin: bottom center;
+  animation: battle-idle-breathe 3.1s ease-in-out infinite;
+  will-change: transform;
+}
+/* Разнобой по позициям в строю: без сдвига фаз шеренга дышит в унисон, как
+   один организм, и это читается фальшивее полной неподвижности. */
+.battle-unit-slot--2 .battle-sprite-img--stance:not(.velvet-skeleton) { animation-duration: 3.4s; animation-delay: -0.7s; }
+.battle-unit-slot--3 .battle-sprite-img--stance:not(.velvet-skeleton) { animation-duration: 2.9s; animation-delay: -1.5s; }
+.battle-unit-slot--4 .battle-sprite-img--stance:not(.velvet-skeleton) { animation-duration: 3.6s; animation-delay: -2.2s; }
+.battle-unit-slot--5 .battle-sprite-img--stance:not(.velvet-skeleton) { animation-duration: 3.2s; animation-delay: -1.1s; }
+/* На своём ходу дыхание молчит: боец занят рывком и ударом, лишнее колыхание
+   поверх этого читается как дрожь. Возврат к дыханию — когда класс хода снят. */
+.battle-unit--attacking .battle-sprite-img--stance,
+.battle-unit--approach .battle-sprite-img--stance,
+.battle-unit--phase-windup .battle-sprite-img--stance,
+.battle-unit--phase-strike .battle-sprite-img--stance,
+.battle-unit--phase-recover .battle-sprite-img--stance,
+.battle-unit--hit .battle-sprite-img--stance { animation: none; }
+/* Мёртвый не дышит: обёртка уже уводит юнит в scale(0.5)+прозрачность. */
+.battle-unit--dead .battle-sprite-img--stance { animation: none; }
+/* Уважаем системную настройку «уменьшить движение». */
+@media (prefers-reduced-motion: reduce) {
+  .battle-unit__sprite-wrap .battle-sprite-img--stance:not(.velvet-skeleton) { animation: none; }
+}

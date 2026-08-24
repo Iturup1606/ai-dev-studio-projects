@@ -501,8 +501,10 @@ function registerBattleRoutes(app, deps) {
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avgLevel);
     const isNewFloorPreview = ctx.type === 'pve' && ctx.floor === (user.pveTier || 0) + 1;
     // Превью показывает ПОТЕНЦИАЛЬНЫЙ сундук + шанс дропа (не гарантию каждый раз).
-    const chestPreviewId = ctx.type === 'pve' ? chestTypeForFloor(ctx.floor, ctx.isBoss) : null;
-    const chestPreviewChance = ctx.type === 'pve' ? chestDropChance(ctx.isBoss, isNewFloorPreview) : 0;
+    // Этаж передаём обязательно: сундуки падают только на рубежах (каждый 10-й),
+    // и без него превью обещало бы сундук там, где его не будет.
+    const chestPreviewChance = ctx.type === 'pve' ? chestDropChance(ctx.isBoss, isNewFloorPreview, ctx.floor) : 0;
+    const chestPreviewId = chestPreviewChance > 0 ? chestTypeForFloor(ctx.floor, ctx.isBoss) : null;
 
     const session = await ac.createPveBattleSession(user, {
       type: ctx.type,

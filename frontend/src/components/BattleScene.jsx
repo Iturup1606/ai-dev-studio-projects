@@ -1156,12 +1156,6 @@ export default function BattleScene({
         }
       }
 
-      if (targetSide === 'B') {
-        setHpB((prev) => ({ ...prev, [targetId]: entry.targetHpLeft }));
-      } else {
-        setHpA((prev) => ({ ...prev, [targetId]: entry.targetHpLeft }));
-      }
-
       const offensive = isOffensiveEntry(entry);
       const isSkillAction = !!(entry.skillName && entry.skillName !== 'Доп. удар');
       const isBasicAttack = offensive && !isSkillAction;
@@ -1200,28 +1194,57 @@ export default function BattleScene({
       const vfx = resolveBattleVfx(entry, heroClass);
       // Ближники (и монстры) без live-снаряда добегают до врага; дальники стреляют с места.
       const isMeleeBasic = isBasicAttack && !vfx.live;
+      // 300 мс базового тайминга — контакт оружия после прохода. При скорости
+      // ×1 это 750 мс: как в видео, сначала сближение, затем короткий удар.
+      const meleeImpactDelay = isMeleeBasic ? 300 / playbackSpeed : 0;
+      const runAtImpact = (callback) => {
+        if (meleeImpactDelay > 0) schedule(callback, meleeImpactDelay);
+        else callback();
+      };
+
+      runAtImpact(() => {
+        if (targetSide === 'B') {
+          setHpB((prev) => ({ ...prev, [targetId]: entry.targetHpLeft }));
+        } else {
+          setHpA((prev) => ({ ...prev, [targetId]: entry.targetHpLeft }));
+        }
+      });
+
       if (offensive || entry.kind === 'heal' || entry.kind === 'dot' || entry.kind === 'reflect') {
-        setHpPulseKeys((prev) => ({ ...prev, [targetKey]: Date.now() }));
-        schedule(() => {
-          setHpPulseKeys((prev) => {
-            const next = { ...prev };
-            delete next[targetKey];
-            return next;
-          });
-        }, 900 / playbackSpeed);
+        runAtImpact(() => {
+          setHpPulseKeys((prev) => ({ ...prev, [targetKey]: Date.now() }));
+          schedule(() => {
+            setHpPulseKeys((prev) => {
+              const next = { ...prev };
+              delete next[targetKey];
+              return next;
+            });
+          }, 900 / playbackSpeed);
+        });
       }
 
       if (offensive) {
         const atkKind = entry.skillName ? 'skill' : (entry.kind === 'crit' ? 'crit' : 'attack');
         const atkSide = attackerIsA ? 'A' : 'B';
         setActive({ side: atkSide, id: attackerId, name: entry.attacker, kind: atkKind });
-        setAttackPhase({ side: atkSide, id: attackerId, phase: 'windup' });
-        setApproachMotion(isMeleeBasic ? { side: atkSide, id: attackerId } : { side: null, id: null });
-        schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'strike' }), 90 / playbackSpeed);
-        schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'recover' }), 190 / playbackSpeed);
-        schedule(() => setAttackPhase({ side: null, id: null, phase: null }), 320 / playbackSpeed);
-        if (isMeleeBasic) schedule(() => setApproachMotion({ side: null, id: null }), 640 / playbackSpeed);
-        setHit({ side: targetSide, id: targetId, name: entry.target });
+        if (isMeleeBasic) {
+          setHit(null);
+          setAttackPhase({ side: null, id: null, phase: null });
+          setApproachMotion({ side: atkSide, id: attackerId });
+          schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'windup' }), 235 / playbackSpeed);
+          schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'strike' }), 300 / playbackSpeed);
+          schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'recover' }), 380 / playbackSpeed);
+          schedule(() => setAttackPhase({ side: null, id: null, phase: null }), 540 / playbackSpeed);
+          schedule(() => setApproachMotion({ side: null, id: null }), 640 / playbackSpeed);
+          schedule(() => setHit({ side: targetSide, id: targetId, name: entry.target }), meleeImpactDelay);
+        } else {
+          setAttackPhase({ side: atkSide, id: attackerId, phase: 'windup' });
+          setApproachMotion({ side: null, id: null });
+          schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'strike' }), 90 / playbackSpeed);
+          schedule(() => setAttackPhase({ side: atkSide, id: attackerId, phase: 'recover' }), 190 / playbackSpeed);
+          schedule(() => setAttackPhase({ side: null, id: null, phase: null }), 320 / playbackSpeed);
+          setHit({ side: targetSide, id: targetId, name: entry.target });
+        }
         setHealing(null);
         const prevCombo = comboRef.current;
         const sameChain = prevCombo.target === targetKey && prevCombo.round === (entry.round || 0);
@@ -1282,7 +1305,7 @@ export default function BattleScene({
           deathPoint,
           durScale: vfxDurScale,
           sizeScale: 1.0, // базовые размеры реестра уже подобраны; без раздувания
-        }), 70 / playbackSpeed);
+        }), isMeleeBasic ? meleeImpactDelay : 70 / playbackSpeed);
       }
 
       const hitInfo = classifyHit(entry);
@@ -1316,23 +1339,25 @@ export default function BattleScene({
         size: hitInfo.size,
         kind,
       };
-      setDamageNumbers((prev) => {
-        /**
-         * Веер серии: числа, висящие на ОДНОЙ цели, разводятся вбок и по высоте.
-         *
-         * Все цифры стартуют из одной точки над головой, и при быстрой серии
-         * ударов они ложились друг на друга — вместо трёх чисел игрок видел
-         * кашу. Считаем, сколько уже висит на этой цели, и сдвигаем новое:
-         * знак чередуется (вправо-влево), шаг растёт с номером.
-         */
-        const onTarget = prev.filter((d) => d.unitKey === targetKey).length;
-        const step = Math.min(onTarget, 4);
-        const drift = step === 0 ? 0 : (step % 2 === 1 ? 1 : -1) * (10 + step * 7);
-        return [...prev, { ...float, drift, lift: step * 9 }];
+      runAtImpact(() => {
+        setDamageNumbers((prev) => {
+          /**
+           * Веер серии: числа, висящие на ОДНОЙ цели, разводятся вбок и по высоте.
+           *
+           * Все цифры стартуют из одной точки над головой, и при быстрой серии
+           * ударов они ложились друг на друга — вместо трёх чисел игрок видел
+           * кашу. Считаем, сколько уже висит на этой цели, и сдвигаем новое:
+           * знак чередуется (вправо-влево), шаг растёт с номером.
+           */
+          const onTarget = prev.filter((d) => d.unitKey === targetKey).length;
+          const step = Math.min(onTarget, 4);
+          const drift = step === 0 ? 0 : (step % 2 === 1 ? 1 : -1) * (10 + step * 7);
+          return [...prev, { ...float, drift, lift: step * 9 }];
+        });
+        schedule(() => {
+          setDamageNumbers((prev) => prev.filter((d) => d.id !== dmgId));
+        }, 1000 / playbackSpeed);
       });
-      schedule(() => {
-        setDamageNumbers((prev) => prev.filter((d) => d.id !== dmgId));
-      }, 1000 / playbackSpeed);
 
       // P1.2: обновляем видимый заряд ульты обоих участников из записи боя.
       if (Number.isFinite(entry.attackerRage) || Number.isFinite(entry.targetRage)) {
@@ -1874,7 +1899,15 @@ export default function BattleScene({
             <div className={`battle-arena__ground battle-arena__ground--3d battle-arena__ground--${bgTheme === 'blood-arena' ? 'blood' : bgTheme}`} />
           </div>
 
-          <div ref={arenaMeasureRef} className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d battle-arena--cinematic`} data-bg-slug={bgPack.slug}>
+          <div
+            ref={arenaMeasureRef}
+            className={`battle-arena battle-arena--theme-${bgTheme} battle-arena--immersive battle-arena--3d battle-arena--cinematic`}
+            data-bg-slug={bgPack.slug}
+            style={{
+              '--melee-motion-duration': `${640 / (speed === 1 ? BATTLE_SPEED_BASE : speed)}ms`,
+              '--velvet-attack-duration': `${640 / (speed === 1 ? BATTLE_SPEED_BASE : speed)}ms`,
+            }}
+          >
           <div className="battle-arena__stage">
             <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}${cameraZoom ? ' battle-arena__board--zoom' : ''}${hitStop ? ' battle-arena__board--hitstop' : ''}${ultimateSceneClass ? ` ${ultimateSceneClass}` : ''}${bossCameraSide ? ` battle-arena__board--boss-lock-${bossCameraSide.toLowerCase()}` : ''}${burst2dFx ? ' battle-arena__board--focus-impact' : ''}`}>
             {/* ── Шапка боя: HP обеих команд и номер раунда между ними ──

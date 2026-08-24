@@ -76,7 +76,9 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} onCraftRandom={onCraftRandom} onReveal={onReveal} />);
 
     fireEvent.click(screen.getByRole('button', { name: /^Скрафтить$/i }));
-    await waitFor(() => expect(onCraftRandom).toHaveBeenCalledWith('weapon', 'common'));
+    // Третий аргумент (2.0.22) — «положить камень верной руки». Без камня в
+    // запасе галочка недоступна, поэтому здесь false.
+    await waitFor(() => expect(onCraftRandom).toHaveBeenCalledWith('weapon', 'common', false));
     await waitFor(() => expect(onReveal).toHaveBeenCalledWith(item), { timeout: 4000 });
   });
 

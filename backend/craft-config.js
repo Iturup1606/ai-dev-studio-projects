@@ -198,10 +198,16 @@ for (const [id, m] of Object.entries(MATERIALS)) {
   m.descriptionKey = `material.desc.${id}`;
 }
 
+/**
+ * Что может выпасть из сундуков. Сердце босса отсюда УБРАНО (2.0.22, решение
+ * владельца): оно падает только с мирового босса, и редкая с эпической
+ * экипировкой требуют его в каждом рецепте. Из сундука его добыть нельзя —
+ * иначе общий бой снова стал бы необязательным.
+ */
 const MATERIALS_BY_RARITY = {
   common: ['iron_ore', 'wood_mat', 'stone_dust', 'beast_leather'],
   rare: ['silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence'],
-  epic: ['boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic'],
+  epic: ['ancient_seal', 'dragon_shard', 'dark_relic'],
 };
 
 const BOSS_CHEST_TYPES = {

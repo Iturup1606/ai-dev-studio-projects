@@ -6,6 +6,14 @@ import { equipName } from '../utils/equipText';
 import { forgeAsset } from '../utils/imageAssets';
 import { craftGroup, craftPool, poolCost, poolMaterials, RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES } from '../utils/craftPool';
 import { applyForgeDiscount } from '../utils/forgeDiscount';
+
+/**
+ * Шанс удачного крафта по редкости — зеркало серверных GEAR_CRAFT_CHANCE
+ * (backend/economy.js). Здесь он только ПОКАЗЫВАЕТСЯ: бросок делает сервер,
+ * клиент ничего не решает. Расхождение чисел закреплено тестом.
+ */
+const CRAFT_CHANCE = { common: 0.95, uncommon: 0.95, rare: 0.82, epic: 0.72, legendary: 0.65 };
+const LUCK_STONE_ID = 'steady_hand_stone';
 import EquipSprite from './EquipSprite';
 import ResourceIcon from './ResourceIcon';
 import EquipItemDetail from './EquipCraftReveal';
@@ -83,6 +91,12 @@ export default function ForgeAltar({
     timers.current.push(id);
   }
 
+  // Камень верной руки: +10% к шансу, сгорает при любом исходе.
+  const stoneCount = Number(materials?.steady_hand_stone || 0);
+  const [useStone, setUseStone] = useState(false);
+  const baseChance = CRAFT_CHANCE[rarity] ?? CRAFT_CHANCE.common;
+  const shownChance = Math.min(0.99, baseChance + (useStone && stoneCount > 0 ? 0.10 : 0));
+
   async function craft() {
     if (!canCraft || typeof onCraftRandom !== 'function') return;
     setBusy(true);
@@ -92,7 +106,7 @@ export default function ForgeAltar({
     // чтобы анимация не мигала на быстром ответе.
     const spin = setInterval(() => setSpinIdx((i) => (i + 1) % Math.max(1, ordered.length)), SPIN_STEP_MS);
     try {
-      const data = await onCraftRandom(slot, rarity);
+      const data = await onCraftRandom(slot, rarity, useStone);
       const wait = Math.max(0, SPIN_MIN_MS - (Date.now() - startedAt));
       await new Promise((resolve) => { const id = setTimeout(resolve, wait); timers.current.push(id); });
       clearInterval(spin);
@@ -100,6 +114,12 @@ export default function ForgeAltar({
       setSpinIdx(landed >= 0 ? landed : -1);
       const id = setTimeout(() => {
         setSpinIdx(-1);
+        // Ковка может не удаться: ресурсы и материалы сгорают, предмета нет.
+        // Молча вернуть игрока к кнопке нельзя — он решит, что игра съела клик.
+        if (data?.failed) {
+          flash(t('forge.craftFailed', { chance: Math.round((data.chance || 0) * 100) }));
+          return;
+        }
         onReveal?.(data?.item);
       }, 420);
       timers.current.push(id);
@@ -111,6 +131,8 @@ export default function ForgeAltar({
       setBusy(false);
     }
   }
+
+  const chancePct = Math.round(shownChance * 100);
 
   const ctaLabel = forgeLocked
     ? `🔒 ${t('forge.needForgeLevel', { level: forgeNeed })}`
@@ -202,6 +224,24 @@ export default function ForgeAltar({
             );
           })}
           {!Object.keys(cost).length && <span className="fa-cost__item">—</span>}
+        </div>
+
+        {/* Шанс и камень — прямо над кнопкой: игрок должен видеть риск ДО того,
+            как заплатит, иначе неудача выглядит как съеденный клик. */}
+        <div className="fa-chance">
+          <span className="fa-chance__label">{t('forge.chanceLabel')}</span>
+          <b className={`fa-chance__value${chancePct >= 90 ? ' is-high' : chancePct >= 75 ? ' is-mid' : ' is-low'}`}>
+            {chancePct}%
+          </b>
+          <label className={`fa-chance__stone${stoneCount ? '' : ' is-empty'}`} title={t('forge.stoneHint')}>
+            <input
+              type="checkbox"
+              checked={useStone && stoneCount > 0}
+              disabled={!stoneCount || busy}
+              onChange={(e) => setUseStone(e.target.checked)}
+            />
+            <span>🎯 +10% · {stoneCount}</span>
+          </label>
         </div>
 
         <button type="button" className={`fa-craft ${canCraft ? '' : 'is-locked'}`} disabled={!canCraft} onClick={craft}>

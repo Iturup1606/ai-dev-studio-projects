@@ -486,9 +486,9 @@ export function useGameActions(ctx) {
   // 1.9.0: ковка случайного предмета «1 из 3» на экране-алтаре. Показ награды
   // (setCraftReveal) остаётся за вызывающим — сначала докручивается барабан,
   // потом открывается карточка выпавшего предмета.
-  async function handleCraftRandom(slot, rarity) {
+  async function handleCraftRandom(slot, rarity, useLuckStone = false) {
     try {
-      const data = await api('/api/equipment/craft-random', { userId, slot, rarity });
+      const data = await api('/api/equipment/craft-random', { userId, slot, rarity, useLuckStone });
       setUser(data.user);
       setError('');
       return data;

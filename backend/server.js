@@ -5961,14 +5961,34 @@ function chestTypeForFloor(floor, isBoss) {
 
 // Шанс выпадения сундука в бою подземелья. Боссы (вехи) — гарантия; обычные
 // этажи — вероятностный дроп, чтобы сундук не сыпался каждый раунд.
-function chestDropChance(isBoss, isNewFloor) {
-  if (isBoss && isNewFloor) return 1; // первый проход босса — гарантированный сундук
-  return isNewFloor ? 0.5 : 0.22;     // остальное — шанс (повтор босса не фармится)
+/**
+ * Сундуки с материалами падают ТОЛЬКО на рубежных этажах подземелья — каждый
+ * десятый (2.0.22, решение владельца). Второй источник — задания; больше
+ * материалы не капают ниоткуда.
+ *
+ * До этого сундук выпадал с 50% на любом новом этаже и с 22% на повторном:
+ * подземелье фармилось по кругу, и материалы переставали быть узким местом.
+ * Теперь между рубежами их не добыть, и разгон упирается в глубину, а не в
+ * количество забегов.
+ */
+const CHEST_MILESTONE_STEP = 10;
+
+function isChestMilestoneFloor(floor) {
+  const f = Math.max(0, Math.floor(Number(floor) || 0));
+  return f > 0 && f % CHEST_MILESTONE_STEP === 0;
+}
+
+function chestDropChance(isBoss, isNewFloor, floor = 0) {
+  if (!isChestMilestoneFloor(floor)) return 0;
+  // На рубеже первый проход даёт сундук гарантированно, повтор — вдвое реже:
+  // рубеж остаётся вехой, но не превращается в бесконечную ферму.
+  if (isNewFloor) return 1;
+  return isBoss ? 0.35 : 0.25;
 }
 
 // Фактический дроп за победу на этаже (с учётом шанса). null = не выпал.
 function chestDropForFloor(floor, isBoss, isNewFloor) {
-  if (Math.random() >= chestDropChance(isBoss, isNewFloor)) return null;
+  if (Math.random() >= chestDropChance(isBoss, isNewFloor, floor)) return null;
   return chestTypeForFloor(floor, isBoss);
 }
 
