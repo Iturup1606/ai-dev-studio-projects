@@ -3,7 +3,7 @@ import { useI18n } from '../i18n';
 import { fmt } from '../app/gameUiShared';
 import { equipImageSrc } from '../utils/backpackItems';
 import { equipName } from '../utils/equipText';
-import { forgeAsset } from '../utils/imageAssets';
+import { forgeAsset, materialAsset } from '../utils/imageAssets';
 import { craftGroup, craftPool, poolCost, poolMaterials, RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES } from '../utils/craftPool';
 import { applyForgeDiscount } from '../utils/forgeDiscount';
 
@@ -168,7 +168,8 @@ export default function ForgeAltar({
                 onClick={() => { setUseStone(true); setStonePick(false); craft(true); }}
               >
                 <span className="fa-stone-opt__name">
-                  🎯 {t('material.name.steady_hand_stone')} · {stoneCount}
+                  <img className="fa-stone-opt__icon" src={materialAsset(LUCK_STONE_ID)} alt="" />
+                  <span>{t('material.name.steady_hand_stone')} · {stoneCount}</span>
                 </span>
                 <b className="fa-stone-opt__chance">{Math.min(99, Math.round(baseChance * 100) + 10)}%</b>
               </button>

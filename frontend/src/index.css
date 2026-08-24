@@ -14445,7 +14445,21 @@ body:has(.admin-viewer-bar) #root {
 }
 .fa-stone-opt.is-stone { border-color: rgba(246, 205, 95, 0.5); }
 .fa-stone-opt.is-empty { opacity: 0.45; cursor: not-allowed; }
-.fa-stone-opt__name { font-size: 12px; text-align: left; }
+.fa-stone-opt__name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  text-align: left;
+}
+.fa-stone-opt__icon {
+  flex: 0 0 38px;
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 6px rgba(246, 205, 95, 0.35));
+}
 .fa-stone-opt__chance { font-size: 16px; color: #7fe0a8; font-variant-numeric: tabular-nums; }
 .fa-stone-modal__cancel {
   margin-top: 10px;
