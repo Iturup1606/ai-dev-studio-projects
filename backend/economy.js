@@ -159,9 +159,58 @@ function gearCraftCost(recipe, _tierIndex = 0) {
   return { ...flat };
 }
 
+/**
+ * Материалы за ковку снаряжения (2.0.22, решение владельца).
+ *
+ * До этого снаряжение стоило только мягкие ресурсы, а материалы из боссовых
+ * сундуков не расходовались НИГДЕ — копились мёртвым грузом. Теперь каждая
+ * редкость тратит свои, по нарастающей, и осколки мирового босса
+ * (world_boss_shard) входят в эпик и легендарку: у босса появляется смысл
+ * помимо рейтинга.
+ */
+const GEAR_MATERIAL_COST = {
+  common:    { iron_ore: 12, wood_mat: 8 },
+  uncommon:  { iron_ore: 20, wood_mat: 14, beast_leather: 10 },
+  rare:      { iron_ore: 30, stone_dust: 20, silver_shard: 8, rune_shard: 5 },
+  epic:      { blood_crystal: 14, magic_essence: 12, dragon_shard: 6, world_boss_shard: 4 },
+  legendary: { ancient_seal: 10, dark_relic: 8, boss_heart: 6, world_boss_shard: 12, oath_seal: 2 },
+};
+
+/**
+ * Шанс успешной ковки по редкости (решение владельца). Неудача забирает
+ * ресурсы и материалы, но не предмет — предмета ещё нет.
+ */
+const GEAR_CRAFT_CHANCE = {
+  common: 0.95,
+  uncommon: 0.95,
+  rare: 0.82,
+  epic: 0.72,
+  legendary: 0.65,
+};
+
+/** Прибавка к шансу от одного «Камня верной руки». */
+const LUCK_STONE_BONUS = 0.10;
+const LUCK_STONE_ID = 'steady_hand_stone';
+
+function gearCraftChance(recipe, { luckStones = 0 } = {}) {
+  const base = GEAR_CRAFT_CHANCE[recipe?.rarity] ?? GEAR_CRAFT_CHANCE.common;
+  // Камень кладётся один за ковку: две штуки не складываются в 20%, иначе
+  // шанс легко доводится до гарантии и редкость перестаёт что-то значить.
+  const bonus = luckStones > 0 ? LUCK_STONE_BONUS : 0;
+  return Math.min(0.99, base + bonus);
+}
+
+function gearMaterialCost(recipe) {
+  return { ...(GEAR_MATERIAL_COST[recipe?.rarity] || GEAR_MATERIAL_COST.common) };
+}
+
 function attachGearCosts(recipes) {
-  // materials: {} — снаряжение больше не требует материалов боссовых сундуков.
-  return recipes.map(r => ({ ...r, cost: gearCraftCost(r), materials: {} }));
+  return recipes.map(r => ({
+    ...r,
+    cost: gearCraftCost(r),
+    materials: gearMaterialCost(r),
+    craftChance: gearCraftChance(r),
+  }));
 }
 
 // ── Hero level (gold) ───────────────────────────────────────
@@ -451,6 +500,12 @@ module.exports = {
   upgradeCost,
   gearCraftCost,
   attachGearCosts,
+  gearCraftChance,
+  gearMaterialCost,
+  GEAR_CRAFT_CHANCE,
+  GEAR_MATERIAL_COST,
+  LUCK_STONE_ID,
+  LUCK_STONE_BONUS,
   heroLevelUpCost,
   skillUpgradeCost,
   skillUpgradeCostOptions,

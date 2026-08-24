@@ -56,10 +56,32 @@ test('легендарка = 3.2M каждого ресурса, эпик деш
   assert.ok(GEAR_FLAT_COST.epic.gold < GEAR_FLAT_COST.legendary.gold);
 });
 
-test('материалы из крафта снаряжения убраны совсем', () => {
+test('крафт снаряжения снова тратит материалы, включая осколки босса', () => {
+  // 2.0.22 (решение владельца): материалы вернулись в ковку — до этого добыча с
+  // боссов не расходовалась НИГДЕ и копилась мёртвым грузом. Осколки мирового
+  // босса входят в эпик и легендарку: у босса появился смысл помимо рейтинга.
   for (const r of CRAFT_RECIPES) {
-    assert.deepEqual(r.materials, {}, `${r.id}: материалов быть не должно`);
+    assert.ok(Object.keys(r.materials || {}).length > 0, `${r.id}: рецепт без материалов`);
   }
+  const epic = CRAFT_RECIPES.find((r) => r.rarity === 'epic');
+  const legendary = CRAFT_RECIPES.find((r) => r.rarity === 'legendary');
+  assert.ok(epic.materials.world_boss_shard > 0, 'эпик без осколков мирового босса');
+  assert.ok(legendary.materials.world_boss_shard > 0, 'легендарка без осколков мирового босса');
+});
+
+test('шанс ковки: 95/82/72/65 и +10% от камня верной руки', () => {
+  const { gearCraftChance, LUCK_STONE_BONUS } = require('../economy');
+  assert.equal(gearCraftChance({ rarity: 'common' }), 0.95);
+  assert.equal(gearCraftChance({ rarity: 'rare' }), 0.82);
+  assert.equal(gearCraftChance({ rarity: 'epic' }), 0.72);
+  assert.equal(gearCraftChance({ rarity: 'legendary' }), 0.65);
+  assert.equal(LUCK_STONE_BONUS, 0.10);
+  // Камень кладётся ОДИН за попытку: два не складываются в 20%, иначе
+  // легендарка доводится до гарантии и редкость перестаёт что-то значить.
+  assert.equal(gearCraftChance({ rarity: 'legendary' }, { luckStones: 1 }), 0.75);
+  assert.equal(gearCraftChance({ rarity: 'legendary' }, { luckStones: 5 }), 0.75);
+  // Потолок 99%: даже обычная ковка остаётся риском.
+  assert.equal(gearCraftChance({ rarity: 'common' }, { luckStones: 1 }), 0.99);
 });
 
 test('клиентский фолбэк-каталог совпадает с серверными ценами и цветами', () => {

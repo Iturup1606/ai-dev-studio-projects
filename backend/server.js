@@ -152,6 +152,9 @@ const {
   donateTreasuryPoints,
   ensureCastleTreasury,
   publicCastleTreasury,
+  // Ковка с шансом (2.0.22): вероятность по редкости и «камень верной руки».
+  gearCraftChance,
+  LUCK_STONE_ID,
 } = require('./economy');
 const {
   ECON_DAY_CRYSTAL_CAP_TOTAL,
@@ -4803,6 +4806,39 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
+      // Камень верной руки (2.0.22): не обязателен, но если положен — должен
+      // быть в наличии и сгорает при ЛЮБОМ исходе, как камни заточки.
+      const wantStone = !!req.body.useLuckStone;
+      const hasStone = (user.materials?.[LUCK_STONE_ID] || 0) >= 1;
+      if (wantStone && !hasStone) {
+        return { status: 400, body: { error: 'Камня верной руки нет в запасе', code: 'LUCK_STONE_MISSING' } };
+      }
+      if (wantStone) payMaterials(user, { [LUCK_STONE_ID]: 1 });
+
+      /**
+       * Ковка может не удаться (решение владельца): 95% у обычных, 82% редкие,
+       * 72% эпические, 65% легендарные; камень добавляет 10%. Ресурсы и
+       * материалы сгорают при провале — предмета ещё нет, терять нечего, а без
+       * платы за попытку шанс не был бы риском.
+       */
+      const craftChance = gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
+      if (Math.random() >= craftChance) {
+        questProgress(user, 'crafts');
+        const failResult = {
+          status: 200,
+          body: {
+            user: publicState(user),
+            item: null,
+            failed: true,
+            chance: craftChance,
+            usedLuckStone: wantStone,
+            costPaid: cost,
+          },
+        };
+        markResult(failResult);
+        await saveDataToDisk();
+        return failResult;
+      }
       const granted = grantEquipmentItem(user, recipe);
       if (!granted.ok) return { status: 400, body: { error: granted.error } };
       const roll = granted.roll;
@@ -4821,6 +4857,9 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
         body: {
           user: publicState(user),
           item,
+          failed: false,
+          chance: craftChance,
+          usedLuckStone: wantStone,
           costPaid: cost,
         },
       };
@@ -4885,6 +4924,33 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
 
+      // Шанс крафта — тот же, что на экране рецептов: алтарь «1 из 3» это тот
+      // же крафт экипировки, только предмет выбирается случайно.
+      const wantStone = !!req.body.useLuckStone;
+      if (wantStone && (user.materials?.[LUCK_STONE_ID] || 0) < 1) {
+        return { status: 400, body: { error: 'Камня верной руки нет в запасе', code: 'LUCK_STONE_MISSING' } };
+      }
+      if (wantStone) payMaterials(user, { [LUCK_STONE_ID]: 1 });
+      const craftChance = gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
+      if (Math.random() >= craftChance) {
+        questProgress(user, 'crafts');
+        const failResult = {
+          status: 200,
+          body: {
+            user: publicState(user),
+            item: null,
+            failed: true,
+            chance: craftChance,
+            usedLuckStone: wantStone,
+            costPaid: cost,
+            candidates: pool.map((r) => r.id),
+            pickedId: recipe.id,
+          },
+        };
+        markResult(failResult);
+        await saveDataToDisk();
+        return failResult;
+      }
       const granted = grantEquipmentItem(user, recipe);
       if (!granted.ok) return { status: 400, body: { error: granted.error } };
       const roll = granted.roll;
@@ -4903,6 +4969,9 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
         body: {
           user: publicState(user),
           item,
+          failed: false,
+          chance: craftChance,
+          usedLuckStone: wantStone,
           costPaid: cost,
           candidates: pool.map((r) => r.id),
           pickedId: recipe.id,
