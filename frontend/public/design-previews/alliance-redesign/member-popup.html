@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Member popup - design preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  /* Tokens copied verbatim from design-previews/DESIGN.md section 1 - no new
+     colors introduced anywhere in this file. */
+  :root{
+    --ink:#0b0705;
+    --line:#4a3a22;
+    --gold:#d4af37;
+    --gold-dim:#8a6d2a;
+    --cream:#e9dfc7;
+    --cream-dim:#a99a80;
+    --red:#c0392b;
+    --red-glow:#e2402f;
+    --green:#5fae5f;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; background:#000; } /* DESIGN.md 1: page backdrop is plain #000 */
+  body{
+    font-family: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif; /* DESIGN.md 2: single project-wide serif */
+    color: var(--cream);
+    display:flex; flex-direction:column; align-items:center;
+    padding: 32px 12px;
+  }
+  .phone{
+    width: 400px; max-width: 100%;
+    border-radius: 28px; /* DESIGN.md 4: .phone radius */
+    overflow: hidden; position: relative;
+    box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 0 1px #000; /* DESIGN.md 4: only external shadow in the system */
+    background: var(--ink);
+  }
+  .backdrop-note{
+    display:flex; align-items:center; justify-content:center;
+    color: var(--cream-dim); font-size:12px; letter-spacing:.02em;
+    padding: 10px 10px 0;
+  }
+
+  /* ---------------------------------------------------------------------
+     GAP: DESIGN.md has no documented modal/overlay pattern (the confirmed
+     preview has no popups). Interpolated from the one dark-scrim value the
+     file DOES document - the .banner-bg image overlay range
+     rgba(6,4,4,.3-.9) - picked .78, mid-high end of that same range, same
+     near-black tint (6,4,4) rather than a new color.
+     NOTE: kept in normal flow (not position:absolute/inset:0) on purpose -
+     .phone has overflow:hidden (documented), and an absolutely-positioned
+     overlay pinned to a fixed-height phone clipped the popup's own top edge
+     (diamond rivet + close button) when the popup content was taller than
+     the box. Flow layout lets .phone grow to fit instead of clipping it. */
+  .overlay{
+    background: rgba(6,4,4,.78);
+    display:flex; align-items:center; justify-content:center;
+    padding: 24px 20px 32px;
+  }
+
+  /* Popup card = DESIGN.md's documented ".card" pattern, reused as-is:
+     1px solid var(--line) border, #141010->#0b0807 fill, 10px radius,
+     inset gold box-shadow, diamond-top rivet. Nothing here is new. */
+  .popup{
+    position:relative;
+    width: 100%; max-width: 340px;
+    border:1px solid var(--line);
+    background: linear-gradient(180deg,#141010,#0b0807);
+    border-radius: 10px;
+    padding: 18px 14px 14px;
+    box-shadow: inset 0 0 0 1px rgba(212,175,55,.06);
+  }
+  .diamond-top{ /* DESIGN.md 4: identical rivet used on every card */
+    position:absolute; top:-5px; left:50%; transform:translateX(-50%) rotate(45deg);
+    width:8px; height:8px;
+    background: linear-gradient(135deg,#e2402f,#7a1c14);
+    border:1px solid #d4af37;
+  }
+
+  /* ---------------------------------------------------------------------
+     GAP: no close-button pattern in DESIGN.md. Interpolated from the ".b-lvl"
+     circular badge (documented for the alliance-level number: 22x22 circle,
+     1px solid var(--gold-dim), var(--gold) text) - same shape and tokens,
+     repurposed to hold an "x" glyph instead of a level number.
+     --------------------------------------------------------------------- */
+  .popup-close{
+    position:absolute; top:10px; right:10px;
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px; height:22px; border-radius:50%;
+    border:1px solid var(--gold-dim); color:var(--gold);
+    font-size:12px; font-weight:700; line-height:1; padding:0; margin:0;
+    font-family: inherit;
+    background: transparent;
+    cursor:pointer;
+  }
+
+  /* ---------------------------------------------------------------------
+     Header: avatar + name + level + role.
+     GAP: DESIGN.md doesn't cover a player avatar (the confirmed screen has
+     no member list). Visual built purely from documented tokens (navcard
+     fill gradient #161110->#0d0908, var(--line) border, var(--cream) bold
+     letter), mirroring the DATA shape of the real production avatar
+     (AllianceMembersPanel.jsx: first-letter circle + online dot) without
+     borrowing any of its actual CSS.
+     --------------------------------------------------------------------- */
+  .head{ display:flex; align-items:center; gap:12px; margin-bottom:14px; padding-right:20px; }
+  .avatar{
+    position:relative; flex-shrink:0;
+    width:54px; height:54px; border-radius:50%;
+    background: linear-gradient(180deg,#161110,#0d0908);
+    border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; font-weight:700; color:var(--cream);
+  }
+  .avatar .dot{ /* online indicator: reuses --green, the only "positive status" color DESIGN.md defines */
+    position:absolute; right:1px; bottom:1px;
+    width:12px; height:12px; border-radius:50%;
+    background: var(--green); border:2px solid var(--ink);
+  }
+  .head-ident{ min-width:0; flex:1; }
+  .head-name{ /* DESIGN.md 2: .b-name pattern - 21px/700/var(--cream), reused verbatim */
+    font-family: Georgia, serif; font-weight:700; font-size:21px; color:var(--cream);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    margin-bottom:5px;
+  }
+  .head-meta{ display:flex; align-items:center; gap:8px; font-size:12.5px; color:var(--cream-dim); } /* DESIGN.md 2: .b-row pattern */
+  .head-lvl{ /* DESIGN.md 2/4: same circular badge as banner-card level ("20") */
+    display:inline-flex; align-items:center; justify-content:center;
+    width:22px; height:22px; border-radius:50%;
+    border:1px solid var(--gold-dim); color:var(--gold);
+    font-size:11px; font-weight:700; flex-shrink:0;
+  }
+  .head-role{ display:flex; align-items:center; gap:5px; }
+  .head-role img{ width:16px; height:16px; object-fit:contain; } /* real asset, role-* family, see body */
+
+  /* ---------------------------------------------------------------------
+     Section title = DESIGN.md's card-title-wrap pattern (flourish lines +
+     13px/700/var(--gold)/uppercase/.14em), reused verbatim - this is the
+     one documented "section header" component in the file.
+     --------------------------------------------------------------------- */
+  .section-title-wrap{ display:flex; align-items:center; justify-content:center; gap:8px; margin: 4px 0 12px; }
+  .section-title-wrap .flourish{ flex:1; max-width:56px; height:1px; background: linear-gradient(90deg, transparent, var(--gold-dim)); }
+  .section-title-wrap .flourish.r{ background: linear-gradient(90deg, var(--gold-dim), transparent); }
+  .section-title{ font-family: Georgia, serif; font-weight:700; font-size:13px; letter-spacing:.14em; color: var(--gold); text-transform:uppercase; white-space:nowrap; }
+
+  /* Stats grid = DESIGN.md's .treas-row / .treas-item pattern (icon 30px +
+     bold value, equal flex columns), reused verbatim for the 4 stat cells. */
+  .stats-row{ display:flex; margin-bottom:16px; }
+  .stat-item{ flex:1; display:flex; flex-direction:column; align-items:center; gap:7px; text-align:center; }
+  .stat-item img{ width:30px; height:30px; object-fit:contain; }
+  .stat-item b{ font-size:12px; color:var(--cream); font-weight:600; }
+  .stat-item small{ font-size:9px; letter-spacing:.04em; color:var(--cream-dim); text-transform:uppercase; } /* DESIGN.md 2: footer-label scale/case */
+  /* GAP: icon-power.webp is a flatter UI-icon (not the painterly v4/icons
+     family). DESIGN.md 4 documents a ".muted" filter recipe for exactly
+     this situation ("подгонка чужих ассетов под общий тон") - reused as-is. */
+  .stat-item img.muted{ filter: brightness(.72) saturate(.55) contrast(.94); }
+
+  /* Action buttons.
+     "Написать"/"Повысить" = secondary action. DESIGN.md 4 documents ONLY the
+     Donate ribbon (clip-path polygon, full gold gradient) as a button
+     pattern - no secondary variant exists.
+     GAP, interpolated: keep the exact same ribbon clip-path (documented
+     shape), but swap the fill from the gold gradient to a flat var(--line)/
+     var(--gold-dim) outline treatment, per the user's "менее акцентный"
+     request - this is the one deliberate value substitution in the file. */
+  .actions{ display:flex; flex-direction:column; gap:8px; }
+  .action-btn{
+    position:relative; display:block; width:100%; text-align:center;
+    padding: 11px 10px;
+    font-family: Georgia, serif; font-weight:700;
+    font-size:12.5px; letter-spacing:.1em; text-transform:uppercase;
+    clip-path: polygon(3% 0%, 97% 0%, 100% 50%, 97% 100%, 3% 100%, 0% 50%); /* DESIGN.md 4: Donate ribbon shape, verbatim */
+    border:none; cursor:pointer;
+  }
+  .action-btn.secondary{
+    color: var(--cream);
+    background: linear-gradient(180deg,#1c1712,#100d09); /* darkened riff on the documented navcard/resbar fill family */
+    border:1px solid var(--gold-dim);
+  }
+  /* "Кикнуть" = destructive action. DESIGN.md documents --red/--red-glow as
+     the alert accent (bейдж уведомлений, ромб). Interpolated: same ribbon
+     shape, filled with the red pair instead of gold, as the destructive
+     reading of an already-documented semantic color. */
+  .action-btn.danger{
+    color: var(--cream);
+    background: linear-gradient(180deg,#c0392b 0%,#8a1c14 100%);
+    border:1px solid #7a1c14;
+  }
+
+  .credit{ text-align:center; color:#5a4a3a; font-size:10px; margin-top:20px; letter-spacing:.03em; max-width:400px; }
+  .gap-note{ text-align:center; color:#6a5638; font-size:10px; margin-top:6px; letter-spacing:.02em; max-width:400px; line-height:1.6; }
+</style>
+</head>
+<body>
+
+<div class="phone">
+  <div class="backdrop-note">Members list (real component, out of scope for this preview)</div>
+
+  <div class="overlay">
+    <div class="popup">
+      <div class="diamond-top"></div>
+      <button type="button" class="popup-close" aria-label="close">&#10005;</button>
+
+      <div class="head">
+        <div class="avatar">
+          B
+          <span class="dot"></span>
+        </div>
+        <div class="head-ident">
+          <div class="head-name">Bloodraven</div>
+          <div class="head-meta">
+            <span class="head-lvl">32</span>
+            <span>Lv.32</span>
+            <span class="head-role">
+              <img src="/images/alliance/v4/icons/role-officer.webp" alt="">
+              Офицер
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-title-wrap">
+        <span class="flourish"></span>
+        <span class="section-title">Статистика</span>
+        <span class="flourish r"></span>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-item">
+          <img class="muted" src="/images/ui/misc/icon-power.webp" alt="">
+          <b>584.0K</b>
+          <small>Мощь</small>
+        </div>
+        <div class="stat-item">
+          <img src="/images/alliance/v4/icons/weekly-contribution.webp" alt="">
+          <b>1 180</b>
+          <small>Вклад недели</small>
+        </div>
+        <div class="stat-item">
+          <!-- GAP: no real i18n key exists anywhere in the project for
+               "date joined an alliance" (checked en.js/ru.js/zh.js fully -
+               closest hits were unrelated referral-invite strings). No
+               icon for it either. Left unlabeled with a plain value rather
+               than invent a translation key, per the no-placeholder rule. -->
+          <b>12.03.2026</b>
+          <small>В альянсе с</small>
+        </div>
+        <div class="stat-item">
+          <!-- alliance.members.starsToday: "{n}/3 звёзд сегодня" - glyph
+               format mirrors starsLabel() in AllianceMembersPanel.jsx
+               ('★'.repeat(n) + '☆'.repeat(3-n)), reproduced literally
+               since this is a static file and can't import that helper. -->
+          <b>★★☆</b>
+          <small>Сегодня</small>
+        </div>
+      </div>
+
+      <div class="actions">
+        <!-- alliance.members.roleTitle = "Сменить роль". No standalone
+             "promote" key exists in the project - the real flow always
+             opens a role picker (AllianceRoleModal), it never one-click
+             promotes. Using the real key/flow name rather than inventing
+             a "Повысить" string. -->
+        <button type="button" class="action-btn secondary">Сменить роль</button>
+        <!-- vestnik.writeDm = "Написать лично" (real key, world-chat
+             player-profile menu - not alliance-scoped, but the closest and
+             only "message a player" string in the whole project). -->
+        <button type="button" class="action-btn secondary">Написать лично</button>
+        <!-- alliance.members.kick = "Исключить" -->
+        <button type="button" class="action-btn danger">Исключить</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<p class="credit">member popup - design preview - not a production component - /design-previews/alliance-redesign/member-popup.html</p>
+<p class="gap-note">Interpolated (not literal DESIGN.md facts, see inline comments in the source): overlay scrim opacity, close-button shape, avatar visual, secondary/danger button fills, "join date" stat has no real i18n key anywhere in the project.</p>
+
+</body>
+</html>

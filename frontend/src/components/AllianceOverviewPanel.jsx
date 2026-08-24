@@ -286,7 +286,7 @@ export default function AllianceOverviewPanel({
             <button
               key={row.key}
               type="button"
-              className="al-stage__box al-stage__hit al-ov__today-item al-ov__today-item--btn"
+              className={`al-stage__box al-stage__hit al-ov__today-item al-ov__today-item--btn al-ov__today-item--${row.key}`}
               data-edit-key={`${tab}.today${i}`}
               style={cellStyle}
               disabled={Boolean(busy)}
@@ -299,7 +299,7 @@ export default function AllianceOverviewPanel({
         return (
           <div
             key={row.key}
-            className="al-stage__box al-ov__today-item"
+            className={`al-stage__box al-ov__today-item al-ov__today-item--${row.key}`}
             data-edit-key={`${tab}.today${i}`}
             style={cellStyle}
           >

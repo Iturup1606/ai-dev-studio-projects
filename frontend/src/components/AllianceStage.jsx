@@ -124,7 +124,7 @@ export default function AllianceStage({
           на остальных вкладках это лишний повтор, место нужно содержимому). */}
       {bgKey === 'overview' && (
         <div
-          className="al-stage__box al-stage__ident"
+          className="al-stage__box al-ov__ident"
           data-edit-key={`${bgKey}.ident`}
           style={at('ident', shell.ident)}
         >

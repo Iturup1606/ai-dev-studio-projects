@@ -117,6 +117,23 @@
 .al-stage__res img,
 .al-stage__res svg { width: 3.4cqw; height: 3.4cqw; }
 
+/* Overview-only refinement (design-previews/DESIGN.md palette), scoped via
+   the existing data-screen attribute so buildings/technologies/battles/
+   members/settings keep their current resource-bar/emblem look untouched.
+   Do NOT edit the bare .al-stage__res/.al-stage__emblem rules above for
+   this - those are shared by all 6 SHELL screens (and .al-stage__tab/.al-
+   stage__home are additionally shared with AllianceBrowser.jsx's pre-join
+   screens), see the risk analysis from the alliance-overview design-preview
+   review. */
+.al-stage[data-screen="overview"] .al-stage__res {
+  color: #e9dfc7; /* DESIGN.md --cream, nudged from the existing #f0e2c4 */
+  letter-spacing: 0.02em;
+}
+.al-stage[data-screen="overview"] .al-stage__emblem > img,
+.al-stage[data-screen="overview"] .al-stage__emblem > span.alliance-emblem {
+  filter: drop-shadow(0 0.3cqw 1cqw rgba(210, 40, 20, 0.5));
+}
+
 /* Герб не перехватывает клики в обычном режиме, НО ловит их в режиме правки —
    иначе его нельзя было выбрать и подвинуть (замечание владельца). */
 .al-stage__emblem { pointer-events: none; }
@@ -131,11 +148,10 @@
 .al-stage__emblem > img,
 .al-stage__emblem > span.alliance-emblem { width: 100% !important; height: auto !important; max-height: 100%; }
 
-.al-stage__ident {
-  flex-direction: column;
-  gap: 0.6cqh;
-  text-align: center;
-}
+/* .al-stage__ident moved to AllianceOverviewPanel.css as .al-ov__ident
+   (Overview-only wrapper, was already JSX-gated to bgKey==='overview' -
+   renamed so the class name itself no longer implies it's shared, and its
+   styling now lives with the rest of the Overview-only CSS). */
 .al-stage__name {
   font-family: 'Cinzel', serif;
   font-size: 3.9cqw;

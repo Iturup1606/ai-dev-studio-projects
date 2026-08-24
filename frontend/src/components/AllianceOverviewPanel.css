@@ -1,5 +1,36 @@
 /* «Обзор» — содержимое в рамках фона alliance-overview-bg (1.9.25).
-   Рамки и уголки нарисованы на фоне: здесь только наполнение. */
+   Рамки и уголки нарисованы на фоне: здесь только наполнение.
+
+   design-previews/DESIGN.md port (owner-approved, safe/local subset only -
+   stat cards, Today Activity, Treasury, announcement, and the renamed
+   .al-ov__ident banner body; .al-stage__tab/nav-cards are a separate task):
+
+   IMPORTANT DEVIATION FROM THE STATIC PREVIEW, found while porting - the
+   preview's .card/.treas-item/.ring-wrap were designed assuming a BLANK
+   canvas (like the "Развитие"/"Участники" screens' au naturel .al-frame/
+   .al-heading/.al-orb/.al-bar system - the real convention for that
+   situation, see AllianceStage.css). Overview's background
+   (alliance/v4/bg/overview.webp) is NOT blank - it already has its own
+   painted borders for every one of these blocks (4 square stat-card
+   frames, a 3-column "today" rectangle, 3 circular chest frames, a
+   4-column treasury rectangle, a banner-shaped announcement frame).
+   Drawing a second, independent opaque card frame on top (as the preview
+   does) would double-border everything and likely misalign with the
+   painted art underneath. So this pass intentionally does NOT add new
+   background/border boxes to those elements - only typography, color, and
+   the colored-status-ring accent for Today Activity, which is additive and
+   sits inside the already-painted frame instead of fighting it.
+
+   Also: DESIGN.md documents "Georgia, serif" as the project font. That was
+   wrong - it was derived from the static preview file, which never checked
+   real component CSS. The real font here (and everywhere else in
+   AllianceStage.css: .al-stage__title/__home/__name/__tab, .al-heading,
+   .al-btn) is 'Cinzel', serif. Kept 'Cinzel' for consistency with the rest
+   of this exact screen rather than porting DESIGN.md's Georgia claim
+   verbatim - flagging this as a DESIGN.md correction, not silently
+   overriding it. Units stay cqw/cqh (container-query, matches the
+   941x1672-locked .al-stage sizing system) instead of the preview's fixed
+   px, for the same reason. */
 
 .al-ov__error {
   position: absolute;
@@ -12,6 +43,21 @@
   color: #ff8a72;
 }
 
+/* Banner body (name/level/members/XP) - was .al-stage__ident, renamed and
+   moved here so it's no longer a shared class across all 6 SHELL screens
+   (it only ever rendered on overview, but the class name and its CSS used
+   to live in the shared AllianceStage.css). Layout (column/gap/centering)
+   unchanged from the old .al-stage__ident rule - only new chrome added. */
+.al-ov__ident {
+  flex-direction: column;
+  gap: 0.6cqh;
+  text-align: center;
+}
+
+/* Section titles: reuses the same flourish-line technique as the existing
+   .al-heading pattern used on Development/Technologies/Members/Settings
+   (AllianceStage.css) - not a new pattern, just applied to the titles that
+   already exist on this screen (Today/Treasury/Announcement/Week). */
 .al-ov__title {
   font-family: 'Cinzel', serif;
   font-size: 3cqw;
@@ -19,6 +65,16 @@
   text-transform: uppercase;
   color: #e8c98a;
   gap: 2cqw;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.al-ov__title::before,
+.al-ov__title::after {
+  content: '';
+  flex: 1;
+  height: 0.13cqw;
+  background: linear-gradient(90deg, transparent, rgba(150, 116, 62, 0.55), transparent);
 }
 .al-ov__count { color: #bfa87c; font-variant-numeric: tabular-nums; }
 
@@ -51,6 +107,25 @@
   padding: 0.8cqw;
   border-radius: 50%;
   background: radial-gradient(circle at 50% 40%, rgba(120, 26, 22, 0.9), rgba(30, 10, 9, 0.95));
+}
+/* Status-colored rings (design-previews/DESIGN.md: --green/--amber/--blue),
+   one per Today Activity row, on the existing round icon badge - additive
+   only (border + glow), no new frame box drawn over the painted background,
+   so it can't double-border against the art. */
+.al-ov__today-item--arena .al-ov__today-icon {
+  background: radial-gradient(circle at 50% 40%, rgba(28, 58, 28, 0.9), rgba(9, 18, 9, 0.95));
+  border: 0.14cqw solid rgba(95, 174, 95, 0.65);
+  box-shadow: 0 0 1.1cqw rgba(95, 174, 95, 0.45);
+}
+.al-ov__today-item--boss .al-ov__today-icon {
+  background: radial-gradient(circle at 50% 40%, rgba(70, 48, 16, 0.9), rgba(20, 13, 5, 0.95));
+  border: 0.14cqw solid rgba(217, 154, 58, 0.65);
+  box-shadow: 0 0 1.1cqw rgba(217, 154, 58, 0.45);
+}
+.al-ov__today-item--help .al-ov__today-icon {
+  background: radial-gradient(circle at 50% 40%, rgba(20, 42, 66, 0.9), rgba(7, 14, 22, 0.95));
+  border: 0.14cqw solid rgba(91, 143, 214, 0.65);
+  box-shadow: 0 0 1.1cqw rgba(91, 143, 214, 0.45);
 }
 .al-ov__today-label {
   font-size: 2.2cqw;
