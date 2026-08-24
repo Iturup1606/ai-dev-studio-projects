@@ -14498,6 +14498,8 @@ body:has(.admin-viewer-bar) #root {
 .wb-buy-fab__cost { display: inline-flex; align-items: center; gap: 2px; font: 700 9px/1.2 Manrope, sans-serif; margin-top: 1px; white-space: nowrap; }
 .wb-buy-fab__gem { width: 11px; height: 11px; }
 .wb-buy-fab:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+.wb-buy-fab.is-editing { cursor: grab; outline: 2px dashed rgba(47, 224, 200, 0.8); outline-offset: 3px; touch-action: none; z-index: 21; }
+.wb-buy-fab.is-editing:active { cursor: grabbing; }
 
 
 /* Панель шанса ковки под кнопкой «Скрафтить» (2.0.22) — заметная, с иконкой

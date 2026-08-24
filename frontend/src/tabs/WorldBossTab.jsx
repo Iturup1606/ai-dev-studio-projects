@@ -224,7 +224,15 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     try { return JSON.parse(localStorage.getItem('wb_boss_offset') || '{"x":0,"y":0}'); }
     catch { return { x: 0, y: 0 }; }
   });
+  // Смещение кнопки «+» (докупить попытку) — двигается в режиме правки.
+  const [buyOffset, setBuyOffset] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('wb_buy_offset') || '{"x":0,"y":0}'); }
+    catch { return { x: 0, y: 0 }; }
+  });
   const dragRef = React.useRef(null);
+  const buyDragRef = React.useRef(null);
+  // Отличаем клик от перетаскивания: если «+» реально сдвинули, покупку не зовём.
+  const buyMovedRef = React.useRef(false);
 
   const onBossPointerDown = useCallback((e) => {
     if (!editBoss) return;
@@ -232,17 +240,36 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     dragRef.current = { sx: e.clientX, sy: e.clientY, ox: bossOffset.x, oy: bossOffset.y };
   }, [editBoss, bossOffset]);
 
+  const onBuyPointerDown = useCallback((e) => {
+    if (!editBoss) return;
+    e.preventDefault();
+    e.stopPropagation();
+    buyMovedRef.current = false;
+    buyDragRef.current = { sx: e.clientX, sy: e.clientY, ox: buyOffset.x, oy: buyOffset.y };
+  }, [editBoss, buyOffset]);
+
   useEffect(() => {
     if (!editBoss) return undefined;
     const move = (e) => {
-      if (!dragRef.current) return;
-      const { sx, sy, ox, oy } = dragRef.current;
-      setBossOffset({ x: ox + (e.clientX - sx), y: oy + (e.clientY - sy) });
+      if (dragRef.current) {
+        const { sx, sy, ox, oy } = dragRef.current;
+        setBossOffset({ x: ox + (e.clientX - sx), y: oy + (e.clientY - sy) });
+      }
+      if (buyDragRef.current) {
+        const { sx, sy, ox, oy } = buyDragRef.current;
+        if (Math.abs(e.clientX - sx) > 3 || Math.abs(e.clientY - sy) > 3) buyMovedRef.current = true;
+        setBuyOffset({ x: ox + (e.clientX - sx), y: oy + (e.clientY - sy) });
+      }
     };
     const up = () => {
-      if (!dragRef.current) return;
-      dragRef.current = null;
-      setBossOffset((o) => { try { localStorage.setItem('wb_boss_offset', JSON.stringify(o)); } catch { /* ignore */ } return o; });
+      if (dragRef.current) {
+        dragRef.current = null;
+        setBossOffset((o) => { try { localStorage.setItem('wb_boss_offset', JSON.stringify(o)); } catch { /* ignore */ } return o; });
+      }
+      if (buyDragRef.current) {
+        buyDragRef.current = null;
+        setBuyOffset((o) => { try { localStorage.setItem('wb_buy_offset', JSON.stringify(o)); } catch { /* ignore */ } return o; });
+      }
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
@@ -409,7 +436,10 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
             type="button"
             className={`wb-edit-btn ${editBoss ? 'is-active' : ''}`}
             onClick={() => setEditBoss((v) => !v)}
-            onDoubleClick={() => { setBossOffset({ x: 0, y: 0 }); try { localStorage.removeItem('wb_boss_offset'); } catch { /* ignore */ } }}
+            onDoubleClick={() => {
+              setBossOffset({ x: 0, y: 0 }); setBuyOffset({ x: 0, y: 0 });
+              try { localStorage.removeItem('wb_boss_offset'); localStorage.removeItem('wb_buy_offset'); } catch { /* ignore */ }
+            }}
             title={t('worldBoss.editBoss')}
             aria-pressed={editBoss}
           >
@@ -423,10 +453,12 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
         {section === 'boss' && win.active && (win.attacksPurchasable ?? 0) > 0 && (
           <button
             type="button"
-            className="wb-buy-fab"
-            disabled={busy || (resources.crystals || 0) < (win.attackPurchaseCost || 0)}
-            onClick={buyAttempt}
-            title={t('worldBoss.buyAttempt', { cost: win.attackPurchaseCost || 0, left: win.attacksPurchasable })}
+            className={`wb-buy-fab ${editBoss ? 'is-editing' : ''}`}
+            style={{ transform: `translate(${buyOffset.x}px, ${buyOffset.y}px)` }}
+            disabled={!editBoss && (busy || (resources.crystals || 0) < (win.attackPurchaseCost || 0))}
+            onPointerDown={onBuyPointerDown}
+            onClick={() => { if (editBoss) return; buyAttempt(); }}
+            title={editBoss ? t('worldBoss.editHint') : t('worldBoss.buyAttempt', { cost: win.attackPurchaseCost || 0, left: win.attacksPurchasable })}
           >
             <span className="wb-buy-fab__plus">+</span>
             <span className="wb-buy-fab__cost">
