@@ -14404,3 +14404,55 @@ body:has(.admin-viewer-bar) #root {
   cursor: pointer;
 }
 .fa-chance__stone.is-empty { opacity: 0.45; cursor: not-allowed; }
+
+/* ── Окно выбора камня перед ковкой (2.0.22) ──────────────────────────────
+   Решение о камне принимается ОСОЗНАННО: игрок видит оба шанса рядом и
+   выбирает, а не вспоминает потом про забытую галочку. */
+.fa-stone-modal {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background: rgba(4, 6, 12, 0.82);
+  backdrop-filter: blur(3px);
+}
+.fa-stone-modal__card {
+  width: 100%;
+  max-width: 340px;
+  padding: 16px;
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  border-radius: 14px;
+  background: linear-gradient(180deg, #16111c 0%, #0b0910 100%);
+  text-align: center;
+}
+.fa-stone-modal__card h3 { margin: 0 0 6px; font: 700 16px Cinzel, serif; color: #f0cf8a; }
+.fa-stone-modal__hint { margin: 0 0 12px; font-size: 11px; color: var(--text-dim, #9aa6bb); }
+.fa-stone-modal__options { display: grid; gap: 8px; }
+.fa-stone-opt {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: inherit;
+  cursor: pointer;
+}
+.fa-stone-opt.is-stone { border-color: rgba(246, 205, 95, 0.5); }
+.fa-stone-opt.is-empty { opacity: 0.45; cursor: not-allowed; }
+.fa-stone-opt__name { font-size: 12px; text-align: left; }
+.fa-stone-opt__chance { font-size: 16px; color: #7fe0a8; font-variant-numeric: tabular-nums; }
+.fa-stone-modal__cancel {
+  margin-top: 10px;
+  padding: 6px 14px;
+  border: none;
+  background: none;
+  color: var(--text-dim, #9aa6bb);
+  cursor: pointer;
+}
+.fa-chance__stone-note { color: #f6cd5f; }

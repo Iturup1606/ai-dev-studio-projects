@@ -13,6 +13,21 @@
 
 const STONE_RECIPES = [
   {
+    // Камень КРАФТА (2.0.22), в отличие от соседей — они меняют шанс заточки, а
+    // этот шанс ковки нового предмета. Живёт в том же списке, чтобы игрок искал
+    // все камни в одном месте, а не гадал, где собирается какой.
+    id: 'steady_hand_stone',
+    output: 'steady_hand_stone',
+    count: 1,
+    nameKey: 'material.name.steady_hand_stone',
+    descKey: 'material.desc.steady_hand_stone',
+    icon: '🎯',
+    rarity: 'rare',
+    // Осколки мирового босса в рецепте намеренно: камень должен стоить участия
+    // в общем бою, иначе он превратится в бесплатную страховку для крафта.
+    cost: { stone_dust: 25, iron_ore: 20, silver_shard: 6, world_boss_shard: 2 },
+  },
+  {
     id: 'crimson_lot',
     output: 'crimson_lot',
     count: 1,

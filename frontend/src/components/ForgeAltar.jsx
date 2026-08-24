@@ -94,10 +94,13 @@ export default function ForgeAltar({
   // Камень верной руки: +10% к шансу, сгорает при любом исходе.
   const stoneCount = Number(materials?.steady_hand_stone || 0);
   const [useStone, setUseStone] = useState(false);
+  // Окно выбора камня открывается ПЕРЕД ковкой (2.0.22, постановка владельца):
+  // решение о камне принимается осознанно, а не галочкой, про которую забыли.
+  const [stonePick, setStonePick] = useState(false);
   const baseChance = CRAFT_CHANCE[rarity] ?? CRAFT_CHANCE.common;
   const shownChance = Math.min(0.99, baseChance + (useStone && stoneCount > 0 ? 0.10 : 0));
 
-  async function craft() {
+  async function craft(withStone = false) {
     if (!canCraft || typeof onCraftRandom !== 'function') return;
     setBusy(true);
     setSpinIdx(0);
@@ -106,7 +109,7 @@ export default function ForgeAltar({
     // чтобы анимация не мигала на быстром ответе.
     const spin = setInterval(() => setSpinIdx((i) => (i + 1) % Math.max(1, ordered.length)), SPIN_STEP_MS);
     try {
-      const data = await onCraftRandom(slot, rarity, useStone);
+      const data = await onCraftRandom(slot, rarity, withStone);
       const wait = Math.max(0, SPIN_MIN_MS - (Date.now() - startedAt));
       await new Promise((resolve) => { const id = setTimeout(resolve, wait); timers.current.push(id); });
       clearInterval(spin);
@@ -144,6 +147,38 @@ export default function ForgeAltar({
 
   return (
     <div className="forge-altar-wrap">
+      {stonePick && (
+        <div className="fa-stone-modal" role="dialog" aria-modal="true">
+          <div className="fa-stone-modal__card">
+            <h3>{t('forge.stonePickTitle')}</h3>
+            <p className="fa-stone-modal__hint">{t('forge.stoneHint')}</p>
+            <div className="fa-stone-modal__options">
+              <button
+                type="button"
+                className="fa-stone-opt"
+                onClick={() => { setUseStone(false); setStonePick(false); craft(false); }}
+              >
+                <span className="fa-stone-opt__name">{t('forge.stoneNone')}</span>
+                <b className="fa-stone-opt__chance">{Math.round(baseChance * 100)}%</b>
+              </button>
+              <button
+                type="button"
+                className={`fa-stone-opt is-stone${stoneCount ? '' : ' is-empty'}`}
+                disabled={!stoneCount}
+                onClick={() => { setUseStone(true); setStonePick(false); craft(true); }}
+              >
+                <span className="fa-stone-opt__name">
+                  🎯 {t('material.name.steady_hand_stone')} · {stoneCount}
+                </span>
+                <b className="fa-stone-opt__chance">{Math.min(99, Math.round(baseChance * 100) + 10)}%</b>
+              </button>
+            </div>
+            <button type="button" className="fa-stone-modal__cancel" onClick={() => setStonePick(false)}>
+              {t('common.cancel')}
+            </button>
+          </div>
+        </div>
+      )}
       <div className="forge-altar" style={{ backgroundImage: `url(${forgeAsset('altar-bg')})` }}>
         <div className="fa-rarity" role="group" aria-label={t('forge.altarRarityAria')}>
           {RANDOM_CRAFT_RARITIES.map((r) => {
@@ -226,27 +261,20 @@ export default function ForgeAltar({
           {!Object.keys(cost).length && <span className="fa-cost__item">—</span>}
         </div>
 
-        {/* Шанс и камень — прямо над кнопкой: игрок должен видеть риск ДО того,
-            как заплатит, иначе неудача выглядит как съеденный клик. */}
+        <button type="button" className={`fa-craft ${canCraft ? '' : 'is-locked'}`} disabled={!canCraft} onClick={() => setStonePick(true)}>
+          {busy ? t('forge.altarForging') : ctaLabel}
+        </button>
+
+        {/* Шанс — ПОД кнопкой (замечание владельца): сверху он налезал на
+            предмет. Здесь его читают перед вторым нажатием и понимают, почему
+            предыдущее не дало вещи. */}
         <div className="fa-chance">
           <span className="fa-chance__label">{t('forge.chanceLabel')}</span>
           <b className={`fa-chance__value${chancePct >= 90 ? ' is-high' : chancePct >= 75 ? ' is-mid' : ' is-low'}`}>
             {chancePct}%
           </b>
-          <label className={`fa-chance__stone${stoneCount ? '' : ' is-empty'}`} title={t('forge.stoneHint')}>
-            <input
-              type="checkbox"
-              checked={useStone && stoneCount > 0}
-              disabled={!stoneCount || busy}
-              onChange={(e) => setUseStone(e.target.checked)}
-            />
-            <span>🎯 +10% · {stoneCount}</span>
-          </label>
+          <span className="fa-chance__stone-note">🎯 {stoneCount}</span>
         </div>
-
-        <button type="button" className={`fa-craft ${canCraft ? '' : 'is-locked'}`} disabled={!canCraft} onClick={craft}>
-          {busy ? t('forge.altarForging') : ctaLabel}
-        </button>
 
         <div className="fa-tabs" role="tablist" aria-label={t('forge.altarSlotAria')}>
           {RANDOM_CRAFT_SLOTS.map((s) => (

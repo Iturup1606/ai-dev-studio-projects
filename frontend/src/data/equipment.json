@@ -11,7 +11,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "violet",
     "nameKey": "equip.name.iron_sword",
     "image": "/images/equipment/iron_sword.webp",
@@ -68,7 +71,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "rusty_axe",
@@ -82,7 +86,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "red",
     "nameKey": "equip.name.rusty_axe",
     "image": "/images/equipment/rusty_axe.webp",
@@ -139,7 +146,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "hunter_bow",
@@ -153,7 +161,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "gold",
     "nameKey": "equip.name.hunter_bow",
     "image": "/images/equipment/hunter_bow.webp",
@@ -210,7 +221,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "steel_blade",
@@ -224,7 +236,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "rune_shard": 2
+    },
     "color": "red",
     "nameKey": "equip.name.steel_blade",
     "image": "/images/equipment/steel_blade.webp",
@@ -281,7 +299,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "silver_saber",
@@ -295,7 +314,12 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 10,
+      "boss_heart": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.silver_saber",
     "image": "/images/equipment/silver_saber.webp",
@@ -352,7 +376,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "frost_halberd",
@@ -366,7 +391,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "blood_crystal": 2
+    },
     "color": "violet",
     "nameKey": "equip.name.frost_halberd",
     "image": "/images/equipment/frost_halberd.webp",
@@ -423,7 +454,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "chaos_axe",
@@ -438,7 +470,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "crimson_lot": 3
+    },
     "color": "red",
     "nameKey": "equip.name.chaos_axe",
     "image": "/images/equipment/chaos_axe.webp",
@@ -495,7 +533,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "dragon_fang",
@@ -510,7 +549,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "dark_relic": 10
+    },
     "color": "gold",
     "nameKey": "equip.name.dragon_fang",
     "image": "/images/equipment/dragon_fang.webp",
@@ -567,7 +612,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "soul_reaper",
@@ -582,7 +628,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "crimson_lot": 3
+    },
     "color": "violet",
     "nameKey": "equip.name.soul_reaper",
     "image": "/images/equipment/soul_reaper.webp",
@@ -639,7 +691,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "doom_blade",
@@ -655,7 +708,13 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 8,
+      "world_boss_shard": 12,
+      "crimson_lot": 6,
+      "oath_seal": 2
+    },
     "color": "violet",
     "nameKey": "equip.name.doom_blade",
     "image": "/images/equipment/doom_blade.webp",
@@ -712,7 +771,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "godslayer",
@@ -728,7 +788,13 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 8,
+      "world_boss_shard": 12,
+      "crimson_lot": 6,
+      "oath_seal": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.godslayer",
     "image": "/images/equipment/godslayer.webp",
@@ -785,7 +851,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "blood_reaver",
@@ -801,7 +868,13 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 8,
+      "world_boss_shard": 12,
+      "crimson_lot": 6,
+      "oath_seal": 2
+    },
     "color": "red",
     "nameKey": "equip.name.blood_reaver",
     "image": "/images/equipment/blood_reaver.webp",
@@ -858,7 +931,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "leather_armor",
@@ -872,7 +946,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "gold",
     "nameKey": "equip.name.leather_armor",
     "image": "/images/equipment/leather_armor.webp",
@@ -929,7 +1006,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "iron_cuirass",
@@ -943,7 +1021,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "red",
     "nameKey": "equip.name.iron_cuirass",
     "image": "/images/equipment/iron_cuirass.webp",
@@ -1000,7 +1081,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "padded_vest",
@@ -1014,7 +1096,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "violet",
     "nameKey": "equip.name.padded_vest",
     "image": "/images/equipment/padded_vest.webp",
@@ -1071,7 +1156,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "chain_mail",
@@ -1085,7 +1171,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "blood_crystal": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.chain_mail",
     "image": "/images/equipment/chain_mail.webp",
@@ -1142,7 +1234,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "scale_armor",
@@ -1156,7 +1249,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "magic_essence": 1
+    },
     "color": "violet",
     "nameKey": "equip.name.scale_armor",
     "image": "/images/equipment/scale_armor.webp",
@@ -1213,7 +1312,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "knight_plate",
@@ -1227,7 +1327,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "rune_shard": 2
+    },
     "color": "red",
     "nameKey": "equip.name.knight_plate",
     "image": "/images/equipment/knight_plate.webp",
@@ -1284,7 +1390,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "plate_armor",
@@ -1299,7 +1406,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "ancient_seal": 9
+    },
     "color": "violet",
     "nameKey": "equip.name.plate_armor",
     "image": "/images/equipment/plate_armor.webp",
@@ -1356,7 +1469,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "demon_plate",
@@ -1371,7 +1485,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "ancient_seal": 9
+    },
     "color": "red",
     "nameKey": "equip.name.demon_plate",
     "image": "/images/equipment/demon_plate.webp",
@@ -1428,7 +1548,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "dragon_scale",
@@ -1443,7 +1564,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "ancient_seal": 9
+    },
     "color": "gold",
     "nameKey": "equip.name.dragon_scale",
     "image": "/images/equipment/dragon_scale.webp",
@@ -1500,7 +1627,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "void_armor",
@@ -1516,7 +1644,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 28,
+      "world_boss_shard": 12
+    },
     "color": "violet",
     "nameKey": "equip.name.void_armor",
     "image": "/images/equipment/void_armor.webp",
@@ -1573,7 +1705,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "titan_plate",
@@ -1589,7 +1722,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 34,
+      "dark_relic": 8,
+      "world_boss_shard": 12
+    },
     "color": "gold",
     "nameKey": "equip.name.titan_plate",
     "image": "/images/equipment/titan_plate.webp",
@@ -1646,7 +1783,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "phoenix_mail",
@@ -1662,7 +1800,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 34,
+      "dark_relic": 8,
+      "world_boss_shard": 12
+    },
     "color": "red",
     "nameKey": "equip.name.phoenix_mail",
     "image": "/images/equipment/phoenix_mail.webp",
@@ -1719,7 +1861,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "iron_helm",
@@ -1733,7 +1876,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "violet",
     "nameKey": "equip.name.iron_helm",
     "image": "/images/equipment/iron_helm.webp",
@@ -1790,7 +1936,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "bone_helm",
@@ -1804,7 +1951,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "red",
     "nameKey": "equip.name.bone_helm",
     "image": "/images/equipment/bone_helm.webp",
@@ -1861,7 +2011,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "scout_hood",
@@ -1875,7 +2026,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "gold",
     "nameKey": "equip.name.scout_hood",
     "image": "/images/equipment/scout_hood.webp",
@@ -1932,7 +2086,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "battle_helm",
@@ -1946,7 +2101,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "blood_crystal": 2
+    },
     "color": "red",
     "nameKey": "equip.name.battle_helm",
     "image": "/images/equipment/battle_helm.webp",
@@ -2003,7 +2164,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "horned_helm",
@@ -2017,7 +2179,12 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 10,
+      "boss_heart": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.horned_helm",
     "image": "/images/equipment/horned_helm.webp",
@@ -2074,7 +2241,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "mage_circlet",
@@ -2088,7 +2256,12 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 10,
+      "boss_heart": 2
+    },
     "color": "violet",
     "nameKey": "equip.name.mage_circlet",
     "image": "/images/equipment/mage_circlet.webp",
@@ -2145,7 +2318,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "crown_shadows",
@@ -2160,7 +2334,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "crimson_lot": 3
+    },
     "color": "violet",
     "nameKey": "equip.name.crown_shadows",
     "image": "/images/equipment/crown_shadows.webp",
@@ -2217,7 +2397,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "skull_crown",
@@ -2232,7 +2413,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "dragon_shard": 12
+    },
     "color": "red",
     "nameKey": "equip.name.skull_crown",
     "image": "/images/equipment/skull_crown.webp",
@@ -2289,7 +2476,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "arcane_visage",
@@ -2304,7 +2492,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "dark_relic": 10
+    },
     "color": "gold",
     "nameKey": "equip.name.arcane_visage",
     "image": "/images/equipment/arcane_visage.webp",
@@ -2361,7 +2555,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "divine_crown",
@@ -2377,7 +2572,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 34,
+      "dark_relic": 8,
+      "world_boss_shard": 12
+    },
     "color": "gold",
     "nameKey": "equip.name.divine_crown",
     "image": "/images/equipment/divine_crown.webp",
@@ -2434,7 +2633,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "crown_eternity",
@@ -2450,7 +2650,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 28,
+      "world_boss_shard": 12
+    },
     "color": "violet",
     "nameKey": "equip.name.crown_eternity",
     "image": "/images/equipment/crown_eternity.webp",
@@ -2507,7 +2711,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "mind_guard",
@@ -2523,7 +2728,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 28,
+      "world_boss_shard": 12
+    },
     "color": "red",
     "nameKey": "equip.name.mind_guard",
     "image": "/images/equipment/mind_guard.webp",
@@ -2580,7 +2789,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "leather_boots",
@@ -2594,7 +2804,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "violet",
     "nameKey": "equip.name.leather_boots",
     "image": "/images/equipment/leather_boots.webp",
@@ -2651,7 +2864,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "runner_boots",
@@ -2665,7 +2879,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "red",
     "nameKey": "equip.name.runner_boots",
     "image": "/images/equipment/runner_boots.webp",
@@ -2722,7 +2939,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "traveler_boots",
@@ -2736,7 +2954,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "gold",
     "nameKey": "equip.name.traveler_boots",
     "image": "/images/equipment/traveler_boots.webp",
@@ -2793,7 +3014,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "swift_boots",
@@ -2807,7 +3029,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "blood_crystal": 2
+    },
     "color": "violet",
     "nameKey": "equip.name.swift_boots",
     "image": "/images/equipment/swift_boots.webp",
@@ -2864,7 +3092,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "hunter_boots",
@@ -2878,7 +3107,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "magic_essence": 1
+    },
     "color": "red",
     "nameKey": "equip.name.hunter_boots",
     "image": "/images/equipment/hunter_boots.webp",
@@ -2935,7 +3170,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "wind_treads",
@@ -2949,7 +3185,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "rune_shard": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.wind_treads",
     "image": "/images/equipment/wind_treads.webp",
@@ -3006,7 +3248,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "shadow_boots",
@@ -3021,7 +3264,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "ancient_seal": 9
+    },
     "color": "red",
     "nameKey": "equip.name.shadow_boots",
     "image": "/images/equipment/shadow_boots.webp",
@@ -3078,7 +3327,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "phantom_boots",
@@ -3093,7 +3343,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "crimson_lot": 3
+    },
     "color": "violet",
     "nameKey": "equip.name.phantom_boots",
     "image": "/images/equipment/phantom_boots.webp",
@@ -3150,7 +3406,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "thunder_steps",
@@ -3165,7 +3422,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "dark_relic": 10
+    },
     "color": "gold",
     "nameKey": "equip.name.thunder_steps",
     "image": "/images/equipment/thunder_steps.webp",
@@ -3222,7 +3485,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "storm_boots",
@@ -3238,7 +3502,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 34,
+      "dark_relic": 8,
+      "world_boss_shard": 12
+    },
     "color": "red",
     "nameKey": "equip.name.storm_boots",
     "image": "/images/equipment/storm_boots.webp",
@@ -3295,7 +3563,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "boots_of_god",
@@ -3311,7 +3580,13 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 8,
+      "world_boss_shard": 12,
+      "crimson_lot": 6,
+      "oath_seal": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.boots_of_god",
     "image": "/images/equipment/boots_of_god.webp",
@@ -3368,7 +3643,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "void_treads",
@@ -3384,7 +3660,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 28,
+      "world_boss_shard": 12
+    },
     "color": "violet",
     "nameKey": "equip.name.void_treads",
     "image": "/images/equipment/void_treads.webp",
@@ -3441,7 +3721,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "copper_ring",
@@ -3455,7 +3736,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "red",
     "nameKey": "equip.name.copper_ring",
     "image": "/images/equipment/copper_ring.webp",
@@ -3512,7 +3796,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "silver_ring",
@@ -3526,7 +3811,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "violet",
     "nameKey": "equip.name.silver_ring",
     "image": "/images/equipment/silver_ring.webp",
@@ -3583,7 +3871,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "signet_ring",
@@ -3597,7 +3886,10 @@
       "stone": 200000,
       "gold": 200000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 12,
+      "wood_mat": 8
+    },
     "color": "gold",
     "nameKey": "equip.name.signet_ring",
     "image": "/images/equipment/signet_ring.webp",
@@ -3654,7 +3946,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.95
   },
   {
     "id": "mystic_ring",
@@ -3668,7 +3961,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "rune_shard": 2
+    },
     "color": "violet",
     "nameKey": "equip.name.mystic_ring",
     "image": "/images/equipment/mystic_ring.webp",
@@ -3725,7 +4024,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "sage_ring",
@@ -3739,7 +4039,12 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 10,
+      "boss_heart": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.sage_ring",
     "image": "/images/equipment/sage_ring.webp",
@@ -3796,7 +4101,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "ember_ring",
@@ -3810,7 +4116,13 @@
       "stone": 600000,
       "gold": 600000
     },
-    "materials": {},
+    "materials": {
+      "iron_ore": 30,
+      "stone_dust": 20,
+      "silver_shard": 6,
+      "boss_heart": 2,
+      "rune_shard": 2
+    },
     "color": "red",
     "nameKey": "equip.name.ember_ring",
     "image": "/images/equipment/ember_ring.webp",
@@ -3867,7 +4179,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.82
   },
   {
     "id": "arcane_ring",
@@ -3882,7 +4195,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "dragon_shard": 12
+    },
     "color": "violet",
     "nameKey": "equip.name.arcane_ring",
     "image": "/images/equipment/arcane_ring.webp",
@@ -3939,7 +4258,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "ring_of_souls",
@@ -3954,7 +4274,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "crimson_lot": 3
+    },
     "color": "red",
     "nameKey": "equip.name.ring_of_souls",
     "image": "/images/equipment/ring_of_souls.webp",
@@ -4011,7 +4337,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "star_ring",
@@ -4026,7 +4353,13 @@
       "gold": 1400000,
       "iron": 1400000
     },
-    "materials": {},
+    "materials": {
+      "blood_crystal": 14,
+      "magic_essence": 12,
+      "world_boss_shard": 4,
+      "boss_heart": 10,
+      "dragon_shard": 12
+    },
     "color": "gold",
     "nameKey": "equip.name.star_ring",
     "image": "/images/equipment/star_ring.webp",
@@ -4083,7 +4416,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.72
   },
   {
     "id": "ring_of_power",
@@ -4099,7 +4433,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 28,
+      "world_boss_shard": 12
+    },
     "color": "red",
     "nameKey": "equip.name.ring_of_power",
     "image": "/images/equipment/ring_of_power.webp",
@@ -4156,7 +4494,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "ring_infinity",
@@ -4172,7 +4511,11 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 34,
+      "dark_relic": 8,
+      "world_boss_shard": 12
+    },
     "color": "violet",
     "nameKey": "equip.name.ring_infinity",
     "image": "/images/equipment/ring_infinity.webp",
@@ -4229,7 +4572,8 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   },
   {
     "id": "aegis_ring",
@@ -4245,7 +4589,13 @@
       "iron": 3200000,
       "crystals": 3000
     },
-    "materials": {},
+    "materials": {
+      "ancient_seal": 10,
+      "dark_relic": 8,
+      "world_boss_shard": 12,
+      "crimson_lot": 6,
+      "oath_seal": 2
+    },
     "color": "gold",
     "nameKey": "equip.name.aegis_ring",
     "image": "/images/equipment/aegis_ring.webp",
@@ -4302,6 +4652,7 @@
     },
     "bonusRange": null,
     "bonusMid": {},
-    "bonusText": ""
+    "bonusText": "",
+    "craftChance": 0.65
   }
 ]

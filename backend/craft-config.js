@@ -183,6 +183,10 @@ const MATERIAL_KEYS = [
   'silver_shard', 'blood_crystal', 'rune_shard', 'magic_essence',
   'boss_heart', 'ancient_seal', 'dragon_shard', 'dark_relic',
   'world_boss_shard', 'temper_core', 'reforge_rune', 'crimson_lot', 'oath_seal',
+  // Камень верной руки (2.0.22). Без записи ЗДЕСЬ addMaterial молча
+  // отказывается его класть: материалов за крафт спишется, камня не появится
+  // нигде — ровно тот баг, что уже ловили на «Багровом жребии» (2.0.19).
+  'steady_hand_stone',
 ];
 
 /** Материалы, которые НЕ сбрасываются при смене сезона. */
