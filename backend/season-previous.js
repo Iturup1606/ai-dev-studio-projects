@@ -36,17 +36,36 @@ function snapshotOf(user, nowSeasonId) {
  * вне игры. Порядок мест — то, по чему раздаются призы, поэтому закрепление
  * работает и в панели, и в выдаче наград: они читают одну и ту же таблицу.
  */
-function applyPins(rows, pinnedIds) {
-  const pins = (pinnedIds || []).map((id) => String(id || '').trim()).filter(Boolean);
-  if (!pins.length) return rows;
-  const pinned = [];
-  for (const id of pins) {
-    const found = rows.find((r) => r.userId === id);
-    if (found && !pinned.includes(found)) pinned.push(found);
+/**
+ * Нормализовать пины к списку { userId, place }. Принимаем и старый формат
+ * (массив id — тогда место по порядку от 1), и новый ({ userId, place }).
+ */
+function normalizePins(pins) {
+  return (pins || []).map((p, i) => {
+    if (typeof p === 'string') return { userId: p.trim(), place: i + 1 };
+    return { userId: String(p?.userId || '').trim(), place: Math.max(1, Number(p?.place) || (i + 1)) };
+  }).filter((p) => p.userId);
+}
+
+/**
+ * Поставить закреплённых игроков на ЗАДАННЫЕ места (2.0.22, требование
+ * владельца «пересаживать не только первое место»). Остальные заполняют
+ * свободные строки в своём порядке; закреплённые вставляются по возрастанию
+ * места, поэтому два пина на одно место не толкаются, а идут друг за другом.
+ */
+function applyPins(rows, pins) {
+  const list = normalizePins(pins);
+  if (!list.length) return rows;
+  const pinnedIds = new Set(list.map((p) => p.userId));
+  const byId = new Map(rows.map((r) => [r.userId, r]));
+  const result = rows.filter((r) => !pinnedIds.has(r.userId));
+  for (const { userId, place } of [...list].sort((a, b) => a.place - b.place)) {
+    const row = byId.get(userId);
+    if (!row) continue;
+    const idx = Math.max(0, Math.min(result.length, place - 1));
+    result.splice(idx, 0, row);
   }
-  if (!pinned.length) return rows;
-  const rest = rows.filter((r) => !pinned.includes(r));
-  return [...pinned, ...rest];
+  return result;
 }
 
 /**
@@ -54,10 +73,10 @@ function applyPins(rows, pinnedIds) {
  * что номера нужно проставлять и замороженному снимку: закрепление может
  * появиться уже после заморозки.
  */
-function repin(rows, pinnedIds) {
-  const ordered = applyPins(rows || [], pinnedIds);
-  const pins = (pinnedIds || []).map(String);
-  return ordered.map((r, i) => ({ ...r, place: i + 1, pinned: pins.includes(r.userId) }));
+function repin(rows, pins) {
+  const ordered = applyPins(rows || [], pins);
+  const pinnedIds = new Set(normalizePins(pins).map((p) => p.userId));
+  return ordered.map((r, i) => ({ ...r, place: i + 1, pinned: pinnedIds.has(r.userId) }));
 }
 
 function buildPreviousSeasonBoards(list, { now = Date.now(), pins = null } = {}) {
@@ -174,4 +193,4 @@ function boardRows(boards, board) {
   return null;
 }
 
-module.exports = { buildPreviousSeasonBoards, toPublicRow, boardRows, applyPins, repin, freezeBoards };
+module.exports = { buildPreviousSeasonBoards, toPublicRow, boardRows, applyPins, repin, normalizePins, freezeBoards };

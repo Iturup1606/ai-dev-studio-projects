@@ -14552,3 +14552,7 @@ body:has(.admin-viewer-bar) #root {
   position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%);
   font: 600 11px Manrope, sans-serif; color: #2fe0c8; white-space: nowrap;
 }
+
+/* Ячейка ручного места в таблице закрытия сезона (2.0.22). */
+.admin-pin-cell { display: inline-flex; gap: 4px; align-items: center; }
+.admin-pin-cell button { white-space: nowrap; }

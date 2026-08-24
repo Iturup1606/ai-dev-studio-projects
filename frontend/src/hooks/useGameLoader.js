@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { api, setSessionToken, setApiInitHandler } from '../utils/api.js';
+import { api, setSessionToken, setApiInitHandler, isViewerMode } from '../utils/api.js';
 import { buildInitPayload } from '../app/buildInitPayload';
 import { setGuestSecret, setCanonicalUserId } from '../platform';
 import { isPlaceholderLordName } from '../utils/lordName';
@@ -83,13 +83,19 @@ export function useGameLoader(ctx) {
         } catch { return ''; }
       })();
       const placeholder = isPlaceholderLordName(serverNick);
+      // В режиме просмотра чужого профиля (админ) ник ПОКАЗЫВАЕМ, но НЕ пишем в
+      // localStorage: иначе собственный ник админа затирался ником того, кого
+      // он открыл, и оставался таким после выхода из просмотра.
+      const viewing = isViewerMode();
       if (serverNick && !placeholder) {
         setLordNick(serverNick);
-        try {
-          localStorage.setItem('eradon_nick', serverNick);
-          if (data.user?.id) localStorage.setItem('eradon_nick_uid', String(data.user.id));
-        } catch { /* ignore */ }
-      } else if (localNick && data.user?.id) {
+        if (!viewing) {
+          try {
+            localStorage.setItem('eradon_nick', serverNick);
+            if (data.user?.id) localStorage.setItem('eradon_nick_uid', String(data.user.id));
+          } catch { /* ignore */ }
+        }
+      } else if (localNick && data.user?.id && !viewing) {
         try {
           const nickRes = await api('/api/profile/nick', { userId: data.user.id, nick: localNick });
           if (nickRes?.user) setUser(nickRes.user);

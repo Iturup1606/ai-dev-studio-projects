@@ -429,24 +429,6 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
           ?
         </button>
 
-        {/* Правка положения босса (2.0.22): ✎ включает перетаскивание арта.
-            Сброс — долгим смыслом не нужен, двойной клик возвращает в центр. */}
-        {section === 'boss' && (
-          <button
-            type="button"
-            className={`wb-edit-btn ${editBoss ? 'is-active' : ''}`}
-            onClick={() => setEditBoss((v) => !v)}
-            onDoubleClick={() => {
-              setBossOffset({ x: 0, y: 0 }); setBuyOffset({ x: 0, y: 0 });
-              try { localStorage.removeItem('wb_boss_offset'); localStorage.removeItem('wb_buy_offset'); } catch { /* ignore */ }
-            }}
-            title={t('worldBoss.editBoss')}
-            aria-pressed={editBoss}
-          >
-            ✎
-          </button>
-        )}
-
         {/* Докупить попытку боя за алмазы (2.0.22): отдельной кнопкой под «?»,
             ярким цветом — раньше «+» сливался с фоном. Нажатие спрашивает
             подтверждение перед списанием алмазов. */}

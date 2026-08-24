@@ -460,13 +460,16 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     if (typeof storage?.saveSeasonPinsBlob !== 'function') {
       return res.status(501).json({ error: 'Хранилище закреплений недоступно', code: 'PIN_NOT_WIRED' });
     }
+    // Место, на которое сажаем игрока (2.0.22): не только первое. Пусто/0 —
+    // ставим первым, как раньше.
+    const place = Math.max(1, Number(req.body?.place) || 1);
     const prev = (await storage.loadSeasonPinsBlob().catch(() => null)) || {};
-    const list = (prev[board] || []).filter((id) => id !== userId);
-    // Закреплённый встаёт первым: «поднять на 1 место» — единственный сценарий,
-    // ради которого это делалось. Уже закреплённый выше просто переезжает наверх.
-    const next = { ...prev, [board]: remove ? list : [userId, ...list] };
+    // Хранение уже в формате { userId, place }; старые записи-строки нормализуем.
+    const existing = (prev[board] || []).map((p) => (typeof p === 'string' ? { userId: p, place: 1 } : p))
+      .filter((p) => p && p.userId !== userId);
+    const next = { ...prev, [board]: remove ? existing : [...existing, { userId, place }] };
     await storage.saveSeasonPinsBlob(next);
-    return res.json({ ok: true, board, userId, removed: remove, pins: next[board] });
+    return res.json({ ok: true, board, userId, place, removed: remove, pins: next[board] });
   });
 
   app.get('/api/admin/players', adminAuth, async (req, res) => {

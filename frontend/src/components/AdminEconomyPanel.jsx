@@ -615,13 +615,22 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
    * Ручное место в таблице закрытия сезона: закреплённый игрок встаёт первым,
    * остальные съезжают на строку вниз. По этой же таблице уходят призы.
    */
-  async function pinSeasonPlace(board, userId, remove) {
+  async function pinSeasonPlace(board, userId, remove, place = 1) {
     setBusy(true); setError('');
     try {
-      await adminRequest('/api/admin/season/previous/pin', { board, userId, remove });
+      await adminRequest('/api/admin/season/previous/pin', { board, userId, remove, place });
       setPrevSeason(await adminRequest('/api/admin/season/previous?limit=30'));
     } catch (e) { fail(e); }
     setBusy(false);
+  }
+
+  /** Спросить номер места и закрепить игрока за ним (2.0.22: любое место). */
+  function askAndPin(board, userId, currentPlace) {
+    const raw = window.prompt('На какое место поставить игрока?', String(currentPlace || 1));
+    if (raw == null) return;
+    const place = Math.max(1, Math.floor(Number(raw) || 0));
+    if (!place) return;
+    pinSeasonPlace(board, userId, false, place);
   }
 
   /** Заморозить таблицы закрытия, чтобы их не переписал следующий сброс. */
@@ -2346,7 +2355,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                   {prevSeason.previousSeasonId ? ` · сезон ${prevSeason.previousSeasonId}` : ''}
                 </p>
                 <p className="admin-player__hint">
-                  Кнопка «⬆ на 1 место» закрепляет игрока за первым местом вручную — по этому
+                  Кнопка «⇅ место» ставит игрока на любое выбранное место вручную — по этому
                   же порядку уйдут призы, если раздавать с источником «Таблица закрытия сезона».
                 </p>
                 {['arena', 'building'].map((key) => (
@@ -2374,22 +2383,32 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                               : <><td>{fmt(r.prosperity)}</td><td>{r.castle}</td><td>{r.lordLevel}</td></>}
                             <td>
                               {r.pinned ? (
-                                <button
-                                  type="button"
-                                  disabled={busy || role !== 'owner'}
-                                  title="Снять закрепление — место вернётся к расчётному"
-                                  onClick={() => pinSeasonPlace(key === 'arena' ? 'pvp' : 'prosperity', r.userId, true)}
-                                >
-                                  📌 снять
-                                </button>
+                                <span className="admin-pin-cell">
+                                  <button
+                                    type="button"
+                                    disabled={busy || role !== 'owner'}
+                                    title="Переставить на другое место"
+                                    onClick={() => askAndPin(key === 'arena' ? 'pvp' : 'prosperity', r.userId, r.place)}
+                                  >
+                                    📌 {r.place} · сменить
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy || role !== 'owner'}
+                                    title="Снять закрепление — место вернётся к расчётному"
+                                    onClick={() => pinSeasonPlace(key === 'arena' ? 'pvp' : 'prosperity', r.userId, true)}
+                                  >
+                                    ✕
+                                  </button>
+                                </span>
                               ) : (
                                 <button
                                   type="button"
                                   disabled={busy || role !== 'owner'}
-                                  title="Поставить игрока на 1 место — призы уйдут по этому порядку"
-                                  onClick={() => pinSeasonPlace(key === 'arena' ? 'pvp' : 'prosperity', r.userId, false)}
+                                  title="Поставить игрока на выбранное место — призы уйдут по этому порядку"
+                                  onClick={() => askAndPin(key === 'arena' ? 'pvp' : 'prosperity', r.userId, r.place)}
                                 >
-                                  ⬆ на 1 место
+                                  ⇅ место
                                 </button>
                               )}
                             </td>

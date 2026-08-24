@@ -136,3 +136,24 @@ describe('заморозка таблиц перед сбросом', () => {
     assert.equal(shown[0].pinned, true);
   });
 });
+
+
+describe('ручные места — на любую позицию (2.0.22)', () => {
+  const { repin, normalizePins } = require('../season-previous');
+  const rows = [{ userId: 'a' }, { userId: 'b' }, { userId: 'c' }, { userId: 'd' }];
+
+  it('игрока можно поставить не только первым', () => {
+    assert.deepEqual(repin(rows, [{ userId: 'a', place: 3 }]).map((r) => r.userId), ['b', 'c', 'a', 'd']);
+    assert.deepEqual(repin(rows, [{ userId: 'd', place: 2 }]).map((r) => r.userId), ['a', 'd', 'b', 'c']);
+  });
+
+  it('несколько пинов садятся по своим местам', () => {
+    const out = repin(rows, [{ userId: 'd', place: 1 }, { userId: 'a', place: 3 }]);
+    assert.deepEqual(out.map((r) => r.userId), ['d', 'b', 'a', 'c']);
+    assert.equal(out.find((r) => r.userId === 'd').pinned, true);
+  });
+
+  it('старый формат (массив id) читается как места по порядку', () => {
+    assert.deepEqual(normalizePins(['x', 'y']), [{ userId: 'x', place: 1 }, { userId: 'y', place: 2 }]);
+  });
+});
