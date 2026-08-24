@@ -429,7 +429,10 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
             title={t('worldBoss.buyAttempt', { cost: win.attackPurchaseCost || 0, left: win.attacksPurchasable })}
           >
             <span className="wb-buy-fab__plus">+</span>
-            <span className="wb-buy-fab__cost">{win.attackPurchaseCost}💎</span>
+            <span className="wb-buy-fab__cost">
+              <img className="wb-buy-fab__gem" src={RES_ICON_PATHS.crystals} alt="" />
+              {win.attackPurchaseCost}
+            </span>
           </button>
         )}
 

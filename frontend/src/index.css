@@ -14495,7 +14495,8 @@ body:has(.admin-viewer-bar) #root {
   box-shadow: 0 0 8px rgba(246, 205, 95, 0.3);
 }
 .wb-buy-fab__plus { font: 800 16px/1 Manrope, sans-serif; }
-.wb-buy-fab__cost { font: 700 9px/1.2 Manrope, sans-serif; margin-top: 1px; white-space: nowrap; }
+.wb-buy-fab__cost { display: inline-flex; align-items: center; gap: 2px; font: 700 9px/1.2 Manrope, sans-serif; margin-top: 1px; white-space: nowrap; }
+.wb-buy-fab__gem { width: 11px; height: 11px; }
 .wb-buy-fab:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
 
 
@@ -14542,7 +14543,8 @@ body:has(.admin-viewer-bar) #root {
   cursor: pointer;
 }
 .wb-edit-btn.is-active { border-color: #2fe0c8; color: #2fe0c8; box-shadow: 0 0 10px rgba(47, 224, 200, 0.4); }
-.wb-ring.is-editing { cursor: grab; outline: 2px dashed rgba(47, 224, 200, 0.7); outline-offset: 6px; touch-action: none; }
+.wb-ring.is-editing { cursor: grab; outline: 2px dashed rgba(47, 224, 200, 0.7); outline-offset: 6px; touch-action: none; z-index: 20; pointer-events: auto; }
+.wb-ring.is-editing .wb-ring__art { pointer-events: none; }
 .wb-ring.is-editing:active { cursor: grabbing; }
 .wb-ring__edit-hint {
   position: absolute; left: 50%; bottom: -22px; transform: translateX(-50%);

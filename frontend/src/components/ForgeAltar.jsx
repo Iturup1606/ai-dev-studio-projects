@@ -98,7 +98,6 @@ export default function ForgeAltar({
   // решение о камне принимается осознанно, а не галочкой, про которую забыли.
   const [stonePick, setStonePick] = useState(false);
   const baseChance = CRAFT_CHANCE[rarity] ?? CRAFT_CHANCE.common;
-  const shownChance = Math.min(0.99, baseChance + (useStone && stoneCount > 0 ? 0.10 : 0));
 
   async function craft(withStone = false) {
     if (!canCraft || typeof onCraftRandom !== 'function') return;
@@ -134,8 +133,6 @@ export default function ForgeAltar({
       setBusy(false);
     }
   }
-
-  const chancePct = Math.round(shownChance * 100);
 
   const ctaLabel = forgeLocked
     ? `🔒 ${t('forge.needForgeLevel', { level: forgeNeed })}`
@@ -265,27 +262,6 @@ export default function ForgeAltar({
         <button type="button" className={`fa-craft ${canCraft ? '' : 'is-locked'}`} disabled={!canCraft} onClick={() => setStonePick(true)}>
           {busy ? t('forge.altarForging') : ctaLabel}
         </button>
-
-        {/* Шанс ковки и камень — заметной панелью ПОД кнопкой (замечание
-            владельца): раньше строка терялась на тёмном арте. */}
-        <div className="fa-chance-panel">
-          <div className="fa-chance-panel__row">
-            <span className="fa-chance-panel__label">{t('forge.chanceLabel')}</span>
-            <b className={`fa-chance-panel__pct${chancePct >= 90 ? ' is-high' : chancePct >= 75 ? ' is-mid' : ' is-low'}`}>
-              {chancePct}%
-            </b>
-          </div>
-          <div className="fa-chance-panel__stone">
-            <img
-              className="fa-chance-panel__stone-icon"
-              src="/images/materials/steady_hand_stone.webp"
-              alt=""
-              onError={(e) => { e.currentTarget.replaceWith(Object.assign(document.createElement('span'), { textContent: '🎯', className: 'fa-chance-panel__stone-emoji' })); }}
-            />
-            <span className="fa-chance-panel__stone-name">{t('material.name.steady_hand_stone')}</span>
-            <b className="fa-chance-panel__stone-count">×{stoneCount}</b>
-          </div>
-        </div>
 
         <div className="fa-tabs" role="tablist" aria-label={t('forge.altarSlotAria')}>
           {RANDOM_CRAFT_SLOTS.map((s) => (
