@@ -67,7 +67,18 @@ function resolveSummonOdds(overrides = {}) {
   const myth = base.find((o) => o.rarity === 'mythic');
   const leg = base.find((o) => o.rarity === 'legendary');
   const common = base.find((o) => o.rarity === 'common');
-  const newMyth = pick('mythicChance', myth.chance);
+  /**
+   * УБРАННУЮ РЕДКОСТЬ РУЧКА НЕ ВОСКРЕШАЕТ (2.0.25, жалоба владельца: «в призыве
+   * появляются мифические, мы их убрали»).
+   *
+   * Мифики выключены в базовой таблице (chance: 0) — их не должно быть в
+   * алтаре. Но админская ручка summon.mythicChance живёт в KV и переживает
+   * деплой: значение, выставленное ещё до 2.0.21, продолжало подставляться
+   * поверх нуля и возвращало мификов в призыв. Решение владельца обязано быть
+   * сильнее сохранённого числа, поэтому ручку слушаем только тогда, когда
+   * редкость включена в самой таблице.
+   */
+  const newMyth = myth.chance > 0 ? pick('mythicChance', myth.chance) : 0;
   const newLeg = pick('legendaryChance', leg.chance);
   const delta = (myth.chance - newMyth) + (leg.chance - newLeg);
   const newCommon = common.chance + delta;
@@ -83,6 +94,12 @@ function rollRarity(rng = Math.random, odds = SUMMON_ODDS) {
   const roll = rng() * 100;
   let acc = 0;
   for (const o of odds) {
+    // Строку с нулевым шансом пропускаем ЯВНО. Сравнение `roll <= acc` на
+    // границе истинно, и при rng() === 0 (Math.random это умеет) первая строка
+    // таблицы выпадала даже с шансом 0 — то есть выключенная редкость всё-таки
+    // могла прийти из алтаря. Раз в жизни вселенной, но такой мифик выглядел бы
+    // ровно как баг, который владелец и просил убрать.
+    if (o.chance <= 0) continue;
     acc += o.chance;
     if (roll <= acc) return o.rarity;
   }

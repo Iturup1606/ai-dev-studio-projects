@@ -83,3 +83,45 @@ describe('summon odds', () => {
     assert.ok(RARITY_ORDER.includes(rollRarity(() => 0)));
   });
 });
+
+/**
+ * Убранная редкость не возвращается админской ручкой (2.0.25).
+ *
+ * Жалоба владельца: «баг в призыве появляются мифические, мы их убрали».
+ * Мифики выключены в базовой таблице ещё в 2.0.21 (chance: 0), но ручка
+ * summon.mythicChance живёт в KV и переживает деплой: значение, выставленное
+ * ДО отключения, продолжало подставляться поверх нуля — и мифики выпадали.
+ *
+ * Решение владельца в коде обязано быть сильнее числа, забытого в хранилище.
+ */
+describe('выключенную редкость ручка не воскрешает', () => {
+  const { SUMMON_ODDS, resolveSummonOdds, rollRarity } = require('../summon-odds');
+
+  it('мифик выключен в базовой таблице', () => {
+    assert.equal(SUMMON_ODDS.find((o) => o.rarity === 'mythic').chance, 0);
+  });
+
+  it('протухшая ручка из KV не возвращает мификов', () => {
+    for (const stale of [0.4, 5, 50, 100]) {
+      const odds = resolveSummonOdds({ mythicChance: stale });
+      assert.equal(odds.find((o) => o.rarity === 'mythic').chance, 0, `ручка ${stale}%`);
+      assert.equal(odds.reduce((s, o) => s + o.chance, 0), 100, 'сумма обязана остаться 100');
+    }
+  });
+
+  it('ручка легендарки при этом продолжает работать', () => {
+    // Отключаем мы мификов, а не всю настройку призыва.
+    const odds = resolveSummonOdds({ legendaryChance: 1 });
+    assert.equal(odds.find((o) => o.rarity === 'legendary').chance, 1);
+    assert.equal(odds.reduce((s, o) => s + o.chance, 0), 100);
+  });
+
+  it('ролл не выдаёт мифика даже на краевом значении rng', () => {
+    // rollRarity накапливает шансы и сравнивает `roll <= acc`: при нулевой
+    // строке ровный ноль от rng не должен проваливаться в мифика.
+    const odds = resolveSummonOdds({ mythicChance: 90 });
+    for (const rng of [() => 0, () => 1e-12, () => 0.5, () => 0.999999]) {
+      assert.notEqual(rollRarity(rng, odds), 'mythic');
+    }
+  });
+});

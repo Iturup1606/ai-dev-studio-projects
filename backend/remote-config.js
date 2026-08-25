@@ -34,10 +34,6 @@ const SCHEMA = {
     type: 'number', min: 0, max: 1000, group: 'Экономика',
     label: 'Награда за реферала (алмазы)', hint: 'Сколько 💎 получает пригласивший.',
   },
-  'summon.mythicChance': {
-    type: 'number', min: 0, max: 100, group: 'Призыв',
-    label: 'Шанс мифика, %', hint: 'Кристальный алтарь. Сумма шансов пересчитывается автоматически.',
-  },
   'summon.legendaryChance': {
     type: 'number', min: 0, max: 100, group: 'Призыв',
     label: 'Шанс легенды, %', hint: 'Кристальный алтарь.',
