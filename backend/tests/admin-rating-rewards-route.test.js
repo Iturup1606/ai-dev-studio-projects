@@ -73,7 +73,7 @@ describe('роут выдачи наград рейтинга', () => {
     const { status, body } = await h.post({ board: 'prosperity', dryRun: true });
     assert.equal(status, 200);
     assert.equal(body.dryRun, true);
-    assert.deepEqual(body.granted.map((g) => g.crystals), [10000, 6000, 4000]);
+    assert.deepEqual(body.granted.map((g) => g.crystals), [20000, 15000, 10000]);
     assert.deepEqual(winners.map((u) => u.mailbox.length), [0, 0, 0], 'писем не отправлено');
     assert.equal(h.calls.saves.length, 0, 'профили не сохранялись');
     assert.equal(h.calls.audit.length, 0, 'расчёт — не действие для журнала');
@@ -89,7 +89,7 @@ describe('роут выдачи наград рейтинга', () => {
     // поэтому карта редкости уезжает прежним путём — по два письма на игрока.
     assert.deepEqual(winners.map((u) => u.mailbox.length), [2, 2, 2]);
     assert.ok(
-      winners[0].mailbox.some((m) => m.rewards.crystals === 10000),
+      winners[0].mailbox.some((m) => m.rewards.crystals === 20000),
       'алмазы за первое место отправлены',
     );
     assert.deepEqual(winners[0].ratingRewardClaims, [`${SEASON}:prosperity`]);
@@ -120,7 +120,7 @@ describe('роут выдачи наград рейтинга', () => {
     const { body } = await h.post({ board: 'prosperity', dryRun: true });
     assert.deepEqual(body.granted.map((g) => g.place), [1, 2, 3]);
     assert.equal(body.granted[1].skipped, 'no_profile');
-    assert.equal(body.granted[2].crystals, 4000, 'третий получает приз третьего');
+    assert.equal(body.granted[2].crystals, 10000, 'третий получает приз третьего');
   });
 
   it('выдача попадает в журнал администраторов', async () => {

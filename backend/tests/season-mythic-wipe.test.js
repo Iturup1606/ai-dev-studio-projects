@@ -128,3 +128,71 @@ describe('вайп переживает следующий заход в игр�
     assert.deepEqual(user.pvpLog, []);
   });
 });
+
+/**
+ * Награды после вайпа снова можно забрать (2.0.25, жалоба владельца:
+ * «награды за вход в игру не берутся»).
+ *
+ * Вайп обнулял флаги «уже забрано» (dailyClaimedToday, dailyQuests,
+ * claimedRankTiers, списки сезонного пропуска), но АНТИ-ПОВТОРНЫЕ МЕТКИ в
+ * user.security.claims живут 90 дней, и их он не трогал. Получалась глухая
+ * стена: клиент видит «не забрано» и рисует кнопку, сервер отвечает «Награда
+ * уже получена» — 400. В проде так сыпались отказы сразу по четырём ручкам:
+ * daily/claim, quests/claim, rank/claim и season-pass/claim.
+ *
+ * Метки, привязанные к настоящим деньгам, чистить нельзя ни при каком сбросе.
+ */
+describe('после вайпа награды снова доступны', () => {
+  const ac = require('../anti-cheat/idempotency');
+  const { touchStreak } = require('../daily-streak');
+  const today = new Date().toISOString().slice(0, 10);
+  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+
+  const claimedUser = () => {
+    const user = mkUser([{ uid: 'l', rarity: 'legendary', name: 'Л', level: 20 }]);
+    user.loginStreak = 5;
+    user.lastLoginDay = today;
+    user.dailyClaimedToday = true;
+    ac.recordClaim(user, 'daily', `daily_${today}`, {});
+    ac.recordClaim(user, 'quest', 'q_battles', {});
+    ac.recordClaim(user, 'rank', 'tier_3', {});
+    ac.recordClaim(user, 'season_pass', 'day_21_free', {});
+    ac.recordClaim(user, 'real_shop', 'order_777', {});
+    ac.recordClaim(user, 'token_claim', 'tx_abc', {});
+    return user;
+  };
+
+  it('дневная награда берётся после вайпа и повторного входа', () => {
+    const user = claimedUser();
+    gameSeason.resetUserForGameSeason(user, Date.now());
+    touchStreak(user, today, yesterday); // /api/init считает серию заново
+
+    // Клиент рисует окно ровно по этим двум полям (canShowDailyLogin).
+    assert.equal(user.dailyClaimedToday, false);
+    assert.ok((user.loginStreak || 0) >= 1);
+    // …и сервер обязан согласиться, а не ответить «Награда уже получена».
+    assert.equal(ac.assertNotClaimed(user, 'daily', `daily_${today}`).ok, true);
+  });
+
+  it('задания, ранги и сезонный пропуск тоже разблокированы', () => {
+    const user = claimedUser();
+    gameSeason.resetUserForGameSeason(user, Date.now());
+    for (const [type, id] of [['quest', 'q_battles'], ['rank', 'tier_3'], ['season_pass', 'day_21_free']]) {
+      assert.equal(ac.assertNotClaimed(user, type, id).ok, true, `${type} остался заблокирован`);
+    }
+  });
+
+  it('покупки за деньги и выдача токенов НЕ сбрасываются', () => {
+    // Иначе вайп становился бы способом получить оплаченное дважды.
+    const user = claimedUser();
+    gameSeason.resetUserForGameSeason(user, Date.now());
+    assert.equal(ac.assertNotClaimed(user, 'real_shop', 'order_777').ok, false);
+    assert.equal(ac.assertNotClaimed(user, 'token_claim', 'tx_abc').ok, false);
+  });
+
+  it('профиль без блока security не роняет вайп', () => {
+    const user = mkUser([{ uid: 'l', rarity: 'legendary', name: 'Л' }]);
+    delete user.security;
+    assert.doesNotThrow(() => gameSeason.resetUserForGameSeason(user, Date.now()));
+  });
+});

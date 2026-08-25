@@ -9,14 +9,15 @@ const r = require('../rating-rewards');
 
 describe('награды застройки', () => {
   // Раскладка карт 1.9.83: тройка — мифик, 4–10 — легендарка, 11–20 — пять
-  // обычных карт призыва. Алмазную лестницу владелец не менял.
+  // обычных карт призыва. Алмазная лестница переписана в 2.0.25.
   it('первая тройка получает мифик', () => {
     for (const p of [1, 2, 3]) {
       assert.deepEqual(r.rewardForPlace('prosperity', p).cards, { mythic: 1 }, `место ${p}`);
     }
-    assert.equal(r.rewardForPlace('prosperity', 1).crystals, 10000);
-    assert.equal(r.rewardForPlace('prosperity', 2).crystals, 6000);
-    assert.equal(r.rewardForPlace('prosperity', 3).crystals, 4000);
+    // Числа задал владелец — фиксируем дословно, чтобы не съехали молча.
+    assert.equal(r.rewardForPlace('prosperity', 1).crystals, 20000);
+    assert.equal(r.rewardForPlace('prosperity', 2).crystals, 15000);
+    assert.equal(r.rewardForPlace('prosperity', 3).crystals, 10000);
   });
 
   it('места 4–10 получают по легендарке', () => {
@@ -25,18 +26,31 @@ describe('награды застройки', () => {
     }
   });
 
-  it('внутри топ-10 у 4 и 5 места своя цена (1.9.84)', () => {
-    assert.equal(r.rewardForPlace('prosperity', 4).crystals, 4000);
-    assert.equal(r.rewardForPlace('prosperity', 5).crystals, 3000);
-    for (const p of [6, 8, 10]) {
-      assert.equal(r.rewardForPlace('prosperity', p).crystals, 2000, `место ${p}`);
+  it('каждое место топ-10 стоит своё (2.0.25)', () => {
+    // Владелец назвал 4-е…6-е: 8000 / 7000 / 6000. Ниже — наш расчёт, но
+    // «полок» внутри десятки быть не должно: делить призовое место с соседом
+    // обесценивает борьбу за него.
+    const want = { 4: 8000, 5: 7000, 6: 6000, 7: 5000, 8: 4000, 9: 3500, 10: 3000 };
+    for (const [place, crystals] of Object.entries(want)) {
+      assert.equal(r.rewardForPlace('prosperity', Number(place)).crystals, crystals, `место ${place}`);
     }
-    // 3 и 4 место сравнялись по алмазам и различаются только картой — так
-    // задал владелец. Тест фиксирует это осознанно, а не как случайность.
-    assert.equal(
-      r.rewardForPlace('prosperity', 3).crystals,
-      r.rewardForPlace('prosperity', 4).crystals,
-    );
+    const top10 = [...Array(10)].map((_, i) => r.rewardForPlace('prosperity', i + 1).crystals);
+    assert.equal(new Set(top10).size, 10, 'внутри топ-10 не должно быть одинаковых цен');
+  });
+
+  it('пятидесятое место платит ровно 1000 — как задал владелец', () => {
+    assert.equal(r.rewardForPlace('prosperity', 50).crystals, 1000);
+    assert.equal(r.rewardForPlace('prosperity', 51), null, 'за топ-50 призов нет');
+  });
+
+  it('лестница идёт только вниз, без ступенек вверх', () => {
+    // Место ниже не может платить больше — иначе выгодно НЕ подниматься.
+    let prev = Infinity;
+    for (let place = 1; place <= 50; place += 1) {
+      const c = r.rewardForPlace('prosperity', place).crystals;
+      assert.ok(c <= prev, `место ${place}: ${c} больше, чем у ${place - 1} (${prev})`);
+      prev = c;
+    }
   });
 
   it('места 11–20 получают пять карт призыва, а не карту по редкости', () => {
@@ -77,10 +91,19 @@ describe('награды застройки', () => {
 
 describe('награды арены', () => {
   it('подиум — как решил владелец', () => {
-    // Арену владелец не переигрывал — раскладка прежняя.
-    assert.deepEqual(r.rewardForPlace('pvp', 1), { crystals: 7000, cards: { mythic: 1 }, summonCards: 0 });
-    assert.deepEqual(r.rewardForPlace('pvp', 2), { crystals: 4000, cards: { legendary: 1 }, summonCards: 0 });
-    assert.deepEqual(r.rewardForPlace('pvp', 3), { crystals: 3000, cards: { legendary: 1 }, summonCards: 0 });
+    assert.deepEqual(r.rewardForPlace('pvp', 1), { crystals: 15000, cards: { mythic: 1 }, summonCards: 0 });
+    assert.deepEqual(r.rewardForPlace('pvp', 2), { crystals: 12000, cards: { legendary: 1 }, summonCards: 0 });
+    assert.deepEqual(r.rewardForPlace('pvp', 3), { crystals: 9000, cards: { legendary: 1 }, summonCards: 0 });
+  });
+
+  it('лестница арены тоже идёт только вниз', () => {
+    let prev = Infinity;
+    for (let place = 1; place <= 50; place += 1) {
+      const c = r.rewardForPlace('pvp', place).crystals;
+      assert.ok(c <= prev, `место ${place}: ${c} больше, чем у ${place - 1} (${prev})`);
+      prev = c;
+    }
+    assert.equal(r.rewardForPlace('pvp', 51), null);
   });
 
   it('арена платит меньше застройки на каждом месте', () => {
@@ -125,7 +148,7 @@ describe('выдача наград по итогам сезона', () => {
     const granted = r.grantRatingRewards('prosperity', mkUsers(1), (u, m) => sent.push({ u: u.id, ...m }));
     assert.equal(sent.length, 2, 'алмазы и карта идут разными письмами');
     assert.ok(sent.some((m) => m.rewards.summonCards === 1), 'карта призыва отправлена');
-    assert.ok(sent.some((m) => m.rewards.crystals === 10000), 'алмазы отправлены');
+    assert.ok(sent.some((m) => m.rewards.crystals === 20000), 'алмазы отправлены');
     assert.equal(granted[0].place, 1);
   });
 
@@ -150,7 +173,7 @@ describe('выдача наград по итогам сезона', () => {
     r.grantRatingRewards('prosperity', mkUsers(1), (u, m) => sent.push(m), {
       grantHero: () => ({ templateId: 't_mythic', name: 'Вархан' }),
     });
-    const crystalMail = sent.find((m) => m.rewards.crystals === 10000);
+    const crystalMail = sent.find((m) => m.rewards.crystals === 20000);
     assert.ok(crystalMail, 'письмо с алмазами есть');
     assert.match(crystalMail.body, /Вархан/, 'в письме назван полученный герой');
   });
@@ -185,7 +208,7 @@ describe('выдача наград по итогам сезона', () => {
     users[1] = null; // профиль второго места не загрузился
     const granted = r.grantRatingRewards('prosperity', users, () => {});
     assert.deepEqual(granted.map((g) => g.place), [1, 3]);
-    assert.equal(granted[1].crystals, 4000, 'третий получает приз третьего, а не второго');
+    assert.equal(granted[1].crystals, 10000, 'третий получает приз третьего, а не второго');
   });
 });
 
@@ -224,5 +247,44 @@ describe('повторная выдача', () => {
     assert.equal(r.prizeDepth('prosperity'), 50);
     assert.equal(r.prizeDepth('pvp'), 50);
     assert.equal(r.prizeDepth('guild'), 0);
+  });
+});
+
+/**
+ * Приз обязан ПРОЛЕЗАТЬ в письмо (2.0.25).
+ *
+ * Награды рейтинга уезжают победителям через deliverRewardMail, а тот режет всё
+ * по REWARD_LIMITS. Когда призовые подняли до 20 000💎, старый потолок письма
+ * (10 000) начал бросать «Превышен лимит награды crystals» — и выдача падала на
+ * ПЕРВОМ же победителе, то есть верхние места не получали ничего.
+ *
+ * Тест связывает две таблицы, которые живут в разных файлах и меняются в разное
+ * время: поднимут приз, забыв про лимит, — упадёт здесь, а не в проде.
+ */
+describe('призы пролезают в письмо', () => {
+  const { REWARD_LIMITS } = require('../mail-system');
+
+  it('ни один приз не превышает лимит письма', () => {
+    for (const board of r.REWARDED_BOARDS) {
+      for (let place = 1; place <= r.prizeDepth(board); place += 1) {
+        const w = r.rewardForPlace(board, place);
+        if (!w) continue;
+        assert.ok(
+          w.crystals <= REWARD_LIMITS.crystals,
+          `${board}, место ${place}: ${w.crystals}💎 больше лимита письма ${REWARD_LIMITS.crystals}`,
+        );
+        assert.ok(
+          (w.summonCards || 0) <= REWARD_LIMITS.summonCards,
+          `${board}, место ${place}: карт больше лимита письма`,
+        );
+      }
+    }
+  });
+
+  it('у лимита остаётся запас над верхним призом', () => {
+    // Лимит — защита от опечатки в админской рассылке, а не потолок призов.
+    // Если запас исчез, значит следующее повышение призовых снова всё сломает.
+    const top = Math.max(...r.REWARDED_BOARDS.map((b) => r.rewardForPlace(b, 1).crystals));
+    assert.ok(REWARD_LIMITS.crystals > top, `лимит ${REWARD_LIMITS.crystals} должен быть строго выше приза ${top}`);
   });
 });

@@ -298,6 +298,28 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   delete user._heroesSnapshot;
   delete user._heroesSnapshotAt;
   user._heroesPeakCount = user.heroes.length;
+  /**
+   * МЕТКИ ПОВТОРНОЙ ВЫДАЧИ (2.0.25). Вайп обнуляет всё, что можно забрать
+   * заново — dailyClaimedToday, dailyQuests, claimedRankTiers, списки наград
+   * сезонного пропуска, lastSpinAt. А анти-повторные метки в
+   * `user.security.claims` живут 90 дней и вайп их не трогал.
+   *
+   * Получалась глухая стена: клиент видит «награда не забрана» и показывает
+   * кнопку, а сервер отвечает «Награда уже получена» — 400. Ровно это владелец
+   * и описал как «награды за вход в игру не берутся», и в проде так же сыпались
+   * отказы по season-pass, rank и quests: у всех у них общий механизм меток.
+   *
+   * Чистим ВСЁ, кроме привязанного к настоящим деньгам: покупки в магазине и
+   * выдачу токенов повторять нельзя ни при каком сбросе.
+   */
+  const KEEP_CLAIM_TYPES = ['real_shop', 'token_claim'];
+  if (user.security && user.security.claims && typeof user.security.claims === 'object') {
+    for (const key of Object.keys(user.security.claims)) {
+      const type = String(key).split(':')[0];
+      if (!KEEP_CLAIM_TYPES.includes(type)) delete user.security.claims[key];
+    }
+  }
+
   // История арены — часть «прохождения арены», которое сезон обнуляет
   // (рейтинг, очки и счёт побед сбрасываются выше). Без этого в новом сезоне
   // в журнале висели бы бои прошлого.

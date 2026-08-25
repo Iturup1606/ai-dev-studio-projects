@@ -7,10 +7,8 @@
  * должно (ровно та болезнь, из-за которой карта обещала алмазы на этапах,
  * где их давно нет).
  *
- * Первую тройку задал владелец. Ступени 4–50 подобраны лестницей «вдвое»:
- * между третьим и четвёртым местом намеренно резкий обрыв, иначе борьба за
- * подиум теряет смысл, а пятидесятое место всё ещё платит — чтобы нижняя
- * половина списка не выпадала из игры.
+ * Первую тройку-шестёрку задаёт владелец, остальные ступени считаем сами так,
+ * чтобы лестница шла вниз без «полок» и упиралась в понятный пол на 50-м месте.
  */
 
 /**
@@ -22,33 +20,64 @@
  * их считают, обязаны быть одной и той же.
  */
 const RATING_REWARDS = Object.freeze({
-  // Застройка, раскладка карт по постановке владельца (1.9.83):
-  // первая тройка — мифик, места 4–10 — по легендарке, 11–20 — 5 карт призыва.
-  // Алмазная лестница оставлена прежней: её владелец не менял.
+  /**
+   * ЗАСТРОЙКА — главный зачёт сезона (2.0.25, постановка владельца).
+   *
+   * Владелец задал верх и пол: 20 000 / 15 000 / 10 000 / 8 000 / 7 000 / 6 000
+   * и «чтобы топ-50 получал 1000 алмазов». Места 7–49 — наши: лестница идёт
+   * вниз без повторов между призёрами и плавно садится на 1000 к пятидесятому.
+   *
+   * Обрыв между третьим и четвёртым (10 000 → 8 000) намеренно мягче, чем
+   * между вторым и третьим: подиум остаётся ценным, но четвёртое место больше
+   * не выглядит проигрышем всухую.
+   *
+   * Карты не трогали — раскладка 1.9.83: первая тройка мифик, 4–10 легендарка,
+   * 11–20 пачка обычных карт.
+   */
   prosperity: [
-    { from: 1, to: 1, crystals: 10000, cards: { mythic: 1 } },
-    { from: 2, to: 2, crystals: 6000, cards: { mythic: 1 } },
-    { from: 3, to: 3, crystals: 4000, cards: { mythic: 1 } },
-    // 1.9.84: места 4 и 5 отделены от остального топ-10 — алмазы у них выше,
-    // легендарка есть у всех с 4-го по 10-е.
-    { from: 4, to: 4, crystals: 4000, cards: { legendary: 1 } },
-    { from: 5, to: 5, crystals: 3000, cards: { legendary: 1 } },
-    { from: 6, to: 10, crystals: 2000, cards: { legendary: 1 } },
-    { from: 11, to: 20, crystals: 1000, summonCards: 5, cards: {} },
-    { from: 21, to: 25, crystals: 1000, cards: {} },
-    { from: 26, to: 50, crystals: 500, cards: {} },
+    { from: 1, to: 1, crystals: 20000, cards: { mythic: 1 } },
+    { from: 2, to: 2, crystals: 15000, cards: { mythic: 1 } },
+    { from: 3, to: 3, crystals: 10000, cards: { mythic: 1 } },
+    { from: 4, to: 4, crystals: 8000, cards: { legendary: 1 } },
+    { from: 5, to: 5, crystals: 7000, cards: { legendary: 1 } },
+    { from: 6, to: 6, crystals: 6000, cards: { legendary: 1 } },
+    { from: 7, to: 7, crystals: 5000, cards: { legendary: 1 } },
+    { from: 8, to: 8, crystals: 4000, cards: { legendary: 1 } },
+    { from: 9, to: 9, crystals: 3500, cards: { legendary: 1 } },
+    { from: 10, to: 10, crystals: 3000, cards: { legendary: 1 } },
+    { from: 11, to: 15, crystals: 2500, summonCards: 5, cards: {} },
+    { from: 16, to: 20, crystals: 2000, summonCards: 5, cards: {} },
+    { from: 21, to: 30, crystals: 1600, cards: {} },
+    { from: 31, to: 40, crystals: 1300, cards: {} },
+    { from: 41, to: 50, crystals: 1000, cards: {} },
   ],
+  /**
+   * АРЕНА — второй по значимости зачёт (2.0.25, постановка владельца).
+   *
+   * Владелец задал тройку: 15 000 / 12 000 / 9 000. Дальше держим ту же форму
+   * лестницы, что у застройки, но примерно на четверть ниже на каждой ступени:
+   * арена не должна перебивать главный зачёт, иначе строить город станет
+   * невыгодно. Пол пятидесятого места — 800 против 1000 у застройки.
+   */
   pvp: [
-    { from: 1, to: 1, crystals: 7000, cards: { mythic: 1 } },
-    { from: 2, to: 2, crystals: 4000, cards: { legendary: 1 } },
-    { from: 3, to: 3, crystals: 3000, cards: { legendary: 1 } },
-    { from: 4, to: 10, crystals: 1500, cards: {} },
-    { from: 11, to: 25, crystals: 800, cards: {} },
-    { from: 26, to: 50, crystals: 400, cards: {} },
+    { from: 1, to: 1, crystals: 15000, cards: { mythic: 1 } },
+    { from: 2, to: 2, crystals: 12000, cards: { legendary: 1 } },
+    { from: 3, to: 3, crystals: 9000, cards: { legendary: 1 } },
+    { from: 4, to: 4, crystals: 6000, cards: { legendary: 1 } },
+    { from: 5, to: 5, crystals: 5000, cards: {} },
+    { from: 6, to: 6, crystals: 4500, cards: {} },
+    { from: 7, to: 7, crystals: 4000, cards: {} },
+    { from: 8, to: 8, crystals: 3200, cards: {} },
+    { from: 9, to: 9, crystals: 2800, cards: {} },
+    { from: 10, to: 10, crystals: 2400, cards: {} },
+    { from: 11, to: 15, crystals: 2000, cards: {} },
+    { from: 16, to: 20, crystals: 1600, cards: {} },
+    { from: 21, to: 30, crystals: 1300, cards: {} },
+    { from: 31, to: 40, crystals: 1000, cards: {} },
+    { from: 41, to: 50, crystals: 800, cards: {} },
   ],
 });
 
-/** Доски без наград — решение владельца (альянс, башня и прочие). */
 const REWARDED_BOARDS = Object.freeze(Object.keys(RATING_REWARDS));
 
 /** Последнее призовое место доски — глубже читать топ незачем. */

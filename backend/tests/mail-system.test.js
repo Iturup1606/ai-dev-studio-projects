@@ -27,9 +27,15 @@ describe('in-game mail campaigns', () => {
     assert.throws(() => normalizeMailDraft({
       type: 'news', title: 'Новости', body: 'Текст', rewards: { crystals: 10 },
     }), /не должно содержать награду/);
+    // Порог берём ИЗ САМОГО лимита, а не числом: он поднимался вместе с
+    // призовыми рейтингов (2.0.25) и поднимется снова.
+    const { REWARD_LIMITS } = require('../mail-system');
     assert.throws(() => normalizeMailDraft({
-      type: 'gift', title: 'Подарок', body: 'Текст', rewards: { crystals: 10001 },
+      type: 'gift', title: 'Подарок', body: 'Текст', rewards: { crystals: REWARD_LIMITS.crystals + 1 },
     }), /Превышен лимит/);
+    assert.doesNotThrow(() => normalizeMailDraft({
+      type: 'gift', title: 'Подарок', body: 'Текст', rewards: { crystals: REWARD_LIMITS.crystals },
+    }), 'ровно лимит должен проходить');
   });
 
   it('previews totals and delivers only after matching confirmation', () => {
