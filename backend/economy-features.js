@@ -15,6 +15,7 @@ const {
   ECON_SCALE,
   resourceProductionIncome,
 } = require('./economy');
+const { territoryRate, territoryCollectBonus } = require('./territory');
 
 const RESOURCE_MATERIAL_CONVERTERS = {
   wood: { materialId: 'wood_mat', resourceCost: 90 * ECON_SCALE, materialGain: 5, feePct: 0.10 },
@@ -357,18 +358,8 @@ function freeConstructionSlot(user) {
   return openConstructionSlots(user).find((key) => !user[key]) || null;
 }
 
-function territoryCollectBonus(user, caps) {
-  const woodPct = caps.wood > 0 ? (user.resources.wood || 0) / caps.wood : 1;
-  const stonePct = caps.stone > 0 ? (user.resources.stone || 0) / caps.stone : 1;
-  const avg = (woodPct + stonePct) / 2;
-  return avg < 0.5 ? 1.1 : 1;
-}
-
 function territoryIncomeComparison(buildings, territorySlots) {
   const passive = resourceProductionIncome(buildings);
-  // Ленивый require: territory.js сам тянет economy-features (territoryCollectBonus),
-  // поэтому топ-левел require дал бы циклическую зависимость.
-  const { territoryRate } = require('./territory');
   const slots = territorySlots || {};
   const mines = {};
   for (const k of ['gold', 'wood', 'stone', 'iron']) {

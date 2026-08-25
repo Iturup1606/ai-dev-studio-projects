@@ -1,7 +1,6 @@
 /**
  * Territory mines — capture, manual collect, passive auto-collect.
  */
-const { territoryCollectBonus } = require('./economy-features');
 
 // Ставка добычи зависит не от ресурса, а от УРОВНЯ шахты: на карте у каждого
 // ресурса две площадки — простая (ур. 1) и улучшенная (ур. 2). За полный цикл
@@ -99,6 +98,13 @@ const AUTO_COLLECT_CASTLE_TIERS = [
   { minCastle: 7, pct: 0.58 },
   { minCastle: 9, pct: 0.70 },
 ];
+
+function territoryCollectBonus(user, caps) {
+  const woodPct = caps.wood > 0 ? (user.resources.wood || 0) / caps.wood : 1;
+  const stonePct = caps.stone > 0 ? (user.resources.stone || 0) / caps.stone : 1;
+  const avg = (woodPct + stonePct) / 2;
+  return avg < 0.5 ? 1.1 : 1;
+}
 
 function territoryMultiplier(user, caps, getResearchEffect) {
   const excavationBonus = getResearchEffect ? getResearchEffect(user, 'excavation') : 0;
@@ -268,6 +274,7 @@ module.exports = {
   TERRITORY_TIER_YIELD,
   territoryTier,
   territoryRate,
+  territoryCollectBonus,
   TERRITORY_GUARD_TIERS,
   territoryGuardTier,
   TERRITORY_RECALL_PENALTY,
