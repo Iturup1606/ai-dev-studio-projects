@@ -4,7 +4,7 @@ import { fmt } from '../app/gameUiShared';
 import { equipImageSrc } from '../utils/backpackItems';
 import { equipName } from '../utils/equipText';
 import { forgeAsset, materialAsset } from '../utils/imageAssets';
-import { craftGroup, craftPool, poolCost, poolMaterials, RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES } from '../utils/craftPool';
+import { craftGroup, craftPool, poolCost, poolMaterials, poolRubies, RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES } from '../utils/craftPool';
 import { applyForgeDiscount } from '../utils/forgeDiscount';
 
 /**
@@ -47,6 +47,7 @@ export default function ForgeAltar({
   recipes = [],
   resources = {},
   materials = {},
+  bloodRubies = 0,
   ownedIds = [],
   kuznitsaLevel = 1,
   onCraftRandom,
@@ -77,12 +78,17 @@ export default function ForgeAltar({
   // показывала цену меньше той, что списывал сервер.
   const cost = useMemo(() => applyForgeDiscount(poolCost(pool), kuznitsaLevel), [pool, kuznitsaLevel]);
   const needMaterials = useMemo(() => poolMaterials(pool), [pool]);
+  // Кровавые рубины (2.0.23): нужны каждому рецепту. Живут отдельным полем
+  // профиля, а не в resources, — поэтому и остаток берём отдельным пропом.
+  const needRubies = useMemo(() => poolRubies(pool), [pool]);
+  const haveRubies = Math.floor(Number(bloodRubies) || 0);
 
   const forgeNeed = FORGE_RARITY_LEVEL[rarity] || 1;
   const forgeLocked = (kuznitsaLevel || 1) < forgeNeed;
   const poolEmpty = pool.length === 0;
   const affordable = !Object.entries(cost).some(([res, need]) => (resources?.[res] || 0) < need)
-    && !Object.entries(needMaterials).some(([mat, need]) => (materials?.[mat] || 0) < need);
+    && !Object.entries(needMaterials).some(([mat, need]) => (materials?.[mat] || 0) < need)
+    && haveRubies >= needRubies;
   const canCraft = !busy && !forgeLocked && !poolEmpty && affordable;
 
   function flash(text) {
@@ -140,7 +146,12 @@ export default function ForgeAltar({
       ? t('forge.altarPoolEmpty')
       : affordable
         ? t('forge.altarCraft')
-        : t('forge.notEnoughRes');
+        // Чего именно не хватает — рубинов или материалов (2.0.23). Мягких
+        // ресурсов в ковке больше нет, и общая надпись «не хватает ресурсов»
+        // отправляла бы игрока копить не то.
+        : haveRubies < needRubies
+          ? t('forge.notEnoughRubies')
+          : t('forge.notEnoughRes');
 
   return (
     <div className="forge-altar-wrap">
@@ -247,6 +258,12 @@ export default function ForgeAltar({
               </span>
             );
           })}
+          {needRubies > 0 && (
+            <span className={`fa-cost__item${haveRubies < needRubies ? ' is-low' : ''}`}>
+              <ResourceIcon type="bloodRubies" size="xs" />
+              <b>{haveRubies}/{needRubies}</b>
+            </span>
+          )}
           {Object.entries(needMaterials).map(([mat, amount]) => {
             const have = materials?.[mat] || 0;
             return (
@@ -256,7 +273,8 @@ export default function ForgeAltar({
               </span>
             );
           })}
-          {!Object.keys(cost).length && <span className="fa-cost__item">—</span>}
+          {!Object.keys(cost).length && !needRubies && !Object.keys(needMaterials).length
+            && <span className="fa-cost__item">—</span>}
         </div>
 
         <button type="button" className={`fa-craft ${canCraft ? '' : 'is-locked'}`} disabled={!canCraft} onClick={() => setStonePick(true)}>

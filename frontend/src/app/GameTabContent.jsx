@@ -124,6 +124,7 @@ export default function GameTabContent(props) {
             onUserUpdate={setUser}
             lordLevel={lord.level}
             heroDust={user.heroDust || 0}
+            bloodRubies={user.bloodRubies || 0}
             craftBuffs={user.craftBuffs || []}
           />
         </CastleRoomShell>
@@ -410,6 +411,7 @@ export default function GameTabContent(props) {
         onUserUpdate={setUser}
         lordLevel={lord.level}
         heroDust={user.heroDust || 0}
+        bloodRubies={user.bloodRubies || 0}
         craftBuffs={user.craftBuffs || []}
       />
     );

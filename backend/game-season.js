@@ -172,6 +172,11 @@ function resetHeroToSeasonStart(hero) {
   if (Array.isArray(hero.skills)) {
     hero.skills = hero.skills.map((skill) => ({ ...skill, level: 0 }));
   }
+  // Снаряжение уходит вместе с инвентарём: ensureHeroGear и так вычистил бы
+  // висячие ссылки (предметов в equipmentInventory больше нет), но снимать их
+  // здесь ЯВНО обязательно — иначе прокачанный герой из _heroesSnapshot
+  // вернулся бы одетым в предметы, которых у игрока уже не существует.
+  hero.gear = {};
   return hero;
 }
 
@@ -275,6 +280,28 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
    */
   const keptHeroes = (user.heroes || []).filter((h) => String(h?.rarity || '').toLowerCase() !== 'mythic');
   user.heroes = keptHeroes.map(resetHeroToSeasonStart);
+  /**
+   * СНИМОК РОСТЕРА — вот из-за чего вайп отменялся сам собой (2.0.23).
+   *
+   * hero-migration.js держит в `_heroesSnapshot` полную копию отряда (уровни,
+   * звёзды, навыки, улучшения) как страховку от потери героев при миграциях, а
+   * в `_heroesPeakCount` — сколько их было на пике. Вайп сносит мификов, отряд
+   * становится меньше, и при следующем заходе recoverHeroRosterIfNeeded видит
+   * «героев меньше 75% от пика» и возвращает ВЕСЬ старый состав — прокачанный
+   * и вместе с мификами, которые сезон обязан удалять.
+   *
+   * Поэтому снимок обнуляем, а пик приравниваем к новому размеру ростера:
+   * восстанавливать становится не из чего, а следующий snapshotHeroRoster
+   * снимет уже сброшенный состав. Порядок важен — только ПОСЛЕ присвоения
+   * user.heroes, иначе пик запишется от старого отряда.
+   */
+  delete user._heroesSnapshot;
+  delete user._heroesSnapshotAt;
+  user._heroesPeakCount = user.heroes.length;
+  // История арены — часть «прохождения арены», которое сезон обнуляет
+  // (рейтинг, очки и счёт побед сбрасываются выше). Без этого в новом сезоне
+  // в журнале висели бы бои прошлого.
+  user.pvpLog = [];
   // Игрок, у которого весь отряд был мифическим, не должен остаться без единого
   // бойца: пустая коллекция ломает бой, отряды и сам вход в игру.
   user.battleTeam = (user.battleTeam || []).filter((uid) => user.heroes.some((h) => h.uid === uid));

@@ -13,28 +13,58 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { CRAFT_RECIPES, RECIPE_BY_ID } = require('../equipment-data');
-const { GEAR_FLAT_COST, GEAR_CRYSTAL_CAP, gearCraftCost } = require('../economy');
+const { GEAR_FLAT_COST, GEAR_BLOOD_RUBIES, gearCraftCost } = require('../economy');
 
-test('рецепты common/rare/epic не требуют алмазов', () => {
+test('в ковке нет НИ ОДНОГО мягкого ресурса и алмазов (2.0.23)', () => {
+  // Постановка владельца: «сделаем без ресурсов, а только материалы».
+  // 2.0.22 убрала только золото — дерево/камень/железо и 3000💎 оставались,
+  // и легендарка стоила 9.6 млн ресурсов сверх материалов.
   for (const r of CRAFT_RECIPES) {
-    if (r.rarity === 'legendary') continue;
-    assert.ok(!r.cost.crystals, `${r.id} (${r.rarity}): алмазов в цене быть не должно, есть ${r.cost.crystals}`);
+    assert.deepEqual(r.cost, {}, `${r.id}: ресурсов в цене быть не должно`);
+  }
+  for (const rarity of Object.keys(GEAR_FLAT_COST)) {
+    assert.deepEqual(GEAR_FLAT_COST[rarity], {}, `${rarity}: таблица ресурсов должна быть пустой`);
   }
 });
 
-test('легендарка стоит ровно 3000💎 — и первая, и вторая, и пятая', () => {
-  assert.equal(GEAR_CRYSTAL_CAP, 3000);
-  const legendaries = CRAFT_RECIPES.filter((r) => r.rarity === 'legendary');
-  assert.ok(legendaries.length >= 15, 'легендарные рецепты есть');
-  for (const r of legendaries) {
-    assert.equal(r.cost.crystals, 3000, `${r.id}: алмазы должны быть фиксированы`);
+test('кровавые рубины нужны КАЖДОМУ рецепту и растут с редкостью', () => {
+  // «У всех сердце боса и кровавый изумруд нужен» — рубины стали общей платой
+  // за ковку вместо мягких ресурсов.
+  for (const r of CRAFT_RECIPES) {
+    assert.equal(r.bloodRubies, GEAR_BLOOD_RUBIES[r.rarity], `${r.id}: рубины по редкости`);
+    assert.ok(r.bloodRubies > 0, `${r.id}: рубины обязательны`);
   }
+  const order = ['common', 'uncommon', 'rare', 'epic', 'legendary'];
+  for (let i = 1; i < order.length; i += 1) {
+    assert.ok(
+      GEAR_BLOOD_RUBIES[order[i]] > GEAR_BLOOD_RUBIES[order[i - 1]],
+      `${order[i]} должен быть дороже ${order[i - 1]}`,
+    );
+  }
+  // Ставка владельца: легендарка 2000, эпик 1000. Раз ресурсов в ковке нет,
+  // рубины — единственная валюта снаряжения, и легендарка обязана стоить
+  // НЕДЕЛИ накопления, а не одного дня. Числа закреплены явно: тихо съехать
+  // они не должны — это цена всего снаряжения в игре.
+  assert.equal(GEAR_BLOOD_RUBIES.legendary, 2000);
+  assert.equal(GEAR_BLOOD_RUBIES.epic, 1000);
+
+  // Проверка порядка величин, а не потолка: с боёв капает не больше
+  // BLOOD_RUBY_DAILY_CAP в сутки, и легендарка должна ощущаться как долгая
+  // цель — от нескольких дней. Если однажды кап поднимут, тест напомнит
+  // пересчитать и цену ковки.
+  const { BLOOD_RUBY_DAILY_CAP } = require('../account-talents');
+  const daysForLegendary = GEAR_BLOOD_RUBIES.legendary / BLOOD_RUBY_DAILY_CAP;
+  assert.ok(
+    daysForLegendary >= 3,
+    `легендарка копится ${daysForLegendary.toFixed(1)} дн. — это снова «дёшево»`,
+  );
 });
 
 test('внутри редкости цена одна на всех — «тиров» больше нет', () => {
   for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
     const costs = new Set(
-      CRAFT_RECIPES.filter((r) => r.rarity === rarity).map((r) => JSON.stringify(r.cost)),
+      CRAFT_RECIPES.filter((r) => r.rarity === rarity)
+        .map((r) => JSON.stringify({ cost: r.cost, rubies: r.bloodRubies })),
     );
     assert.equal(costs.size, 1, `${rarity}: должна быть ровно одна цена, найдено ${costs.size}`);
   }
@@ -45,17 +75,15 @@ test('позиция предмета в линии слота на цену н�
   assert.deepEqual(gearCraftCost(leg, 0), gearCraftCost(leg, 2), 'tierIndex не должен менять цену');
 });
 
-test('легендарка = 3.2M дерева/камня/железа, БЕЗ золота (2.0.22)', () => {
-  // Золото из ковки убрано (решение владельца): оно кормит прокачку героев.
-  assert.deepEqual(RECIPE_BY_ID.doom_blade.cost, {
-    wood: 3200000, stone: 3200000, iron: 3200000, crystals: 3000,
-  });
-  for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
-    assert.equal(GEAR_FLAT_COST[rarity].gold, undefined, `${rarity}: золото должно быть убрано`);
-  }
-  assert.ok(GEAR_FLAT_COST.common.wood < GEAR_FLAT_COST.rare.wood);
-  assert.ok(GEAR_FLAT_COST.rare.wood < GEAR_FLAT_COST.epic.wood);
-  assert.ok(GEAR_FLAT_COST.epic.wood < GEAR_FLAT_COST.legendary.wood);
+test('легендарка платится только материалами и рубинами (2.0.23)', () => {
+  const leg = RECIPE_BY_ID.doom_blade;
+  assert.deepEqual(leg.cost, {}, 'ресурсов быть не должно');
+  assert.equal(leg.bloodRubies, GEAR_BLOOD_RUBIES.legendary);
+  assert.equal(leg.materials.boss_heart, 8);
+  // Именные трофеи — по 9 штук, три штуки разных.
+  const named = Object.entries(leg.materials).filter(([m]) => m !== 'boss_heart');
+  assert.equal(named.length, 3);
+  for (const [, qty] of named) assert.equal(qty, 9);
 });
 
 test('сердце босса в каждом рецепте: 1/3/5/8, осколков босса нет (2.0.22)', () => {
@@ -69,11 +97,21 @@ test('сердце босса в каждом рецепте: 1/3/5/8, оско�
   }
 });
 
-test('у легендарки три РАЗНЫХ именных эпических материала', () => {
+test('начиная с эпических — три РАЗНЫХ именных эпических материала', () => {
+  // 2.0.23 (решение владельца): «начиная с эпических — 3 эпических материала,
+  // для каждого шмота разные, количество зависит от редкости». Эпик поднят
+  // с двух материалов до трёх, легендарка уже брала три.
   const EPIC = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
-  for (const r of CRAFT_RECIPES.filter((x) => x.rarity === 'legendary')) {
-    const named = Object.keys(r.materials).filter((m) => EPIC.includes(m));
-    assert.equal(named.length, 3, `${r.id}: должно быть 3 именных материала, а не ${named.length}`);
+  const qtyByRarity = { epic: 6, legendary: 9 };
+  for (const rarity of ['epic', 'legendary']) {
+    for (const r of CRAFT_RECIPES.filter((x) => x.rarity === rarity)) {
+      const named = Object.keys(r.materials).filter((m) => EPIC.includes(m));
+      assert.equal(named.length, 3, `${r.id}: должно быть 3 именных материала, а не ${named.length}`);
+      assert.equal(new Set(named).size, 3, `${r.id}: материалы должны быть разными`);
+      for (const m of named) {
+        assert.equal(r.materials[m], qtyByRarity[rarity], `${r.id}/${m}: количество по редкости`);
+      }
+    }
   }
 });
 
@@ -102,6 +140,86 @@ test('клиентский фолбэк-каталог совпадает с с�
     const server = RECIPE_BY_ID[item.id];
     assert.ok(server, `${item.id}: есть на сервере`);
     assert.deepEqual(item.cost, server.cost, `${item.id}: цена клиента разошлась с сервером`);
+    assert.equal(item.bloodRubies, server.bloodRubies, `${item.id}: рубины клиента разошлись с сервером`);
+    assert.deepEqual(item.materials, server.materials, `${item.id}: материалы клиента разошлись с сервером`);
     assert.equal(item.color, server.color, `${item.id}: цвет клиента разошёлся с сервером`);
   }
+});
+
+test('списание рубинов: не уводит в минус и не платит частично', () => {
+  // Рубины лежат в user.bloodRubies, вне ресурсного реестра, поэтому у них
+  // собственная пара «проверить / списать». Частичная оплата была бы дырой:
+  // материалы сгорели бы, а рубинов не хватило.
+  const { canPayRubies, payRubies } = require('../economy');
+
+  assert.equal(canPayRubies({ bloodRubies: 60 }, 60), true, 'ровно хватает');
+  assert.equal(canPayRubies({ bloodRubies: 59 }, 60), false);
+  assert.equal(canPayRubies({}, 1), false, 'профиль без поля — это ноль, а не NaN');
+  assert.equal(canPayRubies({ bloodRubies: 0 }, 0), true, 'бесплатный рецепт проходит');
+
+  const rich = { bloodRubies: 100 };
+  assert.equal(payRubies(rich, 60), true);
+  assert.equal(rich.bloodRubies, 40);
+
+  const poor = { bloodRubies: 10 };
+  assert.equal(payRubies(poor, 60), false, 'нехватка должна отбиваться');
+  assert.equal(poor.bloodRubies, 10, 'при отказе баланс не трогаем');
+
+  // Дробный/отрицательный баланс не должен превращаться в бесплатную ковку.
+  assert.equal(canPayRubies({ bloodRubies: -5 }, 1), false);
+  assert.equal(canPayRubies({ bloodRubies: 60.9 }, 60), true);
+});
+
+test('служебные материалы не попадают в рецепты снаряжения', () => {
+  // Правило владельца (2.0.23): «в шмотки не включай материал для ковки и
+  // материал для перековки статов». Заточка (temper_core), перековка
+  // (reforge_rune) и камень верной руки (steady_hand_stone) обслуживают уже
+  // СКОВАННЫЙ предмет. Попади любой в цену ковки — игрок платил бы одним и тем
+  // же материалом за две разные вещи, и «копить на перековку» стало бы значить
+  // «не ковать вообще».
+  const {
+    SERVICE_MATERIALS, EPIC_SIGNATURE_POOL, RARE_SIGNATURE_POOL, LUCK_STONE_ID,
+  } = require('../economy');
+  const { REFORGE_MATERIAL } = require('../gear-reforge');
+  const { TEMPER_MATERIAL } = require('../gear-forging');
+
+  // Список синхронен с настоящими материалами систем: переименуют один —
+  // тест упадёт здесь, а не молча пропустит его в рецепты.
+  for (const id of [TEMPER_MATERIAL, REFORGE_MATERIAL, LUCK_STONE_ID]) {
+    assert.ok(SERVICE_MATERIALS.includes(id), `${id} должен считаться служебным`);
+  }
+
+  for (const id of SERVICE_MATERIALS) {
+    assert.ok(!EPIC_SIGNATURE_POOL.includes(id), `${id} не место в эпическом пуле`);
+    assert.ok(!RARE_SIGNATURE_POOL.includes(id), `${id} не место в редком пуле`);
+    for (const r of CRAFT_RECIPES) {
+      assert.equal(r.materials?.[id], undefined, `${r.id}: ${id} не должен входить в цену ковки`);
+    }
+  }
+});
+
+test('именные материалы чередуются между предметами', () => {
+  // «Материалы эпические чередуются» — набор предмета определяется хешем его id
+  // и обязан быть стабильным (у меча всегда один и тот же), но по каталогу
+  // должны встречаться РАЗНЫЕ наборы, иначе редкость снова собирается одним
+  // и тем же, а остальная добыча копится мёртвым грузом.
+  const { EPIC_SIGNATURE_POOL } = require('../economy');
+  const setOf = (r) => Object.keys(r.materials)
+    .filter((m) => EPIC_SIGNATURE_POOL.includes(m)).sort().join('+');
+
+  for (const rarity of ['epic', 'legendary']) {
+    const items = CRAFT_RECIPES.filter((r) => r.rarity === rarity);
+    const variants = new Set(items.map(setOf));
+    assert.ok(variants.size > 1, `${rarity}: наборы не чередуются вовсе`);
+    // Каждый из четырёх материалов должен где-то участвовать — иначе один
+    // из трофеев оказался бы никому не нужен.
+    const used = new Set(items.flatMap((r) => Object.keys(r.materials)
+      .filter((m) => EPIC_SIGNATURE_POOL.includes(m))));
+    assert.equal(used.size, EPIC_SIGNATURE_POOL.length, `${rarity}: не все трофеи востребованы`);
+  }
+
+  // Стабильность: один и тот же рецепт всегда даёт один и тот же набор.
+  const { gearMaterialCost } = require('../economy');
+  const sample = CRAFT_RECIPES.find((r) => r.rarity === 'legendary');
+  assert.deepEqual(gearMaterialCost(sample), gearMaterialCost(sample));
 });

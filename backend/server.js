@@ -27,7 +27,7 @@ const {
   calcEquipStatBonus, aggregateEquipSpecials,
 } = require('./equipment-data');
 const {
-  RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES, craftPool, poolCost, poolMaterials,
+  RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES, craftPool, poolCost, poolMaterials, poolRubies,
 } = require('./craft-pool');
 const {
   rollEquipmentItem,
@@ -154,6 +154,8 @@ const {
   publicCastleTreasury,
   // Ковка с шансом (2.0.22): вероятность по редкости и «камень верной руки».
   gearCraftChance,
+  canPayRubies,
+  payRubies,
   LUCK_STONE_ID,
 } = require('./economy');
 const {
@@ -4780,6 +4782,19 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       const discount = kuznitsaDiscount(user);
       const cost = applyCraftCost(recipe.cost, discount);
       if (!canPayCost(user, cost)) return { status: 400, body: { error: insufficientCostError(user, cost) } };
+      // 2.0.23: кровавые рубины нужны КАЖДОМУ рецепту. Проверяем до списания
+      // ресурсов и материалов — иначе те сгорели бы, а ковка всё равно не
+      // прошла бы. Рубины живут в user.bloodRubies, вне ресурсного реестра.
+      const rubyCost = Math.max(0, Math.floor(recipe.bloodRubies || 0));
+      if (!canPayRubies(user, rubyCost)) {
+        return {
+          status: 400,
+          body: {
+            error: `Недостаточно Кровавых рубинов (нужно ${rubyCost}, есть ${Math.floor(user.bloodRubies || 0)})`,
+            code: 'CRAFT_NEED_RUBIES',
+          },
+        };
+      }
       // 1.5.8: крафт требует материалы из боссовых сундуков (по редкости) — чтобы
       // редкую экипировку нельзя было ковать пачками, а копить материалы.
       const craftMaterials = recipe.materials || {};
@@ -4806,6 +4821,7 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
+      payRubies(user, rubyCost);
       // Камень верной руки (2.0.22): не обязателен, но если положен — должен
       // быть в наличии и сгорает при ЛЮБОМ исходе, как камни заточки.
       const wantStone = !!req.body.useLuckStone;
@@ -4902,6 +4918,19 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       const discount = kuznitsaDiscount(user);
       const cost = applyCraftCost(poolCost(pool), discount);
       if (!canPayCost(user, cost)) return { status: 400, body: { error: insufficientCostError(user, cost) } };
+      // 2.0.23: рубины за ковку — как в /api/equipment/craft, проверка до любых
+      // списаний. По пулу берём максимум (poolRubies), чтобы случайный исход не
+      // оказался дороже уплаченного.
+      const rubyCost = poolRubies(pool);
+      if (!canPayRubies(user, rubyCost)) {
+        return {
+          status: 400,
+          body: {
+            error: `Недостаточно Кровавых рубинов (нужно ${rubyCost}, есть ${Math.floor(user.bloodRubies || 0)})`,
+            code: 'CRAFT_NEED_RUBIES',
+          },
+        };
+      }
 
       const craftMaterials = poolMaterials(pool);
       if (Object.keys(craftMaterials).length) {
@@ -4923,6 +4952,7 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
+      payRubies(user, rubyCost);
 
       // Шанс крафта — тот же, что на экране рецептов: алтарь «1 из 3» это тот
       // же крафт экипировки, только предмет выбирается случайно.

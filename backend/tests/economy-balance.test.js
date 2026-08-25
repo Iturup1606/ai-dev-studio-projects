@@ -101,35 +101,33 @@ describe('economy balance', () => {
   });
 });
 
-// 1.7.0 (решение владельца): шмотки были недоступны — до эпика включительно
-// алмазы за крафт не берём, у легендарок цена ограничена капом 3000💎.
+// 2.0.23 (решение владельца): «сделаем без ресурсов, а только материалы».
+// Ковка перестала брать мягкие ресурсы и алмазы совсем; общей платой стали
+// кровавые рубины, а барьером — материалы с боссов.
 // Server is the only source of truth: the client never computes craft cost.
-describe('gear crafting — crystal share (economy compromise)', () => {
-  const { gearCraftCost, GEAR_CRYSTAL_CAP } = require('../economy');
+describe('gear crafting — плата рубинами вместо ресурсов', () => {
+  const { gearCraftCost, gearRubyCost, GEAR_BLOOD_RUBIES } = require('../economy');
   const { CRAFT_RECIPES } = require('../equipment-data');
 
   const firstOf = (rarity) => CRAFT_RECIPES.find((r) => r.rarity === rarity);
 
-  it('crystal cost per rarity (1.7.0: алмазы только у легендарок)', () => {
-    assert.equal(gearCraftCost(firstOf('common'), 0).crystals, undefined, 'common costs no crystals');
-    assert.equal(gearCraftCost(firstOf('rare'), 0).crystals, undefined, 'rare costs no crystals (1.7.0)');
-    assert.equal(gearCraftCost(firstOf('epic'), 0).crystals, undefined, 'epic costs no crystals (1.7.0)');
-    assert.equal(gearCraftCost(firstOf('legendary'), 0).crystals, GEAR_CRYSTAL_CAP);
-  });
-
-  it('легендарки не дороже капа 3000💎 за шмот', () => {
-    const legendaries = CRAFT_RECIPES.filter((r) => r.rarity === 'legendary');
-    assert.ok(legendaries.length > 0, 'легендарные рецепты есть');
-    for (const r of legendaries) {
-      const crystals = gearCraftCost(r, 0).crystals;
-      assert.ok(crystals > 0 && crystals <= GEAR_CRYSTAL_CAP, `${r.id}: ${crystals}💎 вне (0, ${GEAR_CRYSTAL_CAP}]`);
+  it('ни одна редкость не берёт ресурсов и алмазов', () => {
+    for (const rarity of ['common', 'rare', 'epic', 'legendary']) {
+      assert.deepEqual(gearCraftCost(firstOf(rarity), 0), {}, `${rarity}: цена должна быть пустой`);
     }
   });
 
-  it('crystal cost rises with rarity', () => {
-    const rare = gearCraftCost(firstOf('rare'), 0).crystals || 0;
-    const epic = gearCraftCost(firstOf('epic'), 0).crystals || 0;
-    const leg = gearCraftCost(firstOf('legendary'), 0).crystals;
-    assert.ok(rare <= epic && epic < leg, 'rarity ladder must stay monotonic');
+  it('цена в рубинах растёт с редкостью', () => {
+    const rare = gearRubyCost(firstOf('rare'));
+    const epic = gearRubyCost(firstOf('epic'));
+    const leg = gearRubyCost(firstOf('legendary'));
+    assert.ok(rare < epic && epic < leg, 'rarity ladder must stay monotonic');
+    assert.equal(leg, GEAR_BLOOD_RUBIES.legendary);
+  });
+
+  it('рубины обязательны у каждого рецепта', () => {
+    for (const r of CRAFT_RECIPES) {
+      assert.ok(gearRubyCost(r) > 0, `${r.id}: ковка без рубинов`);
+    }
   });
 });

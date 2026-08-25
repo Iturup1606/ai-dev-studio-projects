@@ -58,3 +58,73 @@ describe('сброс сезона и мифики', () => {
     assert.equal(user.activeHeroId, null, 'ссылка на удалённого героя обязана обнулиться');
   });
 });
+
+/**
+ * Вайп не должен отменяться сам собой (2.0.23, жалоба владельца: «нажал
+ * сбросить сезон, но уровни, прокачка героев, звёзды — ничего не сбросилось»).
+ *
+ * hero-migration.js держит `_heroesSnapshot` — копию отряда со всей прокачкой,
+ * страховку от потери героев при миграциях. Вайп сносит мификов, ростер
+ * становится меньше пика, и при следующем ЗАХОДЕ recoverHeroRosterIfNeeded
+ * возвращал весь прокачанный состав обратно — вместе с мификами.
+ *
+ * Тест воспроизводит ровно этот путь: загрузка → вайп → загрузка.
+ */
+describe('вайп переживает следующий заход в игру', () => {
+  const { reconcileHeroRoster } = require('../hero-migration');
+  const cfg = require('../../shared/heroes-config.json');
+  const all = cfg.heroes || cfg.templates || [];
+  const ctx = {
+    validIds: new Set(all.map((h) => h.id)),
+    heroNameById: {},
+    portraitById: {},
+    templatesById: Object.fromEntries(all.map((h) => [h.id, h])),
+  };
+  // Порог восстановления: пик ≥ 4 и осталось меньше 75% — берём 8 героев,
+  // из них 3 мифика, чтобы вайп гарантированно опустил ростер ниже порога.
+  const loaded = () => {
+    const heroes = all.slice(0, 8).map((tpl, i) => ({
+      uid: `h${i}`, templateId: tpl.id,
+      rarity: i < 3 ? 'mythic' : 'legendary',
+      level: 50, stars: 6,
+      skills: [{ slot: 1, name: 'Удар', level: 5 }],
+      statLevels: { attack: 9 }, expertise: { str: 8 },
+      gear: { weapon: 'eq_old' },
+    }));
+    const user = mkUser(heroes);
+    reconcileHeroRoster(user, ctx); // как при обычном чтении профиля
+    return user;
+  };
+
+  it('снимок ростера не воскрешает прокачку', () => {
+    const user = loaded();
+    assert.equal(user._heroesSnapshot.length, 8, 'снимок должен был сняться до вайпа');
+    gameSeason.resetUserForGameSeason(user, Date.now());
+    reconcileHeroRoster(user, ctx); // игрок зашёл в игру
+
+    assert.equal(user.heroes.length, 5, 'мифики вернулись из снимка');
+    for (const h of user.heroes) {
+      assert.equal(h.level, 1, `уровень героя ${h.uid} вернулся`);
+      assert.equal(h.stars, 1, `звёзды героя ${h.uid} вернулись`);
+      assert.ok((h.skills || []).every((s) => !s.level), 'навыки вернулись');
+      assert.equal(h.statLevels?.attack, 1, 'улучшения характеристик вернулись');
+      assert.deepEqual(h.gear, {}, 'снаряжение вернулось');
+    }
+  });
+
+  it('пик и снимок обнуляются вместе с ростером', () => {
+    // Иначе протухший снимок воскресит старый состав позже — при любой
+    // законной потере героя в новом сезоне.
+    const user = loaded();
+    gameSeason.resetUserForGameSeason(user, Date.now());
+    assert.equal(user._heroesSnapshot, undefined);
+    assert.equal(user._heroesPeakCount, user.heroes.length);
+  });
+
+  it('история арены не переезжает в новый сезон', () => {
+    const user = loaded();
+    user.pvpLog = [{ id: 'old', attacker: 'кто-то' }];
+    gameSeason.resetUserForGameSeason(user, Date.now());
+    assert.deepEqual(user.pvpLog, []);
+  });
+});

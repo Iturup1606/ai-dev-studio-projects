@@ -58,7 +58,11 @@ describe('пул случайного крафта', () => {
     const afterTwo = poolCost(craftPool(CRAFT_RECIPES, 'weapon', 'legendary', [group[0].id, group[1].id]));
     assert.deepEqual(afterOne, full, 'вторая легендарка стоит столько же');
     assert.deepEqual(afterTwo, full, 'третья — тоже');
-    assert.equal(full.crystals, 3000, 'алмазы фиксированы');
+    // 2.0.23: ресурсов в ковке нет совсем — плата это рубины и материалы.
+    assert.deepEqual(full, {}, 'мягких ресурсов и алмазов в цене нет');
+    const { poolRubies, poolMaterials } = require('../craft-pool');
+    assert.equal(poolRubies(craftPool(CRAFT_RECIPES, 'weapon', 'legendary', [group[0].id])), 2000);
+    assert.equal(poolMaterials(group).boss_heart, 8);
   });
 
   it('цена пула = цене предмета, когда все предметы редкости стоят одинаково', () => {
@@ -108,6 +112,19 @@ describe('роут /api/equipment/craft-random', () => {
 
   it('списание идёт через chargeResources (дедуп + аудит)', () => {
     assert.match(route, /ac\.chargeResources\(user, cost/);
+  });
+
+  it('кровавые рубины проверяются ДО списаний и потом снимаются', () => {
+    // 2.0.23: рубины нужны каждой ковке. Проверка обязана стоять раньше
+    // chargeResources и payMaterials — иначе при нехватке рубинов ресурсы и
+    // материалы уже сгорели бы, а предмета игрок не получил.
+    assert.match(route, /const rubyCost = poolRubies\(pool\)/);
+    assert.match(route, /CRAFT_NEED_RUBIES/);
+    assert.match(route, /payRubies\(user, rubyCost\)/);
+    assert.ok(
+      route.indexOf('canPayRubies') < route.indexOf('ac.chargeResources'),
+      'проверка рубинов должна идти до списания ресурсов',
+    );
   });
 
   it('слот и редкость валидируются по белому списку', () => {

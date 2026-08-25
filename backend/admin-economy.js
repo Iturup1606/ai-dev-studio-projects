@@ -157,6 +157,16 @@ function runSeasonResetDrill(users, { sampleSize = 20, now = Date.now() } = {}) 
       equipmentCleared: (working.equipmentInventory || []).length === 0,
       materialsCleared: Object.values(working.materials || {}).every((value) => Number(value || 0) === 0),
       heroProgressReset: (working.heroes || []).every((hero) => (hero.level || 1) === 1 && (hero.skills || []).every((skill) => (skill.level || 0) === 0)),
+      // Звёзды сбрасываются с 2.0.22, но репетиция их не смотрела — и показывала
+      // PASS, даже если звёзды оставались.
+      heroStarsReset: (working.heroes || []).every((hero) => (hero.stars || 1) === 1),
+      mythicsGone: !(working.heroes || []).some((h) => String(h?.rarity || '').toLowerCase() === 'mythic'),
+      // Главная проверка после 2.0.23: снимок ростера (hero-migration.js) не
+      // должен пережить вайп — иначе при следующем заходе игрока
+      // recoverHeroRosterIfNeeded вернёт весь прокачанный состав обратно, и
+      // «сброс» окажется отменённым. Репетиция обязана ловить именно это.
+      rosterSnapshotCleared: !working._heroesSnapshot
+        && (working._heroesPeakCount || 0) === (working.heroes || []).length,
       archiveCreated: !!resetResult.archiveId,
     };
     const restored = restoreSeasonArchive(working, resetResult.archiveId);

@@ -143,23 +143,80 @@ function upgradeCost(building, level) {
 // одной редкости: вторая легендарка выходила дороже первой — игроки жаловались
 // именно на это (плюс клиентский фолбэк-каталог показывал старые 37–49к💎).
 //
-// Алмазы берём только за легендарки и ровно GEAR_CRYSTAL_CAP (3000💎).
-const GEAR_CRYSTAL_CAP = 3000; // алмазы за легендарный крафт — фикс, не растёт
-// 2.0.22 (решение владельца): золото из ковки убрано — оно зарабатывается в
-// башне и идёт на прокачку героев, а не на снаряжение. Барьер снаряжения — это
-// материалы (сердце босса и именные трофеи), а не мягкие ресурсы.
+/**
+ * 2.0.23 (решение владельца): МЯГКИХ РЕСУРСОВ В КОВКЕ НЕТ СОВСЕМ.
+ *
+ * В 2.0.22 из ковки убрали только золото, а дерево/камень/железо и алмазы
+ * остались — легендарка стоила 9.6 млн ресурсов и 3000💎 сверх материалов.
+ * Постановка: «сделаем без ресурсов, а только материалы». Ресурсы зарабатываются
+ * в башне и на карте и идут на здания и прокачку героев; барьер снаряжения —
+ * это добыча с боссов (сердце босса, кровавые рубины и именные трофеи).
+ *
+ * Таблица оставлена пустой, а не удалена: gearCraftCost остаётся в контракте
+ * (клиент, /api/equipment/catalog и applyCraftCost ждут объект), и вернуть
+ * ресурсы при желании — это правка одной таблицы, а не пересборка ковки.
+ */
 const GEAR_FLAT_COST = {
-  common:    { wood: 200000,  stone: 200000 },
-  uncommon:  { wood: 400000,  stone: 400000 },
-  rare:      { wood: 600000,  stone: 600000 },
-  epic:      { wood: 1400000, stone: 1400000, iron: 1400000 },
-  legendary: { wood: 3200000, stone: 3200000, iron: 3200000, crystals: GEAR_CRYSTAL_CAP },
+  common:    {},
+  uncommon:  {},
+  rare:      {},
+  epic:      {},
+  legendary: {},
+};
+
+/**
+ * Кровавые рубины — в КАЖДОМ рецепте (2.0.23, решение владельца: «у всех сердце
+ * боса и кровавый изумруд нужен»).
+ *
+ * Ставка владельца (2.0.23, после первой прикидки: «кровавый изумруд мал»):
+ * легендарка 2000, эпик 1000, ниже — заметно дешевле. Раз мягких ресурсов в
+ * ковке больше нет, рубины остались ЕДИНСТВЕННОЙ валютой снаряжения, и цена
+ * должна это отражать: легендарка обязана стоить недели, а не одного дня.
+ *
+ * Порядок величин: потолок начисления с боёв — BLOOD_RUBY_DAILY_CAP = 300 в
+ * сутки (account-talents.js), обменник даёт ещё до 200 (два лота по 100 за
+ * 1 млн золота), сезонный пропуск и магазин идут мимо потолка. То есть
+ * легендарка — это порядка недели накопления, эпик — трёх-четырёх дней.
+ * Те же рубины тратятся на таланты аккаунта, поэтому ковка легендарок стала
+ * настоящим выбором, а не проходной тратой.
+ *
+ * Рубины НЕ лежат в user.resources (это поле верхнего уровня, вне ресурсного
+ * реестра), поэтому идут отдельным полем рецепта, а не внутри cost —
+ * chargeResources о таком ключе не знает.
+ */
+const GEAR_BLOOD_RUBIES = {
+  common: 50, uncommon: 150, rare: 400, epic: 1000, legendary: 2000,
 };
 
 /** Цена крафта по редкости. tierIndex оставлен в сигнатуре — он больше не влияет. */
 function gearCraftCost(recipe, _tierIndex = 0) {
   const flat = GEAR_FLAT_COST[recipe?.rarity] || GEAR_FLAT_COST.common;
   return { ...flat };
+}
+
+/** Кровавые рубины за ковку предмета этой редкости. */
+function gearRubyCost(recipe) {
+  return GEAR_BLOOD_RUBIES[recipe?.rarity] ?? GEAR_BLOOD_RUBIES.common;
+}
+
+/**
+ * Рубины лежат в user.bloodRubies, а не в user.resources — списываем их
+ * отдельно, тем же способом, что и таланты аккаунта (account-talents.js).
+ */
+function rubyBalance(user) {
+  return Math.max(0, Math.floor(Number(user?.bloodRubies) || 0));
+}
+
+function canPayRubies(user, amount) {
+  return rubyBalance(user) >= Math.max(0, Math.floor(amount || 0));
+}
+
+function payRubies(user, amount) {
+  const need = Math.max(0, Math.floor(amount || 0));
+  if (need <= 0) return true;
+  if (!canPayRubies(user, need)) return false;
+  user.bloodRubies = rubyBalance(user) - need;
+  return true;
 }
 
 /**
@@ -203,11 +260,39 @@ const GEAR_BOSS_HEART = { common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8
  * всегда один и тот же материал, а не новый после каждого перезапуска) и при
  * этом ровное по всему каталогу.
  */
+/**
+ * СЛУЖЕБНЫЕ материалы — в рецепты снаряжения не входят никогда (2.0.23,
+ * правило владельца: «в шмотки не включай материал для ковки и материал для
+ * перековки статов»).
+ *
+ * У каждого своя работа, и смешивать их с ценой предмета нельзя:
+ *   temper_core       — заточка уже скованного (gear-forging.js);
+ *   reforge_rune      — перековка характеристик (gear-reforge.js);
+ *   steady_hand_stone — необязательный камень на шанс ковки.
+ *
+ * Попади любой из них в именной пул — игрок оказался бы перед выбором «выковать
+ * предмет ИЛИ прокачать уже имеющийся», причём за один и тот же материал.
+ * Правило стережёт тест gear-craft-prices.test.js.
+ */
+const SERVICE_MATERIALS = ['temper_core', 'reforge_rune', 'steady_hand_stone'];
+
 const EPIC_SIGNATURE_POOL = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
 const RARE_SIGNATURE_POOL = ['rune_shard', 'blood_crystal', 'magic_essence', 'silver_shard'];
+/**
+ * 2.0.23 (решение владельца): «начиная с эпических — 3 эпических материала,
+ * для каждого шмота разные, количество зависит от редкости».
+ *
+ * Эпик поднят с 2 материалов до 3, легендарка уже брала 3. Количество по-прежнему
+ * растёт с редкостью: 6 штук у эпика, 9 у легендарки.
+ *
+ * Эпических трофеев в игре ровно четыре (boss_heart идёт отдельным обязательным
+ * материалом, temper_core и reforge_rune заняты заточкой и перековкой), поэтому
+ * «3 из 4» даёт четыре разных набора — предмету достаётся свой стабильно, по
+ * хешу id. Больше вариантов появится, когда добавим новые эпические материалы.
+ */
 const GEAR_SIGNATURE = {
   rare:      { pool: RARE_SIGNATURE_POOL, pick: 1, qty: 4 },
-  epic:      { pool: EPIC_SIGNATURE_POOL, pick: 2, qty: 6 },
+  epic:      { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 6 },
   legendary: { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 9 },
 };
 
@@ -275,6 +360,9 @@ function attachGearCosts(recipes) {
   return recipes.map(r => ({
     ...r,
     cost: gearCraftCost(r),
+    // Рубины — отдельным полем, а не внутри cost: они лежат в user.bloodRubies,
+    // вне ресурсного реестра, и chargeResources такого ключа не знает.
+    bloodRubies: gearRubyCost(r),
     materials: gearMaterialCost(r),
     craftChance: gearCraftChance(r),
   }));
@@ -566,6 +654,13 @@ module.exports = {
   researchCost,
   upgradeCost,
   gearCraftCost,
+  gearRubyCost,
+  canPayRubies,
+  payRubies,
+  GEAR_BLOOD_RUBIES,
+  SERVICE_MATERIALS,
+  EPIC_SIGNATURE_POOL,
+  RARE_SIGNATURE_POOL,
   attachGearCosts,
   gearCraftChance,
   gearMaterialCost,
@@ -599,5 +694,4 @@ module.exports = {
   treasuryWeekKey,
   BALANCE_TARGETS,
   GEAR_FLAT_COST,
-  GEAR_CRYSTAL_CAP,
 };

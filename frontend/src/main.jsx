@@ -71,6 +71,10 @@ if (devStand === 'alliance') {
   import('./dev/WorldBossDossierStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
   });
+} else if (devStand === 'craft') {
+  import('./dev/CraftAltarStand.jsx').then(({ default: Stand }) => {
+    ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);
+  });
 } else if (devStand === 'forge') {
   import('./dev/ForgeOwnerStand.jsx').then(({ default: Stand }) => {
     ReactDOM.createRoot(document.getElementById('root')).render(<Stand />);

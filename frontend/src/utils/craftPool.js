@@ -45,3 +45,15 @@ export function poolMaterials(pool) {
   }
   return out;
 }
+
+/**
+ * Кровавые рубины за случайную ковку. Цена одинакова у всей редкости
+ * (GEAR_BLOOD_RUBIES), поэтому максимум по пулу = цена любого кандидата;
+ * максимум, а не среднее, — по тому же правилу, что и материалы: недоплатить
+ * за более дорогой исход нельзя.
+ */
+export function poolRubies(pool) {
+  let out = 0;
+  for (const item of pool || []) out = Math.max(out, Number(item?.bloodRubies) || 0);
+  return out;
+}

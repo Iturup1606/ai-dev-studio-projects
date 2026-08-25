@@ -6,10 +6,7 @@
     "rarity": "common",
     "reqLevel": 1,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -72,7 +69,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "rusty_axe",
@@ -81,10 +79,7 @@
     "rarity": "common",
     "reqLevel": 5,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -147,7 +142,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "hunter_bow",
@@ -156,10 +152,7 @@
     "rarity": "common",
     "reqLevel": 8,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -222,7 +215,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "steel_blade",
@@ -231,10 +225,7 @@
     "rarity": "rare",
     "reqLevel": 15,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -299,7 +290,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "silver_saber",
@@ -308,10 +300,7 @@
     "rarity": "rare",
     "reqLevel": 18,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -375,7 +364,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "frost_halberd",
@@ -384,10 +374,7 @@
     "rarity": "rare",
     "reqLevel": 22,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -451,7 +438,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "chaos_axe",
@@ -460,17 +448,14 @@
     "rarity": "epic",
     "reqLevel": 25,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "ancient_seal": 6,
-      "crimson_lot": 6
+      "crimson_lot": 6,
+      "dark_relic": 6
     },
     "color": "red",
     "nameKey": "equip.name.chaos_axe",
@@ -529,7 +514,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "dragon_fang",
@@ -538,17 +524,14 @@
     "rarity": "epic",
     "reqLevel": 28,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dark_relic": 6,
-      "ancient_seal": 6
+      "ancient_seal": 6,
+      "crimson_lot": 6
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_fang",
@@ -607,7 +590,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "soul_reaper",
@@ -616,17 +600,14 @@
     "rarity": "epic",
     "reqLevel": 32,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dragon_shard": 6,
-      "dark_relic": 6
+      "dark_relic": 6,
+      "crimson_lot": 6
     },
     "color": "violet",
     "nameKey": "equip.name.soul_reaper",
@@ -685,7 +666,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "doom_blade",
@@ -694,12 +676,7 @@
     "rarity": "legendary",
     "reqLevel": 38,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dragon_shard": 9,
@@ -763,7 +740,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "godslayer",
@@ -772,12 +750,7 @@
     "rarity": "legendary",
     "reqLevel": 42,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dark_relic": 9,
@@ -841,7 +814,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "blood_reaver",
@@ -850,12 +824,7 @@
     "rarity": "legendary",
     "reqLevel": 45,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "crimson_lot": 9,
@@ -919,7 +888,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "leather_armor",
@@ -928,10 +898,7 @@
     "rarity": "common",
     "reqLevel": 1,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -994,7 +961,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "iron_cuirass",
@@ -1003,10 +971,7 @@
     "rarity": "common",
     "reqLevel": 5,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -1069,7 +1034,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "padded_vest",
@@ -1078,10 +1044,7 @@
     "rarity": "common",
     "reqLevel": 8,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -1144,7 +1107,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "chain_mail",
@@ -1153,10 +1117,7 @@
     "rarity": "rare",
     "reqLevel": 15,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -1221,7 +1182,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "scale_armor",
@@ -1230,10 +1192,7 @@
     "rarity": "rare",
     "reqLevel": 18,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -1298,7 +1257,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "knight_plate",
@@ -1307,10 +1267,7 @@
     "rarity": "rare",
     "reqLevel": 22,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -1374,7 +1331,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "plate_armor",
@@ -1383,17 +1341,14 @@
     "rarity": "epic",
     "reqLevel": 25,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dark_relic": 6,
-      "ancient_seal": 6
+      "ancient_seal": 6,
+      "crimson_lot": 6
     },
     "color": "violet",
     "nameKey": "equip.name.plate_armor",
@@ -1452,7 +1407,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "demon_plate",
@@ -1461,17 +1417,14 @@
     "rarity": "epic",
     "reqLevel": 28,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dark_relic": 6,
-      "crimson_lot": 6
+      "crimson_lot": 6,
+      "ancient_seal": 6
     },
     "color": "red",
     "nameKey": "equip.name.demon_plate",
@@ -1530,7 +1483,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "dragon_scale",
@@ -1539,17 +1493,14 @@
     "rarity": "epic",
     "reqLevel": 32,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dark_relic": 6,
-      "ancient_seal": 6
+      "ancient_seal": 6,
+      "crimson_lot": 6
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_scale",
@@ -1608,7 +1559,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "void_armor",
@@ -1617,12 +1569,7 @@
     "rarity": "legendary",
     "reqLevel": 38,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "crimson_lot": 9,
@@ -1686,7 +1633,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "titan_plate",
@@ -1695,12 +1643,7 @@
     "rarity": "legendary",
     "reqLevel": 42,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dragon_shard": 9,
@@ -1764,7 +1707,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "phoenix_mail",
@@ -1773,12 +1717,7 @@
     "rarity": "legendary",
     "reqLevel": 45,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dark_relic": 9,
@@ -1842,7 +1781,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "iron_helm",
@@ -1851,10 +1791,7 @@
     "rarity": "common",
     "reqLevel": 1,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -1917,7 +1854,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "bone_helm",
@@ -1926,10 +1864,7 @@
     "rarity": "common",
     "reqLevel": 5,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -1992,7 +1927,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "scout_hood",
@@ -2001,10 +1937,7 @@
     "rarity": "common",
     "reqLevel": 8,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -2067,7 +2000,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "battle_helm",
@@ -2076,10 +2010,7 @@
     "rarity": "rare",
     "reqLevel": 15,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -2144,7 +2075,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "horned_helm",
@@ -2153,10 +2085,7 @@
     "rarity": "rare",
     "reqLevel": 18,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -2220,7 +2149,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "mage_circlet",
@@ -2229,10 +2159,7 @@
     "rarity": "rare",
     "reqLevel": 22,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -2297,7 +2224,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "crown_shadows",
@@ -2306,17 +2234,14 @@
     "rarity": "epic",
     "reqLevel": 25,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "ancient_seal": 6,
-      "dark_relic": 6
+      "dark_relic": 6,
+      "dragon_shard": 6
     },
     "color": "violet",
     "nameKey": "equip.name.crown_shadows",
@@ -2375,7 +2300,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "skull_crown",
@@ -2384,17 +2310,14 @@
     "rarity": "epic",
     "reqLevel": 28,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dark_relic": 6,
-      "ancient_seal": 6
+      "ancient_seal": 6,
+      "dragon_shard": 6
     },
     "color": "red",
     "nameKey": "equip.name.skull_crown",
@@ -2453,7 +2376,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "arcane_visage",
@@ -2462,17 +2386,14 @@
     "rarity": "epic",
     "reqLevel": 32,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "crimson_lot": 6,
-      "ancient_seal": 6
+      "ancient_seal": 6,
+      "dark_relic": 6
     },
     "color": "gold",
     "nameKey": "equip.name.arcane_visage",
@@ -2531,7 +2452,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "divine_crown",
@@ -2540,12 +2462,7 @@
     "rarity": "legendary",
     "reqLevel": 38,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dragon_shard": 9,
@@ -2609,7 +2526,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "crown_eternity",
@@ -2618,12 +2536,7 @@
     "rarity": "legendary",
     "reqLevel": 42,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "crimson_lot": 9,
@@ -2687,7 +2600,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "mind_guard",
@@ -2696,12 +2610,7 @@
     "rarity": "legendary",
     "reqLevel": 45,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "crimson_lot": 9,
@@ -2765,7 +2674,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "leather_boots",
@@ -2774,10 +2684,7 @@
     "rarity": "common",
     "reqLevel": 1,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -2840,7 +2747,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "runner_boots",
@@ -2849,10 +2757,7 @@
     "rarity": "common",
     "reqLevel": 5,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -2915,7 +2820,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "traveler_boots",
@@ -2924,10 +2830,7 @@
     "rarity": "common",
     "reqLevel": 8,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -2990,7 +2893,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "swift_boots",
@@ -2999,10 +2903,7 @@
     "rarity": "rare",
     "reqLevel": 15,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -3067,7 +2968,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "hunter_boots",
@@ -3076,10 +2978,7 @@
     "rarity": "rare",
     "reqLevel": 18,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -3143,7 +3042,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "wind_treads",
@@ -3152,10 +3052,7 @@
     "rarity": "rare",
     "reqLevel": 22,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -3219,7 +3116,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "shadow_boots",
@@ -3228,17 +3126,14 @@
     "rarity": "epic",
     "reqLevel": 25,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dragon_shard": 6,
-      "crimson_lot": 6
+      "crimson_lot": 6,
+      "ancient_seal": 6
     },
     "color": "red",
     "nameKey": "equip.name.shadow_boots",
@@ -3297,7 +3192,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "phantom_boots",
@@ -3306,17 +3202,14 @@
     "rarity": "epic",
     "reqLevel": 28,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dark_relic": 6,
-      "dragon_shard": 6
+      "dragon_shard": 6,
+      "crimson_lot": 6
     },
     "color": "violet",
     "nameKey": "equip.name.phantom_boots",
@@ -3375,7 +3268,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "thunder_steps",
@@ -3384,17 +3278,14 @@
     "rarity": "epic",
     "reqLevel": 32,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "ancient_seal": 6,
-      "crimson_lot": 6
+      "crimson_lot": 6,
+      "dragon_shard": 6
     },
     "color": "gold",
     "nameKey": "equip.name.thunder_steps",
@@ -3453,7 +3344,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "storm_boots",
@@ -3462,12 +3354,7 @@
     "rarity": "legendary",
     "reqLevel": 38,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "crimson_lot": 9,
@@ -3531,7 +3418,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "boots_of_god",
@@ -3540,12 +3428,7 @@
     "rarity": "legendary",
     "reqLevel": 42,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dragon_shard": 9,
@@ -3609,7 +3492,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "void_treads",
@@ -3618,12 +3502,7 @@
     "rarity": "legendary",
     "reqLevel": 45,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dark_relic": 9,
@@ -3687,7 +3566,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "copper_ring",
@@ -3696,10 +3576,7 @@
     "rarity": "common",
     "reqLevel": 1,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -3762,7 +3639,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "silver_ring",
@@ -3771,10 +3649,7 @@
     "rarity": "common",
     "reqLevel": 5,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -3837,7 +3712,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "signet_ring",
@@ -3846,10 +3722,7 @@
     "rarity": "common",
     "reqLevel": 8,
     "bonus": {},
-    "cost": {
-      "wood": 200000,
-      "stone": 200000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 12,
       "wood_mat": 8,
@@ -3912,7 +3785,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.95
+    "craftChance": 0.95,
+    "bloodRubies": 50
   },
   {
     "id": "mystic_ring",
@@ -3921,10 +3795,7 @@
     "rarity": "rare",
     "reqLevel": 15,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -3988,7 +3859,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "sage_ring",
@@ -3997,10 +3869,7 @@
     "rarity": "rare",
     "reqLevel": 18,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -4065,7 +3934,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "ember_ring",
@@ -4074,10 +3944,7 @@
     "rarity": "rare",
     "reqLevel": 22,
     "bonus": {},
-    "cost": {
-      "wood": 600000,
-      "stone": 600000
-    },
+    "cost": {},
     "materials": {
       "iron_ore": 30,
       "stone_dust": 20,
@@ -4142,7 +4009,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.82
+    "craftChance": 0.82,
+    "bloodRubies": 400
   },
   {
     "id": "arcane_ring",
@@ -4151,17 +4019,14 @@
     "rarity": "epic",
     "reqLevel": 25,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "crimson_lot": 6,
-      "ancient_seal": 6
+      "ancient_seal": 6,
+      "dragon_shard": 6
     },
     "color": "violet",
     "nameKey": "equip.name.arcane_ring",
@@ -4220,7 +4085,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "ring_of_souls",
@@ -4229,17 +4095,14 @@
     "rarity": "epic",
     "reqLevel": 28,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "ancient_seal": 6,
-      "crimson_lot": 6
+      "crimson_lot": 6,
+      "dragon_shard": 6
     },
     "color": "red",
     "nameKey": "equip.name.ring_of_souls",
@@ -4298,7 +4161,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "star_ring",
@@ -4307,17 +4171,14 @@
     "rarity": "epic",
     "reqLevel": 32,
     "bonus": {},
-    "cost": {
-      "wood": 1400000,
-      "stone": 1400000,
-      "iron": 1400000
-    },
+    "cost": {},
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
       "dragon_shard": 6,
-      "ancient_seal": 6
+      "ancient_seal": 6,
+      "crimson_lot": 6
     },
     "color": "gold",
     "nameKey": "equip.name.star_ring",
@@ -4376,7 +4237,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.72
+    "craftChance": 0.72,
+    "bloodRubies": 1000
   },
   {
     "id": "ring_of_power",
@@ -4385,12 +4247,7 @@
     "rarity": "legendary",
     "reqLevel": 38,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "crimson_lot": 9,
@@ -4454,7 +4311,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "ring_infinity",
@@ -4463,12 +4321,7 @@
     "rarity": "legendary",
     "reqLevel": 42,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "dark_relic": 9,
@@ -4532,7 +4385,8 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   },
   {
     "id": "aegis_ring",
@@ -4541,12 +4395,7 @@
     "rarity": "legendary",
     "reqLevel": 45,
     "bonus": {},
-    "cost": {
-      "wood": 3200000,
-      "stone": 3200000,
-      "iron": 3200000,
-      "crystals": 3000
-    },
+    "cost": {},
     "materials": {
       "boss_heart": 8,
       "ancient_seal": 9,
@@ -4610,6 +4459,7 @@
     "bonusRange": null,
     "bonusMid": {},
     "bonusText": "",
-    "craftChance": 0.65
+    "craftChance": 0.65,
+    "bloodRubies": 2000
   }
 ]

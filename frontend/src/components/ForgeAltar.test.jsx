@@ -60,13 +60,55 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     expect(cta.disabled).toBe(true);
   });
 
-  it('без ресурсов кнопка ковки не нажимается', () => {
+  it('без материалов кнопка ковки не нажимается', () => {
+    // 2.0.23: мягких ресурсов в ковке нет — не хватить может материалов
+    // (или рубинов, см. ниже). Кнопка обязана называть, чего именно.
     const onCraftRandom = vi.fn();
-    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 5 }} kuznitsaLevel={1} onCraftRandom={onCraftRandom} />);
-    const cta = screen.getByRole('button', { name: /Не хватает ресурсов/i });
+    const matRecipes = RECIPES.map((r) => ({ ...r, cost: {}, materials: { boss_heart: 8 } }));
+    wrap(<ForgeAltar
+      recipes={matRecipes}
+      resources={{ gold: 10_000_000 }}
+      materials={{ boss_heart: 1 }}
+      bloodRubies={9999}
+      kuznitsaLevel={1}
+      onCraftRandom={onCraftRandom}
+    />);
+    const cta = screen.getByRole('button', { name: /Не хватает материалов/i });
     expect(cta.disabled).toBe(true);
     fireEvent.click(cta);
     expect(onCraftRandom).not.toHaveBeenCalled();
+  });
+
+  /**
+   * Кровавые рубины (2.0.23): нужны каждому рецепту и лежат ОТДЕЛЬНЫМ полем
+   * профиля, а не в resources. Экран обязан и показать цену, и закрыть кнопку —
+   * иначе игрок жмёт «Скрафтить», а сервер отвечает отказом.
+   */
+  const RUBY_RECIPES = RECIPES.map((r) => ({ ...r, cost: {}, bloodRubies: 30 }));
+
+  it('показывает цену в рубинах остатком к нужному', () => {
+    wrap(<ForgeAltar recipes={RUBY_RECIPES} resources={{}} bloodRubies={12} kuznitsaLevel={1} />);
+    expect(screen.getByText('12/30')).toBeTruthy();
+  });
+
+  it('без рубинов кнопка ковки не нажимается, даже когда ресурсов вдоволь', () => {
+    const onCraftRandom = vi.fn();
+    wrap(<ForgeAltar
+      recipes={RUBY_RECIPES}
+      resources={{ gold: 10_000_000 }}
+      bloodRubies={0}
+      kuznitsaLevel={1}
+      onCraftRandom={onCraftRandom}
+    />);
+    const cta = screen.getByRole('button', { name: /Не хватает рубинов/i });
+    expect(cta.disabled).toBe(true);
+    fireEvent.click(cta);
+    expect(onCraftRandom).not.toHaveBeenCalled();
+  });
+
+  it('рубинов хватает — ковка открыта', () => {
+    wrap(<ForgeAltar recipes={RUBY_RECIPES} resources={{}} bloodRubies={30} kuznitsaLevel={1} />);
+    expect(screen.getByRole('button', { name: /^Скрафтить$/i }).disabled).toBe(false);
   });
 
   it('ковка зовёт сервер со слотом и редкостью и показывает выпавший предмет', async () => {
