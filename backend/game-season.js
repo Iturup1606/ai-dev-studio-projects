@@ -312,7 +312,10 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
    * Чистим ВСЁ, кроме привязанного к настоящим деньгам: покупки в магазине и
    * выдачу токенов повторять нельзя ни при каком сбросе.
    */
-  const KEEP_CLAIM_TYPES = ['real_shop', 'token_claim'];
+  // Список общий с anti-cheat/idempotency — там по нему же отсекаются метки
+  // старше вайпа. Две копии разъехались бы, и «защищённый» тип оказался бы
+  // защищён только в одном месте из двух.
+  const { KEEP_CLAIM_TYPES } = require('./anti-cheat/idempotency');
   if (user.security && user.security.claims && typeof user.security.claims === 'object') {
     for (const key of Object.keys(user.security.claims)) {
       const type = String(key).split(':')[0];

@@ -196,3 +196,64 @@ describe('после вайпа награды снова доступны', () 
     assert.doesNotThrow(() => gameSeason.resetUserForGameSeason(user, Date.now()));
   });
 });
+
+/**
+ * Профили, вайпнутые ДО фикса меток, лечатся сами (2.0.26).
+ *
+ * 2.0.25 научила вайп чистить анти-повторные метки, но это спасает только
+ * будущие сбросы. У тех, кого вайпнули раньше, метка осталась висеть, и награды
+ * у них по-прежнему не брались — в проде продолжали сыпаться отказы по
+ * daily/claim и season-pass/claim. Владелец: «опять не получается забрать
+ * ежедневную награду за вход».
+ *
+ * Поэтому метки отсекаются ещё и ПО ВРЕМЕНИ: записанная до gameSeasonResetAt
+ * стерегла прогресс, которого больше нет. Лечение происходит при первой же
+ * проверке (pruneOldClaims внутри assertNotClaimed) — без миграций.
+ */
+describe('старые метки не блокируют награды после вайпа', () => {
+  const ac = require('../anti-cheat/idempotency');
+  const today = new Date().toISOString().slice(0, 10);
+
+  const wipedEarlier = () => {
+    const user = mkUser([{ uid: 'l', rarity: 'legendary', name: 'Л' }]);
+    user.dailyClaimedToday = false;
+    user.loginStreak = 1;
+    user.gameSeasonResetAt = Date.now();          // вайп только что
+    user.security = { claims: {} };
+    const before = Date.now() - 3600_000;         // метки — часом РАНЬШЕ вайпа
+    for (const [type, id] of [['daily', `daily_${today}`], ['quest', 'q_battles'],
+      ['rank', 'tier_3'], ['season_pass', 'day_21_free'],
+      ['real_shop', 'order_777'], ['token_claim', 'tx_abc']]) {
+      user.security.claims[`${type}:${id}`] = { type, id, at: before };
+    }
+    return user;
+  };
+
+  it('метки старше вайпа перестают блокировать', () => {
+    const user = wipedEarlier();
+    for (const [type, id] of [['daily', `daily_${today}`], ['quest', 'q_battles'],
+      ['rank', 'tier_3'], ['season_pass', 'day_21_free']]) {
+      assert.equal(ac.assertNotClaimed(user, type, id).ok, true, `${type} остался заблокирован`);
+    }
+  });
+
+  it('деньги защищены и здесь: покупки и токены не воскресают', () => {
+    const user = wipedEarlier();
+    assert.equal(ac.assertNotClaimed(user, 'real_shop', 'order_777').ok, false);
+    assert.equal(ac.assertNotClaimed(user, 'token_claim', 'tx_abc').ok, false);
+  });
+
+  it('метка, записанная ПОСЛЕ вайпа, продолжает защищать от повтора', () => {
+    // Иначе вместе с лечением мы бы сняли защиту от двойного клика.
+    const user = wipedEarlier();
+    ac.recordClaim(user, 'daily', 'daily_fresh', {});
+    assert.equal(ac.assertNotClaimed(user, 'daily', 'daily_fresh').ok, false);
+  });
+
+  it('профиль без вайпа в истории работает как раньше', () => {
+    const user = mkUser([{ uid: 'l', rarity: 'legendary', name: 'Л' }]);
+    delete user.gameSeasonResetAt;
+    ac.recordClaim(user, 'daily', 'daily_x', {});
+    assert.equal(ac.assertNotClaimed(user, 'daily', 'daily_x').ok, false, 'без вайпа метка обязана держать');
+  });
+});
