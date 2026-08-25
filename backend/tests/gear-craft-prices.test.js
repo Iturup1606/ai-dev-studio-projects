@@ -198,28 +198,40 @@ test('служебные материалы не попадают в рецеп�
   }
 });
 
-test('именные материалы чередуются между предметами', () => {
-  // «Материалы эпические чередуются» — набор предмета определяется хешем его id
-  // и обязан быть стабильным (у меча всегда один и тот же), но по каталогу
-  // должны встречаться РАЗНЫЕ наборы, иначе редкость снова собирается одним
-  // и тем же, а остальная добыча копится мёртвым грузом.
-  const { EPIC_SIGNATURE_POOL } = require('../economy');
-  const setOf = (r) => Object.keys(r.materials)
-    .filter((m) => EPIC_SIGNATURE_POOL.includes(m)).sort().join('+');
+test('именные материалы — только «чистые» трофеи, без своей механики', () => {
+  /**
+   * 2.0.24 (правило владельца): «Багровый жребий, Закалочное ядро, Руна
+   * перековки — убери их из состава экипировки».
+   *
+   * «Багровый жребий» выглядел обычным эпическим трофеем, но это КАМЕНЬ
+   * ЗАТОЧКИ (+10% к шансу, gear-forging.js) — как и «Печать зарока». Требовать
+   * их за ковку значило заставлять выбирать: выковать новое ИЛИ заточить
+   * имеющееся, причём за один и тот же материал.
+   *
+   * После выноса камней чистых эпических трофеев осталось РОВНО ТРИ, а набор
+   * предмета — три штуки. Значит набор теперь один на всех, и чередовать
+   * нечего: это прямое следствие, а не регресс. Разнообразие вернётся только
+   * с новыми эпическими трофеями — тогда сюда вернётся и проверка на разные
+   * наборы.
+   */
+  const { EPIC_SIGNATURE_POOL, SERVICE_MATERIALS, gearMaterialCost } = require('../economy');
 
+  assert.ok(!EPIC_SIGNATURE_POOL.includes('crimson_lot'), 'Багровый жребий — камень заточки');
+  assert.ok(!EPIC_SIGNATURE_POOL.includes('oath_seal'), 'Печать зарока — камень заточки');
+  for (const id of SERVICE_MATERIALS) {
+    assert.ok(!EPIC_SIGNATURE_POOL.includes(id), `${id} не должен быть именным трофеем`);
+  }
+
+  // Каждый трофей востребован — иначе добыча делится на нужную и мусор.
   for (const rarity of ['epic', 'legendary']) {
     const items = CRAFT_RECIPES.filter((r) => r.rarity === rarity);
-    const variants = new Set(items.map(setOf));
-    assert.ok(variants.size > 1, `${rarity}: наборы не чередуются вовсе`);
-    // Каждый из четырёх материалов должен где-то участвовать — иначе один
-    // из трофеев оказался бы никому не нужен.
     const used = new Set(items.flatMap((r) => Object.keys(r.materials)
       .filter((m) => EPIC_SIGNATURE_POOL.includes(m))));
     assert.equal(used.size, EPIC_SIGNATURE_POOL.length, `${rarity}: не все трофеи востребованы`);
   }
 
-  // Стабильность: один и тот же рецепт всегда даёт один и тот же набор.
-  const { gearMaterialCost } = require('../economy');
+  // Набор предмета стабилен: у меча всегда один и тот же, а не новый после
+  // каждого перезапуска (он считается по хешу id рецепта).
   const sample = CRAFT_RECIPES.find((r) => r.rarity === 'legendary');
   assert.deepEqual(gearMaterialCost(sample), gearMaterialCost(sample));
 });

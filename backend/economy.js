@@ -274,10 +274,29 @@ const GEAR_BOSS_HEART = { common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8
  * предмет ИЛИ прокачать уже имеющийся», причём за один и тот же материал.
  * Правило стережёт тест gear-craft-prices.test.js.
  */
-const SERVICE_MATERIALS = ['temper_core', 'reforge_rune', 'steady_hand_stone'];
+/** «Камень верной руки» — необязательный камень на шанс УДАЧНОЙ КОВКИ. */
+const LUCK_STONE_ID = 'steady_hand_stone';
 
-const EPIC_SIGNATURE_POOL = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
-const RARE_SIGNATURE_POOL = ['rune_shard', 'blood_crystal', 'magic_essence', 'silver_shard'];
+const SERVICE_MATERIALS = (() => {
+  const { TEMPER_MATERIAL, FORGE_STONE_IDS } = require('./gear-forging');
+  const { REFORGE_MATERIAL } = require('./gear-reforge');
+  // Собираем ИЗ САМИХ СИСТЕМ, а не списком руками: «Багровый жребий» попал в
+  // рецепты именно потому, что выглядел обычным эпическим трофеем, а на деле
+  // был камнем заточки (+10% к шансу) — как и «Печать зарока». Теперь любой
+  // новый камень попадёт сюда сам, без правки этого файла.
+  return [...new Set([TEMPER_MATERIAL, REFORGE_MATERIAL, LUCK_STONE_ID, ...FORGE_STONE_IDS])];
+})();
+
+/**
+ * Именные трофеи — только «чистые» эпические материалы, у которых нет своей
+ * механики. После выноса камней заточки их осталось ровно три, поэтому набор
+ * из трёх штук у эпика и легендарки теперь ОДИН на всех: чередовать нечего.
+ * Вернуть разнообразие можно только новыми эпическими трофеями.
+ */
+const EPIC_SIGNATURE_POOL = ['dark_relic', 'dragon_shard', 'ancient_seal']
+  .filter((id) => !SERVICE_MATERIALS.includes(id));
+const RARE_SIGNATURE_POOL = ['rune_shard', 'blood_crystal', 'magic_essence', 'silver_shard']
+  .filter((id) => !SERVICE_MATERIALS.includes(id));
 /**
  * 2.0.23 (решение владельца): «начиная с эпических — 3 эпических материала,
  * для каждого шмота разные, количество зависит от редкости».
@@ -332,7 +351,6 @@ const GEAR_CRAFT_CHANCE = {
 
 /** Прибавка к шансу от одного «Камня верной руки». */
 const LUCK_STONE_BONUS = 0.10;
-const LUCK_STONE_ID = 'steady_hand_stone';
 
 function gearCraftChance(recipe, { luckStones = 0 } = {}) {
   const base = GEAR_CRAFT_CHANCE[recipe?.rarity] ?? GEAR_CRAFT_CHANCE.common;

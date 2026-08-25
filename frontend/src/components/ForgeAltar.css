@@ -343,3 +343,42 @@
   font-size: 12px;
   color: #9e9384;
 }
+
+/* «Камень верной руки» — плашка между кнопкой ковки и вкладками слотов
+   (2.0.24, просьба владельца «верни картинку камень верной руки»).
+
+   Иконка пропала в 2.0.22 вместе с панелью шанса, которую по решению
+   владельца унесли в справку «?». Возвращаем ТОЛЬКО камень: процент остаётся
+   в справке, здесь — картинка и остаток, чтобы было видно, чем поднять шанс.
+
+   Позиция абсолютная в тех же долях фона, что и остальные узлы алтаря:
+   кнопка ковки кончается на 81.55%, вкладки начинаются с 86% — плашка живёт
+   в этой полосе и ничего не перекрывает. */
+.fa-stone-chip {
+  position: absolute;
+  left: 21%;
+  top: 81.7%;
+  width: 58%;
+  height: 4.1%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2cqw;
+  padding: 0 2cqw;
+  border: 1px solid rgba(246, 205, 95, 0.35);
+  border-radius: 999px;
+  background: rgba(12, 9, 16, 0.72);
+  pointer-events: none; /* витрина, а не кнопка — не перехватывает тапы */
+}
+/* Нет камня в запасе — плашка тускнеет, но остаётся: ноль это тоже ответ
+   на вопрос «чем поднять шанс». */
+.fa-stone-chip.is-empty { opacity: 0.5; }
+.fa-stone-chip__icon { width: 4.6cqw; height: 4.6cqw; object-fit: contain; flex: 0 0 auto; }
+.fa-stone-chip__name {
+  font: 500 2.6cqw/1 Manrope, sans-serif;
+  color: #e9eef9;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.fa-stone-chip__count { font: 700 2.9cqw/1 Manrope, sans-serif; color: #f6cd5f; flex: 0 0 auto; }

@@ -453,9 +453,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "ancient_seal": 6,
-      "crimson_lot": 6,
-      "dark_relic": 6
+      "dark_relic": 6,
+      "dragon_shard": 6,
+      "ancient_seal": 6
     },
     "color": "red",
     "nameKey": "equip.name.chaos_axe",
@@ -529,9 +529,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "dark_relic": 6,
       "ancient_seal": 6,
-      "crimson_lot": 6
+      "dragon_shard": 6,
+      "dark_relic": 6
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_fang",
@@ -605,9 +605,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
+      "ancient_seal": 6,
       "dragon_shard": 6,
-      "dark_relic": 6,
-      "crimson_lot": 6
+      "dark_relic": 6
     },
     "color": "violet",
     "nameKey": "equip.name.soul_reaper",
@@ -681,7 +681,7 @@
       "boss_heart": 8,
       "dragon_shard": 9,
       "ancient_seal": 9,
-      "crimson_lot": 9
+      "dark_relic": 9
     },
     "color": "violet",
     "nameKey": "equip.name.doom_blade",
@@ -753,9 +753,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "dark_relic": 9,
-      "crimson_lot": 9,
-      "dragon_shard": 9
+      "ancient_seal": 9,
+      "dragon_shard": 9,
+      "dark_relic": 9
     },
     "color": "gold",
     "nameKey": "equip.name.godslayer",
@@ -827,9 +827,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "crimson_lot": 9,
-      "dark_relic": 9,
-      "dragon_shard": 9
+      "ancient_seal": 9,
+      "dragon_shard": 9,
+      "dark_relic": 9
     },
     "color": "red",
     "nameKey": "equip.name.blood_reaver",
@@ -1346,9 +1346,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "dark_relic": 6,
+      "dragon_shard": 6,
       "ancient_seal": 6,
-      "crimson_lot": 6
+      "dark_relic": 6
     },
     "color": "violet",
     "nameKey": "equip.name.plate_armor",
@@ -1422,8 +1422,8 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
+      "dragon_shard": 6,
       "dark_relic": 6,
-      "crimson_lot": 6,
       "ancient_seal": 6
     },
     "color": "red",
@@ -1498,9 +1498,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "dark_relic": 6,
       "ancient_seal": 6,
-      "crimson_lot": 6
+      "dragon_shard": 6,
+      "dark_relic": 6
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_scale",
@@ -1572,9 +1572,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "crimson_lot": 9,
+      "dark_relic": 9,
       "dragon_shard": 9,
-      "dark_relic": 9
+      "ancient_seal": 9
     },
     "color": "violet",
     "nameKey": "equip.name.void_armor",
@@ -1646,9 +1646,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "dragon_shard": 9,
       "dark_relic": 9,
-      "crimson_lot": 9
+      "ancient_seal": 9,
+      "dragon_shard": 9
     },
     "color": "gold",
     "nameKey": "equip.name.titan_plate",
@@ -2239,9 +2239,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
+      "dragon_shard": 6,
       "ancient_seal": 6,
-      "dark_relic": 6,
-      "dragon_shard": 6
+      "dark_relic": 6
     },
     "color": "violet",
     "nameKey": "equip.name.crown_shadows",
@@ -2315,9 +2315,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "dark_relic": 6,
       "ancient_seal": 6,
-      "dragon_shard": 6
+      "dragon_shard": 6,
+      "dark_relic": 6
     },
     "color": "red",
     "nameKey": "equip.name.skull_crown",
@@ -2391,9 +2391,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "crimson_lot": 6,
+      "dark_relic": 6,
       "ancient_seal": 6,
-      "dark_relic": 6
+      "dragon_shard": 6
     },
     "color": "gold",
     "nameKey": "equip.name.arcane_visage",
@@ -2467,7 +2467,7 @@
       "boss_heart": 8,
       "dragon_shard": 9,
       "dark_relic": 9,
-      "crimson_lot": 9
+      "ancient_seal": 9
     },
     "color": "gold",
     "nameKey": "equip.name.divine_crown",
@@ -2539,9 +2539,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "crimson_lot": 9,
       "ancient_seal": 9,
-      "dragon_shard": 9
+      "dragon_shard": 9,
+      "dark_relic": 9
     },
     "color": "violet",
     "nameKey": "equip.name.crown_eternity",
@@ -2613,9 +2613,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "crimson_lot": 9,
       "dragon_shard": 9,
-      "ancient_seal": 9
+      "ancient_seal": 9,
+      "dark_relic": 9
     },
     "color": "red",
     "nameKey": "equip.name.mind_guard",
@@ -3131,9 +3131,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
+      "ancient_seal": 6,
       "dragon_shard": 6,
-      "crimson_lot": 6,
-      "ancient_seal": 6
+      "dark_relic": 6
     },
     "color": "red",
     "nameKey": "equip.name.shadow_boots",
@@ -3209,7 +3209,7 @@
       "boss_heart": 5,
       "dark_relic": 6,
       "dragon_shard": 6,
-      "crimson_lot": 6
+      "ancient_seal": 6
     },
     "color": "violet",
     "nameKey": "equip.name.phantom_boots",
@@ -3284,7 +3284,7 @@
       "magic_essence": 12,
       "boss_heart": 5,
       "ancient_seal": 6,
-      "crimson_lot": 6,
+      "dark_relic": 6,
       "dragon_shard": 6
     },
     "color": "gold",
@@ -3357,9 +3357,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "crimson_lot": 9,
-      "dark_relic": 9,
-      "dragon_shard": 9
+      "ancient_seal": 9,
+      "dragon_shard": 9,
+      "dark_relic": 9
     },
     "color": "red",
     "nameKey": "equip.name.storm_boots",
@@ -3431,9 +3431,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "dragon_shard": 9,
-      "crimson_lot": 9,
-      "dark_relic": 9
+      "dark_relic": 9,
+      "ancient_seal": 9,
+      "dragon_shard": 9
     },
     "color": "gold",
     "nameKey": "equip.name.boots_of_god",
@@ -3505,9 +3505,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "dark_relic": 9,
       "ancient_seal": 9,
-      "dragon_shard": 9
+      "dragon_shard": 9,
+      "dark_relic": 9
     },
     "color": "violet",
     "nameKey": "equip.name.void_treads",
@@ -4024,9 +4024,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "crimson_lot": 6,
+      "dragon_shard": 6,
       "ancient_seal": 6,
-      "dragon_shard": 6
+      "dark_relic": 6
     },
     "color": "violet",
     "nameKey": "equip.name.arcane_ring",
@@ -4100,9 +4100,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "ancient_seal": 6,
-      "crimson_lot": 6,
-      "dragon_shard": 6
+      "dragon_shard": 6,
+      "dark_relic": 6,
+      "ancient_seal": 6
     },
     "color": "red",
     "nameKey": "equip.name.ring_of_souls",
@@ -4176,9 +4176,9 @@
       "blood_crystal": 14,
       "magic_essence": 12,
       "boss_heart": 5,
-      "dragon_shard": 6,
+      "dark_relic": 6,
       "ancient_seal": 6,
-      "crimson_lot": 6
+      "dragon_shard": 6
     },
     "color": "gold",
     "nameKey": "equip.name.star_ring",
@@ -4250,9 +4250,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "crimson_lot": 9,
-      "ancient_seal": 9,
-      "dragon_shard": 9
+      "dragon_shard": 9,
+      "dark_relic": 9,
+      "ancient_seal": 9
     },
     "color": "red",
     "nameKey": "equip.name.ring_of_power",
@@ -4324,8 +4324,8 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "dark_relic": 9,
       "ancient_seal": 9,
+      "dark_relic": 9,
       "dragon_shard": 9
     },
     "color": "violet",
@@ -4398,9 +4398,9 @@
     "cost": {},
     "materials": {
       "boss_heart": 8,
-      "ancient_seal": 9,
+      "dragon_shard": 9,
       "dark_relic": 9,
-      "dragon_shard": 9
+      "ancient_seal": 9
     },
     "color": "gold",
     "nameKey": "equip.name.aegis_ring",

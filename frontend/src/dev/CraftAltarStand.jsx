@@ -18,7 +18,7 @@ import '../index.css';
 const RICH_MATERIALS = Object.fromEntries(
   ['iron_ore', 'wood_mat', 'stone_dust', 'beast_leather', 'silver_shard', 'blood_crystal',
     'rune_shard', 'magic_essence', 'boss_heart', 'ancient_seal', 'dragon_shard',
-    'dark_relic', 'crimson_lot'].map((id) => [id, 999]),
+    'dark_relic', 'steady_hand_stone'].map((id) => [id, 999]),
 );
 
 export default function CraftAltarStand() {

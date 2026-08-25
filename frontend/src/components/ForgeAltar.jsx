@@ -281,6 +281,24 @@ export default function ForgeAltar({
           {busy ? t('forge.altarForging') : ctaLabel}
         </button>
 
+        {/* Камень верной руки — иконка и остаток (2.0.24, просьба владельца
+            «верни картинку камень верной руки»). Пропал в 2.0.22 вместе с
+            панелью шанса, которую по его же решению унесли в справку «?»:
+            процент убрали правильно, а камень уехал заодно. Возвращаем только
+            камень — без процента, чтобы справка осталась единственным местом,
+            где написан шанс. Показываем всегда: ноль в запасе — тоже ответ на
+            вопрос «а чем поднять шанс». */}
+        <div className={`fa-stone-chip${stoneCount ? '' : ' is-empty'}`}>
+          <img
+            className="fa-stone-chip__icon"
+            src={materialAsset(LUCK_STONE_ID)}
+            alt=""
+            onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
+          />
+          <span className="fa-stone-chip__name">{t('material.name.steady_hand_stone')}</span>
+          <b className="fa-stone-chip__count">×{stoneCount}</b>
+        </div>
+
         <div className="fa-tabs" role="tablist" aria-label={t('forge.altarSlotAria')}>
           {RANDOM_CRAFT_SLOTS.map((s) => (
             <button

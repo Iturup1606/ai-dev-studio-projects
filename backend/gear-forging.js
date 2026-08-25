@@ -262,6 +262,9 @@ module.exports = {
   SUCCESS_CHANCE,
   RARE_FIRST_STEP_CHANCE,
   FORGE_STONES,
+  // Плоский список камней заточки — чтобы economy.js мог исключить их из
+  // рецептов снаряжения, не зная внутренностей FORGE_STONES.
+  FORGE_STONE_IDS: Object.keys(FORGE_STONES),
   STONE_CHANCE_CAP,
   forgeStone,
   forgeChanceWithStone,
