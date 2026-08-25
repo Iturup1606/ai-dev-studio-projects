@@ -10,6 +10,7 @@ const { currentTitle } = require('./titles');
 const { completedAchievementsCount } = require('./achievements');
 const { setAdminBan, adminBanStatus } = require('./anti-cheat/security-profile');
 const { loadAdminUsers, loadAdminCards, dataQuality } = require('./admin-users-source');
+const { massResetProfiles } = require('./admin-mass-reset');
 const { REWARD_LIMITS } = require('./mail-system');
 const { MATERIAL_KEYS } = require('./craft-config');
 const { ensureUserMaterials } = require('./materials');
@@ -716,22 +717,27 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     });
   });
 
+
   app.post('/api/admin/season/reset', adminAuth, gate('owner'), async (req, res) => {
     if ((req.body && req.body.confirm) !== 'RESET SEASON FULL WIPE') {
       return res.status(400).json({ error: 'confirm required', hint: 'send { "confirm": "RESET SEASON FULL WIPE" }' });
     }
-    const src = await loadAdminUsers(storage, users, 'players.massOp');
-    const allUsers = Object.values(src.map);
-    const now = Date.now();
-    const ids = [];
-    for (const u of allUsers) {
-      if (!u || !u.id) continue;
-      users[u.id] = u; // ensure in-memory so the save picks it up
-      try { resetUserForGameSeason(users[u.id], now); ids.push(u.id); } catch { /* skip a broken profile */ }
-    }
-    await saveDataToDisk(...ids);
-    audit(req, 'season.reset', null, { reset: ids.length });
-    return res.json({ ok: true, reset: ids.length });
+    const r = await massResetProfiles(storage, users, resetUserForGameSeason, 'players.massOp');
+    // Локальный режим пишет одним файлом — в KV профили уже сохранены поштучно.
+    if (!storage?.useKv) await saveDataToDisk(...r.done);
+    audit(req, 'season.reset', null, {
+      reset: r.done.length, failed: r.failed.length, snapshotComplete: r.snapshotComplete,
+    });
+    return res.json({
+      ok: true,
+      reset: r.done.length,
+      failed: r.failed.length,
+      // Честно показываем, кого не удалось сбросить и почему: раньше ответ был
+      // бодрым «ok» независимо от того, дошла запись до хранилища или нет.
+      failures: r.failed.slice(0, 20),
+      loaded: r.loaded,
+      snapshotComplete: r.snapshotComplete,
+    });
   });
 
   // ── СТАРТ БЕТА-ТЕСТА ──────────────────────────────────────────────────────
@@ -779,17 +785,20 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     }
     // Сброс всех профилей — ПОЛНЫЙ (resetUserForBeta зовёт вайп сезона):
     // здания, герои, навыки, экспертиза, снаряжение, ковка, башня и данж.
-    const src = await loadAdminUsers(storage, users, 'players.massOp');
-    const allUsers = Object.values(src.map);
-    const ids = [];
-    for (const u of allUsers) {
-      if (!u || !u.id) continue;
-      users[u.id] = u;
-      try { resetUserForBeta(users[u.id], now); ids.push(u.id); } catch { /* skip broken profile */ }
-    }
-    await saveDataToDisk(...ids);
-    audit(req, 'beta.start', null, { reset: ids.length });
-    return res.json({ ok: true, betaStartAt: now, reset: ids.length });
+    const r = await massResetProfiles(storage, users, resetUserForBeta, 'players.massOp');
+    if (!storage?.useKv) await saveDataToDisk(...r.done);
+    audit(req, 'beta.start', null, {
+      reset: r.done.length, failed: r.failed.length, snapshotComplete: r.snapshotComplete,
+    });
+    return res.json({
+      ok: true,
+      betaStartAt: now,
+      reset: r.done.length,
+      failed: r.failed.length,
+      failures: r.failed.slice(0, 20),
+      loaded: r.loaded,
+      snapshotComplete: r.snapshotComplete,
+    });
   });
 
   /**

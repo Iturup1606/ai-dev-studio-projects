@@ -41,7 +41,7 @@ async function loadAdminCards(storage, users, tag = 'admin.cards') {
  * @returns {Promise<{ map: object, source: 'kv'|'memory'|'cards', complete: boolean,
  *   indexed: number|null, loaded: number, failedChunks: number|null, error: string|null }>}
  */
-async function loadAdminUsers(storage, users, tag = 'admin') {
+async function loadAdminUsers(storage, users, tag = 'admin', opts = {}) {
   const fallback = () => ({
     map: users || {},
     source: 'memory',
@@ -59,7 +59,10 @@ async function loadAdminUsers(storage, users, tag = 'admin') {
   }
 
   try {
-    const map = await storage.loadAllUsers();
+    // fresh:true — мимо 25-секундного кэша. Массовым записям (вайп, бета)
+    // нужен снимок с АКТУАЛЬНЫМИ `_storageVersion`, иначе CAS отклонит запись
+    // у всех, кто сохранялся, пока кэш был жив.
+    const map = await storage.loadAllUsers({ fresh: !!opts.fresh });
     if (!map) {
       const degraded = fallback();
       console.error('[admin][users-source-degraded]', JSON.stringify({

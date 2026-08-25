@@ -418,10 +418,19 @@ async function mgetUsersChunked(redis, ids) {
  * Когда и SCAN никого не нашёл — возвращаем null (а не {}), чтобы вызывающий
  * честно упал обратно на in-memory карту.
  */
-async function loadAllUsers() {
+/**
+ * @param {{ fresh?: boolean }} [opts] fresh:true — мимо кэша, всегда свежий
+ *   снимок из KV. Нужен МАССОВЫМ операциям админки (сезонный вайп, старт беты):
+ *   они пишут профили обратно с CAS по `_storageVersion` из снимка, а
+ *   кэшированный снимок может отставать на ALL_USERS_CACHE_TTL_MS. Тогда у всех,
+ *   кто успел сохраниться за это время, версия не сходится, CAS отклоняет
+ *   запись — и операция «проходит», не изменив ровно тех, кто в этот момент
+ *   играл. Владелец, жмущий вайп из своей же сессии, попадал в это всегда.
+ */
+async function loadAllUsers(opts = {}) {
   if (!useKv) return null;
   const now = Date.now();
-  if (allUsersCacheAt !== 0 && now - allUsersCacheAt < ALL_USERS_CACHE_TTL_MS) {
+  if (!opts.fresh && allUsersCacheAt !== 0 && now - allUsersCacheAt < ALL_USERS_CACHE_TTL_MS) {
     return allUsersCache;
   }
   const redis = getRedis();
@@ -2712,6 +2721,7 @@ module.exports = {
   getStartPhotoFileId,
   loadUser,
   loadAllUsers,
+  invalidateAllUsersCache,
   getAllUsersMeta,
   savePlayerCard,
   savePlayerCards,

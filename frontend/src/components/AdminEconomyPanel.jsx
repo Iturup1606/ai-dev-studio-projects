@@ -2492,7 +2492,25 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             )}
           </div>
         </div>
-        {seasonResult && <div className="admin-mail__success"><strong>Вайп выполнен</strong><span>Игроков затронуто: {seasonResult.reset}</span></div>}
+        {seasonResult && (
+          /* Раньше здесь стояло бодрое «Вайп выполнен» с одним числом — и оно
+             показывалось, даже когда запись профилей отбивалась конфликтом
+             версии и половина игроков оставалась нетронутой. Теперь видно и
+             неудачи, и неполноту снимка. */
+          <div className={`admin-mail__success${seasonResult.failed ? ' is-danger' : ''}`}>
+            <strong>{seasonResult.failed ? 'Вайп прошёл ЧАСТИЧНО' : 'Вайп выполнен'}</strong>
+            <span>Сброшено: {seasonResult.reset} из {seasonResult.loaded ?? seasonResult.reset}</span>
+            {!!seasonResult.failed && <span>Не удалось: {seasonResult.failed}</span>}
+            {seasonResult.snapshotComplete === false && (
+              <span>⚠️ Снимок базы неполный — часть игроков не попала в операцию.</span>
+            )}
+            {!!seasonResult.failures?.length && (
+              <span className="admin-player__hint">
+                {seasonResult.failures.map((f) => `${f.id}: ${f.reason}`).join('; ')}
+              </span>
+            )}
+          </div>
+        )}
       </section>
     </main>
   );
