@@ -34,7 +34,9 @@ describe('раздача призов конкурса', () => {
     assert.equal(res.distributed, true, 'призы первого конкурса обязаны уйти');
     assert.equal(res.month, 0);
     assert.equal(awarded.length, 2, 'оба участника должны получить приз');
-    assert.equal(awarded[0].crystals, 5000, 'первое место — 5000 алмазов');
+    // Число берём из САМОЙ таблицы призов: она меняется по решению владельца
+    // (2.0.28: 5000 → 15000), и литерал здесь ловил бы правку как «поломку».
+    assert.equal(awarded[0].crystals, lo.prizeForRank(1).crystals, 'первое место — приз из таблицы');
     assert.ok(awarded[0].heroId, 'первое место — ещё и герой');
   });
 

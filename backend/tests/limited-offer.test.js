@@ -21,16 +21,47 @@ test('недельный оффер: 3 легендарки, детермини�
 });
 
 test('призы топ-30 по рангам', () => {
-  assert.deepEqual(lo.prizeForRank(1), { crystals: 5000, card: 'mythic' });
-  assert.deepEqual(lo.prizeForRank(2), { crystals: 3000, card: 'legendary' });
-  assert.deepEqual(lo.prizeForRank(3), { crystals: 2000, card: 'legendary' });
-  assert.deepEqual(lo.prizeForRank(4), { crystals: 1500, card: null });
-  assert.deepEqual(lo.prizeForRank(10), { crystals: 1500, card: null });
-  assert.deepEqual(lo.prizeForRank(11), { crystals: 1000, card: null });
-  assert.deepEqual(lo.prizeForRank(20), { crystals: 1000, card: null });
-  assert.deepEqual(lo.prizeForRank(21), { crystals: 500, card: null });
-  assert.deepEqual(lo.prizeForRank(30), { crystals: 500, card: null });
+  // 2.0.28 (постановка владельца): «15к за первое место, второе 10к и так
+  // вниз». Первые два числа заданы им, остальные пересчитаны от прежней формы
+  // лестницы — соотношения между местами сохранены, выросла вся шкала.
+  assert.deepEqual(lo.prizeForRank(1), { crystals: 15000, card: 'mythic' });
+  assert.deepEqual(lo.prizeForRank(2), { crystals: 10000, card: 'legendary' });
+  assert.deepEqual(lo.prizeForRank(3), { crystals: 7000, card: 'legendary' });
+  assert.deepEqual(lo.prizeForRank(4), { crystals: 4000, card: null });
+  assert.deepEqual(lo.prizeForRank(10), { crystals: 4000, card: null });
+  assert.deepEqual(lo.prizeForRank(11), { crystals: 2500, card: null });
+  assert.deepEqual(lo.prizeForRank(20), { crystals: 2500, card: null });
+  assert.deepEqual(lo.prizeForRank(21), { crystals: 1500, card: null });
+  assert.deepEqual(lo.prizeForRank(30), { crystals: 1500, card: null });
   assert.equal(lo.prizeForRank(31), null);
+});
+
+test('лестница идёт только вниз — место ниже не платит больше', () => {
+  let prev = Infinity;
+  for (let rank = 1; rank <= 30; rank += 1) {
+    const p = lo.prizeForRank(rank);
+    assert.ok(p, `место ${rank} обязано быть призовым`);
+    assert.ok(p.crystals <= prev, `место ${rank}: ${p.crystals} больше, чем у ${rank - 1} (${prev})`);
+    prev = p.crystals;
+  }
+});
+
+test('верхний приз пролезает в письмо', () => {
+  /**
+   * Призы уезжают победителям через deliverRewardMail, а тот режет всё по
+   * REWARD_LIMITS. На призах рейтингов эта связка уже чуть не сорвала выдачу:
+   * первое место не пролезало в потолок, и раздача упала бы на ПЕРВОМ же
+   * победителе. Две таблицы живут в разных файлах и меняются в разное время —
+   * держим их связанными тестом.
+   */
+  const { REWARD_LIMITS } = require('../mail-system');
+  for (let rank = 1; rank <= 30; rank += 1) {
+    const p = lo.prizeForRank(rank);
+    assert.ok(
+      p.crystals <= REWARD_LIMITS.crystals,
+      `место ${rank}: ${p.crystals}💎 выше лимита письма ${REWARD_LIMITS.crystals}`,
+    );
+  }
 });
 
 test('счётчик цикла: сброс при смене 30-дневного цикла', () => {
@@ -86,7 +117,9 @@ test('автораздача: идемпотентна, ранжирует за�
   assert.equal(res.distributed, true);
   assert.equal(res.month, prevMid);
   assert.equal(awarded.length, 2);
-  assert.equal(awarded[0].crystals, 5000);
+  // Число берём из САМОЙ таблицы: она меняется по решению владельца, и
+  // дублировать литерал здесь значит ловить чужую правку как «поломку».
+  assert.equal(awarded[0].crystals, lo.prizeForRank(1).crystals);
   assert.ok(awarded[0].heroId, 'первому — миф-карта');
   // Повторный вызов — ничего (идемпотентно).
   const res2 = lo.distributeContestPrizes(users, (pool) => pool[0], (u, p) => awarded.push({ id: u.id, ...p }), state, now);
