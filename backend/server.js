@@ -382,6 +382,9 @@ const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } 
 const GAME_CONFIG_VERSION = 'cfg-v4';
 const {
   ensureUserMaterials,
+  rollPlainChestMaterial,
+  applyMaterialDrops,
+  mergeMaterialDrops,
   rollBossChestType,
   isBossChestId,
   openBossChest,
@@ -6182,12 +6185,28 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
         bloodRubiesDrop += rollBloodRubyDrop(chestRubyKey, user.expertise);
       }
       if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, chestRubyKey);
+      /**
+       * Материалы из обычного сундука (2.0.27, решение владельца: «в обычные
+       * сундуки добавь материалы с вероятностью 20 процентов»). Бросок на
+       * КАЖДЫЙ сундук пачки, иначе открытие десятком давало бы один шанс на
+       * все десять. Кладём после ресурсов и до записи отметки — материалы
+       * такая же часть награды, и терять их при откате нельзя.
+       */
+      const materialDrops = [];
+      for (let i = 0; i < toOpen; i++) {
+        const drop = rollPlainChestMaterial(chestId);
+        if (drop) materialDrops.push(drop);
+      }
+      const materialsGained = materialDrops.length
+        ? applyMaterialDrops(user, mergeMaterialDrops(materialDrops))
+        : [];
+
       ac.recordClaim(user, 'chest_open', openClaimId, { requestId, chestId, count: toOpen });
       questProgress(user, 'chestsOpened', toOpen);
       ac.runAntiAbuseChecks(user, 'reward', req, { chestId, count: toOpen });
       await saveDataToDisk(user.id);
 
-      return { status: 200, body: { chestId, chestName: CHEST_TYPES[chestId].name, chestNameKey: CHEST_TYPES[chestId].nameKey || `chest.name.${chestId}`, opened: toOpen, rewards: scaledTotal, bloodRubiesDrop, perChest: opened, user: publicState(user) } };
+      return { status: 200, body: { chestId, chestName: CHEST_TYPES[chestId].name, chestNameKey: CHEST_TYPES[chestId].nameKey || `chest.name.${chestId}`, opened: toOpen, rewards: scaledTotal, bloodRubiesDrop, materials: materialsGained, perChest: opened, user: publicState(user) } };
     });
     res.status(status).json(body);
   } catch (e) {

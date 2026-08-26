@@ -460,11 +460,32 @@ describe('crafting materials', () => {
     }
   });
 
-  it('rollBossChestLoot returns material drops', () => {
-    const drops = rollBossChestLoot('boss_common_chest');
-    assert.ok(Array.isArray(drops));
-    assert.ok(drops.length >= 2);
-    assert.ok(drops.every((d) => d.materialId && d.count > 0));
+  it('rollBossChestLoot даёт ОДИН материал стопкой (2.0.27)', () => {
+    // Решение владельца: «не все материалы должны падать, а один материал».
+    // Раньше сундук бросал 2–4 разных по одному-двум — набор размазывался, и
+    // на рецепт, который просит десятки штук ОДНОГО вида, не хватало ничего.
+    for (const chestId of ['boss_common_chest', 'boss_rare_chest', 'boss_epic_chest']) {
+      for (let i = 0; i < 30; i += 1) {
+        const drops = rollBossChestLoot(chestId);
+        assert.ok(Array.isArray(drops));
+        assert.equal(drops.length, 1, `${chestId}: должен быть ровно один материал`);
+        assert.ok(drops[0].materialId && drops[0].count > 0);
+      }
+    }
+  });
+
+  it('объём боссового сундука не упал вместе с разнообразием', () => {
+    // Форму меняли, ценность — нет: весь dropCount уходит в один материал.
+    const { BOSS_CHEST_TYPES } = require('../craft-config');
+    for (const [chestId, chest] of Object.entries(BOSS_CHEST_TYPES)) {
+      for (let i = 0; i < 40; i += 1) {
+        const [drop] = rollBossChestLoot(chestId);
+        assert.ok(
+          drop.count >= chest.dropCount.min && drop.count <= chest.dropCount.max,
+          `${chestId}: ${drop.count} вне диапазона ${chest.dropCount.min}–${chest.dropCount.max}`,
+        );
+      }
+    }
   });
 
   it('openBossChest adds materials and removes chest', () => {
@@ -596,9 +617,10 @@ describe('hero stat upgrades', () => {
     const base = { str: 20, int: 10, sta: 10, agi: 10, acc: 10 };
     const upgraded = applyStatLevelsToStats(base, hero.statLevels);
     assert.ok(upgraded.str > base.str);
-    // 2.0.21: шаг атаки поднят 5 → 50 (на максимуме +2500, как у здоровья) —
-    // прежние +5 за уровень терялись на фоне тысячных статов героя.
-    assert.equal(getStatBonusValue('attack', 3), 150);
+    // 2.0.21: шаг атаки поднят 5 → 50 (на максимуме ~2500, как у здоровья).
+    // 2.0.27: считается с ВТОРОГО уровня — первый это база, иначе невложенный
+    // герой получал бы прибавку даром (см. ZERO_AT_FIRST_LEVEL в hero-stats).
+    assert.equal(getStatBonusValue('attack', 3), 100);
   });
 
   it('battle extras include defense and crit bonuses', () => {

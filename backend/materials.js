@@ -77,24 +77,62 @@ function pickMaterialByRarity(rarity) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
+/**
+ * Добыча боссового сундука — ОДИН материал стопкой (2.0.27, решение владельца:
+ * «не все материалы должны падать, а один материал»).
+ *
+ * Раньше сундук бросал dropCount РАЗНЫХ материалов: по одному-двум каждого.
+ * Получался размазанный набор, из которого ни на что не хватало, — а рецепты
+ * ковки просят десятки штук ОДНОГО вида. Теперь редкость и материал
+ * выбираются один раз, а весь объём сундука уходит в него: приход виден
+ * сразу и приближает конкретный предмет.
+ *
+ * Объём сохранён прежним (dropCount), чтобы ценность сундука не поехала —
+ * изменилась только его форма.
+ */
 function rollBossChestLoot(chestId) {
   const chest = BOSS_CHEST_TYPES[chestId];
   if (!chest) return [];
 
+  const rarity = pickWeighted(chest.rarityWeights);
+  const materialId = pickMaterialByRarity(rarity);
+  if (!materialId) return [];
+
   const count = chest.dropCount.min + Math.floor(
     Math.random() * (chest.dropCount.max - chest.dropCount.min + 1),
   );
-  const drops = [];
-  for (let i = 0; i < count; i++) {
-    const rarity = pickWeighted(chest.rarityWeights);
-    const materialId = pickMaterialByRarity(rarity);
-    if (!materialId) continue;
-    const qty = rarity === 'epic' ? 1 + (Math.random() < 0.3 ? 1 : 0)
-      : rarity === 'rare' ? 1 + Math.floor(Math.random() * 2)
-        : 1 + Math.floor(Math.random() * 3);
-    drops.push({ materialId, count: qty });
-  }
-  return drops;
+  return [{ materialId, count }];
+}
+
+/**
+ * Шанс материала из ОБЫЧНОГО сундука (2.0.27, решение владельца: «в обычные
+ * сундуки добавь материалы с вероятностью 20 процентов»).
+ *
+ * До этого материалы приходили только из боссовых сундуков и заданий, и между
+ * боссами добыча стояла. Двадцать процентов — добавка, а не второй источник:
+ * сундук по-прежнему про ресурсы, материал в нём приятная редкость.
+ *
+ * Редкость привязана к классу сундука, иначе деревянный сыпал бы эпик наравне
+ * с золотым и обесценивал боссов.
+ */
+const PLAIN_CHEST_MATERIAL_CHANCE = 0.20;
+const PLAIN_CHEST_RARITY = {
+  wood: { common: 1 },
+  iron: { common: 0.7, rare: 0.3 },
+  gold: { rare: 0.7, epic: 0.3 },
+};
+
+/** @returns {{materialId:string,count:number}|null} null — в этот раз не повезло. */
+function rollPlainChestMaterial(chestId, rng = Math.random) {
+  const weights = PLAIN_CHEST_RARITY[chestId];
+  if (!weights) return null;
+  if (rng() >= PLAIN_CHEST_MATERIAL_CHANCE) return null;
+  const rarity = pickWeighted(weights);
+  const materialId = pickMaterialByRarity(rarity);
+  if (!materialId) return null;
+  // Эпик — строго по одному: он и с боссов идёт штучно.
+  const count = rarity === 'epic' ? 1 : 1 + Math.floor(rng() * 2);
+  return { materialId, count };
 }
 
 function mergeMaterialDrops(drops) {
@@ -142,6 +180,8 @@ function openBossChest(user, chestId) {
 }
 
 module.exports = {
+  rollPlainChestMaterial,
+  PLAIN_CHEST_MATERIAL_CHANCE,
   ensureUserMaterials,
   getMaterialAmount,
   addMaterial,
