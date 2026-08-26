@@ -179,7 +179,36 @@ function openBossChest(user, chestId) {
   return { ok: true, chestId, drops: materials };
 }
 
+/**
+ * Открыть НЕСКОЛЬКО боссовых сундуков за раз (2.0.28).
+ *
+ * Жалоба игрока: «boss chest u cant open all». Клиент умеет слать количество
+ * с 1.9.70 («сундуки босса тоже открываются пачкой»), а серверная ветка его
+ * молча игнорировала и вскрывала ровно один — игрок с двумя десятками сундуков
+ * жал кнопку двадцать раз.
+ *
+ * Броски идут ПОШТУЧНО: у каждого сундука свой материал и своё количество,
+ * иначе пачка выродилась бы в один умноженный дроп и потеряла разнообразие.
+ * Складываем уже в конце — mergeMaterialDrops сводит одинаковые в одну строку.
+ *
+ * @returns {{ok:true, chestId:string, opened:number, drops:Array}|{ok:false, error:string}}
+ */
+function openBossChests(user, chestId, count = 1) {
+  if (!isBossChestId(chestId)) return { ok: false, error: 'Неизвестный сундук босса' };
+  const have = backpackCount(user, 'chest', chestId);
+  if (have < 1) return { ok: false, error: 'Нет такого сундука в рюкзаке' };
+
+  const toOpen = Math.max(1, Math.min(Math.floor(Number(count) || 1), have));
+  const raw = [];
+  for (let i = 0; i < toOpen; i += 1) raw.push(...rollBossChestLoot(chestId));
+
+  backpackRemoveItem(user, 'chest', chestId, toOpen);
+  const materials = applyMaterialDrops(user, mergeMaterialDrops(raw));
+  return { ok: true, chestId, opened: toOpen, drops: materials };
+}
+
 module.exports = {
+  openBossChests,
   rollPlainChestMaterial,
   PLAIN_CHEST_MATERIAL_CHANCE,
   ensureUserMaterials,

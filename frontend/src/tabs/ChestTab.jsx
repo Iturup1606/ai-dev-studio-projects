@@ -343,9 +343,11 @@ export default function ChestTab({ backpackItems, userId, onUserUpdate, onError 
     setBusy(false);
   }
 
-  // 1.9.70: сундуки босса тоже открываются пачкой. Сервер принимает count до 10
-  // за раз (/api/chest/open), просто клиент всегда слал единицу — приходилось
-  // жать по одному разу на каждый сундук.
+  // 1.9.70: сундуки босса тоже открываются пачкой — клиент шлёт количество.
+  // 2.0.28: до этой версии СЕРВЕР его игнорировал и вскрывал ровно один, так
+  // что «открыть все» открывало один. Чинилась серверная ветка /api/chest/open;
+  // здесь правок не потребовалось, кроме этого комментария — он врал про «до 10
+  // за раз», предел на самом деле CHEST_OPEN_MAX.
   async function openBossChest(chestId, count = 1) {
     if (busy || openingBossId) return;
     setOpeningBossId(chestId);

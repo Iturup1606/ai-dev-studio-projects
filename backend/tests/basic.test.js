@@ -2400,3 +2400,64 @@ describe('territory recall — штраф за досрочный отзыв', (
     assert.equal(recallPenaltyPct({ claimed: false }), 0);
   });
 });
+
+/**
+ * Боссовые сундуки открываются ПАЧКОЙ (2.0.28).
+ *
+ * Жалоба игрока: «boss chest u cant open all». Клиент шлёт количество с 1.9.70,
+ * а серверная ветка /api/chest/open его молча игнорировала и вскрывала ровно
+ * один — кнопка «открыть все» открывала один сундук из двадцати.
+ */
+describe('пачка боссовых сундуков', () => {
+  const { openBossChests, ensureUserMaterials } = require('../materials');
+  const { backpackAddItem, backpackCount } = require('../backpack');
+
+  const withChests = (id, n) => {
+    const user = { backpackItems: {}, materials: {} };
+    ensureUserMaterials(user);
+    backpackAddItem(user, 'chest', id, n);
+    return user;
+  };
+
+  it('открывает столько, сколько попросили', () => {
+    const user = withChests('boss_epic_chest', 20);
+    const r = openBossChests(user, 'boss_epic_chest', 20);
+    assert.equal(r.ok, true);
+    assert.equal(r.opened, 20);
+    assert.equal(backpackCount(user, 'chest', 'boss_epic_chest'), 0, 'все сундуки списаны');
+  });
+
+  it('броски ПОШТУЧНЫЕ — пачка не вырождается в один умноженный дроп', () => {
+    // Иначе двадцать сундуков дали бы один материал ×20 вместо россыпи, и
+    // смысл открывать пачкой пропал бы: рецепты просят разные трофеи.
+    const user = withChests('boss_epic_chest', 30);
+    const r = openBossChests(user, 'boss_epic_chest', 30);
+    assert.ok(r.drops.length > 1, `видов материалов ${r.drops.length} — броски слиплись в один`);
+  });
+
+  it('просьба сверх остатка обрезается, а не отклоняется', () => {
+    const user = withChests('boss_common_chest', 3);
+    const r = openBossChests(user, 'boss_common_chest', 999);
+    assert.equal(r.opened, 3);
+    assert.equal(backpackCount(user, 'chest', 'boss_common_chest'), 0);
+  });
+
+  it('без сундуков — понятный отказ, а не пустой успех', () => {
+    const user = withChests('boss_common_chest', 0);
+    const r = openBossChests(user, 'boss_common_chest', 5);
+    assert.equal(r.ok, false);
+    assert.match(r.error, /рюкзак/i);
+  });
+
+  it('роут /api/chest/open читает количество и для боссовых', () => {
+    // Контракт: раньше ветка боссовых сундуков не смотрела на count вовсе.
+    const fs2 = require('node:fs');
+    const path2 = require('node:path');
+    const src = fs2.readFileSync(path2.join(__dirname, '..', 'server.js'), 'utf8');
+    const i = src.indexOf('if (isBossChestId(chestId))');
+    const branch = src.slice(i, i + 1800);
+    assert.match(branch, /parseBoundedInt\(count/, 'ветка обязана разбирать count');
+    assert.match(branch, /openBossChests\(user, chestId/, 'и звать пакетное открытие');
+    assert.match(branch, /questProgress\(user, 'chestsOpened', result\.opened\)/, 'задание считает все открытые');
+  });
+});

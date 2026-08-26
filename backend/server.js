@@ -388,6 +388,7 @@ const {
   rollBossChestType,
   isBossChestId,
   openBossChest,
+  openBossChests,
   addMaterial,
   canPayMaterials,
   payMaterials,
@@ -6181,15 +6182,32 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
         const dup = ac.assertNotClaimed(user, 'boss_chest_open', openClaimId);
         if (!dup.ok) return { status: 400, body: dup };
 
-        const result = openBossChest(user, chestId);
+        /**
+         * Боссовые сундуки открываются ПАЧКОЙ (2.0.28, жалоба игрока «boss chest
+         * u cant open all»). Клиент шлёт количество с 1.9.70, а эта ветка его
+         * игнорировала и вскрывала ровно один: с двумя десятками сундуков
+         * приходилось жать кнопку двадцать раз. Границы те же, что у обычных
+         * сундуков, — запрос надо чем-то ограничивать, иначе клиент попросит
+         * миллион и подвесит обработчик.
+         */
+        const bossCount = count == null ? 1 : parseBoundedInt(count, { min: 1, max: CHEST_OPEN_MAX });
+        if (bossCount == null) {
+          return { status: 400, body: { error: 'Некорректное количество', code: 'INVALID_AMOUNT' } };
+        }
+        const result = openBossChests(user, chestId, bossCount);
         if (!result.ok) return { status: 400, body: { error: result.error } };
 
         ensureAccountExpertise(user);
-        const bloodRubiesDrop = rollBloodRubyDrop('boss_chest', user.expertise);
+        // Рубины бросаем на КАЖДЫЙ сундук: иначе пачка из двадцати давала бы
+        // один шанс на все двадцать.
+        let bloodRubiesDrop = 0;
+        for (let i = 0; i < result.opened; i += 1) {
+          bloodRubiesDrop += rollBloodRubyDrop('boss_chest', user.expertise);
+        }
         if (bloodRubiesDrop > 0) addBloodRubies(user, bloodRubiesDrop, 'boss_chest');
 
-        ac.recordClaim(user, 'boss_chest_open', openClaimId, { requestId, chestId });
-        questProgress(user, 'chestsOpened', 1);
+        ac.recordClaim(user, 'boss_chest_open', openClaimId, { requestId, chestId, count: result.opened });
+        questProgress(user, 'chestsOpened', result.opened);
         ac.runAntiAbuseChecks(user, 'reward', req, { chestId, type: 'boss_chest' });
         await saveDataToDisk(user.id);
 
@@ -6202,6 +6220,7 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
             // Ключ i18n (chest.name.*); chestName — русский фолбэк.
             chestNameKey: chestDef?.nameKey || `chest.name.${chestId}`,
             isBossChest: true,
+            opened: result.opened,
             drops: result.drops,
             bloodRubiesDrop,
             materials: { ...(user.materials || {}) },
