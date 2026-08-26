@@ -1105,6 +1105,10 @@ function registerBattleRoutes(app, deps) {
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
     const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
+    // Бой в башне — такой же бой (2.0.27). Счётчик дневного задания «Проведи N
+    // боёв» вызывался только в /api/battle/pve и /api/battle/pvp, а башню
+    // пропускал: игрок делал 12 боёв, засчитывалось 9. Жалоба владельца.
+    questProgress(user, 'battles');
     applyBattleDmg(user, heroUids, 0.5, { won: result.winner === 'A' });
     const requestId = req.securityContext?.requestId;
     if (result.winner === 'A') {

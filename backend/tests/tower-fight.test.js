@@ -35,7 +35,9 @@ function freshUser(over = {}) {
   };
 }
 
+const questCalls = [];
 function makeHarness({ enemyFactory = WEAK_MOB, tokenEvents = [] } = {}) {
+  questCalls.length = 0;
   const users = { [USER_ID]: freshUser() };
   const routes = {};
   const app = {
@@ -45,6 +47,10 @@ function makeHarness({ enemyFactory = WEAK_MOB, tokenEvents = [] } = {}) {
 
   registerBattleRoutes(app, {
     users,
+    // 2.0.27: башня теперь засчитывает бой в дневное задание — раньше счётчик
+    // звали только pve и pvp, и 12 боёв превращались в 9. Заглушка обязана
+    // быть здесь: без неё роут падает на вызове, и она же ведёт учёт для теста.
+    questProgress: (u, key) => questCalls.push(key),
     ac: {
       assertActionAllowed: () => ({ ok: true }),
       // Сессия превью боя: floor не фиксируем (null), сид нужен симулятору.
@@ -201,4 +207,48 @@ test('tower/status: закрытая башня сообщает unlocked=false 
   await h.routes['GET /api/tower/status/:userId']({ params: { userId: USER_ID } }, res);
   assert.equal(res.body.unlocked, false);
   assert.equal(res.body.minLordLevel, 2);
+});
+
+
+/**
+ * Бой в башне обязан считаться дневным заданием (2.0.27).
+ *
+ * Счётчик questProgress(user,'battles') вызывался только в /api/battle/pve и
+ * /api/battle/pvp, а башню пропускал. Жалоба владельца: «провёл 12 боёв, а
+ * засчиталось 9» — ровно бои из башни и терялись.
+ */
+test('бой в башне засчитывается в задание «Проведи N боёв»', async () => {
+  const h = makeHarness();
+  await h.fight(1);
+  assert.ok(
+    questCalls.includes('battles'),
+    'башня не позвала счётчик боёв — задание снова будет отставать',
+  );
+});
+
+/**
+ * Деревянные и железные сундуки обязаны выпадать (2.0.27).
+ *
+ * В 2.0.22 дроп сузили до каждого 10-го этажа. Но тип сундука зависит от
+ * этажа: боссовый → золотой, каждый пятый → железный, остальные → деревянный.
+ * Отсечка «только каждый десятый» совпала ровно с боссовыми этажами, и два
+ * типа сундуков перестали выпадать ВООБЩЕ. Жалоба владельца: «деревянный и
+ * железный не падают, хотя написано что должны».
+ *
+ * Тест держит связку правила и типов: если снова введут отсечку по этажам,
+ * не проверив chestTypeForFloor, он упадёт.
+ */
+test('сундук может выпасть на любом этаже, а не только на рубеже', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+
+  const chance = src.slice(src.indexOf('function chestDropChance'), src.indexOf('function chestDropChance') + 260);
+  assert.ok(!/isChestMilestoneFloor|% *10 *=== *0/.test(chance),
+    'отсечка по рубежным этажам вернулась — деревянные и железные снова не выпадут');
+
+  // Типы по этажам: 5-й железный, 3-й деревянный — оба должны быть достижимы.
+  const types = src.slice(src.indexOf('function chestTypeForFloor'), src.indexOf('function chestTypeForFloor') + 200);
+  assert.match(types, /floor % 5 === 0/, 'железный сундук привязан к каждому 5-му этажу');
+  assert.match(types, /return 'wood'/, 'деревянный — сундук по умолчанию');
 });

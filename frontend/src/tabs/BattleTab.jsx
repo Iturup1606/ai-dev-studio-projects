@@ -555,13 +555,14 @@ export default function BattleTab({
 
 
   const handleBackToArena = useCallback(() => {
-    onResetResult();
+    // 'back' — игрок уходит из боя; только здесь уместна подсказка обучения.
+    onResetResult('back');
     setSelectedFloor(null);
   }, [onResetResult]);
 
   const handleNextFloor = useCallback(() => {
     const floor = battleMeta?.floor;
-    onResetResult();
+    onResetResult('next');
     if (floor) setSelectedFloor(floor + 1);
   }, [battleMeta, onResetResult]);
 
@@ -569,7 +570,7 @@ export default function BattleTab({
   // но игрок каждый раз возвращался в список и выбирал этаж заново.
   const handleRepeatFloor = useCallback(() => {
     const floor = battleMeta?.floor;
-    onResetResult();
+    onResetResult('repeat');
     if (floor) setSelectedFloor(floor);
   }, [battleMeta, onResetResult]);
 

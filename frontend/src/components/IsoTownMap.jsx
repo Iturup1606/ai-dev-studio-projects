@@ -158,6 +158,10 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
     return key ? queues.find((q) => q.type === 'building' && q.key === key) || null : null;
   };
   const [speedupFor, setSpeedupFor] = useState(null); // объект здания при открытом попапе ускорения
+  // 2.0.27: гейт от второго нажатия и текст отказа — раньше ошибка глоталась
+  // молча, и игрок жал ещё раз, считая, что первое нажатие не прошло.
+  const [speedupBusy, setSpeedupBusy] = useState(false);
+  const [speedupError, setSpeedupError] = useState('');
   const fmtEta = (ms) => {
     const sec = Math.max(0, Math.ceil(ms / 1000));
     const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
@@ -581,18 +585,48 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
               <button
                 type="button"
                 className="iso-town__speedup-btn"
-                disabled={(user?.resources?.crystals || 0) < cost}
+                disabled={speedupBusy || (user?.resources?.crystals || 0) < cost}
                 onClick={async () => {
+                  /**
+                   * 2.0.27. Раньше здесь стоял `catch {}` с пометкой «показывать
+                   * нечего». Оказалось — есть что: если сервер отказал или не смог
+                   * сохранить (конфликт версии, недоступное хранилище), игрок не
+                   * видел НИЧЕГО. Окно оставалось прежним, стройка не двигалась, и
+                   * он жал второй раз. Отсюда жалоба «списало алмазы дважды, а
+                   * замок не достроился»: молчаливый отказ выглядит ровно как
+                   * «нажатие не засчиталось».
+                   *
+                   * Теперь: ошибка показывается, повторное нажатие заблокировано
+                   * на время запроса, а на ЛЮБОМ исходе профиль перечитывается —
+                   * экран показывает настоящее состояние сразу, без перезагрузки
+                   * страницы (просьба владельца).
+                   */
+                  if (speedupBusy) return;
+                  setSpeedupBusy(true);
+                  setSpeedupError('');
                   try {
                     const data = await api('/api/building/speedup', { userId, slot });
                     onUserUpdate?.(data.user);
                     setSpeedupFor(null);
-                  } catch { /* показывать нечего: цена меняется каждую секунду */ }
+                  } catch (e) {
+                    setSpeedupError(e?.message || t('common.error'));
+                    // Сервер мог успеть списать и сохранить до сбоя ответа —
+                    // показываем то, что на самом деле лежит в профиле.
+                    try {
+                      const fresh = await api(`/api/user/${userId}`);
+                      if (fresh?.user) onUserUpdate?.(fresh.user);
+                    } catch { /* перечитать не вышло — оставляем как есть */ }
+                  } finally {
+                    setSpeedupBusy(false);
+                  }
                 }}
               >
-                ⚡ {t('isoTown.speedup')} · {cost} 💎
+                {speedupBusy ? '…' : `⚡ ${t('isoTown.speedup')} · ${cost} 💎`}
               </button>
-              <button type="button" className="iso-town__info-close" onClick={() => setSpeedupFor(null)}>
+              {speedupError && (
+                <p className="iso-town__info-text iso-town__speedup-error">{speedupError}</p>
+              )}
+              <button type="button" className="iso-town__info-close" onClick={() => { setSpeedupFor(null); setSpeedupError(''); }}>
                 {t('common.close')}
               </button>
             </div>

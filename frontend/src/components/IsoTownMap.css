@@ -373,3 +373,12 @@
 }
 .iso-town__speedup-btn:disabled { opacity: 0.45; cursor: default; }
 .iso-town__bld-build { pointer-events: auto; cursor: pointer; }
+
+/* Отказ ускорения — раньше он глотался молча, и игрок жал второй раз, теряя
+   алмазы впустую. Текст красный и прямо под кнопкой, чтобы его нельзя было
+   не заметить (2.0.27). */
+.iso-town__speedup-error {
+  margin-top: 6px;
+  color: #ff9aa4;
+  font-weight: 600;
+}

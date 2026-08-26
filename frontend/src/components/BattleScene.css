@@ -3528,6 +3528,29 @@
   0%, 100% { transform: scaleY(1); }
   50%      { transform: scaleY(1.019); }
 }
+/*
+  ЗЕРКАЛО ВРАГА ДОЛЖНО ПЕРЕЖИВАТЬ ДЫХАНИЕ (2.0.27).
+
+  Враги стоят справа и рисуются отражёнными — класс battle-sprite-img--flip
+  ставит transform: scaleX(-1). Но «дыхание» выше — тоже АНИМАЦИЯ transform, и
+  у неё селектор сильнее: её кадры задают чистый scaleY(...) и затирают scaleX,
+  то есть молча разворачивают врага спиной к героям.
+
+  Именно это ловил владелец: «боссы в подземелье задом», «в башне все задом»,
+  «мировой босс задом». Обычные монстры из MONSTER_ART_FACES_LEFT выглядели
+  нормально просто потому, что их и не зеркалят.
+
+  Правило: ЛЮБАЯ анимация transform на .battle-sprite-img обязана иметь
+  зеркальный дубль, иначе она снова развернёт врагов. В файле их уже два:
+  battle-unit-idle-flip и этот. Добавляешь третью — добавь и дубль.
+*/
+@keyframes battle-idle-breathe-flip {
+  0%, 100% { transform: scaleX(-1) scaleY(1); }
+  50%      { transform: scaleX(-1) scaleY(1.019); }
+}
+.battle-unit__sprite-wrap .battle-sprite-img--stance.battle-sprite-img--flip:not(.velvet-skeleton) {
+  animation-name: battle-idle-breathe-flip;
+}
 .battle-unit__sprite-wrap .battle-sprite-img--stance:not(.velvet-skeleton) {
   transform-origin: bottom center;
   animation: battle-idle-breathe 3.1s ease-in-out infinite;

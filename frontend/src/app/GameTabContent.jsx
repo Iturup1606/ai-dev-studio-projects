@@ -275,7 +275,7 @@ export default function GameTabContent(props) {
         battleCombatReport={battleCombatReport}
         battleTeamSnapshot={battleTeamSnapshot}
         opponentName={opponentName}
-        onResetResult={() => {
+        onResetResult={(reason) => {
           setBattleResult(null);
           setBattleMeta(null);
           setBattleChestDrop(null);
@@ -285,7 +285,21 @@ export default function GameTabContent(props) {
           setPvpOutcome(null);
           setBattleCombatReport(null);
           setBattleTeamSnapshot(null);
-          if (onboardingStep === 2) navigate('heroes');
+          /**
+           * Подсказка обучения «иди прокачай героя» (2.0.27).
+           *
+           * Раньше стояло безусловное `if (onboardingStep === 2) navigate('heroes')`,
+           * а этот сброс дёргают ТРИ кнопки: «Назад», «Следующий этаж» и «Ещё раз».
+           * Пока игрок на 2-м шаге — а снять его можно только прокачкой героя, то
+           * есть застрять там легко — любая из них уносила из боя в героев.
+           * Жалоба владельца: «при нажатии следующий или назад после боя
+           * перекидывает в раздел герои».
+           *
+           * Теперь подсказка срабатывает только когда игрок САМ уходит с боя
+           * (reason === 'back'). «Следующий» и «Ещё раз» означают «хочу драться
+           * дальше» — перебивать их нельзя.
+           */
+          if (reason === 'back' && onboardingStep === 2) navigate('heroes');
         }}
         arenaEnergy={user.arenaEnergy}
         arenaEnergyMax={user.arenaEnergyMax}
