@@ -22,7 +22,13 @@ import { EQUIP_SELL_GOLD } from '../utils/backpackItems';
 import ResourceFloatLayer from '../components/ResourceFloatLayer';
 import TabTransition from '../components/TabTransition';
 import BottomNav from '../components/BottomNav';
-const LazySeasonPassModal = lazy(() => import('../components/SeasonPassModal'));
+import { lazyTab } from './lazyWithRetry';
+// lazyTab (не голый lazy()): тот же класс риска, что у вкладок — тихий
+// resolve() без default (старый WebView/service-worker) валил экран пропуска
+// с "Cannot read properties of undefined (reading 'default')" мимо всех
+// перехватчиков. У пропуска УЖЕ был похожий краш (см. комментарий у
+// LazySeasonPassModal ниже про displayResources) — тот же класс защиты сюда.
+const LazySeasonPassModal = lazyTab(() => import('../components/SeasonPassModal'), 'SeasonPassModal');
 const LazyOnboardingGuide = lazy(() => import('../components/OnboardingGuide'));
 
 // Корневой layout GameApp (scene, модалки, TopPanel, BottomNav) — перенесён как есть.

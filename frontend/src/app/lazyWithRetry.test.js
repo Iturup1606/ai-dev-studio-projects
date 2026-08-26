@@ -85,4 +85,40 @@ describe('ленивая вкладка переживает деплой', () =
     expect(load).toHaveBeenCalledTimes(1);
     expect(reload).not.toHaveBeenCalled();
   });
+
+  // Прод-инцидент (offer/Season Pass): client-error лог — "Cannot read
+  // properties of undefined (reading 'default')". Причина НЕ в данных оффера:
+  // это тот же класс бага, что и в остальных тестах этого файла (битый чанк
+  // после деплоя), но в варианте, который старая обёртка не ловила — import()
+  // не РЕДЖЕКТИТСЯ (тогда сработал бы retry выше), а РЕЗОЛВИТСЯ пустым
+  // значением (некоторые WebView/service-worker кейсы отдают такой "успех"
+  // вместо честной сетевой ошибки). React.lazy падает уже на рендере, читая
+  // .default у undefined, — мимо try/catch этой обёртки и мимо
+  // chunkReload.js (там ловятся только реджекты/событие ошибки скрипта).
+  it('модуль резолвится БЕЗ default (не реджект!) лечится повтором как обрыв чанка', async () => {
+    const load = vi.fn()
+      .mockResolvedValueOnce(undefined) // «успешный» import(), но без default — баг offer-вкладки
+      .mockResolvedValueOnce({ default: () => null });
+    const reload = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ reload });
+
+    const comp = lazyTab(load, 'LimitedOfferTab');
+    const mod = await factoryOf(comp)();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(mod?.default).toBeTypeOf('function');
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it('модуль всегда резолвится без default → две неудачи → одна перезагрузка', async () => {
+    const load = vi.fn().mockResolvedValue(undefined);
+    const reload = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ reload });
+
+    const comp = lazyTab(load, 'LimitedOfferTab');
+    const pending = factoryOf(comp)();
+    await Promise.race([pending, new Promise((r) => setTimeout(r, 50))]);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(reload).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem('aob_chunk_reload_LimitedOfferTab')).toBe('1');
+  });
 });

@@ -25,11 +25,32 @@ function isChunkLoadError(err) {
   return /Loading chunk|Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(msg);
 }
 
+/**
+ * Некоторые окружения (старый WebView внутри Telegram, service-worker,
+ * подменивший ответ на закэшированный/пустой) не РЕДЖЕКТЯТ import() ни одним
+ * из сообщений выше — динамический импорт тихо РЕЗОЛВИТСЯ пустым значением
+ * вместо честной сетевой ошибки. Тогда try/catch ниже ничего не ловит: этот
+ * же класс бага (битый чанк после деплоя) проявляется как «Cannot read
+ * properties of undefined (reading 'default')» — её бросает уже сам
+ * React.lazy на рендере (читает .default у результата), СНАРУЖИ этого
+ * catch, и ни ретрай здесь, ни chunkReload.js (тот ловит только реджекты и
+ * событие ошибки скрипта) не срабатывают. Проверяем форму модуля сами и
+ * синтезируем ошибку с текстом, который узнаёт isChunkLoadError — дальше это
+ * тот же самый, уже проверенный путь восстановления (повтор → одна
+ * перезагрузка).
+ */
+function assertValidModule(mod) {
+  if (!mod?.default) {
+    throw new Error('Failed to fetch dynamically imported module: resolved without a usable export');
+  }
+  return mod;
+}
+
 export function lazyTab(load, name = 'tab') {
   return lazy(async () => {
     const flagKey = `${RELOAD_FLAG_PREFIX}${name}`;
     try {
-      const mod = await load();
+      const mod = assertValidModule(await load());
       // Загрузилось — снимаем метку, иначе следующий настоящий сбой не получит
       // своей единственной перезагрузки.
       try { sessionStorage.removeItem(flagKey); } catch { /* приватный режим */ }
@@ -37,7 +58,7 @@ export function lazyTab(load, name = 'tab') {
     } catch (err) {
       if (!isChunkLoadError(err)) throw err;
       try {
-        const mod = await load();
+        const mod = assertValidModule(await load());
         try { sessionStorage.removeItem(flagKey); } catch { /* noop */ }
         return mod;
       } catch (err2) {
