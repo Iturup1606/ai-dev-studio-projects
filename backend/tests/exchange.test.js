@@ -172,13 +172,14 @@ describe('лавка: карты, алмазы и рубины', () => {
     assert.equal(ex.balanceOf({ resources: { gold: 7 } }, 'gold'), 7);
   });
 
-  it('рубины не продаются, когда их дневной потолок уже набран', () => {
-    // Иначе игрок платит миллион, а начисление молча срежется потолком.
+  it('обмен на рубины доступен даже при выбранном дневном потолке начисления', () => {
+    // Решение владельца: «обмен всегда доступен». Источник 'exchange' объявлен
+    // безлимитным (RUBY_UNCAPPED_SOURCES) — общий потолок 300, выбранный в боях,
+    // рубиновый ЛОТ больше не отбивает. Ограничивает лот только свой лимит 2/день.
     const today = new Date(T0).toISOString().slice(0, 10);
-    const capped = player({ rubyEarnDay: today, rubyEarnToday: 250 });
+    const capped = player({ rubyEarnDay: today, rubyEarnToday: 300 });
     const r = ex.planCardCraft(capped, { recipeId: 'bloodRubies', now: T0 });
-    assert.equal(r.ok, false);
-    assert.equal(r.code, 'EXCHANGE_RUBY_CAP');
+    assert.equal(r.ok, true);
   });
 
   it('у каждого лота СВОЙ дневной счётчик', () => {
@@ -237,32 +238,31 @@ describe('конфиг для экрана', () => {
   });
 
   /**
-   * Жалоба игрока (2.0.8): «лимит один на всех, а не на аккаунт». Лимиты как
-   * раз персональные — врал экран. Рубиновый лот писал «2 из 2 сегодня», то
-   * есть «бери», а крафт отбивался ДРУГИМ ограничением: дневным потолком
-   * начисления рубинов, который игрок уже выбрал в боях. Теперь лот несёт и
-   * этот остаток, чтобы причина была видна до нажатия.
+   * Жалоба игрока (2.0.8) была про общий потолок 300, который отбивал рубиновый
+   * лот, хотя сам лот показывал «2 из 2». Владелец решил радикально: обмен на
+   * рубины БЕЗЛИМИТНЫЙ (RUBY_UNCAPPED_SOURCES). Значит лот не несёт потолка
+   * вовсе — ни total, ни left, — и экран не рисует ложную преграду.
    */
-  it('рубиновый лот несёт остаток дневного потолка начисления', () => {
+  it('рубиновый лот не несёт дневного потолка — обмен всегда доступен', () => {
     const u = player();
     const c = ex.publicExchangeConfig(u, T0);
     const ruby = c.recipes.find((r) => r.id === 'bloodRubies');
-    assert.equal(ruby.gainCapTotal, BLOOD_RUBY_DAILY_CAP);
-    assert.equal(ruby.gainCapLeft, BLOOD_RUBY_DAILY_CAP);
+    assert.equal(ruby.gainCapTotal, null);
+    assert.equal(ruby.gainCapLeft, null);
     assert.equal(ruby.gainCapBlocked, false);
   });
 
-  it('выбранный потолок помечает лот, даже когда покупки лота остались', () => {
+  it('выбранный общий потолок 300 больше НЕ помечает и не блокирует рубиновый лот', () => {
     const u = player();
     u.rubyEarnDay = new Date(T0).toISOString().slice(0, 10);
     u.rubyEarnToday = BLOOD_RUBY_DAILY_CAP;
     const ruby = ex.publicExchangeConfig(u, T0).recipes.find((r) => r.id === 'bloodRubies');
 
-    assert.equal(ruby.left, 2, 'сам лот ещё не тронут — именно это и путало игрока');
-    assert.equal(ruby.gainCapLeft, 0);
-    assert.equal(ruby.gainCapBlocked, true);
-    // Сервер отобьёт крафт: экран обязан показать ту же причину заранее.
-    assert.equal(ex.planCardCraft(u, { recipeId: 'bloodRubies', now: T0 }).code, 'EXCHANGE_RUBY_CAP');
+    assert.equal(ruby.left, 2, 'сам лот ещё не тронут');
+    assert.equal(ruby.gainCapLeft, null);
+    assert.equal(ruby.gainCapBlocked, false);
+    // И сервер пропускает крафт: безлимитный источник потолком не отбивается.
+    assert.equal(ex.planCardCraft(u, { recipeId: 'bloodRubies', now: T0 }).ok, true);
   });
 
   it('лоты без рубинов потолком не помечаются', () => {

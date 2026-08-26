@@ -54,6 +54,35 @@ const SUMMON_CRYSTALS_SINGLE = 100;
 const { bloodRubyDailyLeft, BLOOD_RUBY_DAILY_CAP } = require('./account-talents');
 
 /**
+ * Та же скидка Кузницы, по которой сервер считает крафт (building-bonuses,
+ * потолок 25%). Экран обмена печатает «скидка кузницы N%», но раньше она
+ * нигде не применялась: ресурсный крафт убрали, а рубиновый лот платил полную
+ * цену. Владелец: скидка обязана бить по кровавым рубинам.
+ */
+const { buildingDiscount } = require('./building-bonuses');
+
+/**
+ * Золотая цена лота с учётом скидки Кузницы.
+ *
+ * Скидку получают только лоты, которые платят кровавыми рубинами — остальным
+ * (алмазы, ключи) Кузница ни при чём. Считаем СЕРВЕР одним местом: и экран
+ * (publicExchangeConfig), и списание (planCardCraft) берут одно и то же число,
+ * иначе интерфейс снова покажет одну цену, а спишется другая.
+ */
+function forgeDiscountedCost(user, recipe) {
+  const out = { ...recipe.cost };
+  const rubies = Number(recipe?.gain?.bloodRubies) || 0;
+  if (rubies <= 0) return out;
+  const level = Number(user?.buildings?.kuznitsa?.level) || 1;
+  const disc = buildingDiscount(level);
+  if (!(disc > 0)) return out;
+  for (const [k, v] of Object.entries(out)) {
+    out[k] = Math.max(1, Math.round(Number(v) * (1 - disc)));
+  }
+  return out;
+}
+
+/**
  * Источник начисления рубинов. НЕ 'shop_purchase': тот путь не ограничен
  * потолком, потому что там платят настоящими деньгами. Здесь платят золотом,
  * которое фармится, — значит общий дневной потолок обязателен.
@@ -227,12 +256,13 @@ function planCardCraft(user, { recipeId, now = Date.now() } = {}) {
     return deny('EXCHANGE_RUBY_CAP', 'Дневной потолок кровавых рубинов уже набран');
   }
 
-  for (const [key, need] of Object.entries(recipe.cost)) {
+  const cost = forgeDiscountedCost(user, recipe);
+  for (const [key, need] of Object.entries(cost)) {
     if (balanceOf(user, key) < need) {
       return deny('EXCHANGE_NOT_ENOUGH', 'Не хватает ресурсов');
     }
   }
-  return { ok: true, recipe, cost: { ...recipe.cost }, gain: { ...recipe.gain } };
+  return { ok: true, recipe, cost, gain: { ...recipe.gain } };
 }
 
 /**
@@ -287,13 +317,16 @@ function publicExchangeConfig(user, now = Date.now()) {
       const capLeft = rubies > 0 ? bloodRubyDailyLeft(user, RUBY_SOURCE, now) : null;
       return {
         id: r.id,
-        cost: { ...r.cost },
+        cost: forgeDiscountedCost(user, r),
         gain: { ...r.gain },
         limit: r.limit,
         left: lotRemainingToday(user, r.id, now),
         // null у лотов, которых потолок не касается — клиент их не помечает.
+        // Обмен объявлен безлимитным (RUBY_UNCAPPED_SOURCES): bloodRubyDailyLeft
+        // отдаёт Infinity, и лот НЕ несёт потолка вовсе — «обмен всегда доступен»
+        // (решение владельца). Потолок показываем только там, где он реально бьёт.
         gainCapLeft: Number.isFinite(capLeft) ? capLeft : null,
-        gainCapTotal: rubies > 0 ? BLOOD_RUBY_DAILY_CAP : null,
+        gainCapTotal: rubies > 0 && Number.isFinite(capLeft) ? BLOOD_RUBY_DAILY_CAP : null,
         gainCapBlocked: rubies > 0 && Number.isFinite(capLeft) ? capLeft < rubies : false,
       };
     }),

@@ -317,9 +317,11 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     try {
       const data = await api('/api/world-boss/buy-attempt', { userId });
       if (data.user) onUserUpdate?.(data.user);
-      // Состояние попыток свежее приходит следующим опросом; здесь достаточно
-      // обновить профиль (списанные алмазы) и снять блокировку кнопки.
       setMsg(t('worldBoss.buyDone', { cost: data.cost }));
+      // СРАЗУ обновляем состояние боя (attacksLeft/попытки), иначе кнопка
+      // «Атаковать» остаётся заблокированной старым значением до опроса (60с) —
+      // «купил попытку, а атаковать нельзя».
+      await load();
     } catch (e) {
       setMsg(normalizeAppError(e, t));
     }
@@ -385,7 +387,11 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
     ? state.progressPct
     : (state.maxHp ? Math.round(((state.maxHp - state.hp) / state.maxHp) * 1000) / 10 : 0);
   const bossName = boss.nameKey ? t(boss.nameKey) : boss.name;
-  const canAttack = win.active && win.attacksLeft > 0 && state.hp > 0 && !busy;
+  // Гейт держит СЕРВЕР: окно активно и остались попытки. Нулевой HP босса атаку
+  // НЕ запирает — убийство коллективное, событие не закрывается, и купленная
+  // попытка обязана сработать (иначе «попытка отображается, а атаковать нельзя»).
+  // Зеркало `state.hp > 0` на клиенте как раз и врало против серверного правила.
+  const canAttack = win.active && win.attacksLeft > 0 && !busy;
   const claimable = milestones.some((m) => m.reached && !m.claimed);
   // Вне окна сервер отдаёт attacksLeft = 0 — но игрок ничего не потратил, ему
   // просто ещё нечего атаковать. Показываем полный запас, иначе три медальона

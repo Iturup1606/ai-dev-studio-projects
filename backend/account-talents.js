@@ -245,7 +245,9 @@ function scaleRewardsByAccountTalents(rewards, expertise) {
 // Дневной потолок ЗАработанных кровавых рубинов — против farm-to-win (рубины качают
 // постоянные аккаунт-таланты +ATK/+HP/-урон). Платные/админ-источники не капятся.
 const BLOOD_RUBY_DAILY_CAP = 300;
-const RUBY_UNCAPPED_SOURCES = new Set(['season_pass', 'debug', 'shop_purchase']);
+// 'exchange' — обмен золота на рубины (1 млн → 100, свой лимит 2/день). Владелец
+// решил: обмен всегда доступен, не упирается в общий дневной потолок 300.
+const RUBY_UNCAPPED_SOURCES = new Set(['season_pass', 'debug', 'shop_purchase', 'exchange']);
 function isUncappedRubySource(source) {
   const s = String(source || '');
   return s.startsWith('admin_grant') || RUBY_UNCAPPED_SOURCES.has(s);
