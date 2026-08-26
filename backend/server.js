@@ -8147,6 +8147,11 @@ if (!Array.isArray(rawSacrifice)) return null;
   const burned = victims.map((h) => ({ uid: h.uid, templateId: h.templateId, name: h.name }));
   const burnedUids = new Set(victims.map((h) => h.uid));
   user.heroes = user.heroes.filter((h) => !burnedUids.has(h.uid));
+  // 2.0.27 чистит витрину на каждом СВЕЖЕМ чтении профиля (findUser fresh:true),
+  // но тёплый serverless-инстанс может отдавать этого же игрока из памяти без
+  // fresh ещё несколько запросов — до следующей свежей загрузки сожжённый uid
+  // повис бы в displaySlots. Чистим сразу же, тем же ensureDisplaySlots.
+  ensureDisplaySlots(user);
   hero.stars += 1;
 
   const fused = {

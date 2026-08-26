@@ -748,7 +748,13 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
           }
 
           // Лимит 2/2: пустые слоты неактивны, пока не снимут героя. Занятые — тапаются (снять/сменить).
-          const blockedByLimit = !assignedHero && atLimit;
+          // Слот с "мёртвым" uid (assignedUid есть, assignedHero не нашёлся — герой
+          // удалён/зафьюжен) НЕ блокируем никогда: сервер (ensureDisplaySlots,
+          // 2.0.27) чистит такие записи на каждом свежем чтении профиля, но между
+          // чтениями (тёплый инстанс отдаёт кэш без fresh) запись может ненадолго
+          // повиснуть — и раньше !assignedHero считал такой слот пустым и запирал
+          // его вместе с atLimit, не давая нажать "Убрать".
+          const blockedByLimit = !assignedUid && atLimit;
           return (
             <button
               key={slot.id}
