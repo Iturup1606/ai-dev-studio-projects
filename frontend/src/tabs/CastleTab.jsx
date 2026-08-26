@@ -693,7 +693,25 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
   // 1.9.73: выставить можно столько героев, сколько открыто слотов — раньше
   // предел был жёстко два, и открытие пятого-шестого слота ничего не давало.
   const DISPLAY_MAX = displayInfo?.heroLimit ?? unlockedCount;
-  const placedCount = Object.values(displaySlots).filter(Boolean).length;
+  /**
+   * Считаем ТОЛЬКО то, что игрок видит: слот открыт по уровню замка и герой в
+   * нём реально есть в коллекции (2.0.27, жалоба игрока AuroKai «снял героев и
+   * не могу поставить обратно, список не открывается»).
+   *
+   * Раньше считались все записи подряд. После сброса замок откатывается к
+   * первому, а мифики удаляются — в displaySlots оставались записи для
+   * ЗАКРЫТЫХ слотов и мёртвых героев. Счётчик показывал «4/3», atLimit
+   * становился true, пустые слоты уходили в disabled — и окно выбора героя не
+   * открывалось вовсе. Снять «лишних» было нельзя: их нет на экране.
+   *
+   * Сервер такие записи теперь чистит сам (ensureDisplaySlots), но считать
+   * видимое — правильнее в любом случае: цифра на экране обязана совпадать с
+   * тем, что под ней нарисовано.
+   */
+  const visibleSlotIds = new Set(DISPLAY_SLOTS.slice(0, unlockedCount).map((s) => s.id));
+  const placedCount = Object.entries(displaySlots)
+    .filter(([slotId, uid]) => uid && visibleSlotIds.has(slotId) && heroes.some((h) => h.uid === uid))
+    .length;
   const atLimit = placedCount >= DISPLAY_MAX;
   const sameElementActive = !!displayInfo?.sameElementActive;
   const sameElementPct = Math.round((displayInfo?.sameElementBonus || 0) * 100);

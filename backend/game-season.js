@@ -200,6 +200,12 @@ function hardResetUserForGameSeason(user, now = Date.now()) {
   };
   user.buildings = Object.fromEntries(BUILDING_IDS.map((id) => [id, { level: 1 }]));
   user.castleLevel = 1;
+  // Витрина замка привязана к его уровню: слоты 3–6 открываются с 4/7/10/13.
+  // Откатывая замок к первому, обязаны снять и выставленных героев — иначе в
+  // профиле остаются записи для ЗАКРЫТЫХ слотов, лимит считает их все, и игрок
+  // упирается в «можно выставить только N, сначала снимите одного», не видя на
+  // экране, кого снимать (2.0.27, жалоба игрока AuroKai).
+  user.displaySlots = {};
   user.research = {};
   user.territory = {};
   user.territorySlots = { gold: 2, wood: 2, stone: 2, iron: 2 };
@@ -389,6 +395,12 @@ function rolloverUserSeason(user, now = Date.now()) {
   // сбрасываются к стартовым, возвращать их бессмысленно.
   user.buildings = Object.fromEntries(BUILDING_IDS.map((id) => [id, { level: 1 }]));
   user.castleLevel = 1;
+  // Витрина замка привязана к его уровню: слоты 3–6 открываются с 4/7/10/13.
+  // Откатывая замок к первому, обязаны снять и выставленных героев — иначе в
+  // профиле остаются записи для ЗАКРЫТЫХ слотов, лимит считает их все, и игрок
+  // упирается в «можно выставить только N, сначала снимите одного», не видя на
+  // экране, кого снимать (2.0.27, жалоба игрока AuroKai).
+  user.displaySlots = {};
   user.constructionQueue = null;
   user.constructionQueue2 = null;
   // Активная очередь исследований тоже сгорает: институт (akademiya) откатывается

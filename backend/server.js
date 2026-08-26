@@ -1026,6 +1026,10 @@ function migratePlayerProfile(u) {
     u.displaySlots = {};
     u.displaySlotsResetV2 = true;
   }
+  // 2.0.27: витрина могла остаться с записями для закрытых слотов и удалённых
+  // героев (вайп сбрасывает замок и сносит мификов, а её не трогал). Чистим при
+  // каждом чтении профиля — застрявшие аккаунты чинятся сами.
+  ensureDisplaySlots(u);
 
   // 1.4.1: у старых профилей нет новых зданий карты (магазин, рынок) —
   // добавляем недостающие ключи, иначе улучшение падает на чтении уровня.
@@ -4283,6 +4287,9 @@ app.post('/api/castle/display', (req, res) => {
   // инкрементнулся) — иначе слот витрины считался закрытым, хотя замок уже вырос
   // (игрок с замком 7 не мог поставить героя в слот, требующий замок 7).
   autoClaimConstruction(user);
+  // Снимаем протухшие записи ДО проверок: иначе лимит считает слоты, которых
+  // на экране нет, и игрок упирается в «сначала снимите одного».
+  ensureDisplaySlots(user);
   const slotIdx = DISPLAY_SLOT_DEFS.findIndex((s) => s.id === slotId);
   if (slotIdx < 0) return res.status(400).json({ error: 'Неизвестный слот', code: 'DISPLAY_SLOT_INVALID' });
   if (slotIdx >= displaySlotsUnlocked(user)) return res.status(400).json({ error: 'Слот ещё закрыт', code: 'DISPLAY_SLOT_LOCKED' });
@@ -5675,6 +5682,44 @@ const DISPLAY_SLOT_DEFS = [
 // открыто слотов. Раньше стоял глухой предел в двоих: слоты открывались на 10 и
 // 13 уровнях замка, но ставить туда было некого — открытие вехи не давало
 // ничего. Теперь витрина растёт вместе с замком: 2 → 3 → 4 → 5 → 6.
+/**
+ * ЧИСТКА ВИТРИНЫ ЗАМКА (2.0.27).
+ *
+ * Жалоба игрока AuroKai: «снял героев с витрины и не могу поставить обратно —
+ * список героев не открывается». На экране при этом «Placed 4/3», а виден
+ * один герой.
+ *
+ * Причина: в user.displaySlots записи живут дольше, чем условия, при которых
+ * их поставили. Полный вайп сбрасывает castleLevel до 1 (открыто 2 слота
+ * вместо шести) и удаляет мификов — а витрину не трогает. Остаются записи для
+ * ЗАКРЫТЫХ слотов и для героев, которых у игрока больше нет. Лимит считал их
+ * все, упирался в потолок и отвечал «сначала снимите одного» — а снимать
+ * нечего: в интерфейсе этих слотов не видно.
+ *
+ * Чистим по двум признакам: слот должен быть открыт по текущему замку, а
+ * герой — реально быть в коллекции. Функция идемпотентна и дёшева; зовём её на
+ * чтении профиля и перед подсчётом лимита, чтобы уже застрявшие профили
+ * чинились сами, без миграции.
+ *
+ * @returns {boolean} что-то убрали
+ */
+function ensureDisplaySlots(user) {
+  const slots = user?.displaySlots;
+  if (!slots || typeof slots !== 'object') return false;
+  const unlocked = displaySlotsUnlocked(user);
+  const openIds = new Set(DISPLAY_SLOT_DEFS.slice(0, unlocked).map((s) => s.id));
+  const owned = new Set((user.heroes || []).map((h) => h && h.uid).filter(Boolean));
+  let changed = false;
+  for (const [slotId, heroUid] of Object.entries(slots)) {
+    if (!heroUid) { delete slots[slotId]; changed = true; continue; }
+    if (!openIds.has(slotId) || !owned.has(heroUid)) {
+      delete slots[slotId];
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function displayHeroLimit(user) {
   return displaySlotsUnlocked(user);
 }
