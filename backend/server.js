@@ -6070,43 +6070,78 @@ function chestDropForFloor(floor, isBoss, isNewFloor) {
   return chestTypeForFloor(floor, isBoss);
 }
 
-// Содержимое масштабируется от прогресса игрока, чтобы сундуки не устаревали
-function rollChestRewards(user, chestId) {
-  const tier = Math.max(1, user.pveTier || 1);
-  const rand = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
-  const tierBand = tier < 15 ? 1 : tier < 35 ? 1.2 : 1.4;
-  const rewards = { gold: 0, wood: 0, stone: 0, iron: 0, crystals: 0, heroDust: 0, summonCards: 0 };
+/**
+ * СОДЕРЖИМОЕ СУНДУКА (2.0.28, постановка владельца).
+ *
+ * «До 100 уровня награды поднимаются, потом каждые 100 уровней фиксированные и
+ * увеличиваются, но не так сильно — чтобы один золотой ящик давал максимум
+ * 500к одного ресурса. А алмазы всегда одинаковые: обычный 5, железный 10,
+ * золотой 30.»
+ *
+ * Старую формулу заменили целиком, а не подкрутили. В ней стояли ЧЕТЫРЕ
+ * наложенных множителя — ECON_SCALE ×10, полоса тира ×1…1.4, деление вдвое и
+ * случайный разброс, — и число в коде не имело ничего общего с числом в игре:
+ * чтобы узнать выдачу, приходилось её симулировать. Теперь значение в таблице
+ * это ровно то, что получит игрок.
+ *
+ * Форма кривой:
+ *   тиры 1–99   — плавный рост от десятой доли до значения сотого тира;
+ *   тир 100+    — СТУПЕНИ по сто тиров, каждая выше предыдущей на фиксированный
+ *                 шаг, пока не упрётся в потолок.
+ *
+ * Потолок золотого сундука — 500 000 за ресурс, как и задано. Железный и
+ * деревянный держат прежнюю иерархию: 30% и 10% от золотого.
+ */
+const CHEST_RESOURCE_AT_100 = 200000;   // золото в ЗОЛОТОМ сундуке на сотом тире
+const CHEST_RESOURCE_STEP   = 60000;    // прибавка за каждую следующую сотню тиров
+const CHEST_RESOURCE_CAP    = 500000;   // потолок владельца: «максимум 500к одного ресурса»
 
-  if (chestId === 'wood') {
-    rewards.gold = Math.round((rand(280, 520) + tier * 45) * tierBand) * ECON_SCALE;
-    rewards.wood = Math.round((rand(100, 180) + tier * 20) * tierBand) * ECON_SCALE;
-    rewards.stone = Math.round((rand(80, 140) + tier * 15) * tierBand) * ECON_SCALE;
-    rewards.iron = Math.round((rand(65, 115) + tier * 12) * tierBand) * ECON_SCALE;
-    rewards.heroDust = rand(6, 15); // 1.4.5: ×1.5 (было 4–10)
-    if (Math.random() < 0.18) rewards.crystals = rand(3, 8);
-  } else if (chestId === 'iron') {
-    rewards.gold = Math.round((rand(820, 1450) + tier * 115) * tierBand) * ECON_SCALE;
-    rewards.wood = Math.round((rand(260, 420) + tier * 45) * tierBand) * ECON_SCALE;
-    rewards.stone = Math.round((rand(220, 340) + tier * 38) * tierBand) * ECON_SCALE;
-    rewards.iron = Math.round((rand(180, 280) + tier * 30) * tierBand) * ECON_SCALE;
-    rewards.crystals = rand(8, 18);
-    rewards.heroDust = rand(18, 38); // 1.4.5: ×1.5 (было 12–25)
-  } else if (chestId === 'gold') {
-    rewards.gold = Math.round((rand(2200, 3900) + tier * 260) * tierBand) * ECON_SCALE;
-    rewards.wood = Math.round((rand(620, 1020) + tier * 95) * tierBand) * ECON_SCALE;
-    rewards.stone = Math.round((rand(520, 880) + tier * 85) * tierBand) * ECON_SCALE;
-    rewards.iron = Math.round((rand(420, 720) + tier * 70) * tierBand) * ECON_SCALE;
-    rewards.crystals = rand(20, 45);
-    rewards.heroDust = rand(45, 83); // 1.4.5: ×1.5 (было 30–55)
+/**
+ * Доли ресурсов внутри сундука. Золото всегда шло гуще прочих — оно кормит
+ * прокачку героев, а железо только стройку. Уравнять их значило бы тихо
+ * переписать дефицит: железа стало бы вчетверо больше, чем задумано.
+ * Числа сняты с прежней формулы, чтобы соотношения не поехали.
+ */
+const CHEST_RES_SHARE = { gold: 1, wood: 0.35, stone: 0.32, iron: 0.26 };
+/** Доли самих сундуков — тоже из прежней формулы. */
+const CHEST_TIER_SHARE = { wood: 0.17, iron: 0.44, gold: 1 };
+
+/** Алмазы за сундук — ФИКСИРОВАННЫЕ, без тира, разброса и талантов. */
+const CHEST_CRYSTALS = { wood: 5, iron: 10, gold: 30 };
+/** Пыль героя — тоже плоская: она не разгоняет экономику, но обесценивать её незачем. */
+const CHEST_DUST = { wood: 10, iron: 30, gold: 70 };
+
+/**
+ * Опорная величина сундука на этом тире (это же и количество ЗОЛОТА в золотом
+ * сундуке — самая крупная строка, по ней и считается потолок).
+ */
+function chestResourceAmount(chestId, tier) {
+  const chestShare = CHEST_TIER_SHARE[chestId];
+  if (!chestShare) return 0;
+  const t = Math.max(1, Math.floor(Number(tier) || 1));
+  let base;
+  if (t < 100) {
+    // Ранние тиры не должны быть пустыми: старт — десятая доля сотого тира,
+    // дальше ровный подъём до полного значения ровно на сотом.
+    const start = CHEST_RESOURCE_AT_100 * 0.1;
+    base = start + (CHEST_RESOURCE_AT_100 - start) * ((t - 1) / 99);
+  } else {
+    // 100–199 → ступень 0, 200–299 → ступень 1, и так далее.
+    const band = Math.floor(t / 100) - 1;
+    base = Math.min(CHEST_RESOURCE_CAP, CHEST_RESOURCE_AT_100 + band * CHEST_RESOURCE_STEP);
   }
-  // 1.3.5: сундуки давали слишком много базовых ресурсов — режем золото/дерево/
-  // камень вдвое (кристаллы/пыль/карты не трогаем), чтобы не разгонять экономику.
-  rewards.gold = Math.round(rewards.gold * 0.5);
-  rewards.wood = Math.round(rewards.wood * 0.5);
-  rewards.stone = Math.round(rewards.stone * 0.5);
-  rewards.iron = Math.round(rewards.iron * 0.5);
+  return Math.round(base * chestShare);
+}
+
+function rollChestRewards(user, chestId) {
+  const amount = chestResourceAmount(chestId, user.pveTier || 1);
+  const rewards = { gold: 0, wood: 0, stone: 0, iron: 0, crystals: 0, heroDust: 0, summonCards: 0 };
+  if (!amount) return rewards;
+
   // 1.4.9: из четырёх ресурсов сундук отдаёт ДВА случайных — остальные
-  // обнуляются. Так железо попадает в оборот, а сундук не сыплет всем сразу.
+  // остаются нулём. Так железо попадает в оборот, а сундук не сыплет всем
+  // сразу. Потолок владельца («максимум 500к одного ресурса») считается
+  // именно на ресурс, поэтому обе выпавшие строки получают полную величину.
   const RES_KEYS = ['gold', 'wood', 'stone', 'iron'];
   // 1.5.2: sort(() => Math.random() - 0.5) — смещённый shuffle (пары ресурсов
   // выпадали неравномерно). Выбираем два distinct индекса напрямую — каждая
@@ -6114,11 +6149,13 @@ function rollChestRewards(user, chestId) {
   const first = Math.floor(Math.random() * RES_KEYS.length);
   let second = Math.floor(Math.random() * (RES_KEYS.length - 1));
   if (second >= first) second += 1;
-  const keep = [RES_KEYS[first], RES_KEYS[second]];
-  for (const k of RES_KEYS) if (!keep.includes(k)) rewards[k] = 0;
+  for (const key of [RES_KEYS[first], RES_KEYS[second]]) {
+    rewards[key] = Math.round(amount * CHEST_RES_SHARE[key]);
+  }
+
+  rewards.crystals = CHEST_CRYSTALS[chestId] || 0;
+  rewards.heroDust = CHEST_DUST[chestId] || 0;
   // 1.5.8/1.6.0: сундуки НЕ выпадают картами призыва (summonCards всегда 0).
-  // Кап 15💎/сундук применяется в /api/chest/open ПОСЛЕ талант-скейлинга —
-  // здесь его быть не должно, иначе скейлинг выталкивал награду выше лимита.
   return rewards;
 }
 
@@ -6203,22 +6240,27 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
       }
       backpackRemoveItem(user, 'chest', chestId, toOpen);
       ensureAccountExpertise(user);
+      /**
+       * АЛМАЗЫ ИЗ СУНДУКА НЕ МАСШТАБИРУЮТСЯ (2.0.28, постановка владельца:
+       * «алмазы всегда одинаковые — обычный 5, железный 10, золотой 30»).
+       *
+       * Раньше они шли через таланты аккаунта, а потом резались потолком 15 за
+       * сундук. С фиксированными числами это дало бы бессмыслицу: золотой
+       * сундук с его тридцатью алмазами упирался бы в потолок и отдавал
+       * половину. Слово «всегда» означает ровно столько, сколько написано, —
+       * поэтому алмазы обходят и таланты, и потолок.
+       *
+       * Таланты продолжают множить мягкие ресурсы и пыль: они не фиксированы.
+       */
       const scaledTotal = scaleRewardsByAccountTalents({
         gold: total.gold,
         wood: total.wood,
         stone: total.stone,
         iron: total.iron,
-        crystals: total.crystals,
         summonCards: total.summonCards,
         heroDust: total.heroDust,
       }, user.expertise);
-      // 1.6.0: кап 15💎/сундук — ПОСЛЕ талант-скейлинга (раньше резался в
-      // rollChestRewards до скейлинга, и скейлинг выталкивал награду выше
-      // лимита), затем обязательный дневной кап наградных алмазов — сундуки
-      // его раньше обходили.
-      const chestCrystalMax = remoteConfig.cfg('economy.chestCrystalMax', 15);
-      scaledTotal.crystals = Math.min(chestCrystalMax * toOpen, scaledTotal.crystals || 0);
-      scaledTotal.crystals = scaledTotal.crystals;
+      scaledTotal.crystals = total.crystals;
       ac.applyResourceChange(user, scaledTotal, {
         actionType: 'chest_open',
         requestId,
