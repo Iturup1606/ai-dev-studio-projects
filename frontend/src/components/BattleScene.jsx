@@ -426,15 +426,34 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   const hpOf = (h) => (hpMap[keyOf(h)] ?? h.maxHp);
   const living = units.filter((h) => hpOf(h) > 0);
 
-  // Центр строя определяем ТЕМ ЖЕ правилом, что и сервер (frontlineOf в
-  // combat-engine): есть живой танк — он в центре и принимает удар; двое
-  // танков — тот, кто крепче держится; танка нет — средний из живых. Раньше
-  // клиент просто двигал первого танка в средний слот, и при разной раскладке
-  // игрок видел удары мимо центральной фигуры.
-  const tanks = living.filter((h) => battleRoleScaleClass(h, heroesCatalog) === 'tank');
-  const front = tanks.length
-    ? tanks.reduce((best, h) => (hpOf(h) > hpOf(best) ? h : best), tanks[0])
-    : null;
+  // Центр строя — СТРОГО по formationSlot с сервера (formation.js решает
+  // исход боя реальным строем игрока: слот 0 = передний). Раньше клиент сам
+  // гадал "фронт" по роли "танк"/среднему живому (frontlineOf в combat-engine
+  // — это фолбэк сервера ДЛЯ ВРАГОВ БЕЗ РАЗМЕТКИ, не правило для игрока) —
+  // если во фронт ставили не-танка, на экране он стоял не там, где реально
+  // принимал удары.
+  //
+  // hasFormationInfo=false — отряд без разметки строя (PvE-враги без
+  // formationSlot, старые бои до этого поля): остаёмся на прежней эвристике,
+  // чтобы ничего не сломать для них.
+  const hasFormationInfo = units.some((h) => Number.isFinite(h.formationSlot));
+  let front;
+  if (hasFormationInfo) {
+    // Пока жив передний — фронт он. Если пал, "фронтом" визуально становится
+    // ближайший по слоту среди живых — то же правило смыкания строя, что и
+    // на сервере (formation.js: pickByFormation, "строй сомкнулся: тыл
+    // становится передним").
+    front = living.reduce((best, h) => {
+      if (!Number.isFinite(h.formationSlot)) return best;
+      if (!best) return h;
+      return h.formationSlot < best.formationSlot ? h : best;
+    }, null);
+  } else {
+    const tanks = living.filter((h) => battleRoleScaleClass(h, heroesCatalog) === 'tank');
+    front = tanks.length
+      ? tanks.reduce((best, h) => (hpOf(h) > hpOf(best) ? h : best), tanks[0])
+      : null;
+  }
   const ordered = front ? living.filter((h) => h !== front) : [...living];
   if (front) ordered.splice(Math.floor(living.length / 2), 0, front);
 

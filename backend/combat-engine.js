@@ -2598,6 +2598,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     role: h.role,
     element: h.element || null,
     isBoss: !!h.isBoss,
+    // Строй игрока (formation.js) решает исход боя, но раньше клиент об этом
+    // не знал и рисовал "фронт" своей эвристикой (роль "танк"/средний живой) —
+    // расходилось с тем, кого реально бьют первым. null — отряд без разметки
+    // строя (PvE-враги, старые бои): клиент остаётся на прежней эвристике.
+    formationSlot: Number.isFinite(h.formationSlot) ? h.formationSlot : null,
+    isFront: Number.isFinite(h.formationSlot) ? h.formationSlot === 0 : null,
     statuses: (h.statuses || [])
       .filter((s) => s && s.type)
       .map((s) => ({

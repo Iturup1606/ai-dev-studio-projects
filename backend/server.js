@@ -5925,6 +5925,10 @@ function buildBattleTeamSnapshot(user, { isPvp = false } = {}) {
       element: h.element,
       stats: h.stats,
       maxHp: h.maxHp,
+      // Место в строю (formation.js) — 0 = передний. Тем же полем, что и в
+      // combatReport (combat-engine.js:serializeSide), чтобы клиент рисовал
+      // расстановку по одному источнику правды, а не своей эвристикой.
+      formationSlot: Number.isFinite(h.formationSlot) ? h.formationSlot : null,
       power: estimateBattlerPower(h),
       // Разбор стат-мощи героя (уровень/звёзды/редкость/экспертиза) — UI-панель
       // «из чего складывается CP»; сумма частей = стат-часть power выше.
