@@ -55,8 +55,9 @@ function payMethod(row) {
 }
 
 /** Все оплаченные покупки всех игроков в плоском виде. */
-function paidPurchases(usersMap) {
+function paidPurchases(usersMap, orders = null) {
   const rows = [];
+  const seenOrderIds = new Set();
   for (const u of Object.values(usersMap || {})) {
     for (const p of u?.purchaseHistory || []) {
       if ((p?.status || '') !== 'fulfilled') continue;
@@ -87,7 +88,51 @@ function paidPurchases(usersMap) {
         // это целое число Stars, а не «сумма в валюте» как у крипты.
         stars,
       });
+      if (p.orderId) seenOrderIds.add(p.orderId);
     }
+  }
+
+  /**
+   * ДОБОР ИЗ ЗАКАЗОВ (2.0.22).
+   *
+   * Жалоба владельца: «панель не показывает купленные Stars, хотя игроки
+   * покупают». Формально то же, что чинили в 2.0.20, — но тогда вылечили
+   * симптом: в панель вывели только заказы, оплаченные и НЕ выданные.
+   * Выданные так и остались невидимыми, а их большинство.
+   *
+   * Корень: recordPermanentPurchase отбраковывал всё, кроме Solana, поэтому
+   * запись об успешной оплате звёздами в профиль не попадала вообще (починено
+   * там же). Но у покупок, прошедших ДО починки, записи нет и не появится —
+   * а деньги получены, и владелец обязан их видеть.
+   *
+   * Поэтому отчёт больше не опирается на профиль как на единственный источник:
+   * заказ в KV — вот где платёж существует на самом деле. Профиль даёт строку,
+   * а заказ добирает то, чего в профиле нет. Дублей не будет: заказы, уже
+   * учтённые по истории, отсеиваются по orderId.
+   */
+  for (const o of orders || []) {
+    if ((o?.status || '') !== 'fulfilled') continue;
+    if (o.orderId && seenOrderIds.has(o.orderId)) continue;
+    const method = payMethod(o);
+    const usd = Number(o.finalPriceUsd ?? o.priceUsd) || 0;
+    const stars = method === 'stars' ? Math.round(Number(o.amount) || 0) : 0;
+    if (usd <= 0 && !(method === 'stars' && stars > 0)) continue;
+    if (o.orderId) seenOrderIds.add(o.orderId);
+    const buyer = usersMap?.[o.userId] || null;
+    rows.push({
+      userId: o.userId,
+      userName: buyer ? displayLordName(buyer) : (o.userId || '—'),
+      usd,
+      at: Number(o.fulfilledAt || o.confirmedAt || o.createdAt || 0),
+      productId: o.productId || null,
+      productName: o.productName || null,
+      currency: o.currency || null,
+      method,
+      stars,
+      // Признак «строка восстановлена по заказу, в профиле её нет» — по нему
+      // видно, у кого история покупок неполна.
+      fromOrder: true,
+    });
   }
   return rows;
 }
@@ -118,12 +163,12 @@ function paidPurchases(usersMap) {
  * тех пор попадает в «остальные». Поэтому рядом с числом отдаём и признак
  * «сколько всего игроков» — доля читается честно, без вида полного охвата.
  */
-function telegramAudience(usersMap, { now = Date.now(), days = 30 } = {}) {
+function telegramAudience(usersMap, { now = Date.now(), days = 30, orders = null } = {}) {
   const since = now - days * DAY;
   const week = now - 7 * DAY;
   const players = Object.values(usersMap || {}).filter((u) => u && u.id);
   const spendByUser = new Map();
-  for (const p of paidPurchases(usersMap)) {
+  for (const p of paidPurchases(usersMap, orders)) {
     const cur = spendByUser.get(p.userId) || { usd: 0, stars: 0, count: 0 };
     cur.usd += p.usd;
     cur.stars += p.stars || 0;
@@ -244,7 +289,7 @@ function undeliveredOrders(orders, { now = Date.now(), days = 30 } = {}) {
  */
 function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } = {}) {
   const players = Object.values(usersMap || {}).filter((u) => u && u.id);
-  const purchases = paidPurchases(usersMap);
+  const purchases = paidPurchases(usersMap, orders);
   const since = now - days * DAY;
 
   const byDay = new Map();
@@ -365,7 +410,7 @@ function buildRevenue(usersMap, { days = 30, now = Date.now(), orders = null } =
         usd: round2(p.usd),
         at: p.at || null,
       })),
-    telegramAudience: telegramAudience(usersMap, { now, days }),
+    telegramAudience: telegramAudience(usersMap, { now, days, orders }),
     players: players.length,
     payers,
     // Конверсия в платящих и средний чек — ключевые метрики монетизации.

@@ -71,13 +71,28 @@ function publicPurchaseHistory(user) {
 const BUNDLE_CATEGORIES = new Set(['starter', 'founder', 'vip', 'chests', 'resources']);
 
 /**
- * Append a confirmed real-money (Solana) purchase to the permanent registry.
- * Idempotent per orderId. Only records provider:solana orders (SOL/USDC).
+ * Платные провайдеры и валюты, которые они РЕАЛЬНО списывают. Список нужен,
+ * чтобы в реестр не попадали внутренние выдачи (промокоды, компенсации,
+ * админские подарки) — у них заказа с валютой нет вовсе.
+ *
+ * Держим таблицей, а не проверкой одного провайдера: именно жёсткое
+ * `provider !== 'solana'` прятало от владельца всю выручку Telegram Stars
+ * (см. recordPermanentPurchase). Новый способ оплаты добавляется строкой
+ * здесь, а не ещё одним условием в теле функции.
+ */
+const PAID_CURRENCIES = Object.freeze({
+  solana: ['SOL', 'USDC'],
+  telegram_stars: ['XTR'],
+});
+
+/**
+ * Append a confirmed real-money purchase to the permanent registry.
+ * Idempotent per orderId. Records every PAID provider (see PAID_CURRENCIES).
  */
 function recordPermanentPurchase(user, order, product, granted = {}) {
   ensureRealShopUserFields(user);
-  if (!order || order.provider !== 'solana') return;
-  if (!['SOL', 'USDC'].includes(order.currency)) return;
+  const paidCurrencies = PAID_CURRENCIES[order?.provider];
+  if (!paidCurrencies || !paidCurrencies.includes(order.currency)) return;
   if (user.purchaseHistory.some((p) => p.orderId === order.orderId)) return; // already recorded
 
   const destination = purchaseDestination(granted && Object.keys(granted).length ? granted : product?.reward);
@@ -104,6 +119,8 @@ function recordPermanentPurchase(user, order, product, granted = {}) {
     treasuryAddress: order.treasuryAddress,
     buyerWallet: order.buyerWallet,
     transactionSignature: order.transactionSignature,
+    // Идентификатор списания Telegram — без него возврат Stars делать нечем.
+    telegramPaymentChargeId: order.telegramPaymentChargeId ?? null,
     confirmedAt: order.confirmedAt || now,
     fulfilledAt: now,
     seasonId: order.seasonId,
