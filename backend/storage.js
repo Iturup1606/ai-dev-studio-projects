@@ -3,6 +3,7 @@
 // ============================================================
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 
 const IS_VERCEL = !!process.env.VERCEL;
 const GAME_DATA_KEY = 'age-of-blood:game-data';
@@ -516,14 +517,64 @@ function getAllUsersMeta() {
   return allUsersMeta ? { ...allUsersMeta } : null;
 }
 
+// Поля самого механизма записи (версия CAS, таймстемпы, хеш прошлой записи) —
+// не состояние игрока. Их нельзя включать в хеш «изменился ли профиль»: они
+// стемпятся заново на КАЖДОЙ записи, и хеш никогда не совпал бы с прошлым,
+// даже если игрок не сделал ни одного реального действия за это время.
+const PROFILE_HASH_EXCLUDED_KEYS = ['_storageVersion', '_savedAt', 'updatedAt', '_profileHash'];
+
+/**
+ * Хеш ПОЛНОГО сериализованного профиля (то же самое содержимое, что уходит в
+ * KV, за вычетом полей самого механизма записи выше) — не выборка отдельных
+ * полей, чтобы исключить риск «поле изменилось, а в хеш не попало». sha256,
+ * а не дешёвый rolling-hash (как у _cardHash в player-cards.js): здесь на
+ * кону реальный прогресс игрока, а не витринная карточка — коллизия здесь
+ * означала бы молча потерянную запись.
+ */
+function computeProfileHash(userData) {
+  const clone = { ...userData };
+  for (const key of PROFILE_HASH_EXCLUDED_KEYS) delete clone[key];
+  return crypto.createHash('sha256').update(JSON.stringify(clone)).digest('hex');
+}
+
 async function saveUserCas(userId, userData) {
   if (!useKv || !userId) return { ok: false, mode: 'skip' };
+
+  // Ранний выход «ничего не изменилось» — ТОЛЬКО при точном совпадении с
+  // хешем последней успешной записи. Нет хеша, ошибка при его вычислении —
+  // падаем через try/catch и пишем как обычно: любое сомнение разрешается
+  // в пользу записи, не в пользу экономии.
+  if (userData._profileHash) {
+    try {
+      if (computeProfileHash(userData) === userData._profileHash) {
+        return { ok: true, mode: 'skip-unchanged', version: userData._storageVersion ?? 0 };
+      }
+    } catch (e) {
+      console.error(`⚠️  saveUserCas hash-check ${userId}:`, e.message);
+    }
+  }
 
   const redis = getRedis();
   const expected = userData._storageVersion ?? 0;
   const nextVersion = expected + 1;
   const savedAt = Date.now();
-  const payload = { ...userData, _storageVersion: nextVersion, _savedAt: savedAt, updatedAt: savedAt };
+  // Хеш нового содержимого — от того же userData, что реально уходит в
+  // payload ниже (до простановки version/timestamp/hash-полей), чтобы
+  // следующий вызов сравнивал с этим же содержимым один в один. Не смогли
+  // посчитать — просто не обновляем кэш хеша, сама запись это не блокирует.
+  let nextHash = null;
+  try {
+    nextHash = computeProfileHash(userData);
+  } catch (e) {
+    console.error(`⚠️  saveUserCas hash-compute ${userId}:`, e.message);
+  }
+  const payload = {
+    ...userData,
+    _storageVersion: nextVersion,
+    _savedAt: savedAt,
+    updatedAt: savedAt,
+    _profileHash: nextHash || undefined,
+  };
   const payloadStr = JSON.stringify(payload);
 
   // SADD в индекс всех игроков — ВНУТРИ того же Lua-скрипта: раньше индекс
@@ -550,6 +601,7 @@ return 1`,
     userData._storageVersion = nextVersion;
     userData._savedAt = payload._savedAt;
     userData.updatedAt = savedAt;
+    if (nextHash) userData._profileHash = nextHash;
     return { ok: true, mode: 'kv-per-player', version: nextVersion };
   }
 

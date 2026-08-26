@@ -432,6 +432,11 @@ function registerBattleRoutes(app, deps) {
     }
     preview.userRating = user.arenaRating ?? 1000;
     const session = await ac.createPvpSession(user, preview);
+    // Не убираем этот сейв: ensurePvpSeasonUser() выше при смене сезона реально
+    // сбрасывает рейтинг/победы/поражения (pvp-season.js) — это надо иногда
+    // персистить, не только сессию. saveUserCas теперь сам пропускает запись,
+    // когда хеш профиля не изменился (обычный случай — сезон не менялся), так
+    // что цена этого вызова уже почти нулевая без риска потерять редкий ролловер.
     saveDataToDisk();
     res.json({ ...preview, pvpSessionId: session.pvpSessionId, pvpExpiresAt: session.expiresAt });
   }));
