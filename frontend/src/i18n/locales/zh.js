@@ -1906,6 +1906,9 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       boss_rare_chest: '强大 Boss 的奖励',
       boss_epic_chest: '世界 Boss 的奖励',
     },
+    bossHint: {
+      boss_rare_chest: '每次胜利都会获得宝箱——在强大 Boss 处，稀有宝箱掉落概率约为45%。',
+    },
     desc: {
       wood: '来自楼层胜利与怪物波次',
       iron: '来自每第5层的首次通关',

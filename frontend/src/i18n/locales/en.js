@@ -1908,6 +1908,9 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       boss_rare_chest: 'Reward from a strong boss',
       boss_epic_chest: 'Reward from a world boss',
     },
+    bossHint: {
+      boss_rare_chest: 'You get a chest for every win — the rare one drops from strong bosses about 45% of the time.',
+    },
     desc: {
       wood: 'From floor wins and monster waves',
       iron: 'From first clear of every 5th floor',

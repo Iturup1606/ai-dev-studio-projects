@@ -21,6 +21,11 @@ const CHEST_ICON_PATHS = {
   boss_epic_chest: uiAsset('/images/ui/chest/boss_epic_chest.webp'),
 };
 
+// Боссовые сундуки, для которых показываем подсказку "почему серый" — только
+// там, где реально решает вероятность (BOSS_DROP_RATES в backend/craft-config.js),
+// а не отсутствие условия. Ключ ищем в chest.bossHint.<id> (i18n).
+const BOSS_CHEST_HINT_IDS = new Set(['boss_rare_chest']);
+
 // ── modals/ChestRewardModal.jsx ──
 function BossChestOpenModal({ result, onClose }) {
   const { t } = useI18n();
@@ -181,6 +186,11 @@ function BossChestVaultItem({ id, meta, rarityMeta, count, busy, isOpening, onOp
       </button>
       <p className="chest-vault-item__name">{(meta.nameKey ? t(meta.nameKey) : meta.name) || id}</p>
       <p className="chest-vault-item__desc">{t(`chest.bossDesc.${id}`)}</p>
+      {/* Почему сундук серый — только там, где решает шанс, а не отсутствие
+          условия (сейчас только boss_rare_chest, см. chest.bossHint в i18n). */}
+      {BOSS_CHEST_HINT_IDS.has(id) && (
+        <p className="chest-vault-item__desc chest-vault-item__hint">{t(`chest.bossHint.${id}`)}</p>
+      )}
       {count > 1 && (
         <button
           type="button"
