@@ -62,14 +62,7 @@ function maskEmailForLog(email) {
 }
 
 function getRedis() {
-  if (!storage.useKv) return null;
-  try {
-    const { Redis } = require('@upstash/redis');
-    const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-    const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-    if (url && token) return new Redis({ url, token });
-  } catch { /* ignore */ }
-  return null;
+  return storage.getRedis();
 }
 
 function stripHtml(value) {

@@ -45,7 +45,11 @@ function getRedis() {
   if (!useKv) return null;
   if (!redisClient) {
     const { Redis } = require('@upstash/redis');
-    redisClient = new Redis(kvCreds);
+    // enableAutoPipelining defaults to true and silently wraps every command (not
+    // just explicit .pipeline() calls) in Pipeline.exec(), which does res.map() on
+    // the raw HTTP response with no shape check — a non-array response throws
+    // "res.map is not a function" instead of a readable error. Disabled here.
+    redisClient = new Redis({ ...kvCreds, enableAutoPipelining: false });
   }
   return redisClient;
 }

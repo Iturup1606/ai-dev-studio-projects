@@ -1,17 +1,8 @@
 const crypto = require('crypto');
 const storage = require('../storage');
 
-let redisClient = null;
-
 function getRedis() {
-  if (!storage.useKv) return null;
-  if (redisClient) return redisClient;
-  const { Redis } = require('@upstash/redis');
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-  if (!url || !token) return null;
-  redisClient = new Redis({ url, token });
-  return redisClient;
+  return storage.getRedis();
 }
 
 function safeKeyPart(value) {

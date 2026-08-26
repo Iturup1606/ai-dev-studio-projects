@@ -9,20 +9,8 @@ const storage = require('../storage');
 const SESSION_TTL_MS = 45 * 60 * 1000; // 30–60 минут, как просили
 const CONSUMED_TTL_MS = 45 * 60 * 1000; // держим достаточно долго, чтобы избежать "двойного клика" как invalid
 
-let redisClient = null;
 function getRedis() {
-  if (!storage.useKv) return null;
-  if (redisClient) return redisClient;
-  try {
-    const { Redis } = require('@upstash/redis');
-    const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-    const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-    if (!url || !token) return null;
-    redisClient = new Redis({ url, token });
-  } catch {
-    redisClient = null;
-  }
-  return redisClient;
+  return storage.getRedis();
 }
 
 function pveKvKey(userId, battleId) {

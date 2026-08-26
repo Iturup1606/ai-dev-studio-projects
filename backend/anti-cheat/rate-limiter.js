@@ -5,19 +5,9 @@
 const storage = require('../storage');
 
 const buckets = new Map();
-let redisClient = null;
 
 function getRedis() {
-  if (!storage.useKv) return null;
-  if (!redisClient) {
-    try {
-      const { Redis } = require('@upstash/redis');
-      const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-      const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-      if (url && token) redisClient = new Redis({ url, token });
-    } catch { /* ignore */ }
-  }
-  return redisClient;
+  return storage.getRedis();
 }
 
 const DEFAULT_LIMITS = {
