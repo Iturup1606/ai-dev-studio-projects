@@ -81,12 +81,40 @@ describe('роут расписания', () => {
     if (saved === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved;
   });
 
-  it('без CRON_SECRET роут закрыт наглухо', async () => {
+  // Работать расписание обязано СРАЗУ после выкатки. «Закрыто до ручной
+  // настройки» означало бы «не работает, пока кто-то не зайдёт в панель
+  // Vercel» — а награды в это время лежат неразосланными.
+  it('без CRON_SECRET расписание всё равно работает', async () => {
     delete process.env.CRON_SECRET;
     const res = reply();
     await routes['/api/cron/world-boss-day']({ headers: {} }, res);
-    assert.equal(res.out.status, 503);
-    assert.equal(res.out.body.code, 'CRON_SECRET_MISSING');
+    assert.equal(res.out.status, 200, 'расписание молчит без ручной настройки');
+    assert.equal(res.out.body.ok, true);
+  });
+
+  it('без секрета роут нельзя использовать как усилитель нагрузки', async () => {
+    delete process.env.CRON_SECRET;
+    const first = reply();
+    await routes['/api/cron/world-boss-day']({ headers: {} }, first);
+    assert.equal(first.out.status, 200);
+
+    const second = reply();
+    await routes['/api/cron/world-boss-day']({ headers: {} }, second);
+    assert.equal(second.out.status, 429, 'окно тишины не сработало');
+    assert.equal(second.out.body.code, 'CRON_THROTTLED');
+    assert.ok(second.out.body.retryAfterMs > 0, 'не сказано, когда повторять');
+  });
+
+  // Секрет остаётся самым строгим режимом: задал переменную — и роут закрылся,
+  // без единой правки кода.
+  it('с заданным секретом окно тишины уступает место проверке', async () => {
+    process.env.CRON_SECRET = 'правильный';
+    for (let i = 0; i < 3; i += 1) {
+      const res = reply();
+      // eslint-disable-next-line no-await-in-loop
+      await routes['/api/cron/world-boss-day']({ headers: { authorization: 'Bearer правильный' } }, res);
+      assert.equal(res.out.status, 200, 'свой вызов упёрся в окно тишины');
+    }
   });
 
   it('чужой секрет не пускает', async () => {
