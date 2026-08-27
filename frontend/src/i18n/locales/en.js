@@ -1247,6 +1247,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       guilds: 'Alliances',
       wins: 'Champions',
       aphrodites: 'Aphrodites',
+      prevProsperity: 'Building · season',
+      prevPvp: 'Arena · season',
     },
     hint: {
       prosperity: 'City development points — the main score of the 30-day season.',
@@ -1256,6 +1258,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       guilds: 'Alliance ranking is built on member glory. Power is shown under the name.',
       wins: 'Lords with the most battle victories.',
       aphrodites: 'The finest warrior maidens by wins.',
+      prevProsperity: 'Final standings of the closed season: who built the best city, and what they earned.',
+      prevPvp: 'Final Arena standings of the closed season — places and rewards.',
     },
     prizes: {
       button: 'Prizes',

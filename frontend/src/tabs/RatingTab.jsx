@@ -17,6 +17,21 @@ const MODES = [
   { id: 'guilds', icon: '/images/rating/icons/mode-guilds.webp', endpoint: '/api/leaderboard/guilds', guild: true },
   { id: 'wins', icon: '/images/rating/icons/mode-wins.webp', endpoint: '/api/leaderboard/wins' },
   { id: 'aphrodites', icon: '/images/rating/icons/mode-aphrodites.webp', endpoint: '/api/leaderboard/aphrodites' },
+  // Итоги ЗАКРЫВШЕГОСЯ сезона. Живые доски после вайпа показывают уже новый
+  // сезон, и узнать, кто победил в прошлом, игроку было неоткуда. Приз лежит
+  // прямо в строке (см. archive), поэтому ступени искать не нужно.
+  {
+    id: 'prevProsperity',
+    icon: '/images/rating/icons/mode-power.webp',
+    endpoint: '/api/leaderboard/previous-season?board=prosperity',
+    archive: true,
+  },
+  {
+    id: 'prevPvp',
+    icon: '/images/rating/icons/mode-pvp.webp',
+    endpoint: '/api/leaderboard/previous-season?board=pvp',
+    archive: true,
+  },
 ];
 
 const REWARD_ICONS = {
@@ -141,10 +156,12 @@ function PodiumCard({ t, entry, place, mode, isGuild, isMine, prize }) {
 // ещё считается отставание игрока от призового места.
 function metricValue(mode, entry) {
   if (!entry) return 0;
-  if (mode === 'prosperity') return entry.prosperity ?? 0;
+  // Доски прошлого сезона несут те же поля, что и живые, поэтому и читаются
+  // теми же строками — отдельной ветки на каждую им не нужно.
+  if (mode === 'prosperity' || mode === 'prevProsperity') return entry.prosperity ?? 0;
   if (mode === 'power') return entry.power ?? 0;
   if (mode === 'floors') return entry.pveTier ?? 0; // рейтинг «Данж» — глубина подземелья
-  if (mode === 'pvp') return entry.arenaRating ?? 0;
+  if (mode === 'pvp' || mode === 'prevPvp') return entry.arenaRating ?? 0;
   // Альянсы сортируются по СЛАВЕ (1.9.32); мощь показываем второй строкой —
   // владелец просил, чтобы её было видно, но она не заменяла рейтинг.
   if (mode === 'guilds') return entry.glory ?? 0;
@@ -422,6 +439,11 @@ export default function RatingTab({
   // Ступени призов текущей доски. null — доска без наград (альянс, башня и
   // прочие): тогда колонка приза не рисуется вовсе.
   const tiers = ratingRewards?.boards?.[mode] || null;
+  // Архив прошлого сезона: приз у каждой строки свой и приходит вместе с ней,
+  // ступени искать не в чем. Флаг нужен, чтобы колонка приза всё-таки
+  // рисовалась — она завязана на наличие ступеней.
+  const isArchive = !!cfg?.archive;
+  const showPrizes = !!tiers || isArchive;
   const podium = list.slice(0, 3);
   const restRows = list.slice(3);
   const myEntry = list.find(isMine) || null;
@@ -490,7 +512,7 @@ export default function RatingTab({
               mode={mode}
               isGuild={isGuild}
               isMine={isMine(entry)}
-              prize={tiers ? prizeForPlace(tiers, entry.rank) : null}
+              prize={isArchive ? (entry.prize || null) : (tiers ? prizeForPlace(tiers, entry.rank) : null)}
             />
           ))}
         </div>
@@ -499,11 +521,11 @@ export default function RatingTab({
       {list.length > 0 && (
         <div className={`rt-list ${myEntry ? 'rt-list--sticky-me' : ''}`}>
           {(podium.length === 3 ? restRows : list).map((entry) => {
-            const prize = tiers ? prizeForPlace(tiers, entry.rank) : null;
+            const prize = isArchive ? (entry.prize || null) : (tiers ? prizeForPlace(tiers, entry.rank) : null);
             return (
               <div
                 key={entry.id ?? entry.rank}
-                className={`rt-row ${isMine(entry) ? 'rt-row--me' : ''} ${entry.rank <= 3 ? 'rt-row--podium' : ''} ${tiers && !prize ? 'rt-row--noprize' : ''}`}
+                className={`rt-row ${isMine(entry) ? 'rt-row--me' : ''} ${entry.rank <= 3 ? 'rt-row--podium' : ''} ${showPrizes && !prize ? 'rt-row--noprize' : ''}`}
               >
                 <span className={`rt-row__rank ${rankBadgeClass(entry.rank)}`}>
                   {rankMedal(entry.rank)}
@@ -521,8 +543,8 @@ export default function RatingTab({
                       : metricFor(mode, entry)}
                   </em>
                 </span>
-                {/* Приз в строке — только у досок с наградами. */}
-                {tiers
+                {/* Приз в строке — у досок с наградами и у архива сезона. */}
+                {showPrizes
                   ? <PrizeLine t={t} prize={prize} className="rt-row__prize" />
                   : (
                     <span className={`rt-row__metric ${mode === 'aphrodites' ? 'rt-row__metric--pink' : ''}`}>

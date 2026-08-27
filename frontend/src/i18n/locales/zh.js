@@ -1245,6 +1245,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       guilds: '联盟',
       wins: '胜利者',
       aphrodites: '阿佛洛狄忒',
+      prevProsperity: '建设 · 上赛季',
+      prevPvp: '竞技场 · 上赛季',
     },
     hint: {
       prosperity: '城市建设点数——30 天赛季的主要排名依据。',
@@ -1254,6 +1256,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       guilds: '联盟排名按成员荣耀计算，战力显示在名称下方。',
       wins: '战斗胜场最多的领主。',
       aphrodites: '按胜场排名的最强女战士。',
+      prevProsperity: '已结束赛季的最终排名：谁的城池建设最好，以及获得了什么奖励。',
+      prevPvp: '已结束赛季的竞技场最终排名与奖励。',
     },
     prizes: {
       button: '奖励',

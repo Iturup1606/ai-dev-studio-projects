@@ -1,4 +1,5 @@
 const { publicRatingRewards } = require('../rating-rewards');
+const { previousSeasonBoard } = require('../season-archive');
 const {
   buildPowerLeaderboard,
   buildFloorLeaderboard,
@@ -95,6 +96,23 @@ function registerLeaderboardRoutes(app, deps) {
   // хранит у себя. Доски без наград (альянс, башня) сюда просто не попадают.
   app.get('/api/leaderboard/rewards', (_req, res) => {
     res.json(publicRatingRewards());
+  });
+
+  /**
+   * Итоги ЗАКРЫВШЕГОСЯ сезона (2.0.22, просьба владельца).
+   *
+   * Живые доски после вайпа показывают уже новый сезон, и узнать, кто победил
+   * в прошлом, игроку было неоткуда. Таблица неизменна — это история, —
+   * поэтому лежит снимком (season-archive.js), а не пересобирается из
+   * профилей: очки там обнулены сбросом.
+   *
+   * Кэш не нужен: ответ статичен, считается из массива в памяти.
+   */
+  app.get('/api/leaderboard/previous-season', (req, res) => {
+    const board = String(req.query.board || 'prosperity');
+    const data = previousSeasonBoard(board);
+    if (!data) return res.status(400).json({ error: 'Неизвестная доска', code: 'UNKNOWN_BOARD' });
+    res.json({ ...data, previousSeason: true });
   });
 
   app.get('/api/leaderboard', async (req, res) => {
