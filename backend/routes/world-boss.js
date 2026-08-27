@@ -290,6 +290,67 @@ function registerWorldBossRoutes(app, deps) {
     return out;
   }
 
+  /**
+   * ── GET /api/cron/world-boss-day — смена суток по расписанию ──
+   *
+   * Просьба владельца: «рейтинг за день отправляется сразу после обновы дня и
+   * появления нового боса». Раньше разбор был ленивым: он ждал, пока кто-то
+   * откроет экран события. При живой игре это секунды, но «секунды» и «сразу
+   * в полночь» — не одно и то же, а в тихую ночь могли выйти и часы.
+   *
+   * Своим таймером тут не обойтись: приложение живёт на serverless, между
+   * запросами процесса попросту нет, и setInterval умирает вместе с ним.
+   * Поэтому будильник внешний — Vercel Cron, 00:00 UTC (см. vercel.json).
+   *
+   * Один вызов делает ровно то же, что первый игрок после полуночи: закрывает
+   * вчерашний рейтинг, открывает нового босса и рассылает награды. Ленивый
+   * разбор на экране события НЕ убран — он остаётся страховкой на случай,
+   * если расписание не сработало.
+   *
+   * ДОСТУП. Роут в PUBLIC_API_PATHS (у планировщика нет и не может быть
+   * игровой сессии), поэтому пускаем строго по секрету: Vercel шлёт его
+   * заголовком Authorization при заданной переменной CRON_SECRET. Без
+   * переменной роут закрыт наглухо — открытая ручка, которая ходит по
+   * профилям и пишет письма, того не стоит.
+   */
+  app.get('/api/cron/world-boss-day', async (req, res) => {
+    const secret = String(process.env.CRON_SECRET || '');
+    if (!secret) {
+      console.warn('[world-boss][cron] отклонён: не задан CRON_SECRET');
+      return res.status(503).json({
+        error: 'Расписание не настроено — задайте переменную окружения CRON_SECRET',
+        code: 'CRON_SECRET_MISSING',
+      });
+    }
+    if (String(req.headers.authorization || '') !== `Bearer ${secret}`) {
+      return res.status(401).json({ error: 'unauthorized', code: 'CRON_UNAUTHORIZED' });
+    }
+    try {
+      await syncWorld();
+      const now = Date.now();
+      const before = world()?.current?.date || null;
+      const result = await settleRanking(now);
+      const state = world()?.current || {};
+      // Состояние сохраняем и тогда, когда раздавать было нечего: смена суток
+      // сама по себе мутация (новый босс, новый запас HP).
+      if (!result) await saveWorld();
+      const out = {
+        ok: true,
+        date: state.date || null,
+        bossId: state.bossId || null,
+        dayOpened: before !== (state.date || null),
+        payout: result
+          ? { paid: result.paid.length, skipped: result.skipped.length, failed: result.failed.length, deferred: result.truncated }
+          : { paid: 0, skipped: 0, failed: 0, deferred: 0 },
+      };
+      console.log('[world-boss][cron]', JSON.stringify(out));
+      res.json(out);
+    } catch (e) {
+      console.error('[world-boss][cron-failed]', e.message);
+      res.status(500).json({ error: 'cron failed', code: 'CRON_FAILED' });
+    }
+  });
+
   // ── GET /api/world-boss/state/:userId ──
   app.get('/api/world-boss/state/:userId', async (req, res) => {
     try {

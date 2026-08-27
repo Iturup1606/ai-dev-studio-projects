@@ -25,5 +25,8 @@
     { "source": "/terms", "destination": "/terms.html" },
     { "source": "/api/(.*)", "destination": "/api/[...path]" },
     { "source": "/((?!api/|assets/|images/).*)", "destination": "/index.html" }
+  ],
+  "crons": [
+    { "path": "/api/cron/world-boss-day", "schedule": "0 0 * * *" }
   ]
 }

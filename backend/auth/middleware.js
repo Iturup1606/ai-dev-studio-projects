@@ -44,6 +44,11 @@ const PUBLIC_API_PATHS = new Set([
   // Telegram Bot API webhook — no player session; verified by the
   // X-Telegram-Bot-Api-Secret-Token header instead (see telegram-webhook.js).
   '/api/telegram/webhook',
+  // Смена суток мирового босса по расписанию (Vercel Cron). Игровой сессии у
+  // планировщика нет и быть не может; вместо неё — секрет в заголовке
+  // Authorization, и без переменной CRON_SECRET роут закрыт (см.
+  // routes/world-boss.js).
+  '/api/cron/world-boss-day',
 ]);
 
 function isGuestUserId(userId) {
