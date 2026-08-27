@@ -81,17 +81,21 @@ test('F1: уровни 1/2/3, статы приглушены пологой к�
   // dd=0.3 → level 1, powerMult=0.4084, dmgMult=0.8536; statMult(lvl1)=powerMult.
   // 1.7.0: поверх — глобальный нёрф монстров данжа ×0.85 (DUNGEON_MONSTER_NERF).
   // Надбавки сложности живут списком DUNGEON_DIFFICULTY_BUMPS: 2.0.19 «сделай
-  // данж сложнее на 15%» и 2.0.28 «усложни ещё процентов на 15». Проверяем
-  // ФОРМУЛУ и то, что каждая надбавка на месте, а не слитое число: иначе
-  // следующее решение владельца читалось бы как поломка.
+  // данж сложнее на 15%», 2.0.28 «усложни ещё процентов на 15» и 2.0.29
+  // «подыми сложность ещё на 15 процентов». Проверяем ФОРМУЛУ и то, что каждая
+  // надбавка на месте, а не слитое число: иначе следующее решение владельца
+  // читалось бы как поломка.
   const { DUNGEON_DIFFICULTY_BUMP, DUNGEON_DIFFICULTY_BUMPS } = require('../pve-monsters');
   const s = dungeonScaling(1);
   const expected = Math.round(
     34 * (1 * s.powerMult * DUNGEON_MONSTER_NERF * DUNGEON_DIFFICULTY_BUMP) * s.dmgMult * MONSTER_STAT_SCALE,
   );
   assert.equal(DUNGEON_MONSTER_NERF, 0.85);
-  assert.deepEqual(DUNGEON_DIFFICULTY_BUMPS, [1.15, 1.15], 'обе надбавки владельца на месте');
-  assert.ok(Math.abs(DUNGEON_DIFFICULTY_BUMP - 1.3225) < 1e-9, 'итоговый множитель — произведение надбавок');
+  assert.deepEqual(DUNGEON_DIFFICULTY_BUMPS, [1.15, 1.15, 1.15], 'все три надбавки владельца на месте');
+  assert.ok(
+    Math.abs(DUNGEON_DIFFICULTY_BUMP - DUNGEON_DIFFICULTY_BUMPS.reduce((a, b) => a * b, 1)) < 1e-9,
+    'итоговый множитель — произведение надбавок',
+  );
   assert.equal(team[0].templateId, 'infernal_rift_demon');
   assert.equal(team[0].stats.str, expected);
   assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str * 0.5 * MONSTER_STAT_SCALE,
