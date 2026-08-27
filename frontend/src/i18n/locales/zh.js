@@ -2602,6 +2602,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     back: '返回boss',
     claimMilestones: '领取阶段奖励',
     claimRank: '领取排行奖励',
+    rankAuto: '每日排行结算后奖励将自动通过邮件发放，无需手动领取。',
     rankTaken: '排行奖励已领取',
     claimed: '✅ 奖励已领取',
     rankTotal: '参与者 {n} 名',

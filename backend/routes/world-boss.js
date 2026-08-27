@@ -4,7 +4,12 @@
  *   GET  /api/world-boss/state/:userId — босс, окно, общий HP, личный прогресс
  *   POST /api/world-boss/attack        — бой (battleResult + battleMeta)
  *   POST /api/world-boss/claim         — забрать порог личного урона
- *   POST /api/world-boss/claim-rank    — забрать награду суточного рейтинга
+ *   POST /api/world-boss/claim-rank    — добрать награду рейтинга вручную
+ *
+ * Награды суточного рейтинга уезжают САМИ, почтой (world-boss-payout.js):
+ * ручная кнопка была заперта навсегда, потому что клиент включал её по
+ * `current.closed`, а этот флаг не бывает истиной ни в одну секунду суток.
+ * Роут claim-rank оставлен добором — на случай, если рассылка не дошла.
  *
  * Что здесь важно и почему:
  *  • Состояние ОБЩЕЕ для всех игроков (запас HP, чужой урон, рейтинг), поэтому
@@ -18,6 +23,8 @@
  *    через журнал, который проверяется и помечается в одной операции.
  */
 const { hashBattleLog } = require('../battle-log');
+const { payoutClosedRankings, payoutPending } = require('../world-boss-payout');
+const { deliverRewardMail } = require('../mail-system');
 const wb = require('../world-boss');
 const wbShop = require('../world-boss-shop');
 
@@ -232,6 +239,36 @@ function registerWorldBossRoutes(app, deps) {
     return state;
   }
 
+  /**
+   * Разбор закрытых суток: награды за места уезжают почтой сами.
+   *
+   * Ленивый запуск — по первому обращению к событию после полуночи, как и
+   * сброс сезона в этом проекте. Проверка payoutPending дешёвая (обход уже
+   * готового списка мест), поэтому её не жалко звать на каждом запросе.
+   *
+   * Рассылка НЕ должна ронять экран: игрок пришёл смотреть босса, а не
+   * получать пятисотку из-за чужого профиля. Ошибки логируем, следующий заход
+   * попробует снова — отметка «выдано» ставится только после успеха.
+   */
+  async function settleRanking(now) {
+    stateFor(now);
+    if (!payoutPending(world())) return null;
+    try {
+      const result = await payoutClosedRankings(world(), {
+        loadUser,
+        saveUser: (id) => saveDataToDisk(id),
+        deliverRewardMail,
+        now,
+        log: (...a) => console.log(...a),
+      });
+      if (result.paid.length || result.skipped.length) await saveWorld();
+      return result;
+    } catch (e) {
+      console.error('[world-boss][rank-payout-failed]', e.message);
+      return null;
+    }
+  }
+
   /** Мощь боевого отряда — база личной нормы урона. */
   function teamPowerOf(user) {
     const built = buildPlayerBattleTeam(user, { isPvp: false });
@@ -260,7 +297,11 @@ function registerWorldBossRoutes(app, deps) {
       const user = await loadUser(req.params.userId);
       if (!user) return res.status(404).json({ error: 'not found' });
       const now = Date.now();
-      stateFor(now);
+      // Разбор вчерашнего рейтинга: делаем ЗДЕСЬ, а не в атаке. Экран события
+      // открывают все и первым делом, а атака идёт под идемпотентностью и со
+      // своим сохранением профиля — подмешивать в неё рассылку писем другим
+      // игрокам значило бы гонять два разных сохранения одного запроса.
+      await settleRanking(now);
       res.json({
         ...wb.publicWorldBoss(world(), user.id, now, {
           teamPower: teamPowerOf(user),

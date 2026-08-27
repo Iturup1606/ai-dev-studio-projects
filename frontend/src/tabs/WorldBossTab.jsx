@@ -612,14 +612,14 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
               </ul>
             )}
 
-            <button
-              type="button"
-              className="wb-panel__cta"
-              disabled={!ranking.closed || ranking.rewardClaimed || busy}
-              onClick={() => claim('/api/world-boss/claim-rank')}
-            >
-              {ranking.rewardClaimed ? t('worldBoss.rankTaken') : t('worldBoss.claimRank')}
-            </button>
+            {/* Кнопки здесь больше нет — и это не упрощение экрана.
+                Она была заперта навсегда: включалась по ranking.closed, а этот
+                флаг приходит из состояния ТЕКУЩИХ суток, которое не бывает
+                закрытым ни в одну секунду — закрытие и смена даты происходят
+                одним и тем же вызовом. Награды теперь уезжают почтой сами
+                (backend/world-boss-payout.js), поэтому на экране остаётся то,
+                что игроку и нужно знать: куда придёт приз. */}
+            <p className="wb-panel__hint">{t('worldBoss.rankAuto')}</p>
           </div>
         )}
 

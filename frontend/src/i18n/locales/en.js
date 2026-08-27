@@ -2604,6 +2604,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     back: 'Back to boss',
     claimMilestones: 'Claim milestone rewards',
     claimRank: 'Claim ranking reward',
+    rankAuto: 'Your place reward is mailed to you as soon as the day closes — no need to claim it.',
     rankTaken: 'Ranking reward claimed',
     claimed: '✅ Reward claimed',
     rankTotal: '{n} participants',
