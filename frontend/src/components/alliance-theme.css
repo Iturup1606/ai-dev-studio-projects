@@ -1,0 +1,317 @@
+/* ============================================================
+   Альянс — общая тема рестайла (эталон: mockups/style.css).
+
+   Токены из ТЗ: тёмно-коричневый фон, панели с градиентом, тонкие
+   бронзовые рамки, золото двух градаций, красный акцент, антиква
+   (Forum — заголовки/кнопки/цифры, Cormorant Garamond — текст).
+   Шрифты подключены в index.html, здесь только serif-fallback.
+
+   Всё живёт под корнем .alt и наружу не утекает: глобальные
+   переменные index.css имеют другие оттенки золота.
+   ============================================================ */
+
+.alt {
+  --alt-bg: #0b0806;
+  --alt-panel: linear-gradient(180deg, #1a130b 0%, #120d07 100%);
+  --alt-line: #4a3b22;
+  --alt-line-soft: #332917;
+  --alt-gold: #d9b45b;
+  --alt-gold-hi: #f0d48a;
+  --alt-gold-deep: #9a7a35;
+  --alt-text: #e8dfc8;
+  --alt-muted: #8a7a58;
+  --alt-dim: #6b5d40;
+  --alt-red: #a8281c;
+  --alt-red-deep: #5c1410;
+  --alt-radius: 14px;
+  --alt-font-d: 'Forum', 'Times New Roman', serif;
+  --alt-font-b: 'Cormorant Garamond', Georgia, serif;
+
+  width: 100%;
+  max-width: 430px;
+  margin: 0 auto;
+  padding: 10px 4px 24px;
+  box-sizing: border-box;
+  font-family: var(--alt-font-b);
+  color: var(--alt-text);
+}
+.alt button { font-family: inherit; }
+
+/* ── Ромб-разделитель между блоками ── */
+.alt-diamond {
+  width: 12px;
+  height: 12px;
+  margin: 18px auto 2px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #d8542e, #8e1f14);
+  border: 1px solid #e8b04a;
+  box-shadow: 0 0 10px rgba(216, 84, 46, 0.5);
+}
+
+/* ── Верхняя планка: «домой» + казна альянса ── */
+.alt-topbar {
+  display: flex;
+  align-items: stretch;
+  background: linear-gradient(180deg, #191309, #100c07);
+  border: 1px solid var(--alt-line);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 1px 0 rgba(240, 212, 138, 0.12) inset, 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+.alt-topbar__home {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 0;
+  border-right: 1px solid var(--alt-line-soft);
+  background: transparent;
+  font-family: var(--alt-font-d);
+  font-size: 15px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--alt-gold);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.alt-topbar__home:active { filter: brightness(1.25); }
+.alt-topbar__reslist { display: flex; flex: 1; min-width: 0; }
+.alt-topbar__res {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 2px;
+  border-right: 1px solid var(--alt-line-soft);
+  min-width: 0;
+}
+.alt-topbar__res:last-child { border-right: none; }
+.alt-topbar__res img,
+.alt-topbar__res svg { width: 20px; height: 20px; object-fit: contain; flex: none; }
+.alt-topbar__res b {
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--alt-gold-hi);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ── Мини-шапка: герб, название и подзаголовок экрана ── */
+.alt-minihead {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  background: var(--alt-panel);
+  border: 1px solid var(--alt-line);
+  border-radius: var(--alt-radius);
+  position: relative;
+  overflow: hidden;
+}
+.alt-minihead::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(70% 120% at 12% 80%, rgba(168, 40, 28, 0.18), transparent 60%);
+  pointer-events: none;
+}
+.alt-minihead .alliance-emblem { width: 46px; flex: none; position: relative; }
+.alt-minihead__text { position: relative; min-width: 0; }
+.alt-minihead__title {
+  font-family: var(--alt-font-d);
+  font-size: 17px;
+  letter-spacing: 0.06em;
+  color: var(--alt-gold-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.alt-minihead__sub {
+  font-size: 13px;
+  color: var(--alt-dim);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* ── Пять разделов ── */
+.alt-tabs {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 7px;
+}
+.alt-tab {
+  position: relative;
+  padding: 9px 2px;
+  text-align: center;
+  font-family: var(--alt-font-d);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--alt-muted);
+  background: var(--alt-panel);
+  border: 1px solid var(--alt-line-soft);
+  border-radius: 9px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.alt-tab.is-active {
+  color: var(--alt-gold-hi);
+  border-color: var(--alt-gold-deep);
+  box-shadow: 0 0 12px rgba(217, 180, 91, 0.18), 0 1px 0 rgba(240, 212, 138, 0.15) inset;
+}
+.alt-tab:active { filter: brightness(1.2); }
+
+/* ── Подвкладки (Здания / Технологии) ── */
+.alt-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.alt-subtab {
+  padding: 12px;
+  text-align: center;
+  font-family: var(--alt-font-d);
+  font-size: 15px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--alt-muted);
+  background: var(--alt-panel);
+  border: 1px solid var(--alt-line-soft);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+.alt-subtab.is-active {
+  color: var(--alt-gold-hi);
+  border-color: var(--alt-gold-deep);
+  box-shadow: 0 0 14px rgba(217, 180, 91, 0.16), 0 1px 0 rgba(240, 212, 138, 0.15) inset;
+}
+
+/* ── Карточка-панель ── */
+.alt-panel {
+  background: var(--alt-panel);
+  border: 1px solid var(--alt-line);
+  border-radius: var(--alt-radius);
+  box-shadow: 0 1px 0 rgba(240, 212, 138, 0.08) inset, 0 8px 22px rgba(0, 0, 0, 0.45);
+  padding: 16px;
+}
+.alt-panel + .alt-panel { margin-top: 12px; }
+
+/* ── Заголовок секции с линиями по бокам ── */
+.alt-sectitle {
+  margin: 18px 0 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 17px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--alt-gold);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+}
+.alt-sectitle::before,
+.alt-sectitle::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--alt-line));
+}
+.alt-sectitle::after { background: linear-gradient(90deg, var(--alt-line), transparent); }
+
+/* ── Полоса прогресса ── */
+.alt-progress {
+  height: 12px;
+  border: 1px solid var(--alt-line);
+  border-radius: 8px;
+  background: #0d0a06;
+  overflow: hidden;
+}
+.alt-progress i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7a5a20, #d9b45b);
+  transition: width 0.35s ease;
+}
+
+/* ── Кнопки ── */
+.alt-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 10px;
+  border-radius: 8px;
+  font-family: var(--alt-font-d);
+  font-size: 15px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: 0.2s;
+}
+.alt-btn--gold {
+  background: linear-gradient(180deg, #f3d98b 0%, #d9b45b 45%, #b08a3a 100%);
+  color: #3a2a10;
+  border-color: #f0d48a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  box-shadow: 0 2px 14px rgba(217, 180, 91, 0.35), 0 1px 0 rgba(255, 255, 255, 0.4) inset;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 50%, calc(100% - 14px) 100%, 14px 100%, 0 50%);
+  border-radius: 0;
+  padding: 14px 20px;
+}
+.alt-btn--gold:active { filter: brightness(1.08); }
+.alt-btn--outline {
+  background: linear-gradient(180deg, #1d150c, #120d07);
+  color: var(--alt-gold);
+  border-color: var(--alt-line);
+  box-shadow: 0 1px 0 rgba(240, 212, 138, 0.1) inset;
+}
+.alt-btn--outline:active { border-color: var(--alt-gold-deep); }
+.alt-btn--red {
+  background: linear-gradient(180deg, #4a1610, #2c0d09);
+  color: #d8a08e;
+  border-color: #6e231b;
+}
+.alt-btn--red:active { border-color: var(--alt-red); color: #f0c0b0; }
+.alt-btn[disabled] { opacity: 0.45; pointer-events: none; }
+
+/* Две кнопки в ряд (ПРИГЛАСИТЬ/ПОКИНУТЬ, ПОКИНУТЬ/РАСПУСТИТЬ). */
+.alt-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+
+/* ── Чипы стоимости ── */
+.alt-costs { display: flex; gap: 8px; margin-top: 12px; }
+.alt-chip {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 4px;
+  border: 1px solid var(--alt-line-soft);
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.25);
+  font-family: var(--alt-font-d);
+  font-size: 14px;
+  color: var(--alt-text);
+  min-width: 0;
+}
+.alt-chip img,
+.alt-chip svg { width: 20px; height: 20px; object-fit: contain; flex: none; }
+.alt-chip b { font-weight: 400; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* ── Строка с замком требования ── */
+.alt-lock {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--alt-dim);
+  font-size: 14.5px;
+  margin-top: 6px;
+}

@@ -507,6 +507,7 @@ export default {
       joinAppShort: '需要申请',
       roles: '角色权限',
       pending: '申请：{n}',
+      applications: '申请',
       notifyOn: '申请通知已开启',
       notifyOff: '开放加入 — 无需申请',
       perm_magister: '全部权限：招募、角色、金库、解散',
@@ -528,6 +529,12 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
     // 活动圆环标题：计数器是个人每日限制，因此是“你的活动”，而非联盟活动。
     today: { personalTitle: '你今日的活动' },
+    // 内部页面小标题（重设计，.alt 框架）。
+    frame: {
+      members: '成员 · {count} / {max}',
+      development: '联盟发展',
+      settings: '联盟设置',
+    },
     dev: {
       techLearned: '已研究节点：{n}',
       techMaxed: '该节点已满级',
@@ -543,6 +550,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       xp: '联盟经验',
       lvl: '{n} 级',
       nextLevel: '下一级：{n}',
+      toLevel: '距 {n} 级',
       summaryMembers: '成员',
       summaryTech: '科技',
       summaryCapacity: '容量',

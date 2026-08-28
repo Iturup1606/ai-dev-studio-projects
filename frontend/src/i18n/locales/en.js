@@ -507,6 +507,7 @@ export default {
       joinAppShort: 'By request',
       roles: 'Role permissions',
       pending: 'Applications: {n}',
+      applications: 'Applications',
       notifyOn: 'Notify about applications',
       notifyOff: 'Open entry — no applications',
       perm_magister: 'Everything: recruiting, roles, treasury, disband',
@@ -529,6 +530,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     // Activity rings title: counters are PERSONAL (player limits), so
     // "your activity", not "alliance activity".
     today: { personalTitle: 'Your activity today' },
+    // Inner screens mini-head subtitle (restyle, .alt frame).
+    frame: {
+      members: 'Members · {count} / {max}',
+      development: 'Alliance development',
+      settings: 'Alliance settings',
+    },
     dev: {
       techLearned: 'Nodes researched: {n}',
       techMaxed: 'Node fully researched',
@@ -544,6 +551,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       xp: 'Alliance XP',
       lvl: 'Lv. {n}',
       nextLevel: 'Next level: {n}',
+      toLevel: 'to level {n}',
       summaryMembers: 'Members',
       summaryTech: 'Technologies',
       summaryCapacity: 'Capacity',
