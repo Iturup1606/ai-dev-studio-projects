@@ -365,7 +365,7 @@ function registerGuildRoutes(app, deps) {
           emblem: ag.emblem,
           memberCount: g.members.length,
           maxMembers: alliance.maxMembersForAlliance(ag),
-          bossLevel: g.boss.level,
+          bossLevel: g.boss?.level ?? 1,
           level: ag.level,
           // Слава альянса — СУММА славы участников (1.9.32, решение владельца).
           // Это рейтинговая величина; gloryXp остаётся опытом уровня и в

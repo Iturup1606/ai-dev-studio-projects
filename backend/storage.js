@@ -787,6 +787,11 @@ function mergeGuildBoss(l, r, s) {
   const sb = s || {};
   const out = { ...r };
   for (const k of new Set([...Object.keys(l), ...Object.keys(r)])) {
+    // Поля, отсутствующие в локальной копии, не трогаем: «ключа нет» ≠ «0».
+    // Иначе урезанная копия босса (стаб { level: 1 } из старого
+    // resetAllianceProgress) затирала hp/maxHp/damageLog убитого босса —
+    // прогресс рейда сгорал при слиянии (кейс Dominion, ролловер 23.08).
+    if (!(k in l)) { out[k] = r[k]; continue; }
     if (k === 'level') out[k] = Math.max(Number(l[k]) || 0, Number(r[k]) || 0);
     else if (k === 'hp' || k === 'defeatedCount') out[k] = deltaCounter(l[k], r[k], sb[k]);
     else out[k] = mergeScalarThreeWay(l[k], r[k], sb[k]);
