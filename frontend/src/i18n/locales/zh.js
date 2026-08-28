@@ -2585,7 +2585,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       heartFromBoss: '挑战次数',
       heartFromBossBody: '每天三次免费挑战，另可用钻石购买两次。',
       heartNeed: '用途',
-      heartNeedBody: '每件装备都需要：普通1、稀有3、史诗5、传说8。',
+      heartNeedBody: '稀有、史诗和传说装备需要：3、5、8 个。普通和优秀装备不需要。',
       upcoming: '接下来登场',
       weakShort: '弱点：{role}',
     },

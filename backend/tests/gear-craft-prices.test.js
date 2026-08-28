@@ -86,14 +86,20 @@ test('легендарка платится только материалами 
   for (const [, qty] of named) assert.equal(qty, 9);
 });
 
-test('сердце босса в каждом рецепте: 1/3/5/8, осколков босса нет (2.0.22)', () => {
+test('сердце босса — от редкой вещи и выше: 3/5/8, осколков босса нет (2.0.24)', () => {
   // Сердце босса — единственный общий материал; осколки мирового босса из
-  // рецептов убраны (решение владельца).
-  const need = { common: 1, uncommon: 2, rare: 3, epic: 5, legendary: 8 };
+  // рецептов убраны (решение владельца). С 2.0.24 обычные и необычные вещи
+  // сердце НЕ требуют: оно падает только с мирового босса и запирало стартовую
+  // прогрессию новичка.
+  const need = { rare: 3, epic: 5, legendary: 8 };
   for (const r of CRAFT_RECIPES) {
     assert.ok(Object.keys(r.materials || {}).length > 0, `${r.id}: рецепт без материалов`);
     assert.equal(r.materials.world_boss_shard, undefined, `${r.id}: осколок босса должен быть убран`);
-    assert.equal(r.materials.boss_heart, need[r.rarity], `${r.id}: сердец должно быть ${need[r.rarity]}`);
+    if (r.rarity === 'common' || r.rarity === 'uncommon') {
+      assert.equal(r.materials.boss_heart, undefined, `${r.id}: у ${r.rarity} сердца быть не должно`);
+    } else {
+      assert.equal(r.materials.boss_heart, need[r.rarity], `${r.id}: сердец должно быть ${need[r.rarity]}`);
+    }
   }
 });
 

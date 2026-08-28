@@ -2587,7 +2587,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       heartFromBoss: 'Attempts',
       heartFromBossBody: 'Three free attempts a day plus up to two for diamonds.',
       heartNeed: 'Where it goes',
-      heartNeedBody: 'Every item needs it: common 1, rare 3, epic 5, legendary 8.',
+      heartNeedBody: 'Needed by rare, epic and legendary items: 3, 5 and 8. Common and uncommon items don\'t need it.',
       upcoming: 'Coming next',
       weakShort: 'weak to: {role}',
     },

@@ -9,8 +9,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "violet",
     "nameKey": "equip.name.iron_sword",
@@ -82,8 +81,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "red",
     "nameKey": "equip.name.rusty_axe",
@@ -155,8 +153,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "gold",
     "nameKey": "equip.name.hunter_bow",
@@ -901,8 +898,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "gold",
     "nameKey": "equip.name.leather_armor",
@@ -974,8 +970,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "red",
     "nameKey": "equip.name.iron_cuirass",
@@ -1047,8 +1042,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "violet",
     "nameKey": "equip.name.padded_vest",
@@ -1794,8 +1788,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "violet",
     "nameKey": "equip.name.iron_helm",
@@ -1867,8 +1860,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "red",
     "nameKey": "equip.name.bone_helm",
@@ -1940,8 +1932,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "gold",
     "nameKey": "equip.name.scout_hood",
@@ -2687,8 +2678,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "violet",
     "nameKey": "equip.name.leather_boots",
@@ -2760,8 +2750,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "red",
     "nameKey": "equip.name.runner_boots",
@@ -2833,8 +2822,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "gold",
     "nameKey": "equip.name.traveler_boots",
@@ -3579,8 +3567,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "red",
     "nameKey": "equip.name.copper_ring",
@@ -3652,8 +3639,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "violet",
     "nameKey": "equip.name.silver_ring",
@@ -3725,8 +3711,7 @@
     "cost": {},
     "materials": {
       "iron_ore": 12,
-      "wood_mat": 8,
-      "boss_heart": 1
+      "wood_mat": 8
     },
     "color": "gold",
     "nameKey": "equip.name.signet_ring",
