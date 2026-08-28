@@ -539,6 +539,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       members: 'Участники · {count} / {max}',
       development: 'Развитие альянса',
       settings: 'Настройки альянса',
+      battles: 'Битвы альянса',
     },
     dev: {
       techLearned: 'Изучено узлов: {n}',

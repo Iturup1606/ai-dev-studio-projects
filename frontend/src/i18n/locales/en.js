@@ -535,6 +535,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       members: 'Members · {count} / {max}',
       development: 'Alliance development',
       settings: 'Alliance settings',
+      battles: 'Alliance battles',
     },
     dev: {
       techLearned: 'Nodes researched: {n}',

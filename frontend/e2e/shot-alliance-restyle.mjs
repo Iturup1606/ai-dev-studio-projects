@@ -185,10 +185,20 @@ async function main() {
   await page.route('**/api/guild/list**', (route) => route.fulfill({ json: { guilds: [] } }));
 
   await loadHome(page);
-  await page.getByTestId('nav-guild').click();
+  // Help-модалка на свежем госте перехватывает клики — сносим её из DOM
+  // прямо перед навигацией (она может открываться с задержкой).
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => {
+    for (const o of document.querySelectorAll('.help-modal-overlay')) o.remove();
+  });
+  await page.getByTestId('nav-guild').click({ force: true });
   // «Обзор» — эталон (.alrd), он уже был готов до рестайла.
   await page.locator('.alrd').waitFor({ state: 'visible', timeout: 15000 });
   await dismissAllianceOnboarding(page);
+
+  // Обзор: эталонный экран — сверяем с «Обзор (эталон).png».
+  await shot(page, 'restyle-00-overview');
+  await shotBottom(page, 'restyle-00b-overview-bottom');
 
   // Участники: вторая карточка навигации обзора.
   await page.locator('.alrd__navcard').nth(1).click();
@@ -211,6 +221,11 @@ async function main() {
   await page.locator('.al-set__identity').waitFor({ state: 'visible', timeout: 10000 });
   await shot(page, 'restyle-04-settings');
   await shotBottom(page, 'restyle-04b-settings-bottom');
+
+  // Битвы: третья вкладка каркаса — экран на нарисованном фоне (AllianceStage).
+  await page.locator('.alt-tab').nth(2).click();
+  await page.locator('.al-battles__cta').first().waitFor({ state: 'visible', timeout: 10000 });
+  await shot(page, 'restyle-05-battles');
 
   await browser.close();
   console.log('done');

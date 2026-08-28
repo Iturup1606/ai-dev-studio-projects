@@ -534,6 +534,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       members: '成员 · {count} / {max}',
       development: '联盟发展',
       settings: '联盟设置',
+      battles: '联盟战斗',
     },
     dev: {
       techLearned: '已研究节点：{n}',

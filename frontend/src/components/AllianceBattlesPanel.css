@@ -1,34 +1,68 @@
-/* «Битвы» — раскладка в рамках фона alliance-battles-bg (1.9.25).
-   Рамки, уголки и медальоны нарисованы на фоне: здесь только содержимое. */
+/* «Битвы» — витрина режимов по эталону mockups/battles.html:
+   стандартные панели темы вместо нарисованной готической сцены. */
 
-.al-battles__art {
-  border-radius: 1.2cqw;
-  overflow: hidden;
+.al-battles {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 
-/* Название режима стоит справа от круглого медальона фона, а не в нём:
-   в макете надпись идёт по центру правой колонки на уровне медальона. */
+.al-battles__card {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+}
+
+/* Круглый медальон с мягким срезом — по ТЗ (mask-image, 118px). */
+.al-battles__medal {
+  width: 118px;
+  height: 118px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+  -webkit-mask-image: radial-gradient(circle, #000 62%, transparent 74%);
+          mask-image: radial-gradient(circle, #000 62%, transparent 74%);
+}
+
+.al-battles__body { flex: 1; min-width: 0; }
+
 .al-battles__title {
-  font-family: 'Cinzel', serif;
-  font-size: 4.2cqw;
-  line-height: 1.1;
-  letter-spacing: 0.03em;
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  color: var(--alt-gold-hi);
+  margin: 0 0 8px;
   text-transform: uppercase;
-  color: #f0d79b;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
 }
 
 .al-battles__line {
-  justify-content: flex-start;
-  padding-left: 2cqw;
-  font-size: 2.7cqw;
-  color: #cbb894;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+  color: var(--alt-muted);
+  line-height: 1.5;
 }
-.al-battles__line span { color: #b08a4a; }
+.al-battles__line b { color: var(--alt-text); font-weight: 600; }
+
+.al-battles__line-icon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex: none;
+}
 
 .al-battles__cta {
-  font-size: 3.4cqw;
+  margin-top: 10px;
+  width: 100%;
+  padding: 10px;
+  font-size: 14px;
 }
 
-/* V3: иконка таймера пакета в строке состояния. */
-.al-battles__line-icon { width: 3cqw; height: 3cqw; object-fit: contain; }
+@media (max-width: 380px) {
+  .al-battles__medal { width: 96px; height: 96px; }
+  .al-battles__card { padding: 12px; gap: 10px; }
+}
