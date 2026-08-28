@@ -2624,7 +2624,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     rankTaken: 'Ranking reward claimed',
     claimed: '✅ Reward claimed',
     rankTotal: '{n} participants',
-    rankLive: 'Daily ranking — closes after the third window',
+    rankLive: 'Daily ranking — closes at the end of the day (00:00 UTC)',
     rankClosed: 'Ranking closed — rewards available',
     rankEmpty: 'Nobody has attacked yet',
     you: 'You',

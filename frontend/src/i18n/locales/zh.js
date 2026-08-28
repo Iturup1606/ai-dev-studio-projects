@@ -2622,7 +2622,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     rankTaken: '排行奖励已领取',
     claimed: '✅ 奖励已领取',
     rankTotal: '参与者 {n} 名',
-    rankLive: '每日排行——第三轮结束后结算',
+    rankLive: '每日排行——当日结束时结算（UTC 00:00）',
     rankClosed: '排行已结算——可领取奖励',
     rankEmpty: '还没有人攻击',
     you: '你',
