@@ -1021,10 +1021,29 @@ function AllianceScreen({
             />
           )}
         </AllianceScreenFrame>
+      ) : tab === 'settings' ? (
+      /* «Настройки» — рестайл по эталону mockups/: общий каркас, содержимое
+          потоком. Подтверждения выхода и роспуска — прежние. */
+        <AllianceScreenFrame
+          guild={guild}
+          sections={SECTIONS}
+          active="settings"
+          subtitle={t('alliance.frame.settings')}
+          onHome={onHome}
+          onTab={(id) => { setTab(id); setBattleView(null); }}
+        >
+          <AllianceSettingsStage
+            userId={userId}
+            guild={guild}
+            myRole={myMember?.role}
+            onUpdate={updateGuild}
+            onLeave={onLeave}
+          />
+        </AllianceScreenFrame>
       ) : (
-      /* Сцена на нарисованном фоне пакета осталась у «Битв» и «Настроек»
-          (их рестайл — отдельные этапы): планка ресурсов, герб, вкладки и
-          содержимое ложатся в нарисованные рамки (координаты — allianceLayout.js). */
+      /* Сцена на нарисованном фоне пакета осталась только у «Битв»:
+          планка ресурсов, герб, вкладки и содержимое ложатся в нарисованные
+          рамки (координаты — allianceLayout.js). */
       <AllianceStage
         tab={tab}
         screen={screenKey}
@@ -1035,16 +1054,6 @@ function AllianceScreen({
       >
         {tab === 'battles' && !battleView && (
           <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
-        )}
-
-        {tab === 'settings' && (
-          <AllianceSettingsStage
-            userId={userId}
-            guild={guild}
-            myRole={myMember?.role}
-            onUpdate={updateGuild}
-            onLeave={onLeave}
-          />
         )}
       </AllianceStage>
       )}
