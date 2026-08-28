@@ -23,7 +23,7 @@
  *    через журнал, который проверяется и помечается в одной операции.
  */
 const { hashBattleLog } = require('../battle-log');
-const { payoutClosedRankings, payoutPending } = require('../world-boss-payout');
+const { payoutClosedRankings, payoutPending, markPaid } = require('../world-boss-payout');
 const { deliverRewardMail } = require('../mail-system');
 const wb = require('../world-boss');
 const wbShop = require('../world-boss-shop');
@@ -266,7 +266,9 @@ function registerWorldBossRoutes(app, deps) {
         now,
         log: (...a) => console.log(...a),
       });
-      if (result.paid.length || result.skipped.length) await saveWorld();
+      // Сохраняем всегда: помимо выдач персистятся rankClaimed и метка
+      // orphanSweepDone (иначе sweep гонялся бы на каждом заходе).
+      if (result) await saveWorld();
       return result;
     } catch (e) {
       console.error('[world-boss][rank-payout-failed]', e.message);
@@ -363,8 +365,8 @@ function registerWorldBossRoutes(app, deps) {
         bossId: state.bossId || null,
         dayOpened: before !== (state.date || null),
         payout: result
-          ? { paid: result.paid.length, skipped: result.skipped.length, failed: result.failed.length, deferred: result.truncated }
-          : { paid: 0, skipped: 0, failed: 0, deferred: 0 },
+          ? { paid: result.paid.length, skipped: result.skipped.length, failed: result.failed.length, deferred: result.truncated, orphanRepaid: result.orphanRepaid.length }
+          : { paid: 0, skipped: 0, failed: 0, deferred: 0, orphanRepaid: 0 },
       };
       console.log('[world-boss][cron]', JSON.stringify(out));
       res.json(out);
@@ -755,6 +757,10 @@ function registerWorldBossRoutes(app, deps) {
       const reward = wb.rankRewardFor(rank);
       state.rankClaimed = state.rankClaimed || {};
       state.rankClaimed[user.id] = true;
+      // Профильный журнал — та же отметка, что у авто-выдачи: иначе claim-rank
+      // производил «сирот» (state-флаг есть, профильной отметки нет), и
+      // добор payout платил бы такому игроку второй раз.
+      markPaid(user, state.date);
       // Журнал в KV ДО выдачи — та же схема, что у порогов личного урона.
       await saveWorld();
 

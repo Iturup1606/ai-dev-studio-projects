@@ -48,6 +48,19 @@ function alreadyPaid(user, date) {
   return Array.isArray(list) && list.includes(claimKey(date));
 }
 
+/**
+ * Игрок забрал награду этих суток ВРУЧНУЮ через claim-rank?
+ * Ручной клейм идёт через леджер (ac.applyResourceChange с actionType
+ * 'world_boss_rank' и meta.date) — запись живёт в user.security.resourcesLog
+ * (кольцо на 200 записей, персистится с профилем). По ней отличаем «оплачен
+ * вручную» от сироты (state.rankClaimed без доставки): сироте платим,
+ * ручному клейму — нет (иначе двойная награда).
+ */
+function manuallyClaimed(user, date) {
+  const log = user?.security?.resourcesLog || [];
+  return log.some((e) => e && e.actionType === 'world_boss_rank' && e.meta && e.meta.date === date);
+}
+
 function markPaid(user, date) {
   if (!Array.isArray(user.worldBossRankClaims)) user.worldBossRankClaims = [];
   if (!user.worldBossRankClaims.includes(claimKey(date))) {
@@ -81,6 +94,9 @@ function mailPayload(reward, { bossName, rank, date }) {
 function payoutPending(world) {
   for (const state of [world?.previous, world?.current]) {
     if (!state?.closed || !Array.isArray(state.ranking) || !state.ranking.length) continue;
+    // Разовый добор сирот (state.rankClaimed без профильной отметки): пока
+    // sweep не пройден, заход обязан состояться — иначе сироты не видны гейту.
+    if (!state.orphanSweepDone) return true;
     if (state.ranking.some((row) => !state.rankClaimed?.[row.userId])) return true;
   }
   return false;
@@ -99,7 +115,7 @@ function payoutPending(world) {
 async function payoutClosedRankings(world, {
   loadUser, saveUser, deliverRewardMail, now = Date.now(), log = null,
 } = {}) {
-  const out = { paid: [], failed: [], skipped: [], truncated: 0 };
+  const out = { paid: [], failed: [], skipped: [], truncated: 0, orphanRepaid: [] };
   if (!world || typeof loadUser !== 'function' || typeof saveUser !== 'function'
       || typeof deliverRewardMail !== 'function') {
     return out;
@@ -111,7 +127,8 @@ async function payoutClosedRankings(world, {
     state.rankClaimed = state.rankClaimed || {};
 
     for (const row of state.ranking) {
-      if (state.rankClaimed[row.userId]) continue;
+      // Стадия после разового добора — дешёвый пропуск по state-флагу.
+      if (state.rankClaimed[row.userId] && state.orphanSweepDone) continue;
       if (out.paid.length + out.failed.length >= PAYOUT_BATCH) { out.truncated += 1; continue; }
 
       let user = null;
@@ -128,9 +145,19 @@ async function payoutClosedRankings(world, {
         out.skipped.push({ userId: row.userId, date: state.date, reason: 'user_gone' });
         continue;
       }
+      // РЕШАЮЩАЯ проверка — профиль игрока (шапка модуля), а не state-флаг:
+      // он только для экрана и старого ручного роута.
       if (alreadyPaid(user, state.date)) {
         state.rankClaimed[row.userId] = true;
         out.skipped.push({ userId: row.userId, date: state.date, reason: 'already_paid' });
+        continue;
+      }
+      // state.rankClaimed=true БЕЗ профильной отметки: либо игрок забрал
+      // награду вручную (claim-rank → запись в леджере), либо сирота бага —
+      // раньше таких пропускали навсегда, и награда умирала.
+      const orphan = Boolean(state.rankClaimed[row.userId]);
+      if (orphan && manuallyClaimed(user, state.date)) {
+        out.skipped.push({ userId: row.userId, date: state.date, reason: 'manual_claim' });
         continue;
       }
 
@@ -139,25 +166,33 @@ async function payoutClosedRankings(world, {
 
       try {
         const mailId = deliverRewardMail(user, { ...mailPayload(reward, { bossName, rank: row.rank, date: state.date }), now });
-        if (!mailId) { out.skipped.push({ userId: row.userId, date: state.date, reason: 'empty_reward' }); state.rankClaimed[row.userId] = true; continue; }
+        // empty_reward: state.rankClaimed НЕ ставим — строка остаётся на
+        // следующий заход (с профиль-первой логикой повтор безопасен).
+        if (!mailId) { out.skipped.push({ userId: row.userId, date: state.date, reason: 'empty_reward' }); continue; }
         markPaid(user, state.date);
         await saveUser(row.userId);
         state.rankClaimed[row.userId] = true;
-        out.paid.push({ userId: row.userId, date: state.date, rank: row.rank, mailId });
+        const rec = { userId: row.userId, date: state.date, rank: row.rank, mailId };
+        out.paid.push(rec);
+        if (orphan) out.orphanRepaid.push(rec);
       } catch (e) {
         // Награда НЕ отмечена выданной: следующий заход попробует снова.
         out.failed.push({ userId: row.userId, date: state.date, rank: row.rank, reason: 'deliver_failed', error: e.message });
       }
     }
+
+    // Sweep пройден целиком (без обрезки по батчу) — дальше дешёвый пропуск.
+    if (out.truncated === 0) state.orphanSweepDone = true;
   }
 
   if (log && (out.paid.length || out.failed.length || out.truncated)) {
     log('[world-boss][rank-payout]', JSON.stringify({
       paid: out.paid.length, failed: out.failed.length,
       skipped: out.skipped.length, deferred: out.truncated,
+      orphanRepaid: out.orphanRepaid.length,
     }));
   }
   return out;
 }
 
-module.exports = { payoutClosedRankings, payoutPending, alreadyPaid, markPaid, claimKey, PAYOUT_BATCH };
+module.exports = { payoutClosedRankings, payoutPending, alreadyPaid, markPaid, manuallyClaimed, claimKey, PAYOUT_BATCH };

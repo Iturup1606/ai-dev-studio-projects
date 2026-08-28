@@ -140,6 +140,7 @@ describe('роут расписания', () => {
     assert.equal(res.out.body.ok, true);
     assert.ok(res.out.body.bossId, 'новый босс не открыт');
     assert.ok(res.out.body.date, 'сутки не проставлены');
-    assert.deepEqual(res.out.body.payout, { paid: 0, skipped: 0, failed: 0, deferred: 0 });
+    // orphanRepaid — счётчик доплаченных сирот (28.08, наблюдаемость добора).
+    assert.deepEqual(res.out.body.payout, { paid: 0, skipped: 0, failed: 0, deferred: 0, orphanRepaid: 0 });
   });
 });
