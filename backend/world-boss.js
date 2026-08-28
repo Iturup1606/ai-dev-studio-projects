@@ -218,12 +218,15 @@ const HP_PER_ACTIVE_PLAYER = 900_000;
 // 2.0.22 (решение владельца): эпический материал из наград порогов убран —
 // эпик добывается только целенаправленно (обменник по 500 / именной трофей),
 // а не капает попутно за проценты урона.
+// 28.08 (жалобы «3 сердца за 3 дня»): +1 boss_heart на порогах 50% и 100%.
+// Случайный дроп (30% × 3 попытки) давал пустые дни у половины игроков;
+// детерминированная база убирает «3 дня подряд ноль», не раздувая средний темп.
 const MILESTONES = [
   { pct: 10, gold: 20_000, materials: { common: 8 } },
   { pct: 25, gold: 35_000, materials: { rare: 5 } },
-  { pct: 50, gold: 50_000, crystals: 20, materials: { rare: 8 } },
+  { pct: 50, gold: 50_000, crystals: 20, materials: { rare: 8 }, hearts: 1 },
   { pct: 75, gold: 75_000, crystals: 30, summonCards: 1 },
-  { pct: 100, gold: 100_000, crystals: 50, summonCards: 1, shards: 10 },
+  { pct: 100, gold: 100_000, crystals: 50, summonCards: 1, shards: 10, hearts: 1 },
 ];
 
 /**
@@ -664,6 +667,7 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
       summonCards: m.summonCards || 0,
       shards: m.shards || 0,
       materials: m.materials || null,
+      hearts: m.hearts || 0,
       reached: norm > 0 && damage >= (norm * m.pct) / 100,
       claimed: claimed.includes(m.pct),
     })),

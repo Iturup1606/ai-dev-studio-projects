@@ -545,6 +545,11 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
                         {value}
                       </span>
                     ))}
+                    {/* Сердца порогов 50%/100% (28.08): явное поле hearts,
+                        иконки-файла у материала нет — эмодзи из каталога. */}
+                    {m.hearts ? (
+                      <span className="wb-loot" title={t('material.name.boss_heart')}>❤️‍🔥{m.hearts}</span>
+                    ) : null}
                     {m.materials && Object.entries(m.materials).map(([r, n]) => (
                       <span key={r} className="wb-loot wb-loot--text">{t(`worldBoss.mat.${r}`, { n })}</span>
                     ))}
