@@ -12,7 +12,6 @@ import AllianceTechTree from '../components/AllianceTechTree';
 import AllianceStage from '../components/AllianceStage';
 import AllianceScreenFrame from '../components/AllianceScreenFrame';
 import AllianceSettingsStage from '../components/AllianceSettingsStage';
-import { ALLIANCE_LAYOUT, box } from '../components/allianceLayoutV3';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
 import { allianceIcon } from '../utils/allianceAssetsV3';
 import { useI18n } from '../i18n';
@@ -878,11 +877,9 @@ function AllianceScreen({
   // Пять вкладок пакета V3: чата нет, пятая — «Настройки» (переписка альянса
   // живёт в почте). Порядок фиксирован картой ассетов.
   const SECTIONS = ['overview', 'development', 'battles', 'members', 'settings'];
-  // Экран = фон: у «Развития» их два (здания и технологии), и рамка контента
-  // берётся по экрану, а не по вкладке — иначе бокс был undefined и панель
-  // разворачивалась поверх всей сцены.
-  const screenKey = tab === 'development' ? (devTab === 'tech' ? 'technologies' : 'buildings') : tab;
-  const contentBox = box(ALLIANCE_LAYOUT.SHELL[screenKey]?.content);
+  // Экран = фон: после рестайла сцена на нарисованном фоне осталась только у
+  // «Битв», поэтому ключ фона — сама вкладка.
+  const screenKey = tab;
 
   // Режимы битв (босс, осада, война) открываются НА ВЕСЬ ЭКРАН, как было до
   // редизайна: внутри рамки сцены им тесно, а механику мы не трогали.
@@ -980,11 +977,54 @@ function AllianceScreen({
             onOpenSettings={() => setTab('settings')}
           />
         </AllianceScreenFrame>
+      ) : tab === 'development' ? (
+      /* «Развитие» — рестайл по эталону mockups/: общий каркас, подвкладки
+          ЗДАНИЯ/ТЕХНОЛОГИИ и содержимое потоком. Выбор подвкладки (devTab)
+          по-прежнему живёт здесь — у панелей его нет. */
+        <AllianceScreenFrame
+          guild={guild}
+          sections={SECTIONS}
+          active="development"
+          subtitle={t('alliance.frame.development')}
+          onHome={onHome}
+          onTab={(id) => { setTab(id); setBattleView(null); }}
+        >
+          <div className="alt-subtabs">
+            {['buildings', 'tech'].map((id) => (
+              <button
+                key={id}
+                type="button"
+                className={`alt-subtab${devTab === id ? ' is-active' : ''}`}
+                onClick={() => setDevTab(id)}
+              >
+                {t(`alliance.dev.${id}`)}
+              </button>
+            ))}
+          </div>
+          {devTab === 'tech' ? (
+            <AllianceTechTree
+              guild={guild}
+              config={devConfig}
+              canManage={canManage}
+              busy={techBusy}
+              onUpgradeTech={upgradeTech}
+            />
+          ) : (
+            <AllianceHQPanel
+              userId={userId}
+              guild={guild}
+              canManage={canManage}
+              onUpdate={updateGuild}
+              onUserUpdate={onUserUpdate}
+              devTab={devTab}
+              onDevTab={setDevTab}
+            />
+          )}
+        </AllianceScreenFrame>
       ) : (
-      /* Весь экран — одна сцена по фону пакета: планка ресурсов, герб,
-          название, вкладки и содержимое ложатся в нарисованные рамки
-          (координаты — allianceLayout.js). Раньше поверх фона шла обычная
-          вёрстка, и получались двойные рамки и «шапка на шапке». */
+      /* Сцена на нарисованном фоне пакета осталась у «Битв» и «Настроек»
+          (их рестайл — отдельные этапы): планка ресурсов, герб, вкладки и
+          содержимое ложатся в нарисованные рамки (координаты — allianceLayout.js). */
       <AllianceStage
         tab={tab}
         screen={screenKey}
@@ -997,38 +1037,6 @@ function AllianceScreen({
           <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
         )}
 
-        {/* Подвкладки развития стоят в своей нарисованной рамке на фоне. */}
-        {tab === 'development' && ['buildings', 'tech'].map((id, i) => (
-          <button
-            key={id}
-            type="button"
-            className={`al-stage__box al-stage__hit al-stage__tab${devTab === id ? ' is-active' : ''}`}
-            style={box({
-              left: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.cols[i][0],
-              top: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.top,
-              width: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.cols[i][1],
-              height: ALLIANCE_LAYOUT.DEVELOPMENT.subTabs.height,
-            })}
-            onClick={() => setDevTab(id)}
-          >
-            {t(`alliance.dev.${id}`)}
-          </button>
-        ))}
-
-        {/* Технологии тоже живут в рамке контента: ниже подвкладок фон пустой,
-            и дерево раскладывается потоком со своими рамками. */}
-        {tab === 'development' && devTab === 'tech' && (
-          <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
-            <AllianceTechTree
-              guild={guild}
-              config={devConfig}
-              canManage={canManage}
-              busy={techBusy}
-              onUpgradeTech={upgradeTech}
-            />
-          </div>
-        )}
-
         {tab === 'settings' && (
           <AllianceSettingsStage
             userId={userId}
@@ -1037,24 +1045,6 @@ function AllianceScreen({
             onUpdate={updateGuild}
             onLeave={onLeave}
           />
-        )}
-
-        {/* Разделы с длинным содержимым (развитие, чат и открытый режим боёв)
-            живут в прокручиваемой области внутри рамки контента. */}
-        {tab === 'development' && devTab === 'buildings' && (
-          <div className="al-stage__box al-stage__scroll al-stage__content" style={contentBox}>
-            {tab === 'development' && (
-              <AllianceHQPanel
-                userId={userId}
-                guild={guild}
-                canManage={canManage}
-                onUpdate={updateGuild}
-                onUserUpdate={onUserUpdate}
-                devTab={devTab}
-                onDevTab={setDevTab}
-              />
-            )}
-          </div>
         )}
       </AllianceStage>
       )}
