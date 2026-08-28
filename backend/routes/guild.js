@@ -138,6 +138,10 @@ function refreshRaidBoss(guild, now = Date.now()) {
     guild.boss = newRaidBoss(nextLevel);
   }
   recomputeBossHpIfStale(guild.boss); // применить новую формулу HP к уже заспавненному боссу
+  // Самозалечивание hp > maxHp: дельта-merge складывал одинаковый спавн/скейл
+  // двух инстансов вдвое (57.8M при maxHp 28.9M на проде 28.08). Лишнее —
+  // фантом, реального урона сверх maxHp быть не может — обрезаем при касании.
+  if (guild.boss.hp > guild.boss.maxHp) guild.boss.hp = guild.boss.maxHp;
   guild.boss.active = now >= guild.boss.startsAt && now < guild.boss.endsAt && guild.boss.hp > 0;
   guild.boss.nextStartsAt = guild.boss.startsAt + RAID_BOSS_CYCLE_MS;
   return guild.boss;

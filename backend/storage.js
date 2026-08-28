@@ -793,7 +793,16 @@ function mergeGuildBoss(l, r, s) {
     // прогресс рейда сгорал при слиянии (кейс Dominion, ролловер 23.08).
     if (!(k in l)) { out[k] = r[k]; continue; }
     if (k === 'level') out[k] = Math.max(Number(l[k]) || 0, Number(r[k]) || 0);
-    else if (k === 'hp' || k === 'defeatedCount') out[k] = deltaCounter(l[k], r[k], sb[k]);
+    else if (k === 'hp' || k === 'defeatedCount') {
+      // Рост против synced — это ЗАМЕНА значения (респавн, пересчёт maxHp,
+      // инкремент убийства), а не дельта. Два инстанса, применившие одну и ту
+      // же замену (оба заспавнили/отскейлили одного босса), с deltaCounter
+      // складывали hp вдвое: 80k→28.9M на двух инстансах давало 57.8M
+      // (hp > maxHp, «неубиваемый» снова). Совпавшую замену применяем один раз.
+      // Уменьшения hp (атаки) всегда идут дельтой — они компонуются корректно.
+      const grew = (Number(l[k]) || 0) > (Number(sb[k]) || 0);
+      out[k] = (grew && twSame(l[k], r[k])) ? l[k] : deltaCounter(l[k], r[k], sb[k]);
+    }
     else out[k] = mergeScalarThreeWay(l[k], r[k], sb[k]);
   }
   return out;

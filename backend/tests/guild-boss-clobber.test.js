@@ -86,6 +86,48 @@ async function twoInstances(redis, seed) {
   return { A, B };
 }
 
+test('антидубль: два инстанса, отскейлившие одного босса, не складывают hp вдвое', async () => {
+  // Прод 28.08: спавн с maxHp 80k, оба инстанса пересчитали от силы альянса
+  // до 28 948 352. deltaCounter сложил замены: 28.9M + (28.9M − 80k) =
+  // 57 816 704 при maxHp 28.9M — hp вдвое выше потолка, босс «неубиваемый».
+  const redis = makeFakeRedis();
+  const seed = guildWithBoss();
+  seed.boss = { level: 1, cycle: 6, maxHp: 80_000, hp: 80_000, damageLog: {}, defeatedCount: 0 };
+  const { A, B } = await twoInstances(redis, seed);
+
+  const scaled = 28_948_352;
+  const gA = guildWithBoss();
+  gA.boss = { level: 1, cycle: 6, maxHp: scaled, hp: scaled, damageLog: {}, defeatedCount: 0 };
+  await A.save({ g1: gA });
+
+  const gB = guildWithBoss();
+  gB.boss = { level: 1, cycle: 6, maxHp: scaled, hp: scaled, damageLog: {}, defeatedCount: 0 };
+  await B.save({ g1: gB });
+
+  const boss = readBlob(redis).g1.boss;
+  assert.equal(boss.hp, scaled, `одинаковый скейл применяется один раз, получили ${boss.hp}`);
+  assert.equal(boss.maxHp, scaled);
+});
+
+test('merge: атаки с двух инстансов по-прежнему складываются (дельта вниз)', async () => {
+  const redis = makeFakeRedis();
+  const seed = guildWithBoss();
+  seed.boss = { ...foughtBoss(), hp: 165_000_000 }; // полный босс, synced 165M
+  const { A, B } = await twoInstances(redis, seed);
+
+  // A: урон 65M (165M → 100M), B: урон 85M (165M → 80M) — обе атаки должны
+  // примениться: 165M − 65M − 85M = 15M.
+  const gA = guildWithBoss();
+  gA.boss = { ...foughtBoss(), hp: 100_000_000 };
+  await A.save({ g1: gA });
+
+  const gB = guildWithBoss();
+  gB.boss = { ...foughtBoss(), hp: 80_000_000 };
+  await B.save({ g1: gB });
+
+  assert.equal(readBlob(redis).g1.boss.hp, 15_000_000, 'атаки обеих сторон компонуются');
+});
+
 test('антиклоббер: урезанный стаб босса НЕ затирает убитый прогресс при merge', async () => {
   const redis = makeFakeRedis();
   const { A, B } = await twoInstances(redis, guildWithBoss());
