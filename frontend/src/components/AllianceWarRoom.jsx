@@ -136,11 +136,13 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
     return () => { window.clearInterval(poll); window.clearInterval(clock); };
   }, [loadState]);
 
-  async function declareWar(targetGuildId) {
+  async function declareWar(targetAllianceId) {
     setBusy(true);
     setError('');
     try {
-      await api('/api/alliance/war/declare', { userId, targetGuildId });
+      // Канонический контракт — targetAllianceId; payload продублирован
+      // в backend-тесте tests/alliance-war-declare-payload.test.js — при смене обновить его.
+      await api('/api/alliance/war/declare', { userId, targetAllianceId });
       // Состояние войны перечитываем — declare по контракту не возвращает alliance.
       await loadState();
     } catch (e) {

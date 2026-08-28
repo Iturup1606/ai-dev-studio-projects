@@ -510,12 +510,8 @@ function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpda
   const [battleOpen, setBattleOpen] = useState(false);
   const [preparingFortId, setPreparingFortId] = useState(null);
   const [now, setNow] = useState(Date.now());
-  const [targetWar, setTargetWar] = useState('');
-  const [raidTarget, setRaidTarget] = useState('');
-  const [warTargets, setWarTargets] = useState([]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [lastRaid, setLastRaid] = useState(null);
 
   const loadForts = useCallback(async () => {
     try {
@@ -553,16 +549,6 @@ function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpda
     setPreparingFortId(null);
   }, [selectedFortId, selectedFort?.id]);
 
-  useEffect(() => {
-    if (!guild.activeWar) {
-      setWarTargets([]);
-      return;
-    }
-    api(`/api/alliance/war/targets/${userId}`)
-      .then((d) => setWarTargets(d.targets || []))
-      .catch(() => setWarTargets([]));
-  }, [userId, guild.activeWar]);
-
   async function attackFort(fortId) {
     setBusy(true);
     setError('');
@@ -596,39 +582,6 @@ function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpda
     }
     setBusy(false);
   }
-
-  async function declareWar() {
-    if (!targetWar) return;
-    setBusy(true);
-    setError('');
-    try {
-      const data = await api('/api/alliance/war/declare', { userId, targetAllianceId: targetWar });
-      onUpdate(data.alliance);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
-
-  async function raid() {
-    if (!raidTarget) return;
-    setBusy(true);
-    setError('');
-    try {
-      const data = await api('/api/alliance/war/raid', { userId, targetUserId: raidTarget });
-      setLastRaid(data);
-      onUpdate(data.alliance);
-    } catch (e) {
-      setError(normalizeAppError(e));
-    }
-    setBusy(false);
-  }
-
-  const war = guild.activeWar;
-  const enemies = guildList?.filter((g) => g.id !== guild.id) || [];
-  const opponentId = war ? (war.attackerId === guild.id ? war.defenderId : war.attackerId) : null;
-  const opponentGuild = opponentId ? guildList?.find((g) => g.id === opponentId) : null;
-  const opponentName = opponentGuild ? `[${opponentGuild.tag}] ${opponentGuild.name}` : opponentId;
 
   const myAtt = openedFort?.myAttempts || { remaining: 5, nextAt: null };
 

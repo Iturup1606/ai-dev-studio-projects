@@ -200,7 +200,10 @@ function registerAllianceWarRoutes(app, deps) {
   app.post('/api/alliance/war/declare', async (req, res) => {
     try {
       const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
-        const { userId, targetAllianceId } = req.body;
+        // Каноническое поле — targetAllianceId; targetGuildId — легаси-алиас
+        // (фронт слал его с рождения war v2, declare падал с WAR_TARGET_NOT_FOUND).
+        const { userId, targetAllianceId, targetGuildId } = req.body;
+        const targetId = targetAllianceId || targetGuildId;
         const guild = guildOf(user);
         if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
         if (!alliance.canManageAlliance(guild, userId)) return { status: 403, body: { error: 'Только офицеры и Магистр' } };
@@ -219,7 +222,7 @@ function registerAllianceWarRoutes(app, deps) {
             return response;
           }
         }
-        const result = war2.declareWar(guild, targetAllianceId, guilds);
+        const result = war2.declareWar(guild, targetId, guilds);
         if (!result.ok) return { status: 400, body: { error: result.error, code: result.code, missingResource: result.missingResource } };
         alliance.markGuildProcessed(guild, requestId, { warId: result.war.id });
         const response = {
