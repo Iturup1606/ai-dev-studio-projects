@@ -1442,13 +1442,19 @@ function createWorldBossStore(redis, {
       );
     } catch (e) {
       const msg = String(e?.message || e);
+      // Код ошибки — ТОЛЬКО начало сообщения. Upstash дописывает эхо команды
+      // (", command was: [\"eval\",\"<весь текст скрипта>\"]"), а в тексте
+      // скрипта есть строки WB_NO_STATE и т.д.: матч по всему сообщению
+      // классифицировал честный WB_NO_ATTACKS как 'state', и игроки вместо
+      // 429 уходили в CAS-фолбэк, теряющий урон под параллелью (прод, 28.08).
+      const head = msg.split(',', 1)[0];
       // Состояния ещё нет / сутки сменились / попытки кончились — это НЕ сбой
       // скрипта: пусть вызывающий пройдёт обычным путём и получит корректный
       // ответ по своей логике.
-      if (/WB_NO_STATE|WB_BAD_STATE|WB_NO_CURRENT|WB_DATE_MISMATCH/.test(msg)) {
+      if (/WB_NO_STATE|WB_BAD_STATE|WB_NO_CURRENT|WB_DATE_MISMATCH/.test(head)) {
         return { ok: false, reason: 'state', message: msg };
       }
-      if (/WB_NO_ATTACKS/.test(msg)) return { ok: false, reason: 'no_attacks' };
+      if (/WB_NO_ATTACKS/.test(head)) return { ok: false, reason: 'no_attacks' };
       luaUnsupported = true;
       console.warn('⚠️  worldBoss applyAttack (дальше только CAS-путь):', msg);
       return { ok: false, reason: 'unsupported', message: msg };
