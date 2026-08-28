@@ -72,6 +72,61 @@ describe('Территории — дневной лимит сборов вид
   });
 });
 
+describe('Территории — статус автосбора и сгоревшее', () => {
+  it('автосбор закрыт: видна подсказка про замок 2 ур.', () => {
+    const { container } = renderTab({
+      territoryStats: { collectsToday: 0, collectDailyMax: 24, pendingManual: 5000, autoUnlocked: false, nextAutoUnlock: { castleLevel: 2, pct: 22 } },
+    });
+    const el = container.querySelector('.ter-auto');
+    expect(el).toBeTruthy();
+    expect(el.textContent).toMatch(/Автосбор откроется на замке 2 ур\./);
+  });
+
+  it('автосбор активен: виден процент', () => {
+    const { container } = renderTab({
+      territoryStats: { collectsToday: 0, collectDailyMax: 24, pendingManual: 5000, autoUnlocked: true, autoCollectPct: 22 },
+    });
+    const el = container.querySelector('.ter-auto--on');
+    expect(el).toBeTruthy();
+    expect(el.textContent).toMatch(/Автосбор активен/);
+    expect(el.textContent).toMatch(/22%/);
+  });
+
+  it('«Собрать всё» гаснет при дневном капе — как и одиночный сбор', () => {
+    const { container } = renderTab({
+      territoryStats: { collectsToday: 24, collectDailyMax: 24, pendingManual: 5000 },
+    });
+    const collectAll = container.querySelector('.ter-hud__collect');
+    expect(collectAll.disabled).toBe(true);
+  });
+
+  it('лимит не исчерпан: «Собрать всё» доступна', () => {
+    const { container } = renderTab();
+    const collectAll = container.querySelector('.ter-hud__collect');
+    expect(collectAll.disabled).toBe(false);
+  });
+
+  it('слот новой схемы: накопленное из accruedManual, строка «сгорело» по lostAmount', () => {
+    const { container } = renderTab({
+      territory: {
+        iron_1: {
+          claimed: true,
+          claimedAt: Date.now() - 3600 * 1000,
+          lastAccrueAt: Date.now(),
+          accruedManual: 3000,
+          lostAmount: 500,
+          resType: 'iron',
+          squadIndex: 0,
+        },
+      },
+    });
+    openOwnedPlot(container);
+    const sheet = container.querySelector('.ter-sheet');
+    expect(sheet.textContent).toMatch(/Сгорело/);
+    expect(sheet.textContent).toMatch(/500/);
+  });
+});
+
 describe('Территории — отказ сервера виден на экране', () => {
   it('ошибка сбора показывается прямо в разделе', async () => {
     const onCollect = vi.fn().mockResolvedValue('Дневной лимит сбора с участков исчерпан');

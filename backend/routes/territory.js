@@ -4,8 +4,7 @@ const {
   TERRITORY_MAX_SLOTS,
   TERRITORY_GUARD_NAMES,
   TERRITORY_GUARD_MONSTERS,
-  computeManualCollectAmount,
-  slotIndexFromKey,
+  settleTerritory,
   territoryGuardTier,
   territoryRate,
   recallPenaltyPct,
@@ -49,13 +48,23 @@ function registerTerritoryRoutes(app, deps) {
     applyPassiveIncome(user);
     const caps = { wood: woodCapFor(user), stone: stoneCapFor(user) };
     const helpers = territoryHelpers();
+    // GET ничего не сохраняет: досчёт только в память. Двоения нет — мутирующий
+    // запрос на холодном инстансе досчитает то же окно от persisted lastAccrueAt
+    // ещё раз и сохранит один раз (settleTerritory идемпотентен).
+    settleTerritory(user, Date.now(), helpers);
     res.json({
       territory: user.territory || {},
       territorySlots: user.territorySlots || { gold: 2, wood: 2, stone: 2, iron: 2 },
       maxSlots: TERRITORY_MAX_SLOTS,
       incomeComparison: territoryIncomeComparison(user.buildings, user.territorySlots),
       collectBonus: territoryCollectBonus(user, caps),
-      territoryStats: publicTerritoryState(user, helpers),
+      territoryStats: {
+        ...publicTerritoryState(user, helpers),
+        // Те же поля дневного лимита, что отдаёт publicState в server.js, —
+        // иначе после поллинга status UI «забывал» про кап 24 сбора.
+        collectsToday: getDailyCounter(user, 'territoryCollects'),
+        collectDailyMax: TERRITORY_COLLECT_DAILY_MAX,
+      },
       warehouseFillPct: {
         wood: caps.wood > 0 ? Math.round((user.resources.wood || 0) / caps.wood * 100) : 0,
         stone: caps.stone > 0 ? Math.round((user.resources.stone || 0) / caps.stone * 100) : 0,
@@ -235,7 +244,17 @@ function registerTerritoryRoutes(app, deps) {
     if (result.winner === 'A') {
       captured = true;
       user.territory = user.territory || {};
-      user.territory[slotKey] = { claimed: true, claimedAt: Date.now(), resType, squadIndex: Number(req.body.squadIndex) };
+      // Поля settle сразу на месте: гидрация старой схемы — только для слотов,
+      // захваченных до перехода на ленивый досчёт.
+      user.territory[slotKey] = {
+        claimed: true,
+        claimedAt: Date.now(),
+        lastAccrueAt: Date.now(),
+        accruedManual: 0,
+        lostAmount: 0,
+        resType,
+        squadIndex: Number(req.body.squadIndex),
+      };
       captureReward = Math.round(territoryRate(slotIndex) * 0.5);
       ac.applyResourceChange(user, { [resType]: captureReward }, {
         actionType: 'territory_capture_reward',
@@ -271,6 +290,7 @@ function registerTerritoryRoutes(app, deps) {
 
     applyPassiveIncome(user);
     const helpers = territoryHelpers();
+    settleTerritory(user, Date.now(), helpers);
     const collected = {};
     let slotsCollected = 0;
     const requestId = req.securityContext?.requestId;
@@ -279,10 +299,15 @@ function registerTerritoryRoutes(app, deps) {
       if (!slot?.claimed) continue;
       const resType = normalizeResourceKey(slot.resType);
       if (!resType || !TERRITORY_TYPES[resType]) continue;
-      const amount = computeManualCollectAmount(user, slot, resType, helpers, slotIndexFromKey(slotKey));
+      // Выплата — из накопленного settleTerritory, а не пересчёт от claimedAt.
+      const amount = Math.floor(slot.accruedManual || 0);
       if (amount <= 0) continue;
       collected[resType] = (collected[resType] || 0) + amount;
+      // Новый цикл: штраф отзыва и накопление стартуют заново; сгоревшее
+      // (lostAmount) живёт накопительно и не сбрасывается.
       slot.claimedAt = Date.now();
+      slot.lastAccrueAt = slot.claimedAt;
+      slot.accruedManual = 0;
       slotsCollected += 1;
     }
 
@@ -328,7 +353,8 @@ function registerTerritoryRoutes(app, deps) {
     }
 
     applyPassiveIncome(user);
-    const amount = computeManualCollectAmount(user, slot, resType, territoryHelpers(), slotIndexFromKey(slotKey));
+    settleTerritory(user, Date.now(), territoryHelpers());
+    const amount = Math.floor(slot.accruedManual || 0);
     if (amount <= 0) return res.json({ amount: 0, user: publicState(user) });
 
     ac.applyResourceChange(user, { [resType]: amount }, {
@@ -336,7 +362,10 @@ function registerTerritoryRoutes(app, deps) {
       requestId: req.securityContext?.requestId,
       meta: { slotKey, resType },
     });
+    // Новый цикл: штраф отзыва и накопление стартуют заново.
     slot.claimedAt = Date.now();
+    slot.lastAccrueAt = slot.claimedAt;
+    slot.accruedManual = 0;
     slot.resType = resType;
     bumpDailyCounter(user, 'territoryCollects');
     questProgress(user, 'territoryCollects');
@@ -360,14 +389,13 @@ function registerTerritoryRoutes(app, deps) {
     }
 
     applyPassiveIncome(user);
+    settleTerritory(user, Date.now(), territoryHelpers());
     const resType = normalizeResourceKey(slot.resType);
+    // Штраф — от claimedAt старта цикла; выплата — из накопленного settle.
     const penaltyPct = recallPenaltyPct(slot);
     let paid = 0;
     if (resType && TERRITORY_TYPES[resType]) {
-      const pending = computeManualCollectAmount(
-        user, slot, resType, territoryHelpers(), slotIndexFromKey(slotKey),
-      );
-      paid = Math.floor(pending * (1 - penaltyPct));
+      paid = Math.floor((slot.accruedManual || 0) * (1 - penaltyPct));
       if (paid > 0) {
         ac.applyResourceChange(user, { [resType]: paid }, {
           actionType: 'territory_recall',

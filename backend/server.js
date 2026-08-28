@@ -434,7 +434,7 @@ const limitedOffer = require('./limited-offer');
 const { createReferralQualifier } = require('./referral-qualify');
 const { recordEconomyDelta, publicEconomyTelemetry } = require('./economy-telemetry');
 const {
-  applyTerritoryAutoCollect,
+  settleTerritory,
   calcTerritoryPassivePerSec,
   publicTerritoryState,
   mergeIncomeWithTerritory,
@@ -1692,6 +1692,7 @@ async function preloadUserMiddleware(req, res, next) {
     // preview requests collide with each other.
     const isBattlePreview = path === '/api/battle/pve-preview'
       || path === '/api/battle/waves-preview'
+      || path === '/api/territory/attack-preview'
       || path.startsWith('/api/battle/pvp-preview');
     if (mutating && storage.useKv && !isBattlePreview) {
       const lockToken = require('crypto').randomUUID();
@@ -2024,7 +2025,9 @@ function applyPassiveIncome(user) {
   credit('iron', (income.iron || 0) * sec);
   credit('wood', (income.wood || 0) * sec);
   credit('stone', (income.stone || 0) * sec);
-  applyTerritoryAutoCollect(user, sec, territoryHelpers());
+  // Ленивый досчёт шахт: автосбор капает в ресурсы, ручная доля копится в
+  // slot.accruedManual (кап 4ч), сверх капа — slot.lostAmount (сгоревшее).
+  settleTerritory(user, now, territoryHelpers());
   recordEconomyDelta(user, {
     gold: Math.max(0, user.resources.gold - beforePassive.gold),
     wood: Math.max(0, user.resources.wood - beforePassive.wood),

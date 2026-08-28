@@ -1376,11 +1376,10 @@ describe('health payload', () => {
   });
 });
 
-describe('territory auto-collect', () => {
+describe('territory settle (lazy accrual)', () => {
   const {
-    applyTerritoryAutoCollect,
+    settleTerritory,
     territoryAutoCollectPct,
-    computeManualCollectAmount,
     publicTerritoryState,
     TERRITORY_MANUAL_COLLECT_BONUS,
   } = require('../territory');
@@ -1399,36 +1398,47 @@ describe('territory auto-collect', () => {
     assert.equal(territoryAutoCollectPct(user, helpers), 0);
   });
 
-  it('auto-collect drips resources over time', () => {
+  it('settle drips auto-collect into resources over time', () => {
+    const now = Date.now();
     const user = {
       castleLevel: 3,
+      createdAt: now - 30 * 24 * 3600e3,
       research: { excavation: 1 },
-      territory: { gold_0: { claimed: true, claimedAt: Date.now() - 3600000, resType: 'gold' } },
+      territory: { gold_0: { claimed: true, claimedAt: now - 3600000, resType: 'gold' } },
       resources: { gold: 0, wood: 100, stone: 100 },
       buildings: { kuznitsa: { level: 2 }, sokrovischnitsa: { level: 2 } },
     };
-    const r = applyTerritoryAutoCollect(user, 3600, helpers);
-    assert.ok(r.total > 0);
+    const r = settleTerritory(user, now, helpers);
+    assert.ok(r.autoTotal > 0);
     assert.ok(user.resources.gold > 0);
+    // Ручная доля (1 − autoPct) копится в слоте, а не в ресурсах.
+    assert.ok(user.territory.gold_0.accruedManual > 0);
   });
 
-  it('manual collect pays the tier yield without hidden bonus', () => {
-    const user = {
-      castleLevel: 3,
-      territory: { gold_0: { claimed: true, claimedAt: Date.now() - 3600000, resType: 'gold' } },
+  it('manual pool pays the tier yield without hidden bonus', () => {
+    const now = Date.now();
+    const mkUser = () => ({
+      castleLevel: 1, // автосбора нет — вся добыча идёт в ручной пул
+      createdAt: now - 30 * 24 * 3600e3,
+      territory: {},
       resources: { wood: 100, stone: 100 },
       buildings: { kuznitsa: { level: 2 }, sokrovischnitsa: { level: 2 } },
       research: {},
-    };
-    const slot = user.territory.gold_0;
+    });
     // Час на шахте ур.1 (40К за 4 ч, 1.4.2: добыча ÷6) — это 10К базовой добычи.
-    const base = computeManualCollectAmount(user, slot, 'gold', helpers, 0);
+    const u1 = mkUser();
+    u1.territory.gold_0 = { claimed: true, claimedAt: now - 3600000, resType: 'gold' };
+    settleTerritory(u1, now, helpers);
+    const base = Math.floor(u1.territory.gold_0.accruedManual);
     assert.ok(base >= 10000, `ожидали >= 10000, получили ${base}`);
     assert.equal(TERRITORY_MANUAL_COLLECT_BONUS, 1);
     // Шахта ур.2 отдаёт вдвое больше за то же время.
-    const tier2 = computeManualCollectAmount(user, slot, 'gold', helpers, 1);
+    const u2 = mkUser();
+    u2.territory.gold_1 = { claimed: true, claimedAt: now - 3600000, resType: 'gold' };
+    settleTerritory(u2, now, helpers);
+    const tier2 = Math.floor(u2.territory.gold_1.accruedManual);
     assert.equal(tier2, base * 2);
-    const stats = publicTerritoryState(user, helpers);
+    const stats = publicTerritoryState(u1, helpers);
     assert.ok(stats.pendingManual >= base);
   });
 });

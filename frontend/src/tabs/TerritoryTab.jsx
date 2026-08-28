@@ -9,10 +9,19 @@ import ResourceIcon from '../components/ResourceIcon';
 import IsoTerritoryMap, { TERRITORY_PLOTS } from '../components/IsoTerritoryMap';
 
 /** Сколько осталось до полного заполнения шахты. */
-function remainingLabel(state, t) {
-  const fill = territoryFillPct(state);
+function remainingLabel(state, t, rate = 0, bonusMult = 1, autoPct = 0) {
+  const fill = territoryFillPct(state, rate, bonusMult, autoPct);
   if (fill >= 100) return t('territory.filled');
-  const leftMs = TERRITORY_CAP_HOURS_UI * 3600000 - (Date.now() - state.claimedAt);
+  let leftMs;
+  if (Number.isFinite(state.lastAccrueAt) && rate > 0) {
+    // Новая схема: остаток = (кап − накопленное) / ручная доля ставки.
+    const capAmount = TERRITORY_CAP_HOURS_UI * rate * bonusMult;
+    const pending = territoryPendingAmount(state, rate, bonusMult, autoPct);
+    const perMs = (rate * bonusMult * (1 - autoPct)) / 3600000;
+    leftMs = perMs > 0 ? Math.max(0, (capAmount - pending) / perMs) : 0;
+  } else {
+    leftMs = TERRITORY_CAP_HOURS_UI * 3600000 - (Date.now() - state.claimedAt);
+  }
   const min = Math.max(1, Math.ceil(leftMs / 60000));
   return min >= 60
     ? `${Math.floor(min / 60)}${t('common.hShort')} ${min % 60}${t('common.mShort')}`
@@ -52,6 +61,8 @@ export default function TerritoryTab({
   const collectsToday = stats.collectsToday ?? 0;
   const collectMax = stats.collectDailyMax ?? 0;
   const collectCapped = collectMax > 0 && collectsToday >= collectMax;
+  // Доля автосбора (0..1) — нужна локальной проекции ручного пула между опросами.
+  const autoPct01 = (stats.autoCollectPct || 0) / 100;
 
   async function runAction(fn, ...args) {
     setNotice('');
@@ -66,7 +77,7 @@ export default function TerritoryTab({
   const ownedCount = TERRITORY_PLOTS.filter((p) => territory?.[`${p.type}_${p.index}`]?.claimed).length;
   const pendingTotal = stats.pendingManual ?? TERRITORY_PLOTS.reduce((sum, p) => {
     const state = territory?.[`${p.type}_${p.index}`];
-    return sum + (state?.claimed ? territoryPendingAmount(state, territoryRateUI(p.index), bonusMult) : 0);
+    return sum + (state?.claimed ? territoryPendingAmount(state, territoryRateUI(p.index), bonusMult, autoPct01) : 0);
   }, 0);
   const hasCollectable = pendingTotal > 0;
 
@@ -82,7 +93,10 @@ export default function TerritoryTab({
   const chosenSquad = pickSquad != null && freeList.includes(pickSquad) ? pickSquad : (freeList[0] ?? null);
   const occupyingSquad = state?.claimed ? territory?.[selectedKey]?.squadIndex : null;
   // Сколько накопила выбранная шахта и сколько сгорит при досрочном отзыве.
-  const pendingHere = state?.claimed ? territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult) : 0;
+  const plotRate = plot ? territoryRateUI(plot.index) : 0;
+  const pendingHere = state?.claimed ? territoryPendingAmount(state, plotRate, bonusMult, autoPct01) : 0;
+  const fillHere = state?.claimed ? territoryFillPct(state, plotRate, bonusMult, autoPct01) : 0;
+  const lostHere = state?.claimed ? Math.floor(state.lostAmount || 0) : 0;
   const recallPenalty = state?.claimed ? recallPenaltyPctUI(state) : 0;
 
   // 1.5.8: заметный статус на уровне глаз (центр экрана) — раньше инфо была только
@@ -93,7 +107,7 @@ export default function TerritoryTab({
     : (freeList.length === 0 ? t('territory.notice.noFreeSquads') : null);
 
   async function handleCollectAll() {
-    if (!hasCollectable || collectAllBusy) return;
+    if (!hasCollectable || collectAllBusy || collectCapped) return;
     setCollectAllBusy(true);
     try {
       await runAction(onCollectAll);
@@ -116,11 +130,20 @@ export default function TerritoryTab({
         <button
           type="button"
           className="ter-hud__collect"
-          disabled={!hasCollectable || collectAllBusy}
+          disabled={!hasCollectable || collectAllBusy || collectCapped}
+          title={collectCapped ? t('territory.collectCapped', { n: collectMax }) : undefined}
           onClick={handleCollectAll}
         >
           {collectAllBusy ? '…' : t('territory.collectAllShort')}
         </button>
+      </div>
+
+      {/* Статус автосбора: раньше не показывался вовсе, и потерю добычи
+          на замке 1 ур. было не от чего отличить от «шахта не работает». */}
+      <div className={`ter-auto${stats.autoUnlocked ? ' ter-auto--on' : ''}`} role="status">
+        {stats.autoUnlocked
+          ? `${t('territory.autoActive')} · ${stats.autoCollectPct ?? 0}%`
+          : t('territory.autoUnlockHint', { level: stats.nextAutoUnlock?.castleLevel ?? 2 })}
       </div>
 
       {/* Отказ сервера виден прямо здесь: раньше экран молчал, и «Собрать»
@@ -143,6 +166,7 @@ export default function TerritoryTab({
         types={TERRITORY_TYPES_UI}
         selectedKey={selectedKey}
         bonusMult={bonusMult}
+        autoCollectPct={stats.autoCollectPct || 0}
         onSelect={(key) => setSelectedKey((prev) => (prev === key ? null : key))}
         onBackdrop={() => setSelectedKey(null)}
       />
@@ -166,12 +190,20 @@ export default function TerritoryTab({
           {state.claimed ? (
             <>
               <div className="ter-sheet__bar">
-                <span style={{ width: `${territoryFillPct(state)}%` }} />
+                <span style={{ width: `${fillHere}%` }} />
               </div>
               <p className="ter-sheet__line">
-                {t('territory.accrued')}: <b>{fmt(territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult))}</b>
-                <span className="ter-sheet__left">{remainingLabel(state, t)}</span>
+                {t('territory.accrued')}: <b>{fmt(pendingHere)}</b>
+                <span className="ter-sheet__left">{remainingLabel(state, t, plotRate, bonusMult, autoPct01)}</span>
               </p>
+              {fillHere >= 100 && (
+                <p className="ter-warn">⚠ {t('territory.overflowWarn')}</p>
+              )}
+              {lostHere > 0 && (
+                <p className="ter-sheet__line ter-sheet__line--lost">
+                  {t('territory.burned')}: <b>{fmt(lostHere)}</b>
+                </p>
+              )}
               {occupyingSquad != null && (
                 <p className="ter-sheet__line ter-sheet__line--squad">
                   {t('territory.working')} <b>{t('territory.squadN', { n: occupyingSquad + 1 })}</b>
@@ -187,7 +219,7 @@ export default function TerritoryTab({
                 <button
                   type="button"
                   className="ter-btn ter-btn--primary"
-                  disabled={collectCapped || territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult) <= 0}
+                  disabled={collectCapped || pendingHere <= 0}
                   title={collectCapped ? t('territory.collectCapped', { n: collectMax }) : undefined}
                   onClick={() => runAction(onCollect, selectedKey)}
                 >

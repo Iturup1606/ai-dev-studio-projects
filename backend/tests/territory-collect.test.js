@@ -54,7 +54,15 @@ function makeHarness(over = {}) {
     applyPassiveIncome: () => {},
     woodCapFor: () => 1e9,
     stoneCapFor: () => 1e9,
-    territoryHelpers: () => ({ woodCapFor: () => 1e9, stoneCapFor: () => 1e9, getResearchEffect: () => 0 }),
+    // Полный набор helpers для settleTerritory (роуты досчитывают слоты сами).
+    territoryHelpers: () => ({
+      getVipTier: () => ({ bonusIncome: 0 }),
+      getResearchEffect: () => 0,
+      woodCapFor: () => 1e9,
+      stoneCapFor: () => 1e9,
+      normalizeUserResources: (u) => { u.resources = u.resources || {}; },
+      normalizeResourceKey: (k) => k,
+    }),
     // Бой стабовый: тестируем валидацию сессии и лимиты, а не combat-engine.
     buildPlayerBattleTeam: () => ({ ok: true, team: [{ name: 'h1' }], heroUids: ['h1'] }),
     simulateBattle: () => ({ winner: 'A', log: [] }),
@@ -115,10 +123,20 @@ test('/api/territory/attack: squadIndex совпал с сессией — за�
 
 // --- 2. Единый дневной счётчик сборов ---
 
-// Слот с накопленным часом добычи; collect обнуляет claimedAt, поэтому
-// перед каждым одиночным сбором накопление выставляем заново.
+// Слот с накопленным часом добычи; collect обнуляет accruedManual и
+// перезапускает цикл, поэтому перед каждым одиночным сбором слот
+// «перезаряжаем» заново.
 function mineSlot() {
   return { claimed: true, claimedAt: Date.now() - 3600e3, resType: 'gold', squadIndex: 0 };
+}
+
+// Возврат слота в состояние «час добычи накоплено» — как будто отряд
+// только что отработал час после прошлого сбора.
+function rearmSlot(slot) {
+  slot.claimedAt = Date.now() - 3600e3;
+  slot.lastAccrueAt = slot.claimedAt;
+  slot.accruedManual = 0;
+  slot.lostAmount = 0;
 }
 
 test('/api/territory/collect: 24 сбора проходят, 25-й — 429 TERRITORY_COLLECT_DAILY_LIMIT', async () => {
@@ -126,14 +144,14 @@ test('/api/territory/collect: 24 сбора проходят, 25-й — 429 TERR
   const user = h.users[USER_ID];
 
   for (let i = 0; i < COLLECT_DAILY_MAX; i += 1) {
-    user.territory.gold_0.claimedAt = Date.now() - 3600e3;
+    rearmSlot(user.territory.gold_0);
     const res = await h.call('POST /api/territory/collect', { slotKey: 'gold_0' });
     assert.equal(res.statusCode, 200, `сбор ${i + 1} должен пройти`);
     assert.ok(res.body.amount > 0);
   }
   assert.equal(getDailyCounter(user, 'territoryCollects'), COLLECT_DAILY_MAX);
 
-  user.territory.gold_0.claimedAt = Date.now() - 3600e3;
+  rearmSlot(user.territory.gold_0);
   const blocked = await h.call('POST /api/territory/collect', { slotKey: 'gold_0' });
   assert.equal(blocked.statusCode, 429);
   assert.equal(blocked.body.code, 'TERRITORY_COLLECT_DAILY_LIMIT');
@@ -145,7 +163,7 @@ test('единый счётчик: после 24 одиночных collect coll
   const user = h.users[USER_ID];
 
   for (let i = 0; i < COLLECT_DAILY_MAX; i += 1) {
-    user.territory.gold_0.claimedAt = Date.now() - 3600e3;
+    rearmSlot(user.territory.gold_0);
     const res = await h.call('POST /api/territory/collect', { slotKey: 'gold_0' });
     assert.equal(res.statusCode, 200);
   }
@@ -173,11 +191,11 @@ test('collect-all считается за 1 сбор независимо от �
 
   // Дальше доступно ещё 23 одиночных сбора, 24-й за день — 429.
   for (let i = 1; i < COLLECT_DAILY_MAX; i += 1) {
-    user.territory.gold_0.claimedAt = Date.now() - 3600e3;
+    rearmSlot(user.territory.gold_0);
     const r = await h.call('POST /api/territory/collect', { slotKey: 'gold_0' });
     assert.equal(r.statusCode, 200, `сбор ${i + 1} за день должен пройти`);
   }
-  user.territory.gold_0.claimedAt = Date.now() - 3600e3;
+  rearmSlot(user.territory.gold_0);
   const blocked = await h.call('POST /api/territory/collect', { slotKey: 'gold_0' });
   assert.equal(blocked.statusCode, 429);
 });

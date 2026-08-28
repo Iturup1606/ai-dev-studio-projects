@@ -29,6 +29,7 @@ export default function IsoTerritoryMap({
   onSelect,
   onBackdrop,
   bonusMult = 1,
+  autoCollectPct = 0,
 }) {
   const { t } = useI18n();
   const typeById = Object.fromEntries(types.map((ty) => [ty.id, ty]));
@@ -44,8 +45,8 @@ export default function IsoTerritoryMap({
           const key = `${plot.type}_${plot.index}`;
           const state = territory?.[key] || { claimed: false };
           const claimed = !!state.claimed;
-          const fill = claimed ? territoryFillPct(state) : 0;
-          const pending = claimed ? territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult) : 0;
+          const fill = claimed ? territoryFillPct(state, territoryRateUI(plot.index), bonusMult, autoCollectPct / 100) : 0;
+          const pending = claimed ? territoryPendingAmount(state, territoryRateUI(plot.index), bonusMult, autoCollectPct / 100) : 0;
           const isSel = selectedKey === key;
           return (
             <button

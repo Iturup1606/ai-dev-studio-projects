@@ -1,6 +1,8 @@
 /**
  * Territory mines — capture, manual collect, passive auto-collect.
  */
+// Тот же оффлайн-кап, что и у пассивного дохода зданий (12ч / 24ч новичкам).
+const { capOfflineSeconds } = require('./economy-limits');
 
 // Ставка добычи зависит не от ресурса, а от УРОВНЯ шахты: на карте у каждого
 // ресурса две площадки — простая (ур. 1) и улучшенная (ур. 2). За полный цикл
@@ -125,18 +127,6 @@ function territoryAutoCollectPct(user, { getVipTier, getResearchEffect } = {}) {
   return Math.min(0.8, pct);
 }
 
-function territorySlotPendingMs(slot, resType, mult, slotIndex = 0) {
-  const empty = { pending: 0, effectiveMs: 0, capMs: TERRITORY_CAP_HOURS * 3600000, rate: 0 };
-  if (!slot?.claimed || !slot.claimedAt) return empty;
-  if (!TERRITORY_TYPES[resType]) return empty;
-  const rate = territoryRate(slotIndex);
-  const elapsedMs = Date.now() - slot.claimedAt;
-  const capMs = TERRITORY_CAP_HOURS * 3600000;
-  const effectiveMs = Math.min(capMs, Math.max(0, elapsedMs));
-  const pending = (effectiveMs / 3600000) * rate * mult;
-  return { pending: Math.floor(pending), effectiveMs, capMs, rate };
-}
-
 function calcTerritoryPassivePerSec(user, helpers) {
   const autoPct = territoryAutoCollectPct(user, helpers);
   const out = { gold: 0, wood: 0, stone: 0, iron: 0 };
@@ -157,53 +147,69 @@ function calcTerritoryPassivePerSec(user, helpers) {
   return out;
 }
 
-function applyTerritoryAutoCollect(user, sec, helpers) {
+/**
+ * Ленивый досчёт шахт — единая точка учёта вместо пересчёта от claimedAt
+ * в каждом читателе. Схема слота:
+ *   claimedAt     — старт цикла (от него штраф досрочного release);
+ *   lastAccrueAt  — момент последнего досчёта;
+ *   accruedManual — накопленное для ручного сбора, потолок = 4ч добычи;
+ *   lostAmount    — сгоревшее сверх капа (накопительно; считается и
+ *                   показывается, но НЕ доначисляется — вариант (а)).
+ * Идемпотентен: досчёт строго от lastAccrueAt, повтор без хода времени — no-op.
+ */
+function settleTerritory(user, now = Date.now(), helpers = {}) {
+  const out = { autoCollected: {}, autoTotal: 0, lost: 0 };
   const autoPct = territoryAutoCollectPct(user, helpers);
-  if (autoPct <= 0 || sec <= 0) return { collected: {}, total: 0 };
-
   const caps = {
     wood: helpers.woodCapFor(user),
     stone: helpers.stoneCapFor(user),
   };
   const mult = territoryMultiplier(user, caps, helpers.getResearchEffect);
-  const collected = {};
-  let total = 0;
-  const now = Date.now();
 
   for (const [slotKey, slot] of Object.entries(user.territory || {})) {
-    if (!slot?.claimed) continue;
+    if (!slot?.claimed || !slot.claimedAt) continue;
     const resType = helpers.normalizeResourceKey(slot.resType);
     if (!TERRITORY_TYPES[resType]) continue;
+    // Гидрация старой схемы (AGENTS.md §17): слот вида {claimed, claimedAt} —
+    // наследие учёта от claimedAt. Чужую схему не «угадываем»: точка досчёта —
+    // claimedAt, накопленное и сгоревшее — с нуля, дальше settle досчитает окно.
+    if (!Number.isFinite(slot.lastAccrueAt)) {
+      slot.lastAccrueAt = slot.claimedAt;
+      slot.accruedManual = 0;
+      slot.lostAmount = 0;
+    }
+    const rawSec = (now - slot.lastAccrueAt) / 1000;
+    // Окно обрезаем тем же capOfflineSeconds, что и пассивный доход зданий.
+    const sec = capOfflineSeconds(user, rawSec, now);
+    // lastAccrueAt двигаем на фактический «сейчас», а не на учтённые секунды:
+    // хвост за оффлайн-капом не производит ничего (как у зданий), иначе
+    // следующий settle досчитал бы отброшенный хвост повторно.
+    slot.lastAccrueAt = now;
+    if (sec <= 0) continue;
     const rate = territoryRate(slotIndexFromKey(slotKey));
-
-    const slotInfo = territorySlotPendingMs(slot, resType, mult, slotIndexFromKey(slotKey));
-    if (slotInfo.pending <= 0) continue;
-
-    const autoPerSec = (rate / 3600) * mult * autoPct;
-    const autoAmount = Math.min(slotInfo.pending, Math.floor(autoPerSec * sec));
-    if (autoAmount <= 0) continue;
-
-    helpers.normalizeUserResources(user);
-    user.resources[resType] = (user.resources[resType] || 0) + autoAmount;
-    collected[resType] = (collected[resType] || 0) + autoAmount;
-    total += autoAmount;
-
-    const hoursDrained = autoAmount / (rate * mult);
-    slot.claimedAt = Math.min(now, (slot.claimedAt || now) + hoursDrained * 3600000);
+    const gross = (sec / 3600) * rate * mult;
+    // Автосбор капает в ресурсы всегда и не сгорает — в этом его смысл.
+    const autoAmount = Math.floor(gross * autoPct);
+    const manualPart = gross - autoAmount;
+    // Кап пула прежний — 4 часа добычи. Всё сверх — сгоревшее.
+    const capAmount = TERRITORY_CAP_HOURS * rate * mult;
+    const nextAccrued = (slot.accruedManual || 0) + manualPart;
+    if (nextAccrued > capAmount) {
+      const burned = nextAccrued - capAmount;
+      slot.accruedManual = capAmount;
+      slot.lostAmount = (slot.lostAmount || 0) + burned;
+      out.lost += burned;
+    } else {
+      slot.accruedManual = nextAccrued;
+    }
+    if (autoAmount > 0) {
+      helpers.normalizeUserResources(user);
+      user.resources[resType] = (user.resources[resType] || 0) + autoAmount;
+      out.autoCollected[resType] = (out.autoCollected[resType] || 0) + autoAmount;
+      out.autoTotal += autoAmount;
+    }
   }
-
-  return { collected, total };
-}
-
-function computeManualCollectAmount(user, slot, resType, helpers, slotIndex = 0) {
-  const caps = {
-    wood: helpers.woodCapFor(user),
-    stone: helpers.stoneCapFor(user),
-  };
-  const mult = territoryMultiplier(user, caps, helpers.getResearchEffect);
-  if (!TERRITORY_TYPES[resType] || !slot?.claimed) return 0;
-  const hoursElapsed = Math.min(TERRITORY_CAP_HOURS, (Date.now() - slot.claimedAt) / 3600000);
-  return Math.floor(hoursElapsed * territoryRate(slotIndex) * mult * TERRITORY_MANUAL_COLLECT_BONUS);
+  return out;
 }
 
 function publicTerritoryState(user, helpers) {
@@ -217,17 +223,25 @@ function publicTerritoryState(user, helpers) {
 
   let pendingManual = 0;
   let fullSlots = 0;
+  let lostTotal = 0;
   const owned = Object.values(user.territory || {}).filter((s) => s?.claimed).length;
   const byType = { gold: 0, wood: 0, stone: 0, iron: 0 };
+  const lostByType = { gold: 0, wood: 0, stone: 0, iron: 0 };
 
   for (const [slotKey, slot] of Object.entries(user.territory || {})) {
     if (!slot?.claimed) continue;
     const resType = helpers.normalizeResourceKey(slot.resType);
-    const info = territorySlotPendingMs(slot, resType, mult, slotIndexFromKey(slotKey));
-    const manualAmt = Math.floor(info.pending * TERRITORY_MANUAL_COLLECT_BONUS);
+    if (!TERRITORY_TYPES[resType]) continue;
+    // Читаем поля settleTerritory (досчёт — на входе в роут/applyPassiveIncome),
+    // а не пересчитываем от claimedAt: единый источник истины.
+    const manualAmt = Math.floor((slot.accruedManual || 0) * TERRITORY_MANUAL_COLLECT_BONUS);
     pendingManual += manualAmt;
     byType[resType] = (byType[resType] || 0) + manualAmt;
-    if (info.effectiveMs >= info.capMs) fullSlots += 1;
+    const lost = Math.floor(slot.lostAmount || 0);
+    lostTotal += lost;
+    lostByType[resType] = (lostByType[resType] || 0) + lost;
+    const capAmount = TERRITORY_CAP_HOURS * territoryRate(slotIndexFromKey(slotKey)) * mult;
+    if ((slot.accruedManual || 0) >= capAmount) fullSlots += 1;
   }
 
   const grossHourly = Object.entries(user.territory || {}).reduce((sum, [slotKey, slot]) => {
@@ -248,6 +262,9 @@ function publicTerritoryState(user, helpers) {
     grossPerHour: grossHourly,
     pendingManual,
     pendingByType: byType,
+    // Сгоревшее сверх капа 4ч (вариант (а)): показываем, но не доначисляем.
+    lostTotal,
+    lostByType,
     ownedSlots: owned,
     fullSlots,
     capHours: TERRITORY_CAP_HOURS,
@@ -288,10 +305,8 @@ module.exports = {
   AUTO_COLLECT_CASTLE_TIERS,
   territoryAutoCollectPct,
   territoryMultiplier,
-  territorySlotPendingMs,
   calcTerritoryPassivePerSec,
-  applyTerritoryAutoCollect,
-  computeManualCollectAmount,
+  settleTerritory,
   publicTerritoryState,
   mergeIncomeWithTerritory,
 };

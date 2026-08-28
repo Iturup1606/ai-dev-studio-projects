@@ -59,14 +59,29 @@ export function territoryGuardHp(type, slotIndex, lordLevel = 1) {
   return Math.round(type.guardBaseHp * TERRITORY_GUARD_HP_MULT_UI[tier] * lordScale);
 }
 
-export function territoryPendingAmount(slot, rate, bonusMult = 1) {
+export function territoryPendingAmount(slot, rate, bonusMult = 1, autoPct = 0) {
   if (!slot?.claimed || !slot.claimedAt) return 0;
+  // Новая схема (settleTerritory на backend): сервер лениво досчитывает
+  // accruedManual. Между опросами докручиваем проекцию от lastAccrueAt
+  // ручной долей ставки (1 − autoPct), не выходя за кап 4ч.
+  if (Number.isFinite(slot.lastAccrueAt)) {
+    const capAmount = TERRITORY_CAP_HOURS_UI * rate * bonusMult * TERRITORY_MANUAL_BONUS_UI;
+    const hours = Math.max(0, (Date.now() - slot.lastAccrueAt) / 3600000);
+    const projected = (slot.accruedManual || 0) + hours * rate * bonusMult * (1 - autoPct);
+    return Math.floor(Math.min(capAmount, projected));
+  }
   const hours = Math.min(TERRITORY_CAP_HOURS_UI, (Date.now() - slot.claimedAt) / 3600000);
   return Math.floor(hours * rate * bonusMult * TERRITORY_MANUAL_BONUS_UI);
 }
 
-export function territoryFillPct(slot) {
+export function territoryFillPct(slot, rate = 0, bonusMult = 1, autoPct = 0) {
   if (!slot?.claimed || !slot.claimedAt) return 0;
+  // Новая схема: заполненность — это accruedManual против капа 4ч.
+  if (Number.isFinite(slot.lastAccrueAt) && rate > 0) {
+    const capAmount = TERRITORY_CAP_HOURS_UI * rate * bonusMult;
+    const pending = territoryPendingAmount(slot, rate, bonusMult, autoPct);
+    return Math.min(100, Math.round((pending / capAmount) * 100));
+  }
   const hours = Math.min(TERRITORY_CAP_HOURS_UI, (Date.now() - slot.claimedAt) / 3600000);
   return Math.round((hours / TERRITORY_CAP_HOURS_UI) * 100);
 }

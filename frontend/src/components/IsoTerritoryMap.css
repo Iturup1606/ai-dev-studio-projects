@@ -201,6 +201,33 @@
   color: #6d6355;
 }
 
+/* Статус автосбора: закрыт (замок 1 ур.) или активен с процентом. */
+.ter-auto {
+  position: fixed;
+  z-index: 5;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 8px;
+  max-width: 46%;
+  padding: 5px 9px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #b9ab93;
+  background: rgba(10, 8, 6, 0.8);
+  border: 1px solid rgba(154, 163, 173, 0.35);
+  backdrop-filter: blur(6px);
+}
+.ter-auto--on {
+  color: #cde8b0;
+  border-color: rgba(120, 190, 90, 0.45);
+}
+
+/* Строка «сгорело» в карточке шахты — добыча сверх капа 4ч. */
+.ter-sheet__line--lost,
+.ter-sheet__line--lost b {
+  color: #ff9d7a;
+}
+
 /* Карточка выбранной шахты. */
 .ter-sheet {
   position: fixed;
