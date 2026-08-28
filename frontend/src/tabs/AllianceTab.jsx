@@ -9,7 +9,6 @@ import AllianceRedesignStage from '../components/AllianceRedesignStage';
 import AllianceBattlesPanel from '../components/AllianceBattlesPanel';
 import AllianceDevelopment from '../components/AllianceDevelopment';
 import AllianceTechTree from '../components/AllianceTechTree';
-import AllianceStage from '../components/AllianceStage';
 import AllianceScreenFrame from '../components/AllianceScreenFrame';
 import AllianceSettingsStage from '../components/AllianceSettingsStage';
 import { AllianceIcon, AllianceEmblem, EmblemBuilder } from '../components/AllianceEmblem';
@@ -877,10 +876,6 @@ function AllianceScreen({
   // Пять вкладок пакета V3: чата нет, пятая — «Настройки» (переписка альянса
   // живёт в почте). Порядок фиксирован картой ассетов.
   const SECTIONS = ['overview', 'development', 'battles', 'members', 'settings'];
-  // Экран = фон: после рестайла сцена на нарисованном фоне осталась только у
-  // «Битв», поэтому ключ фона — сама вкладка.
-  const screenKey = tab;
-
   // Режимы битв (босс, осада, война) открываются НА ВЕСЬ ЭКРАН, как было до
   // редизайна: внутри рамки сцены им тесно, а механику мы не трогали.
   if (tab === 'battles' && battleView) {
@@ -1041,21 +1036,22 @@ function AllianceScreen({
           />
         </AllianceScreenFrame>
       ) : (
-      /* Сцена на нарисованном фоне пакета осталась только у «Битв»:
-          планка ресурсов, герб, вкладки и содержимое ложатся в нарисованные
-          рамки (координаты — allianceLayout.js). */
-      <AllianceStage
-        tab={tab}
-        screen={screenKey}
-        sections={SECTIONS}
-        guild={guild}
-        onHome={onHome}
-        onTab={(id) => { setTab(id); setBattleView(null); }}
-      >
-        {tab === 'battles' && !battleView && (
-          <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
-        )}
-      </AllianceStage>
+      /* «Битвы» — рестайл по эталону mockups/battles.html: общий каркас,
+          витрина режимов стандартными панелями темы (была готическая сцена
+          с массивными серебряными рамками). Логика (setBattleView, таймеры)
+          прежняя. */
+        <AllianceScreenFrame
+          guild={guild}
+          sections={SECTIONS}
+          active="battles"
+          subtitle={t('alliance.frame.battles')}
+          onHome={onHome}
+          onTab={(id) => { setTab(id); setBattleView(null); }}
+        >
+          {tab === 'battles' && !battleView && (
+            <AllianceBattlesPanel guild={guild} onOpen={setBattleView} />
+          )}
+        </AllianceScreenFrame>
       )}
     </div>
   );

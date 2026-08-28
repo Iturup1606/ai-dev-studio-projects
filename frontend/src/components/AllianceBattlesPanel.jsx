@@ -2,26 +2,10 @@ import React from 'react';
 import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import { allianceIcon } from '../utils/allianceAssetsV3';
-import { ALLIANCE_LAYOUT, box } from './allianceLayoutV3';
-import { useStageBox } from './useStageEditor';
-import './AllianceStage.css';
+import './alliance-theme.css';
 import './AllianceBattlesPanel.css';
 
-/**
- * «Битвы» альянса — раскладка по фону battles-fullscreen (V3, 1.9.31).
- *
- * Координаты сняты с самого фона (шаг сетки 5%): три карточки лежат в
- * нарисованных рамках, арт — в левом окне, круглый медальон режима, две
- * строки состояния и красная кнопка — в правой колонке. Своих рамок панель
- * не рисует: они уже есть на фоне, вторая окантовка выглядела бы грязно.
- *
- * Экран — только ВХОД в уже работающие режимы: босс альянса, осада фортов и
- * война. Пакет требует этого прямым текстом: «существующая механика войны не
- * меняется, экран Битвы только ведёт в уже работающую войну».
- */
-
-// Координаты карточек — в общей карте раскладки (allianceLayout.js).
-
+// Таймер босса — прежний формат (перенесён из старой витрины без изменений).
 function fmtCountdown(ms) {
   if (!Number.isFinite(ms) || ms <= 0) return null;
   const total = Math.floor(ms / 1000);
@@ -31,9 +15,17 @@ function fmtCountdown(ms) {
   return `${h}:${m}:${s}`;
 }
 
+/**
+ * «Битвы» — витрина режимов (Босс / Осада / Война) — рестайл по эталону
+ * mockups/battles.html и references/Битвы.png.
+ *
+ * Вместо нарисованной готической сцены с массивными серебряными рамками —
+ * стандартные панели темы: круглый медальон с мягким срезом слева, справа
+ * заголовок золотом, строки состояния и кнопка «Открыть» (outline). Между
+ * карточками — ромбы-разделители. Данные и обработчики прежние: таймер
+ * босса, счётчики и setBattleView(id) не менялись.
+ */
 export default function AllianceBattlesPanel({ guild, onOpen }) {
-  const L = ALLIANCE_LAYOUT.BATTLES;
-  const { at: editAt, tab } = useStageBox();
   const { t } = useI18n();
   const boss = guild?.boss || null;
   const war = guild?.activeWar || null;
@@ -78,44 +70,33 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
   ];
 
   return (
-    <>
-      {cards.map((card, i) => {
-        const base = L.cardTops[i];
-        const at = (key, rect) => editAt(`${key}${i}`, { ...rect, top: base + rect.top });
-        return (
-          <React.Fragment key={card.id}>
-            <div className="al-stage__box al-battles__art" data-edit-key={`${tab}.art${i}`} style={at('art', L.art)}>
-              <img src={card.art} alt="" className="al-stage__art" loading="lazy" />
-            </div>
-
-            <div className="al-stage__box al-battles__title" data-edit-key={`${tab}.title${i}`} style={at('title', L.title)}>{card.title}</div>
-
-            {card.lines.map((line, k) => (
-              <div
-                key={k}
-                className="al-stage__box al-stage__line al-battles__line"
-                data-edit-key={`${tab}.line${k}${i}`}
-                style={at(`line${k}`, k === 0 ? L.line1 : L.line2)}
+    <div className="al-battles">
+      {cards.map((card, i) => (
+        <React.Fragment key={card.id}>
+          {i > 0 && <div className="alt-diamond" aria-hidden />}
+          <section className="al-battles__card alt-panel">
+            <img className="al-battles__medal" src={card.art} alt={card.title} />
+            <div className="al-battles__body">
+              <h2 className="al-battles__title">{card.title}</h2>
+              {card.lines.map((line, k) => (
+                <div key={k} className="al-battles__line">
+                  {line.img
+                    ? <img src={allianceIcon(line.img)} alt="" aria-hidden className="al-battles__line-icon" />
+                    : <span aria-hidden>{line.icon}</span>}
+                  {line.text}
+                </div>
+              ))}
+              <button
+                type="button"
+                className="al-battles__cta alt-btn alt-btn--outline"
+                onClick={() => onOpen?.(card.id)}
               >
-                {line.img
-                  ? <img src={allianceIcon(line.img)} alt="" aria-hidden className="al-battles__line-icon" />
-                  : <span aria-hidden>{line.icon}</span>}
-                {line.text}
-              </div>
-            ))}
-
-            <button
-              type="button"
-              className="al-stage__box al-stage__hit al-stage__cta al-battles__cta"
-              data-edit-key={`${tab}.cta${i}`}
-              style={at('cta', L.cta)}
-              onClick={() => onOpen?.(card.id)}
-            >
-              {card.cta}
-            </button>
-          </React.Fragment>
-        );
-      })}
-    </>
+                {card.cta}
+              </button>
+            </div>
+          </section>
+        </React.Fragment>
+      ))}
+    </div>
   );
 }
