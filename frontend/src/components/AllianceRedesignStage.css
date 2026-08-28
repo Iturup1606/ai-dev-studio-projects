@@ -273,12 +273,14 @@
   text-transform: uppercase;
   line-height: 1.15;
 }
-/* Текущий экран: золотой контур вместо бронзового — без плашки поверх. */
+/* Текущий экран: золотая рамка + тёплая плашка + свечение — активный экран
+   обязан считываться мгновенно (жалоба тестера «не видно, где нахожусь»). */
 .alrd__navcard.is-current {
-  border-color: var(--alrd-gold-dim);
-  box-shadow: inset 0 0 0 1px rgba(212, 175, 55, 0.2);
+  border-color: var(--alrd-gold);
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.18) 0%, rgba(212, 175, 55, 0.07) 100%);
+  box-shadow: 0 0 14px rgba(212, 175, 55, 0.35), inset 0 0 0 1px rgba(212, 175, 55, 0.25);
 }
-.alrd__navcard.is-current span { color: var(--alrd-cream); }
+.alrd__navcard.is-current span { color: var(--alrd-cream); text-shadow: 0 0 8px rgba(212, 175, 55, 0.5); }
 .alrd__navcard-bottom-diamond {
   position: absolute;
   bottom: -5px;
