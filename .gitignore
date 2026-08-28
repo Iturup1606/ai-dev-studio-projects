@@ -60,3 +60,7 @@ outputs/
 deliverables/
 backups/
 .vscode/
+
+# Референс рестайла альянса (не для репозитория)
+mockups/
+references/
