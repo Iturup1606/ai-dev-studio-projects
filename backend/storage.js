@@ -1122,7 +1122,14 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
     return { ok: false, conflict: true };
   }
 
-  return { load, save };
+  return {
+    load,
+    save,
+    // Для сквозного refresh (чтений): synced-снимок и версия нужны dirty-гейту,
+    // чтобы перечитка из KV не затирала локальные несохранённые мутации.
+    getSyncedJson: () => syncedJson,
+    getVersion: () => version,
+  };
 }
 
 let guildBlobStore = null;
@@ -1144,6 +1151,82 @@ async function loadGuildsBlob() {
 async function saveGuildsBlob(guilds, opts = {}) {
   if (!useKv) return { ok: false };
   return getGuildBlobStore().save(guilds, opts);
+}
+
+/**
+ * Сквозное чтение guild blob — фикс «откатов после reload» (прод, 28.08).
+ *
+ * Болезнь: blob грузился ОДИН раз на cold start (loadGuildsBlob →
+ * applyPersistedState), а дальше инстанс обновлял свою карту только при
+ * СВОИХ записях (reconcileLiveGuilds). Read-only тёплый инстанс отдавал
+ * состояние часовой давности: донат/урон/война, сделанные через другой
+ * инстанс, выглядели «откатившимися». Записи в KV при этом не терялись —
+ * ломались именно чтения.
+ *
+ * Паттерн — как у worldBossRef.refresh: троттл (per-instance, module-level,
+ * §19), один in-flight на веер параллельных запросов, identity живых объектов
+ * сохраняется (вливаем в существующие, а не подменяем ссылки — их держат
+ * запросы в полёте). Локально мутированные гильдии НЕ затираем: гейт по
+ * synced-снимку до перечитки, как reconcileLiveGuilds.
+ *
+ * Служебные ключи blob (`_`-префикс: _allianceWorld, _worldBoss, _savedAt)
+ * здесь не трогаем: у _worldBoss есть свой авторитетный ключ с собственным
+ * refresh, _allianceWorld подменяет модуль альянса при cold start — их
+ * освежение остаётся на стартовом пути (follow-up, если понадобится).
+ */
+const GUILDS_REFRESH_THROTTLE_MS = 12000;
+let guildsRefreshAt = 0;
+let guildsRefreshInFlight = null;
+
+/** Влить содержимое src в dst, сохранив ссылку на dst. */
+function assignInPlace(dst, src) {
+  for (const k of Object.keys(dst)) {
+    if (!Object.prototype.hasOwnProperty.call(src, k)) delete dst[k];
+  }
+  Object.assign(dst, src);
+  return dst;
+}
+
+async function refreshGuildsBlob(liveGuilds, { force = false, throttleMs = GUILDS_REFRESH_THROTTLE_MS, store = null, now = () => Date.now() } = {}) {
+  if (!liveGuilds || (!useKv && !store)) return { ok: false, mode: 'skip' };
+  if (!force && now() - guildsRefreshAt < throttleMs) return { ok: true, mode: 'throttled' };
+  if (guildsRefreshInFlight) return guildsRefreshInFlight;
+  const target = store || getGuildBlobStore();
+  guildsRefreshInFlight = (async () => {
+    try {
+      // Снимок ДО перечитки: dirty-гейт «гильдия мутирована локально».
+      const preSynced = { ...(target.getSyncedJson() || {}) };
+      const fresh = await target.load(); // одновременно обновляет version/synced
+      if (!fresh || typeof fresh !== 'object') return { ok: true, mode: 'empty' };
+      for (const [k, v] of Object.entries(fresh)) {
+        if (k.startsWith('_')) continue; // служебные ключи — не здесь (см. шапку)
+        if (!v || typeof v !== 'object' || Array.isArray(v)) { liveGuilds[k] = v; continue; }
+        const live = liveGuilds[k];
+        if (!live || typeof live !== 'object' || Array.isArray(live)) { liveGuilds[k] = v; continue; }
+        let liveJson;
+        try { liveJson = JSON.stringify(live); } catch { continue; }
+        if (preSynced[k] !== undefined && liveJson !== preSynced[k]) continue; // локально мутирована — не трогаем
+        assignInPlace(live, v);
+      }
+      // Удалённые в KV гильдии вымываем из памяти (если не мутированы локально).
+      for (const k of Object.keys(liveGuilds)) {
+        if (k.startsWith('_') || k in fresh) continue;
+        let liveJson;
+        try { liveJson = JSON.stringify(liveGuilds[k]); } catch { continue; }
+        if (preSynced[k] !== undefined && liveJson !== preSynced[k]) continue;
+        delete liveGuilds[k];
+      }
+      guildsRefreshAt = now();
+      return { ok: true, mode: 'refreshed', version: target.getVersion() };
+    } catch (e) {
+      // Чтение важнее свежести: отвечаем по локальной копии, как worldBossRef.
+      console.warn('⚠️  refreshGuildsBlob:', e.message);
+      return { ok: false, mode: 'error' };
+    } finally {
+      guildsRefreshInFlight = null;
+    }
+  })();
+  return guildsRefreshInFlight;
 }
 
 /**
@@ -1465,6 +1548,12 @@ async function selfCheckWorldBossAtomic() {
       damage: cur.damage?.probe ?? null,
       hp: cur.hp ?? null,
       attemptsGuard: third.reason || null,
+      // Реальная ошибка атомарного Lua-пути: на проде третья атака возвращала
+      // reason 'state' вместо 'no_attacks, а текст ошибки здесь терялся —
+      // без него путь записи чинился бы вслепую.
+      thirdMessage: third.message || null,
+      secondReason: second.ok ? null : (second.reason || null),
+      secondMessage: second.ok ? null : (second.message || null),
       claimedShape: Array.isArray(cur.claimed) ? 'array' : typeof cur.claimed,
       message: first.ok ? null : (first.message || first.reason),
     };
@@ -2807,6 +2896,7 @@ module.exports = {
   readUserVersion,
   StorageConflictError,
   createGuildBlobStore,
+  refreshGuildsBlob,
   refreshWorldBossState,
   saveWorldBossState,
   applyWorldBossAttack,

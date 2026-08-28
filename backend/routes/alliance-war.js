@@ -30,6 +30,7 @@ function registerAllianceWarRoutes(app, deps) {
     withIdempotentResult,
     respondPersistError,
     findUser,
+    refreshGuilds,
   } = deps;
 
   const alliance = require('../alliance');
@@ -190,6 +191,9 @@ function registerAllianceWarRoutes(app, deps) {
     try {
       const user = await loadUser(req.params.userId);
       if (!user) return res.status(404).json({ error: 'not found' });
+      // Свежее состояние войны из KV (троттл) — тёплый инстанс иначе
+      // отдаёт войну «как на cold start» (фикс «откатов после reload»).
+      if (refreshGuilds) await refreshGuilds();
       res.json(await buildWarState(user));
     } catch (e) {
       respondPersistError(res, e);
@@ -204,6 +208,9 @@ function registerAllianceWarRoutes(app, deps) {
         // (фронт слал его с рождения war v2, declare падал с WAR_TARGET_NOT_FOUND).
         const { userId, targetAllianceId, targetGuildId } = req.body;
         const targetId = targetAllianceId || targetGuildId;
+        // Форс-свежее состояние кланов перед объявлением: стоимость войны и
+        // «у кого уже есть активная война» проверяются по актуальному blob.
+        if (refreshGuilds) await refreshGuilds({ force: true });
         const guild = guildOf(user);
         if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
         if (!alliance.canManageAlliance(guild, userId)) return { status: 403, body: { error: 'Только офицеры и Магистр' } };
@@ -247,6 +254,9 @@ function registerAllianceWarRoutes(app, deps) {
     const requestId = req.securityContext?.requestId;
     const now = Date.now();
     if (!user) return { status: 404, body: { error: 'not found' } };
+    // Форс-свежая война перед боем: очки/HP замков обеих сторон должны
+    // быть актуальны, а не с cold start (фикс «откатов после reload»).
+    if (refreshGuilds) await refreshGuilds({ force: true });
     const guild = guildOf(user);
 
     const found = war2.findWarForUser(guilds, user);
@@ -398,6 +408,8 @@ function registerAllianceWarRoutes(app, deps) {
       const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
         const { userId, warId, side } = req.body;
         if (!user) return { status: 404, body: { error: 'not found' } };
+        // Форс-свежая война: союзник записывается в актуальную копию (фикс «откатов»).
+        if (refreshGuilds) await refreshGuilds({ force: true });
         const sideGuild = guilds[side] ? alliance.ensureAllianceGuild(guilds[side]) : null;
         let war = sideGuild?.activeWar;
         if (!war || war.id !== warId) return { status: 404, body: { error: 'Война не найдена', code: 'WAR_NOT_FOUND' } };

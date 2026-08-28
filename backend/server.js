@@ -6560,6 +6560,19 @@ registerBuildingRoutes(app, {
   publicCastleTreasury,
 });
 
+// Сквозное чтение guild blob (прод, 28.08 — «действия откатываются после
+// reload»): GET-роуты читают свежее с троттлом, мутации — форс-свежее до
+// операции, чтобы мутировать актуальную копию и не плодить CAS-конфликты.
+// Механика, dirty-гейт и стоимость (1 ver-GET + payload при смене версии) —
+// в storage.refreshGuildsBlob.
+async function refreshGuilds(opts) {
+  if (!guildsRef) return { ok: false, mode: 'skip' };
+  return storage.refreshGuildsBlob(guildsRef, opts).catch((e) => {
+    console.warn('⚠️  refreshGuilds:', e.message);
+    return { ok: false, mode: 'error' };
+  });
+}
+
 registerGuildRoutes(app, {
   users,
   guilds,
@@ -6579,6 +6592,7 @@ registerGuildRoutes(app, {
   simulateBattle,
   applyBattleDmg,
   grantBossChestDrop,
+  refreshGuilds,
 });
 
 registerAllianceRoutes(app, {
@@ -6597,6 +6611,7 @@ registerAllianceRoutes(app, {
   saveSecondaryUser: (...args) => saveSecondaryUser(...args),
   BUILDINGS: ALLIANCE_BUILDINGS,
   TECH_TREE: ALLIANCE_TECH_TREE,
+  refreshGuilds,
 });
 
 // 1.8.0: войны альянсов v2 — declare/attack/assist/state/leaderboard.
@@ -6613,6 +6628,7 @@ registerAllianceWarRoutes(app, {
   withIdempotentResult,
   respondPersistError,
   findUser,
+  refreshGuilds,
 });
 
 // 1.8.1: ежедневный босс — state/attack (логика в daily-boss.js).

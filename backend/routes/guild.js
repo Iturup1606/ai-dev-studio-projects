@@ -177,6 +177,7 @@ function registerGuildRoutes(app, deps) {
     simulateBattle,
     applyBattleDmg,
     grantBossChestDrop,
+    refreshGuilds,
   } = deps;
 
   // Ленивый пересчёт HP свежего босса от силы альянса. Вызывается только из
@@ -346,7 +347,10 @@ function registerGuildRoutes(app, deps) {
   }
 
   // Список гильдий для просмотра/вступления
-  app.get('/api/guild/list', (req, res) => {
+  app.get('/api/guild/list', async (req, res) => {
+    // Свежее состояние кланов (казна/босс/война) — иначе тёплый инстанс
+    // отдаёт blob со своего cold start (фикс «откатов после reload»).
+    if (refreshGuilds) await refreshGuilds();
     // Мощь гильдии считаем тем же способом, что и гильд-лидерборд
     // (buildGuildLeaderboard: ростер по guildId из всех юзеров, fallback на
     // g.members, сумма heroPower членов). Один проход по юзерам на весь список —
@@ -395,6 +399,9 @@ function registerGuildRoutes(app, deps) {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     if (!user.guildId || !guilds[user.guildId]) return res.json({ guild: null });
+    // Свежее состояние клана (босс/казна/война): чтение с троттлом из KV —
+    // главный фикс «откатов после reload» (прод, 28.08).
+    if (refreshGuilds) await refreshGuilds();
     const g = guilds[user.guildId];
     // Свежий босс спавнится с базовым HP — пересчитываем от силы альянса один раз.
     if (g.boss?.powerPending) await scaleRaidBossHp(g, g.boss);
@@ -755,6 +762,9 @@ function registerGuildRoutes(app, deps) {
   async function guildBossAttackOp(req, user, markResult) {
     const { userId } = req.body;
     if (!user) return { status: 404, body: { error: 'not found' } };
+    // Форс-свежее состояние клана перед мутацией: урон по боссу должен
+    // ложиться на актуальную копию, а не на blob с cold start (фикс «откатов»).
+    if (refreshGuilds) await refreshGuilds({ force: true });
     const guild = guilds[user.guildId];
     if (!guild) return { status: 400, body: { error: 'not in a guild' } };
     // Самоисцеление ростера: игрок бьёт босса по своему guildId, но мог выпасть из

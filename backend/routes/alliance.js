@@ -22,6 +22,7 @@ function registerAllianceRoutes(app, deps) {
     saveSecondaryUser,
     BUILDINGS,
     TECH_TREE,
+    refreshGuilds,
   } = deps;
 
   const alliance = require('../alliance');
@@ -67,6 +68,9 @@ function registerAllianceRoutes(app, deps) {
     try {
       const { status, body } = await withIdempotentResult(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
         const { userId, gold, wood, stone, iron, crystals } = req.body;
+        // Форс-свежая казна перед мутацией: донат должен ложиться на
+        // актуальный blob, а не на копию с cold start (фикс «откатов»).
+        if (refreshGuilds) await refreshGuilds({ force: true });
         const guild = guildOf(user);
         if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
         // CAS-retry: казна уже пополнена первой попыткой — списываем с
