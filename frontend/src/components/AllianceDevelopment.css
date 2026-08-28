@@ -1,81 +1,92 @@
-/* «Развитие → Здания» (1.9.35).
+/* «Развитие → Здания» — рестайл по эталону mockups/buildings.html.
  *
- * Новый фон несёт только шапку: ниже подвкладок — чёрный холст. Поэтому панель
- * больше НЕ садится в нарисованные рамки, а рисует свои (.al-frame) и кладёт их
- * потоком. Уровень, опыт и стоимости всегда стоят ровно по рамке, а не «мимо» —
- * именно на это жаловался владелец.
+ * Общие токены, панель, полоса прогресса, чипы и кнопки — alliance-theme.css
+ * (.alt), здесь только специфика экрана: панель опыта с кругом уровня и
+ * аккордеон-карточки зданий. Единицы — px (потоковая вёрстка).
  */
 
 .al-dev {
   display: flex;
   flex-direction: column;
-  gap: 1.5cqh;
-  padding-bottom: 2cqh;
+  gap: 10px;
+  margin-top: 14px;
 }
 
-/* ── Уровень альянса: медальон и полоса опыта ── */
+/* ── Опыт альянса: круг уровня и полоса ── */
 .al-dev__level {
   display: flex;
   align-items: center;
-  gap: 3cqw;
-  padding: 1.5cqh 3cqw;
+  gap: 14px;
 }
 .al-dev__level-badge {
-  width: 15cqw;
-  height: 15cqw;
+  width: 74px;
+  height: 74px;
   display: grid;
   place-items: center;
   flex: none;
   border-radius: 50%;
-  border: 0.16cqw solid rgba(150, 116, 62, 0.5);
-  background: radial-gradient(circle at 50% 35%, rgba(52, 36, 26, 0.9), rgba(9, 7, 6, 0.96));
-  box-shadow: inset 0 0 1.2cqw rgba(0, 0, 0, 0.8);
-  font-family: 'Cinzel', serif;
-  font-size: 6.4cqw;
+  border: 1px solid var(--alt-line);
+  background: radial-gradient(circle at 50% 35%, #1c150c, #0e0a06);
+  box-shadow: 0 0 0 1px var(--alt-line-soft), 0 6px 16px rgba(0, 0, 0, 0.5) inset;
+  font-family: var(--alt-font-d);
+  font-size: 30px;
   line-height: 1;
-  color: #f4dca8;
-  text-shadow: 0 0.3cqw 0.8cqw rgba(0, 0, 0, 0.9);
+  color: var(--alt-gold-hi);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
 }
 .al-dev__level-body { flex: 1; min-width: 0; }
 .al-dev__level-title {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2cqw;
-  margin: 0 0 1cqh;
-  font-family: 'Cinzel', serif;
-  font-size: 2.9cqw;
-  letter-spacing: 0.1em;
+  margin: 0 0 10px;
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 19px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #c9a86a;
+  color: var(--alt-gold-hi);
 }
 .al-dev__level-num {
-  letter-spacing: 0;
-  color: #f0e2c4;
+  margin-top: 7px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  color: var(--alt-dim);
   font-variant-numeric: tabular-nums;
 }
 
-/* ── Карточка здания ── */
+/* ── Карточка здания (аккордеон) ── */
 .al-dev__card {
   display: flex;
-  align-items: flex-start;
-  gap: 2.6cqw;
+  align-items: center;
+  gap: 13px;
   width: 100%;
-  padding: 1.4cqh 3cqw;
+  padding: 15px 16px;
   text-align: left;
   color: inherit;
   font: inherit;
   cursor: pointer;
+  background: var(--alt-panel);
+  border: 1px solid var(--alt-line);
+  border-radius: var(--alt-radius);
+  box-shadow: 0 1px 0 rgba(240, 212, 138, 0.07) inset;
+}
+.al-dev__card.is-open {
+  display: block;
+  cursor: default;
+  padding: 15px 16px 16px;
+}
+.al-dev__card-head {
+  display: flex;
+  align-items: center;
+  gap: 13px;
 }
 .al-dev__card-artcell {
-  width: 13cqw;
-  height: 13cqw;
+  width: 62px;
+  height: 62px;
   display: grid;
   place-items: center;
   flex: none;
   border-radius: 50%;
-  border: 0.16cqw solid rgba(150, 116, 62, 0.5);
-  background: radial-gradient(circle at 50% 35%, rgba(52, 36, 26, 0.9), rgba(9, 7, 6, 0.96));
+  background: radial-gradient(circle at 50% 35%, #1c150c, #0e0a06);
+  box-shadow: 0 0 0 1px var(--alt-line-soft);
   overflow: hidden;
 }
 .al-dev__card-art { width: 84%; height: 84%; object-fit: contain; }
@@ -83,7 +94,7 @@
 .al-dev__card-title {
   display: flex;
   align-items: baseline;
-  gap: 2cqw;
+  gap: 8px;
   width: 100%;
   padding: 0;
   border: 0;
@@ -94,73 +105,53 @@
   cursor: pointer;
 }
 .al-dev__card-title b {
-  font-family: 'Cinzel', serif;
-  font-size: 3.4cqw;
-  letter-spacing: 0.05em;
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 17.5px;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: #f0d79b;
+  color: var(--alt-gold-hi);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .al-dev__card-title em {
   font-style: normal;
-  font-size: 2.6cqw;
-  letter-spacing: 0.08em;
-  color: #b7a382;
+  font-size: 15px;
+  color: var(--alt-muted);
+  flex: none;
 }
-.al-dev__chevron { margin-left: auto; color: #8d7a5c; font-size: 3cqw; }
+.al-dev__chevron {
+  margin-left: auto;
+  flex: none;
+  color: var(--alt-gold-deep);
+  font-size: 13px;
+}
 .al-dev__card-sub {
-  margin: 0.6cqh 0 0;
-  font-size: 2.6cqw;
-  color: #a9967a;
+  display: block;
+  margin: 3px 0 0;
+  font-size: 14px;
+  color: var(--alt-dim);
 }
-.al-dev__card-sub b { color: #e6d3ae; }
+.al-dev__card-sub b { color: var(--alt-gold); font-weight: 600; }
 .al-dev__maxed { color: #8fbf7a; }
 
-/* Стоимость: по ячейке на ресурс — все четыре плюс алмазы. */
-.al-dev__costs {
-  display: flex;
-  gap: 1.1cqw;
-  margin-top: 1.2cqh;
+/* Раскрытая часть: отделена тонкой линией, как в макете. */
+.al-dev__card-more {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--alt-line-soft);
 }
-.al-dev__cost {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8cqw;
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0.6cqh 0.4cqw;
-  border-radius: 0.7cqw;
-  border: 0.13cqw solid rgba(150, 116, 62, 0.4);
-  background: rgba(0, 0, 0, 0.55);
-  font-size: 2.7cqw;
-  color: #e6d3ae;
-  font-variant-numeric: tabular-nums;
+.al-dev__card-effect {
+  margin: 0 0 5px;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--alt-muted);
 }
-.al-dev__cost img,
-.al-dev__cost svg { width: 3.6cqw; height: 3.6cqw; }
+.al-dev__card-more .al-dev__card-sub { font-size: 15px; color: var(--alt-muted); }
+.al-dev__card-more .al-dev__card-sub b { color: var(--alt-gold); }
+
+/* Стоимость: чипы темы, алмазы — с холодным акцентом. */
 .al-dev__cost--premium { border-color: rgba(120, 150, 220, 0.5); color: #cfe0ff; }
 
-.al-dev__upgrade {
-  display: block;
-  width: 100%;
-  margin-top: 1.3cqh;
-  padding: 1cqh 0;
-  border-radius: 0.8cqw;
-  border: 0.16cqw solid rgba(214, 84, 56, 0.8);
-  background: linear-gradient(180deg, rgba(122, 32, 24, 0.95), rgba(48, 13, 11, 0.96));
-  font-family: 'Cinzel', serif;
-  font-size: 3cqw;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #f7e7c0;
-  cursor: pointer;
-}
-.al-dev__upgrade:disabled { opacity: 0.55; cursor: default; }
-
-/* Что даёт улучшение — отдельной строкой над стоимостью. */
-.al-dev__card-effect {
-  margin: 0.6cqh 0 0;
-  font-size: 2.5cqw;
-  line-height: 1.25;
-  color: #c9a86a;
-}
+.al-dev__upgrade { margin-top: 14px; }

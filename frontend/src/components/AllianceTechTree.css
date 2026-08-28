@@ -1,44 +1,64 @@
-/* «Развитие → Технологии» (1.9.35): рамки свои, раскладка потоком.
-   Каждая категория сворачивается; раскрытая показывает узлы, стоимость и
-   кнопку исследования — всё внутри одной рамки, поэтому надписи не могут
-   оказаться «мимо рамки». */
+/* «Развитие → Технологии» — рестайл по эталону mockups/tech.html.
+ *
+ * Общие токены, панель, чипы, замок и кнопки — alliance-theme.css (.alt),
+ * здесь только специфика экрана: панель «Изучено узлов» и ветки-аккордеоны.
+ * Выбранный узел — общая тёмно-коричневая плашка с золотым контуром
+ * (прежний красный фон карточки Боевого Устава убран решением рестайла).
+ * Единицы — px (потоковая вёрстка).
+ */
 
 .al-tech {
   display: flex;
   flex-direction: column;
-  gap: 1.1cqh;
-  padding-bottom: 1.5cqh;
+  gap: 10px;
+  margin-top: 14px;
 }
+
+/* Круглая оправа иконки — сквозной мотив экрана. */
+.al-tech__orb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #1c150c, #0e0a06);
+  box-shadow: 0 0 0 1px var(--alt-line-soft);
+  overflow: hidden;
+  position: relative;
+}
+.al-tech__orb img { width: 84%; height: 84%; object-fit: contain; }
 
 /* ── Панель очков ── */
 .al-tech__points {
   display: flex;
   align-items: center;
-  gap: 3cqw;
-  padding: 1.1cqh 3cqw;
+  gap: 14px;
 }
-.al-tech__points-orb { width: 12cqw; height: 12cqw; }
-.al-tech__points-body { display: flex; flex-direction: column; gap: 0.6cqh; min-width: 0; }
+.al-tech__points-orb { width: 74px; height: 74px; }
+.al-tech__points-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .al-tech__points-body b {
-  font-family: 'Cinzel', serif;
-  font-size: 3.2cqw;
-  color: #f0d79b;
-  letter-spacing: 0.04em;
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 19px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--alt-gold-hi);
 }
-.al-tech__points-body em {
-  font-style: normal;
-  font-size: 2.6cqw;
-  color: #a9967a;
-}
+.al-tech__points-body em { font-style: normal; }
 
-/* ── Категория ── */
-.al-tech__cat { padding: 0; }
+/* ── Ветка (аккордеон) ── */
+.al-tech__cat {
+  background: var(--alt-panel);
+  border: 1px solid var(--alt-line);
+  border-radius: var(--alt-radius);
+  box-shadow: 0 1px 0 rgba(240, 212, 138, 0.07) inset;
+  overflow: hidden;
+}
 .al-tech__cat-head {
   display: flex;
   align-items: center;
-  gap: 2.6cqw;
+  gap: 13px;
   width: 100%;
-  padding: 1cqh 3cqw;
+  padding: 15px 16px;
   border: 0;
   background: none;
   color: inherit;
@@ -46,112 +66,109 @@
   text-align: left;
   cursor: pointer;
 }
-.al-tech__cat-orb { width: 10cqw; height: 10cqw; }
+.al-tech__cat-orb { width: 62px; height: 62px; }
 .al-tech__cat-head b {
-  font-family: 'Cinzel', serif;
-  font-size: 3.2cqw;
-  letter-spacing: 0.06em;
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 17.5px;
+  letter-spacing: 0.07em;
   text-transform: uppercase;
-  color: #f0d79b;
+  color: var(--alt-gold-hi);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .al-tech__cat-head em {
   font-style: normal;
-  font-size: 2.7cqw;
-  color: #b7a382;
+  font-size: 15px;
+  color: var(--alt-muted);
   font-variant-numeric: tabular-nums;
+  flex: none;
 }
-.al-tech__chevron { margin-left: auto; color: #8d7a5c; font-size: 3.2cqw; }
+.al-tech__chevron {
+  margin-left: auto;
+  flex: none;
+  color: var(--alt-gold-deep);
+  font-size: 13px;
+}
 
 /* ── Раскрытая часть ── */
 .al-tech__body {
-  padding: 0 3cqw 1.2cqh;
+  margin: 0 16px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--alt-line-soft);
   display: flex;
   flex-direction: column;
-  gap: 1cqh;
+  gap: 12px;
 }
 .al-tech__nodes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(24cqw, 1fr));
-  gap: 1.6cqw;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 8px;
 }
 .al-tech__node {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.6cqh;
-  padding: 1cqh 0.6cqw;
-  border-radius: 0.8cqw;
-  border: 0.13cqw solid rgba(150, 116, 62, 0.35);
-  background: rgba(0, 0, 0, 0.5);
+  gap: 6px;
+  padding: 10px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--alt-line-soft);
+  background: rgba(0, 0, 0, 0.25);
   color: inherit;
   font: inherit;
   cursor: pointer;
+  transition: 0.2s;
 }
 .al-tech__node.is-picked {
-  border-color: rgba(226, 140, 70, 0.85);
-  background: rgba(60, 26, 14, 0.6);
+  border-color: var(--alt-gold-deep);
+  box-shadow: 0 0 12px rgba(217, 180, 91, 0.16), 0 1px 0 rgba(240, 212, 138, 0.12) inset;
 }
 .al-tech__node.is-locked { opacity: 0.6; }
-.al-tech__node.is-maxed { border-color: rgba(120, 190, 110, 0.6); }
-.al-tech__node-orb { position: relative; width: 11.5cqw; height: 11.5cqw; }
+.al-tech__node.is-maxed { border-color: rgba(120, 190, 110, 0.55); }
+.al-tech__node-orb { width: 52px; height: 52px; }
 .al-tech__node-lock {
   position: absolute;
-  right: -0.4cqw;
-  bottom: -0.4cqw;
-  font-size: 3cqw;
+  right: -2px;
+  bottom: -2px;
+  font-size: 13px;
   line-height: 1;
 }
 .al-tech__node-label {
-  font-size: 2.5cqw;
+  font-size: 13px;
   line-height: 1.15;
   text-align: center;
-  color: #d8c7a6;
+  color: var(--alt-text);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
-.al-tech__node b { font-size: 2.6cqw; color: #f0e2c4; font-variant-numeric: tabular-nums; }
-
-.al-tech__cost {
-  display: flex;
-  gap: 1.1cqw;
-}
-.al-tech__cost-cell {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.8cqw;
-  flex: 1 1 0;
-  min-width: 0;
-  padding: 0.6cqh 0.4cqw;
-  border-radius: 0.7cqw;
-  border: 0.13cqw solid rgba(150, 116, 62, 0.4);
-  background: rgba(0, 0, 0, 0.55);
-  font-size: 2.7cqw;
-  color: #e6d3ae;
+.al-tech__node b {
+  font-family: var(--alt-font-d);
+  font-weight: 400;
+  font-size: 14px;
+  color: var(--alt-gold-hi);
   font-variant-numeric: tabular-nums;
 }
-.al-tech__cost-cell img,
-.al-tech__cost-cell svg { width: 3.6cqw; height: 3.6cqw; }
-.al-tech__cost-cell--premium { border-color: rgba(120, 150, 220, 0.5); color: #cfe0ff; }
-.al-tech__cost-empty {
-  grid-column: 1 / -1;
-  text-align: center;
-  font-size: 2.6cqw;
-  color: #8d7a5c;
-}
-
-.al-tech__cta { width: 100%; }
 
 /* Что даёт узел — описание и прибавка за уровень. */
 .al-tech__effect {
   margin: 0;
-  font-size: 2.5cqw;
-  line-height: 1.25;
-  color: #a9967a;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--alt-muted);
 }
-.al-tech__effect b { color: #f0d79b; }
+.al-tech__effect b { color: var(--alt-gold); font-weight: 600; }
+
+/* Стоимость: чипы темы, алмазы — с холодным акцентом. */
+.al-tech__cost { margin-top: 0; }
+.al-tech__cost-cell--premium { border-color: rgba(120, 150, 220, 0.5); color: #cfe0ff; }
+.al-tech__cost-empty {
+  flex: 1;
+  text-align: center;
+  font-size: 14px;
+  color: var(--alt-dim);
+}
+
+.al-tech__cta { margin-top: 2px; }

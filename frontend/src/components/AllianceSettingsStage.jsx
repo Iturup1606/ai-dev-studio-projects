@@ -4,22 +4,21 @@ import { api } from '../utils/api.js';
 import { normalizeAppError } from '../utils/gameFormat';
 import { AllianceEmblem } from './AllianceEmblem';
 import { allianceIcon, allianceEmblemArt, ALLIANCE_EMBLEMS, EMBLEM_TINTS, emblemTint } from '../utils/allianceAssetsV3';
-import { SETTINGS } from './allianceLayoutV3';
-import { useStageBox } from './useStageEditor';
-import './AllianceStage.css';
+import './alliance-theme.css';
 import './AllianceSettingsStage.css';
 
 /**
- * «Настройки» альянса — раскладка по фону settings-fullscreen (V3, 1.9.31).
+ * «Настройки» альянса — рестайл по эталону mockups/settings.html.
  *
- * Пятая вкладка заменила чат: переписка альянса живёт в почте. Каждый блок
- * сидит в своей нарисованной рамке: квадрат герба и две строки информации,
- * три строки набора с маленькой рамкой контрола справа, три строки ролей с
- * пустым щитом под значок, строка уведомлений и две кнопки внизу. Своих
- * панелей не рисуем — окантовка уже есть на фоне.
+ * Панель идентификации (эмблема, ТЕГ/ЯЗЫК, название; для Магистра — выбор
+ * герба и акцента), секция НАБОР (режим вступления сегментом с красной
+ * рамкой у активного, минимальный уровень, свободные места), ПРАВА РОЛЕЙ
+ * с описаниями и внизу ПОКИНУТЬ (outline) / РАСПУСТИТЬ (danger).
+ * Подтверждения выхода и роспуска — прежние.
  *
  * Права проверяет сервер, а не только скрытые кнопки: Магистр видит всё,
  * офицер — только то, что ему разрешено, участник — выход из альянса.
+ * Логика прежняя — поменялась только подача.
  */
 
 const ROLE_ROWS = [
@@ -30,7 +29,6 @@ const ROLE_ROWS = [
 
 export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate, onLeave }) {
   const { t } = useI18n();
-  const { at, tab } = useStageBox();
   const isMagister = myRole === 'magister';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -98,38 +96,43 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
   }
 
   return (
-    <>
+    <div className="al-set">
       {(error || saved) && (
         <p className={`al-set__msg${error ? ' al-set__msg--error' : ''}`}>{error || t('common.saved')}</p>
       )}
 
-      {/* ── Информация: герб в нарисованном квадрате, тег и язык в первой
-          строке, выбор герба и акцента — во второй (для Магистра). ── */}
-      <div className="al-stage__box al-set__emblem" data-edit-key={`${tab}.infoEmblem`} style={at('infoEmblem', SETTINGS.infoEmblem)}>
-        <AllianceEmblem emblem={{ ...guild.emblem, art: form.art, tint: form.tint }} size={64} />
-      </div>
-      <div className="al-stage__box al-set__panel al-set__inforow" data-edit-key={`${tab}.infoRow1`} style={at('infoRow1', SETTINGS.infoRow1)}>
-        <img src={allianceIcon('edit-alliance')} alt="" aria-hidden className="al-set__row-ico" />
-        <label className="al-set__field">
-          <span>{t('alliance.hq.tagPh')}</span>
-          <input
-            value={form.tag}
-            maxLength={4}
-            disabled={!isMagister || busy}
-            onChange={(e) => setForm({ ...form, tag: e.target.value.toUpperCase() })}
-            onBlur={() => form.tag !== guild.tag && save({})}
-          />
-        </label>
-        <label className="al-set__field">
-          <span>{t('alliance.browser.language')}</span>
-          <select value={form.language} disabled={!isMagister || busy} onChange={(e) => save({ language: e.target.value })}>
-            {['en', 'ru', 'zh'].map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
-          </select>
-        </label>
-      </div>
-      <div className="al-stage__box al-set__panel al-set__inforow al-set__inforow--arts" data-edit-key={`${tab}.infoRow2`} style={at('infoRow2', SETTINGS.infoRow2)}>
-        {isMagister ? (
-          <>
+      {/* ── Идентификация: эмблема и поля ТЕГ / ЯЗЫК / название. Для Магистра
+          ниже — выбор герба и акцента (правка тут же уходит на сервер). ── */}
+      <section className="al-set__identity alt-panel">
+        <div className="al-set__emblem">
+          <AllianceEmblem emblem={{ ...guild.emblem, art: form.art, tint: form.tint }} size={84} />
+        </div>
+        <div className="al-set__panel al-set__fields">
+          <label className="al-set__field">
+            <span className="al-set__field-label">{t('alliance.hq.tagPh')}</span>
+            <input
+              value={form.tag}
+              maxLength={4}
+              disabled={!isMagister || busy}
+              onChange={(e) => setForm({ ...form, tag: e.target.value.toUpperCase() })}
+              onBlur={() => form.tag !== guild.tag && save({})}
+            />
+          </label>
+          <label className="al-set__field">
+            <span className="al-set__field-label">{t('alliance.browser.language')}</span>
+            <select value={form.language} disabled={!isMagister || busy} onChange={(e) => save({ language: e.target.value })}>
+              {['en', 'ru', 'zh'].map((l) => <option key={l} value={l}>{l.toUpperCase()}</option>)}
+            </select>
+          </label>
+          <div className="al-set__field">
+            <span className="al-set__field-value">[{form.tag || '—'}] {guild.name}</span>
+          </div>
+        </div>
+      </section>
+
+      {isMagister && (
+        <div className="al-set__arts alt-panel">
+          <div className="al-set__arts-row">
             {ALLIANCE_EMBLEMS.map((id) => (
               <button
                 key={id}
@@ -141,6 +144,8 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
                 <img src={allianceEmblemArt(id)} alt="" aria-hidden style={{ filter: emblemTint(form.tint) }} />
               </button>
             ))}
+          </div>
+          <div className="al-set__arts-row">
             {Object.keys(EMBLEM_TINTS).map((id) => (
               <button
                 key={id}
@@ -151,39 +156,32 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
                 {t(`alliance.browser.tint_${id}`)}
               </button>
             ))}
-          </>
-        ) : (
-          <b className="al-set__name">[{form.tag || '—'}] {guild.name}</b>
-        )}
-      </div>
-
-      {/* ── Ниже шапки фон пустой: набор, права ролей и уведомления живут в
-          своих рамках внутри области контента. Так подписи ролей и описания
-          прав физически не могут вылезти за рамку. ── */}
-      <div className="al-stage__box al-stage__scroll al-set__content" style={at('content', SETTINGS.content)}>
-        <p className="al-heading">{t('alliance.settings.recruitTitle')}</p>
-
-        <div className="al-set__row al-frame">
-          <span className="al-set__label" data-edit-key={`${tab}.labelJoin`} data-edit-text="" style={at('labelJoin', undefined)}>{t('alliance.browser.joinMode')}</span>
-          <span className="al-set__control">
-            {['open', 'application'].map((m) => (
-              <button
-                key={m}
-                type="button"
-                className={`al-set__pill${form.joinMode === m ? ' is-on' : ''}`}
-                disabled={!isMagister || busy}
-                onClick={() => save({ joinMode: m })}
-              >
-                <img src={allianceIcon(m === 'open' ? 'open-join' : 'join-application')} alt="" aria-hidden />
-                {t(m === 'open' ? 'alliance.settings.joinOpenShort' : 'alliance.settings.joinAppShort')}
-              </button>
-            ))}
-          </span>
+          </div>
         </div>
+      )}
 
-        <div className="al-set__row al-frame">
-          <span className="al-set__label" data-edit-key={`${tab}.labelMinLvl`} data-edit-text="" style={at('labelMinLvl', undefined)}>{t('alliance.browser.minLevel')}</span>
-          <span className="al-set__frame">
+      <div className="alt-diamond" aria-hidden />
+
+      {/* ── Набор ── */}
+      <h2 className="alt-sectitle">{t('alliance.settings.recruitTitle')}</h2>
+      <section className="alt-panel">
+        <p className="al-set__label">{t('alliance.browser.joinMode')}</p>
+        <div className="al-set__seg">
+          {['open', 'application'].map((m) => (
+            <button
+              key={m}
+              type="button"
+              className={`al-set__pill${form.joinMode === m ? ' is-on' : ''}`}
+              disabled={!isMagister || busy}
+              onClick={() => save({ joinMode: m })}
+            >
+              {t(m === 'open' ? 'alliance.settings.joinOpenShort' : 'alliance.settings.joinAppShort')}
+            </button>
+          ))}
+        </div>
+        <div className="al-set__row">
+          <span className="al-set__row-label">{t('alliance.browser.minLevel')}</span>
+          <span className="al-set__row-value">
             <input
               type="number"
               min={1}
@@ -195,57 +193,58 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
             />
           </span>
         </div>
-
-        <div className="al-set__row al-frame">
-          <span className="al-set__label" data-edit-key={`${tab}.labelSlots`} data-edit-text="" style={at('labelSlots', undefined)}>{t('alliance.settings.freeSlots')}</span>
-          <span className="al-set__frame al-set__value">{freeSlots} / {guild.maxMembers}</span>
+        <div className="al-set__row">
+          <span className="al-set__row-label">{t('alliance.settings.freeSlots')}</span>
+          <span className="al-set__row-value al-set__row-value--static">{freeSlots} / {guild.maxMembers}</span>
         </div>
+      </section>
 
-        <p className="al-heading">{t('alliance.settings.rolesTitle')}</p>
+      <div className="alt-diamond" aria-hidden />
 
+      {/* ── Права ролей ── */}
+      <h2 className="alt-sectitle">{t('alliance.settings.rolesTitle')}</h2>
+      <section className="alt-panel">
         {ROLE_ROWS.map((row) => (
-          <div key={row.role} className="al-set__row al-set__row--role al-frame">
-            <img src={allianceIcon(row.icon)} alt="" aria-hidden className="al-set__role-ico" data-edit-key={`${tab}.roleIco`} data-edit-inline="" style={at('roleIco', undefined)} />
-            <span className="al-set__role-body">
-              <b data-edit-key={`${tab}.roleName`} data-edit-text="" style={at('roleName', undefined)}>{t(`alliance.roles.${row.role}`)}</b>
-              <em data-edit-key={`${tab}.rolePerm`} data-edit-text="" style={at('rolePerm', undefined)}>{t(`alliance.settings.perm_${row.role}`)}</em>
-            </span>
+          <div key={row.role} className="al-set__roleitem">
+            <img src={allianceIcon(row.icon)} alt="" aria-hidden className="al-set__role-ico" />
+            <div className="al-set__role-body">
+              <h4>{t(`alliance.roles.${row.role}`)}</h4>
+              <p>{t(`alliance.settings.perm_${row.role}`)}</p>
+            </div>
           </div>
         ))}
-
-        <div className="al-set__row al-set__notify al-frame">
+        <div className="al-set__roleitem">
           <img src={allianceIcon('join-application')} alt="" aria-hidden className="al-set__role-ico" />
-          <span className="al-set__notify-text">
-            {t('alliance.settings.pending', { n: pending })}
-            {' · '}
-            {t(form.joinMode === 'application' ? 'alliance.settings.notifyOn' : 'alliance.settings.notifyOff')}
-          </span>
+          <div className="al-set__role-body">
+            <h4>{t('alliance.settings.applications')}</h4>
+            <p>
+              {t('alliance.settings.pending', { n: pending })}
+              {' · '}
+              {t(form.joinMode === 'application' ? 'alliance.settings.notifyOn' : 'alliance.settings.notifyOff')}
+            </p>
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* ── Выход и роспуск ── */}
-      <button
-        type="button"
-        className="al-stage__box al-stage__hit al-frame al-set__action"
-        data-edit-key={`${tab}.btnLeave`}
-        style={at('btnLeave', { left: SETTINGS.buttons.cols[0][0], top: SETTINGS.buttons.top, width: SETTINGS.buttons.cols[0][1], height: SETTINGS.buttons.height })}
-        disabled={busy}
-        onClick={() => setLeaveOpen(true)}
-      >
-        <img src={allianceIcon('leave-alliance')} alt="" aria-hidden />
-        {t('alliance.leave')}
-      </button>
-      <button
-        type="button"
-        className="al-stage__box al-stage__hit al-frame al-set__action al-set__action--danger"
-        data-edit-key={`${tab}.btnDisband`}
-        style={at('btnDisband', { left: SETTINGS.buttons.cols[1][0], top: SETTINGS.buttons.top, width: SETTINGS.buttons.cols[1][1], height: SETTINGS.buttons.height })}
-        disabled={!isMagister || busy}
-        onClick={() => setDisbandOpen(true)}
-      >
-        <img src={allianceIcon('disband-alliance')} alt="" aria-hidden />
-        {t('alliance.settings.disband')}
-      </button>
+      <div className="alt-duo">
+        <button
+          type="button"
+          className="al-set__action alt-btn alt-btn--outline"
+          disabled={busy}
+          onClick={() => setLeaveOpen(true)}
+        >
+          {t('alliance.leave')}
+        </button>
+        <button
+          type="button"
+          className="al-set__action al-set__action--danger alt-btn alt-btn--red"
+          disabled={!isMagister || busy}
+          onClick={() => setDisbandOpen(true)}
+        >
+          {t('alliance.settings.disband')}
+        </button>
+      </div>
 
       {/* Выход тоже необратим: роль и вклад в альянсе теряются. */}
       {leaveOpen && (
@@ -288,6 +287,6 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

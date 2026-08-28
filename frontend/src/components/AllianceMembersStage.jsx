@@ -2,22 +2,21 @@ import React, { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt } from '../utils/gameFormat';
-import { ALLIANCE_LAYOUT, box } from './allianceLayoutV3';
-import { useStageBox } from './useStageEditor';
 import { AllianceRoleModal, lastSeenLabel } from './AllianceMembersPanel';
 import { allianceIcon } from '../utils/allianceAssetsV3';
-import './AllianceStage.css';
+import './alliance-theme.css';
 import './AllianceMembersStage.css';
 
 /**
- * «Участники» — точная раскладка по фону alliance-members-bg (1.9.25).
+ * «Участники» — рестайл по эталону mockups/members.html.
  *
- * Каждая строка состава ложится в свою рамку на фоне: круглая оправа под
- * аватар, щит роли, широкая плашка имени и вклада, круглая кнопка действий.
- * Своих рамок панель не рисует — они уже нарисованы.
+ * Потоковая вёрстка вместо нарисованного фона-сетки: поиск с тремя
+ * фильтрами-значками, строки состава (аватар-градиент с буквой и точкой
+ * онлайн, имя + значок ранга, ранг капсом, статы), блок «Вклад недели»
+ * и две кнопки внизу (ПРИГЛАСИТЬ — outline, ПОКИНУТЬ/УПРАВЛЕНИЕ — danger).
  *
- * Состав бывает больше макетных четырёх строк, поэтому список прокручивается
- * ВНУТРИ своей области: сцена от этого не растягивается и остаётся макетом.
+ * Логика прежняя: те же фильтры, меню действий Магистра, модалки роли,
+ * исключения и выхода — поменялась только подача.
  */
 
 // Значки ролей — картинки пакета (карта ассетов): корона у магистра,
@@ -52,8 +51,6 @@ function KickSheet({ member, onConfirm, onClose, t }) {
 
 export default function AllianceMembersStage({ userId, guild, isMagister, onUpdate, onLeave, onOpenSettings }) {
   const { t } = useI18n();
-  const L = ALLIANCE_LAYOUT.MEMBERS;
-  const { at, tab } = useStageBox();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
   const [menuFor, setMenuFor] = useState(null);
@@ -119,7 +116,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
   }
 
   return (
-    <>
+    <div className="al-mems">
       {roleTarget && (
         <AllianceRoleModal member={roleTarget} t={t} onClose={() => setRoleTarget(null)} onConfirm={(role) => setRole(roleTarget.id, role)} />
       )}
@@ -139,37 +136,40 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
         </div>
       )}
 
-      <img className="al-stage__box al-mems__search-icon" src={allianceIcon('search')} alt="" aria-hidden style={at('searchIcon', { left: L.search.left + 1.4, top: L.search.top + 0.9, width: 3.4, height: 2.2 })} />
-      <input
-        className="al-stage__box al-mems__search"
-        data-edit-key={`${tab}.search`}
-        style={at('search', L.search)}
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={t('alliance.members.searchPlaceholder')}
-        aria-label={t('alliance.members.searchPlaceholder')}
-      />
+      {/* Поиск + три фильтра-значка (весь состав / в сети / офицеры). */}
+      <div className="al-mems__searchrow">
+        <label className="al-mems__search">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#d9b45b" strokeWidth="2" aria-hidden>
+            <circle cx="11" cy="11" r="7" />
+            <path d="M21 21l-4.3-4.3" />
+          </svg>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('alliance.members.searchPlaceholder')}
+            aria-label={t('alliance.members.searchPlaceholder')}
+          />
+        </label>
+        {['all', 'online', 'officers'].map((id) => (
+          <button
+            key={id}
+            type="button"
+            className={`al-mems__filter${filter === id ? ' is-active' : ''}`}
+            onClick={() => setFilter(id)}
+            title={t(`alliance.members.filter_${id}`)}
+            aria-label={`${t(`alliance.members.filter_${id}`)} ${counts[id]}`}
+          >
+            <img src={allianceIcon(FILTER_ICONS[id])} alt="" aria-hidden />
+            <b>{counts[id]}</b>
+          </button>
+        ))}
+      </div>
 
-      {/* Фильтры стоят в трёх маленьких нарисованных квадратах — слова туда не
-          влезают, поэтому значок пакета сверху и число под ним. */}
-      {['all', 'online', 'officers'].map((id, i) => (
-        <button
-          key={id}
-          type="button"
-          className={`al-stage__box al-stage__hit al-mems__filter${filter === id ? ' is-active' : ''}`}
-          data-edit-key={`${tab}.filter${i}`}
-          style={at(`filter${i}`, { left: L.filters.cols[i][0], top: L.filters.top, width: L.filters.cols[i][1], height: L.filters.height })}
-          onClick={() => setFilter(id)}
-          title={t(`alliance.members.filter_${id}`)}
-          aria-label={`${t(`alliance.members.filter_${id}`)} ${counts[id]}`}
-        >
-          <img src={allianceIcon(FILTER_ICONS[id])} alt="" aria-hidden />
-          <b>{counts[id]}</b>
-        </button>
-      ))}
+      <div className="alt-diamond" aria-hidden />
 
-      <div className="al-stage__box al-stage__scroll al-mems__list" data-edit-key={`${tab}.list`} style={at('list', L.list)}>
+      {/* Список состава. */}
+      <div className="al-mems__list">
         {visible.length === 0 && <p className="al-mems__empty">{t('alliance.members.nothingFound')}</p>}
         {visible.map((m) => {
           const act = activityByUser[m.id];
@@ -177,39 +177,30 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
           const seen = act?.lastSeenAt ? lastSeenLabel(act.lastSeenAt, now, t) : '';
           const manageable = isMagister && m.id !== guild.ownerId;
           return (
-            <div key={m.id} className="al-mems__row al-frame">
-              <span className="al-mems__avatar" data-edit-key={`${tab}.memberAvatar`} data-edit-inline="" style={at('memberAvatar', undefined)}>
+            <div key={m.id} className="al-mems__row">
+              <span className="al-mems__avatar">
                 {m.firstName?.[0] || '?'}
                 <i className={`al-mems__dot${isOnline(m) ? ' is-online' : ''}`} aria-hidden />
               </span>
-              <img
-                className="al-mems__shield"
-                src={allianceIcon(ROLE_ICONS[m.role] || 'role-member')}
-                alt=""
-                aria-hidden
-                data-edit-key={`${tab}.memberShield`}
-                data-edit-inline=""
-                style={at('memberShield', undefined)}
-              />
-              <span className="al-mems__ident">
-                <b className="guild-member-name" data-edit-key={`${tab}.memberName`} data-edit-text="" style={at('memberName', undefined)}>{m.firstName}</b>
-                <em className="al-mems__role" data-edit-key={`${tab}.memberRole`} data-edit-text="" style={at('memberRole', undefined)}>{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)}</em>
+              <div className="al-mems__who">
+                <div className="al-mems__nm">
+                  <b className="guild-member-name">{m.firstName}</b>
+                  <img src={allianceIcon(ROLE_ICONS[m.role] || 'role-member')} alt="" aria-hidden />
+                </div>
+                <div className="al-mems__role">{m.roleKey ? t(m.roleKey) : (m.roleLabel || m.role)}</div>
                 {/* Слава участника (1.9.32) — из неё складывается рейтинг
                     альянса, поэтому она стоит рядом с мощью. */}
-                <em className="al-mems__stats" data-edit-key={`${tab}.memberStats`} data-edit-text="" style={at('memberStats', undefined)}>
+                <div className="al-mems__stats">
                   {t('alliance.members.gloryShort', { n: fmt(m.glory || 0) })}
                   {' · '}{t('alliance.members.powerShort', { n: fmt(m.power) })}
                   {seen ? ` · ${seen}` : ''}
-                </em>
-              </span>
-              <span className="al-mems__contrib" data-edit-key={`${tab}.memberContrib`} data-edit-inline="" style={at('memberContrib', undefined)}>
-                <em>
-                  <img src={allianceIcon('weekly-contribution')} alt="" aria-hidden className="al-mems__contrib-icon" />
-                  {t('alliance.members.weekContribution')}
-                </em>
+                </div>
+              </div>
+              <div className="al-mems__contrib">
+                <span className="al-mems__contrib-label">{t('alliance.members.weekContribution')}</span>
                 <b>{fmt(weekStars)}</b>
-              </span>
-              {manageable ? (
+              </div>
+              {manageable && (
                 <span className="al-mems__menu">
                   <button type="button" className="al-mems__menu-btn" aria-label={t('alliance.members.menu')} onClick={() => setMenuFor(menuFor === m.id ? null : m.id)}>
                     <img src={allianceIcon('more-options')} alt="" aria-hidden />
@@ -221,7 +212,7 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
                     </span>
                   )}
                 </span>
-              ) : <span className="al-mems__menu" aria-hidden />}
+              )}
             </div>
           );
         })}
@@ -229,26 +220,18 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
 
       {inviteMsg && <p className="al-mems__invite-msg">{inviteMsg}</p>}
 
-      <button
-        type="button"
-        className="al-stage__box al-stage__hit al-frame al-mems__action"
-        data-edit-key={`${tab}.btnInvite`}
-        style={at('btnInvite', { left: L.buttons.cols[0][0], top: L.buttons.top, width: L.buttons.cols[0][1], height: L.buttons.height })}
-        onClick={invite}
-      >
-        <img src={allianceIcon('invite-member')} alt="" aria-hidden className="al-mems__action-icon" />
-        {t('alliance.members.invite')}
-      </button>
-      <button
-        type="button"
-        className="al-stage__box al-stage__hit al-frame al-mems__action"
-        data-edit-key={`${tab}.btnManage`}
-        style={at('btnManage', { left: L.buttons.cols[1][0], top: L.buttons.top, width: L.buttons.cols[1][1], height: L.buttons.height })}
-        onClick={() => (isMagister ? onOpenSettings?.() : setLeaveOpen(true))}
-      >
-        <img src={allianceIcon(isMagister ? 'management' : 'leave-alliance')} alt="" aria-hidden className="al-mems__action-icon" />
-        {isMagister ? t('alliance.members.manage') : t('alliance.leave')}
-      </button>
-    </>
+      <div className="alt-duo">
+        <button type="button" className="alt-btn alt-btn--outline" onClick={invite}>
+          {t('alliance.members.invite')}
+        </button>
+        <button
+          type="button"
+          className="alt-btn alt-btn--red"
+          onClick={() => (isMagister ? onOpenSettings?.() : setLeaveOpen(true))}
+        >
+          {isMagister ? t('alliance.members.manage') : t('alliance.leave')}
+        </button>
+      </div>
+    </div>
   );
 }

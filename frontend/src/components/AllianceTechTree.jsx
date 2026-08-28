@@ -2,24 +2,24 @@ import React, { useState } from 'react';
 import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import ResourceIcon from './ResourceIcon';
-import NavIcon from './NavIcon';
 import { allianceIcon } from '../utils/allianceAssetsV3';
-import { useStageBox } from './useStageEditor';
-import './AllianceStage.css';
+import './alliance-theme.css';
 import './AllianceTechTree.css';
 
 /**
- * «Развитие → Технологии» (1.9.35).
+ * «Развитие → Технологии» — рестайл по эталону mockups/tech.html.
  *
- * Новый фон несёт только шапку: ниже подвкладок — чёрный холст. Поэтому дерево
- * рисует свои рамки и раскладывается потоком. Категорий четыре, КАЖДАЯ
- * сворачивается и разворачивается по нажатию (просьба владельца: «сделай так,
- * чтоб вкладки бой и так далее сворачивались»), а раскрытая показывает узлы,
- * стоимость всеми четырьмя ресурсами и кнопку исследования.
+ * Панель «Изучено узлов: N» с замком требования Академии и ветки
+ * (Бой / Экономика / Поддержка / Босс и осада) аккордеонами: каждая
+ * сворачивается и разворачивается по нажатию (просьба владельца), раскрытая
+ * показывает узлы, эффект выбранного, чипы стоимости и золотую кнопку
+ * «Исследовать». Прежний красный фон выбранного узла убран — общая
+ * тёмно-коричневая панель с золотым контуром.
  *
  * Узлы категории идут цепочкой: следующий нельзя изучать, пока не поднят
  * предыдущий. Само правило проверяет сервер по уровню Академии — здесь мы
- * только показываем замок и не даём нажать.
+ * только показываем замок и не даём нажать. Логика прежняя — поменялась
+ * только подача.
  */
 
 const CATEGORIES = [
@@ -41,7 +41,6 @@ function nodeCost(tech, lvl) {
 
 export default function AllianceTechTree({ guild, config, canManage, busy, onUpgradeTech }) {
   const { t } = useI18n();
-  const { at, tab } = useStageBox();
   // null — все категории свёрнуты (владелец просил уметь закрывать).
   const [openCat, setOpenCat] = useState('combat');
   const [pickedId, setPickedId] = useState(null);
@@ -67,19 +66,17 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
   return (
     <div className="al-tech">
       {/* Панель очков: сколько узлов поднято и что нужно для следующего. */}
-      <div className="al-tech__points al-frame">
-        <span className="al-orb al-tech__points-orb">
-          <NavIcon src={allianceIcon('building-academy')} alt="" />
+      <section className="al-tech__points alt-panel">
+        <span className="al-tech__orb al-tech__points-orb">
+          <img src={allianceIcon('building-academy')} alt="" aria-hidden />
         </span>
         <span className="al-tech__points-body">
-          <b data-edit-key={`${tab}.techPointsTitle`} data-edit-text="" style={at('techPointsTitle', undefined)}>
-            {t('alliance.dev.techLearned', { n: learned })}
-          </b>
-          <em data-edit-key={`${tab}.techPointsHint`} data-edit-text="" style={at('techPointsHint', undefined)}>
-            {t('alliance.hq.techRequiresAcademy', { n: Math.min(5, academyLvl + 1) })}
-          </em>
+          <b>{t('alliance.dev.techLearned', { n: learned })}</b>
+          <em className="alt-lock">{t('alliance.hq.techRequiresAcademy', { n: Math.min(5, academyLvl + 1) })}</em>
         </span>
-      </div>
+      </section>
+
+      <div className="alt-diamond" aria-hidden />
 
       {CATEGORIES.map((cat) => {
         const nodes = byCat(cat.id);
@@ -87,21 +84,19 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
         const max = nodes.reduce((s, x) => s + x.maxLevel, 0);
         const open = openCat === cat.id;
         return (
-          <section key={cat.id} className={`al-tech__cat al-frame${open ? ' al-frame--active' : ''}`}>
+          <section key={cat.id} className={`al-tech__cat${open ? ' is-open' : ''}`}>
             <button
               type="button"
               className="al-tech__cat-head"
               aria-expanded={open}
               onClick={() => { setOpenCat(open ? null : cat.id); setPickedId(null); }}
             >
-              <span className="al-orb al-tech__cat-orb">
-                <NavIcon src={allianceIcon(cat.icon)} alt="" data-edit-key={`${tab}.techRowIcon`} data-edit-inline="" style={at('techRowIcon', undefined)} />
+              <span className="al-tech__orb al-tech__cat-orb">
+                <img src={allianceIcon(cat.icon)} alt="" aria-hidden />
               </span>
-              <b data-edit-key={`${tab}.techRowName`} data-edit-text="" style={at('techRowName', undefined)}>
-                {t(`alliance.dev.tech_${cat.id}`)}
-              </b>
-              <em data-edit-key={`${tab}.techRowCount`} data-edit-text="" style={at('techRowCount', undefined)}>{total} / {max}</em>
-              <span className="al-tech__chevron" aria-hidden>{open ? '⌃' : '⌄'}</span>
+              <b>{t(`alliance.dev.tech_${cat.id}`)}</b>
+              <em>{total} / {max}</em>
+              <span className="al-tech__chevron" aria-hidden>{open ? '▴' : '▾'}</span>
             </button>
 
             {open && (
@@ -118,11 +113,11 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
                         className={`al-tech__node${picked?.id === tech.id ? ' is-picked' : ''}${locked ? ' is-locked' : ''}${maxed ? ' is-maxed' : ''}`}
                         onClick={() => setPickedId(tech.id)}
                       >
-                        <span className="al-orb al-tech__node-orb">
-                          <NavIcon src={allianceIcon(cat.icon)} alt="" />
+                        <span className="al-tech__orb al-tech__node-orb">
+                          <img src={allianceIcon(cat.icon)} alt="" aria-hidden />
                           {locked && <span className="al-tech__node-lock" aria-hidden>🔒</span>}
                         </span>
-                        <span className="al-tech__node-label" data-edit-key={`${tab}.techLabel`} data-edit-text="" style={at('techLabel', undefined)}>
+                        <span className="al-tech__node-label">
                           {tech.nameKey ? t(tech.nameKey) : tech.name}
                         </span>
                         <b>{lvl} / {tech.maxLevel}</b>
@@ -133,19 +128,19 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
 
                 {/* Что даёт узел — прямым текстом и цифрой за уровень. */}
                 {picked && (
-                  <p className="al-tech__effect" data-edit-key={`${tab}.techEffect`} data-edit-text="" style={at('techEffect', undefined)}>
+                  <p className="al-tech__effect">
                     {picked.descKey ? t(picked.descKey) : picked.desc}
                     {picked.perLevel ? <b> +{picked.perLevel}{picked.unit || ''} {t('alliance.dev.perLevel')}</b> : null}
                   </p>
                 )}
 
-                {/* Стоимость выбранного узла — всеми четырьмя ресурсами. */}
-                <div className="al-tech__cost">
+                {/* Стоимость выбранного узла — чипами всех ресурсов. */}
+                <div className="al-tech__cost alt-costs">
                   {picked && !pickedMaxed && cost ? (
                     COST_ORDER.filter((k) => cost[k] > 0).map((k) => (
-                      <span key={k} className={`al-tech__cost-cell${k === 'crystals' ? ' al-tech__cost-cell--premium' : ''}`}>
+                      <span key={k} className={`al-tech__cost-cell alt-chip${k === 'crystals' ? ' al-tech__cost-cell--premium' : ''}`}>
                         <ResourceIcon type={k} size="sm" />
-                        <b data-edit-key={`${tab}.techCostNum`} data-edit-text="" style={at('techCostNum', undefined)}>{fmt(cost[k])}</b>
+                        <b>{fmt(cost[k])}</b>
                       </span>
                     ))
                   ) : (
@@ -155,7 +150,7 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
 
                 <button
                   type="button"
-                  className="al-tech__cta al-btn al-frame al-btn--primary"
+                  className="al-tech__cta alt-btn alt-btn--gold"
                   disabled={!picked || pickedMaxed || pickedLocked || !canManage || busy}
                   onClick={() => picked && onUpgradeTech(picked.id)}
                 >
