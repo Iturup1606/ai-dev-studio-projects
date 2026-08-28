@@ -111,7 +111,7 @@ test('антиклоббер: урезанный стаб босса НЕ зат
   assert.equal(readBlob(redis).g1.gloryXp, 1650, 'донаты обеих сторон по-прежнему мержатся');
 });
 
-test('удаление босса локально — легитимно и побеждает (новый resetAllianceProgress)', async () => {
+test('merge: локальное удаление босса — легитимно и побеждает', async () => {
   const redis = makeFakeRedis();
   const { A, B } = await twoInstances(redis, guildWithBoss());
 
@@ -119,16 +119,16 @@ test('удаление босса локально — легитимно и п�
   gA.gloryXp = 1600;
   await A.save({ g1: gA });
 
-  // B удалил босса целиком (новый resetAllianceProgress) — удаление
-  // персистится, refreshRaidBoss заспавнит полного при первом обращении.
+  // B удалил босса целиком (напр. будущий код очистки) — удаление
+  // персистится, а не превращается в труп-стаб.
   const gB = guildWithBoss();
   delete gB.boss;
   await B.save({ g1: gB });
 
-  assert.equal(readBlob(redis).g1.boss, undefined, 'босс удалён, а не превращён в труп-стаб');
+  assert.equal(readBlob(redis).g1.boss, undefined, 'удаление персистится');
 });
 
-test('resetAllianceProgress: босс удаляется, частичная выплата за проваленное окно сохраняется', () => {
+test('resetAllianceProgress: сезон босса НЕ трогает — у него свой 7-дневный цикл', () => {
   const guild = {
     id: 'g1',
     _allianceV2: true,
@@ -139,28 +139,31 @@ test('resetAllianceProgress: босс удаляется, частичная в�
   };
   alliance.ensureAllianceGuild(guild);
 
-  assert.equal(guild.boss, undefined, 'босс удалён целиком, не стаб');
-  assert.ok(guild.bossPartialPayout, 'маркер частичной выплаты сохранён');
-  assert.deepEqual(
-    guild.bossPartialPayout.damageLog,
-    { u1: 8_000_000, u2: 5_300_000 },
-    'урон участников проваленного окна не потерян',
-  );
-  assert.equal(guild.bossPartialPayout.level, 1);
+  assert.ok(guild.boss, 'босс остаётся на месте');
+  assert.equal(guild.boss.hp, 13_300_000, 'hp не тронут');
+  assert.equal(guild.boss.maxHp, 165_000_000, 'maxHp не тронут');
+  assert.deepEqual(guild.boss.damageLog, { u1: 8_000_000, u2: 5_300_000 }, 'damageLog не тронут');
   assert.notEqual(guild.allianceSeasonId, 'gs_outdated', 'сезон обновлён');
+  // Сезонный прогресс при этом сброшен, как и положено.
+  assert.equal(guild.level, 1);
+  assert.equal(guild.gloryXp, 0);
 });
 
-test('resetAllianceProgress: убитый босс (hp=0) не оставляет маркера выплаты', () => {
+test('resetAllianceProgress при рассинхроне seasonId не убивает босса (пинг-понг инстансов)', () => {
+  // Инстанс с устаревшей эпохой считает другой seasonId → reset на КАЖДОМ
+  // обращении. Раньше такой инстанс удалял живого босса снова и снова
+  // (мигание null→босс→null на проде после деплоя).
   const guild = {
     id: 'g1',
     _allianceV2: true,
     allianceSeasonId: 'gs_outdated',
     members: ['u1'],
     memberStats: {},
-    boss: { ...foughtBoss(), hp: 0, defeatedCount: 1, level: 2 },
+    boss: foughtBoss(),
   };
-  alliance.ensureAllianceGuild(guild);
-
-  assert.equal(guild.boss, undefined);
-  assert.equal(guild.bossPartialPayout, undefined, 'за убитого босса частичная выплата не положена');
+  for (let i = 0; i < 3; i++) {
+    guild.allianceSeasonId = 'gs_outdated'; // имитируем откат поля чужим merge
+    alliance.ensureAllianceGuild(guild);
+    assert.ok(guild.boss && guild.boss.hp === 13_300_000, `босс жив после reset #${i + 1}`);
+  }
 });

@@ -163,6 +163,8 @@ function registerAdminAllianceRoutes(app, deps) {
       id: guild.id,
       name: guild.name,
       ownerId: guild.ownerId,
+      // Диагностика сезонного рассинхрона между инстансами (пинг-понг reset'ов).
+      allianceSeasonId: guild.allianceSeasonId || null,
       members: guild.members || [],
       kicked: guild.kicked || {},
       memberStats: guild.memberStats || {},

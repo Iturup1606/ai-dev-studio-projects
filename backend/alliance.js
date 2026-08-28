@@ -378,25 +378,14 @@ function resetAllianceProgress(guild, seasonId) {
   guild.activeWar = null;
   guild.warHistory = [];
   guild.activity = { weekKey: activityWeekKey(), stars: 0, target: ACTIVITY_WEEK_TARGET, chestClaimedWeek: '' };
-  // Босс НЕ стабом { level: 1 }: такая заглушка при трёхстороннем слиянии
-  // blob'ов затирала убитый прогресс (mergeGuildBoss считал отсутствующий hp
-  // нулём) — кейс Dominion: 13.3M урона сгорели при ролловере 23.08, босс
-  // стал «неубиваемым». Удаляем целиком: refreshRaidBoss (routes/guild.js)
-  // заспавнит полного босса 1 уровня при первом обращении к гильдии.
-  // Частичную выплату за проваленное окно сохраняем тем же маркером, что и
-  // refreshRaidBoss при смене цикла, — payPartialBossPayout раздаст её при
-  // следующей атаке участников.
-  if (guild.boss && guild.boss.hp > 0) {
-    const totalDmg = Object.values(guild.boss.damageLog || {}).reduce((s, d) => s + Math.max(0, Number(d) || 0), 0);
-    if (totalDmg > 0) {
-      guild.bossPartialPayout = {
-        level: guild.boss.level || 1,
-        cycle: guild.boss.cycle,
-        damageLog: { ...guild.boss.damageLog },
-      };
-    }
-  }
-  delete guild.boss;
+  // Рейд-босс сезоном НЕ трогается вообще: у него собственный 7-дневный цикл
+  // (refreshRaidBoss в routes/guild.js сам спавнит/понижает/платит частичную
+  // выплату при смене цикла). Раньше здесь стоял стаб { level: 1 } — при
+  // слиянии blob'ов он затирал убитый прогресс (кейс Dominion, 13.3M сгорели
+  // при ролловере 23.08), а удаление вместо стаба приводило к миганию босса:
+  // любой инстанс с рассинхроном seasonId (эпоха беты из maintenance-блоба
+  // грузится на старте и при сбое молча отсутствует) пересбрасывал сезон и
+  // убивал живого босса снова и снова.
   guild._fortIncomeLastTick = Date.now();
   for (const stats of Object.values(guild.memberStats || {})) {
     stats.gloryDonated = 0;

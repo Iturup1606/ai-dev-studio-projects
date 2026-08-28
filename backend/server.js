@@ -1152,13 +1152,22 @@ async function loadDataFromDisk() {
     console.error('⚠️  Не удалось загрузить сохранение:', e.message);
   }
   // Подхватываем сохранённый старт беты (кнопка «Start Beta Test»), чтобы сезон
-  // считался от него после рестарта сервера.
+  // считался от него после рестарта сервера. С ретраями: если чтение блоба
+  // на холодном старте молча падает, инстанс остаётся на дефолтной эпохе и
+  // считает ДРУГОЙ seasonId — такие инстансы пересбрасывали сезон гильдиям
+  // по кругу (мигание/гибель рейд-босса после деплоя).
   try {
-    const blob = await storage.loadMaintenanceBlob().catch(() => null);
+    let blob = null;
+    for (let attempt = 0; attempt < 3 && !blob; attempt++) {
+      blob = await storage.loadMaintenanceBlob().catch(() => null);
+      if (!blob && attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+    }
     if (blob && blob.betaStartAt) {
       const { setGameSeasonEpoch } = require('./game-season');
       setGameSeasonEpoch(blob.betaStartAt);
       console.log(`🧪  Бета-старт из блоба: ${new Date(blob.betaStartAt).toISOString()}`);
+    } else if (!blob) {
+      console.error('⚠️  maintenance-блоб не прочитан после 3 попыток — эпоха сезона по дефолту/env');
     }
   } catch (e) {
     console.error('⚠️  beta start load:', e.message);
