@@ -19,7 +19,10 @@ const ROUTE_FIELD_ALLOWLIST = {
   '/api/rank/claim': [], // tierId only
   // Treasury donation amounts are player-chosen INPUTS (server verifies the player
   // actually has them), not client-computed rewards — otherwise donation is impossible.
-  '/api/alliance/treasury/donate': ['gold', 'wood', 'stone', 'iron'],
+  // crystals тоже легальный вклад (donateTreasury: свой кап TREASURY_CRYSTAL_CAP +
+  // проверка баланса) — без него в списке алмазный донат и «внести всё» с алмазами
+  // падали с CLIENT_TRUST_VIOLATION (прод, 28.08).
+  '/api/alliance/treasury/donate': ['gold', 'wood', 'stone', 'iron', 'crystals'],
 };
 
 const ROUTE_FIELD_ALLOWLIST_PATTERNS = [
