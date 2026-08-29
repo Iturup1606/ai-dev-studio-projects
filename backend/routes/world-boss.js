@@ -506,7 +506,9 @@ function registerWorldBossRoutes(app, deps) {
       damage: rawDamage,
       date: state.date,
       windowIndex: win.activeIndex,
-      attacksPerWindow: wb.ATTACKS_PER_WINDOW,
+      // Кап ПЕРСОНАЛЬНЫЙ (база + купленные): жёсткая база превращала покупку
+      // попытки в потерю алмазов — Lua отбивал WB_NO_ATTACKS на третьей атаке.
+      attacksPerWindow: wb.attackCap(state, user.id),
       dotTicksCapped: result.dotTicksCapped || 0,
       dotTicksTotal: result.dotTicksTotal || 0,
     });

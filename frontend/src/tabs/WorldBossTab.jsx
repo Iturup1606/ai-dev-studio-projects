@@ -396,8 +396,11 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
   // Вне окна сервер отдаёт attacksLeft = 0 — но игрок ничего не потратил, ему
   // просто ещё нечего атаковать. Показываем полный запас, иначе три медальона
   // гаснут и экран выглядит так, будто попытки уже сожжены.
-  const attemptsLeft = win.active ? win.attacksLeft : win.attacksPerWindow;
-  const attempts = Array.from({ length: win.attacksPerWindow }, (_, i) => i < attemptsLeft);
+  // Кап — с купленными попытками: иначе после покупки индикатор врёт «1/3»,
+  // хотя реальный лимит уже 4 (сервер считает база + purchased).
+  const attemptsCap = win.attacksPerWindow + (win.attacksPurchased || 0);
+  const attemptsLeft = win.active ? win.attacksLeft : attemptsCap;
+  const attempts = Array.from({ length: attemptsCap }, (_, i) => i < attemptsLeft);
 
   return (
     <div className="tab-content wb-tab">
@@ -508,7 +511,7 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
               ))}
             </div>
             <p className="wb-attempts__caption">
-              {t('worldBoss.attempts', { left: attemptsLeft, max: win.attacksPerWindow })}
+              {t('worldBoss.attempts', { left: attemptsLeft, max: attemptsCap })}
             </p>
 
             <button type="button" className={`wb-attack ${canAttack ? '' : 'is-locked'}`} disabled={!canAttack} onClick={attack}>

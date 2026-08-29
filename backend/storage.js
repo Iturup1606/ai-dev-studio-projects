@@ -839,6 +839,8 @@ function mergeHelpRequest(l, r) {
  * Здесь состояние сливается по смыслу каждого поля:
  *  • damage/best — по игрокам: урон копится (дельта), лучший удар — максимум;
  *  • attacks — максимум: потраченную попытку нельзя «вернуть» слиянием;
+ *  • purchased — дельта, как damage: каждая покупка доп. попытки ОПЛАЧЕНА
+ *    алмазами, потерять её слиянием = забрать деньги и не дать товар;
  *  • claimed/rankClaimed — объединение: выданную награду нельзя развыдать;
  *  • closed — «или»: закрытые сутки не открываются обратно;
  *  • hp — пересчитывается из maxHp и суммарного урона, а не мержится: это
@@ -867,6 +869,10 @@ function mergeWorldBossDay(l, r, s) {
   });
   out.claimed = mergeMapThreeWay(l.claimed, r.claimed, sb.claimed,
     (lv, rv) => [...new Set([...(rv || []), ...(lv || [])])]);
+  // Купленные за алмазы попытки — оплаченный товар, слияние не должно его
+  // терять. Дельта, а не max: два инстанса могут честно провести по РАЗНОЙ
+  // покупке одного игрока, и обе обязаны зачесться (см. §20: инкремент).
+  out.purchased = mergeMapThreeWay(l.purchased, r.purchased, sb.purchased, deltaCounter);
   out.rankClaimed = mergeMapThreeWay(l.rankClaimed, r.rankClaimed, sb.rankClaimed,
     (lv, rv) => !!(lv || rv));
   out.closed = !!(l.closed || r.closed);
@@ -1320,7 +1326,7 @@ return cjson.encode({ state = out, dealt = dealt, version = ver + 1 })`;
  * выдача. Пустой `ranking` наоборот обязан остаться массивом или null — иначе
  * publicWorldBoss позовёт .slice у объекта и уронит экран события.
  */
-const WORLD_BOSS_MAPS = ['damage', 'best', 'attacks', 'claimed', 'rankClaimed'];
+const WORLD_BOSS_MAPS = ['damage', 'best', 'attacks', 'claimed', 'rankClaimed', 'purchased'];
 function normalizeWorldBossShape(state) {
   if (!state || typeof state !== 'object') return state;
   for (const day of [state.current, state.previous]) {
