@@ -279,7 +279,10 @@ describe('наблюдаемость капа DoT: агрегат суток', (
   it('роут передаёт счётчики боя и в Lua-путь, и в CAS-откат', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'routes', 'world-boss.js'), 'utf8');
     assert.match(src, /applyAttack\(\{[\s\S]{0,400}dotTicksCapped: result\.dotTicksCapped/, 'Lua-путь получает счётчики боя');
-    assert.match(src, /addDotTickCounters\(state, \{\s*capped: result\.dotTicksCapped/, 'CAS-откат тоже копит счётчики');
+    // CAS-откат пишет в ЖИВОЕ состояние (live), а не в захваченную до Lua-вызова
+    // копию: при подмене ref.current урон и счётчики уходили в осиротевший объект
+    // (откат урона на проде, 29.08).
+    assert.match(src, /addDotTickCounters\(live, \{\s*capped: result\.dotTicksCapped/, 'CAS-откат тоже копит счётчики');
   });
 
   it('mergeWorldBoss: локальная незаписанная порция счётчиков не теряется', () => {

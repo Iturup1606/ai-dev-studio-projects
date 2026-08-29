@@ -854,10 +854,31 @@ function mergeWorldBossDay(l, r, s) {
   if (!r || typeof r !== 'object') return l;
   // Разные сутки — берём свежие (там уже новый босс), сливать нечего.
   if (l.date && r.date && l.date !== r.date) return mergeScalarThreeWay(l, r, s);
-  const sb = s || {};
+  const dayDate = r.date || l.date;
+  // База слияния обязана быть ТОЙ ЖЕ даты. Synced-копия со вчерашней датой
+  // (инстанс проспал ролловер: троттл refresh'а на полуночи, замороженный
+  // serverless-инстанс, ошибка чтения KV под catch) ломала слияние ВСЕГО дня:
+  // игроки из базы, которых нет в свежих локальных сутках, считались
+  // «удалёнными» (mergeMapThreeWay уважает удаление) — дневной урон схлопывался
+  // до горстки записей, а у оставшихся резался дельтой против ВЧЕРАШНИХ
+  // значений (прод, 29.08: «было 1.6M урона, стало 400K»). База чужой даты
+  // эквивалентна отсутствию базы: всё локальное в новых сутках — новая дельта.
+  const sb = (s && typeof s === 'object' && !(s.date && dayDate && s.date !== dayDate)) ? s : {};
   const out = { ...r };
 
-  out.damage = mergeMapThreeWay(l.damage, r.damage, sb.damage, deltaCounter);
+  out.damage = mergeMapThreeWay(l.damage, r.damage, sb.damage, (lv, rv, sv, uid) => {
+    const merged = deltaCounter(lv, rv, sv);
+    // Урон внутри суток append-only: слияние НИКОГДА не должно опускать
+    // значение ниже remote. Кламп — страховка от любого рассинхрона базы,
+    // предупреждение — чтобы просадка была видна в логах, а не в жалобах.
+    if (merged < (Number(rv) || 0)) {
+      console.warn('[world-boss][merge][damage-decreased]', JSON.stringify({
+        date: dayDate, userId: uid, remote: Number(rv) || 0, merged,
+        syncedDate: s?.date || null,
+      }));
+    }
+    return Math.max(Number(rv) || 0, merged);
+  });
   out.best = mergeMapThreeWay(l.best, r.best, sb.best,
     (lv, rv) => Math.max(Number(lv) || 0, Number(rv) || 0));
   out.attacks = mergeMapThreeWay(l.attacks, r.attacks, sb.attacks, (lv, rv, sv) => {
@@ -1461,8 +1482,12 @@ function createWorldBossStore(redis, {
         return { ok: false, reason: 'state', message: msg };
       }
       if (/WB_NO_ATTACKS/.test(head)) return { ok: false, reason: 'no_attacks' };
-      luaUnsupported = true;
-      console.warn('⚠️  worldBoss applyAttack (дальше только CAS-путь):', msg);
+      // Навсегда отключаем скриптовый путь ТОЛЬКО когда скрипта нет в принципе
+      // (Redis без eval). Сетевая ошибка, таймаут или рейт-лимит Upstash —
+      // transient'ны; из-за одного такого случая инстанс до конца жизни уходил
+      // на CAS-путь, который теряет урон под параллельными атаками.
+      if (/unknown command|NOSCRIPT|not supported/i.test(head)) luaUnsupported = true;
+      console.warn('⚠️  worldBoss applyAttack (эта атака — CAS-путь):', msg);
       return { ok: false, reason: 'unsupported', message: msg };
     }
     let parsed = null;

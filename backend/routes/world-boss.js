@@ -526,9 +526,15 @@ function registerWorldBossRoutes(app, deps) {
     } else {
       // Откат на прежний путь: файловый режим, отсутствующее состояние в KV
       // (первая атака после переезда ключа) или недоступный скрипт.
-      wb.spendAttack(state, user.id, now);
-      dealt = wb.applyDamage(state, user.id, rawDamage, now);
-      wb.addDotTickCounters(state, {
+      // Состояние перечитываем ЖИВЫМ, а не используем захваченную выше копию:
+      // пока шёл Lua-вызов (десятки мс), соседний запрос на этом инстансе мог
+      // принять свежее состояние через adoptWorldBoss — ref.current подменяется,
+      // и запись урона в старую копию ушла бы в осиротевший объект: игрок видел
+      // урон в ответе, а в KV его не было («урон откатился»).
+      const live = stateFor(Date.now());
+      wb.spendAttack(live, user.id, now);
+      dealt = wb.applyDamage(live, user.id, rawDamage, now);
+      wb.addDotTickCounters(live, {
         capped: result.dotTicksCapped || 0,
         total: result.dotTicksTotal || 0,
       });
