@@ -3,6 +3,7 @@ const { streakMultiplier, pendingMilestone, markMilestone } = require('../daily-
 const { claimWeeklyGoal, publicWeeklyGoals } = require('../weekly-goals');
 const { claimReturningQuest } = require('../returning-quests');
 const activity = require('../daily-activity');
+const { dayKey } = require('../utils/date-key');
 
 function registerQuestRoutes(app, deps) {
   const {
@@ -46,7 +47,6 @@ function registerQuestRoutes(app, deps) {
     const requestId = req.securityContext?.requestId;
     ensureAccountExpertise(user);
     const reward = scaleRewardsByAccountTalents({ ...def.reward }, user.expertise);
-    if (reward.crystals) reward.crystals = reward.crystals;
     ac.applyResourceChange(user, reward, {
       actionType: 'daily_activity_claim',
       requestId,
@@ -88,8 +88,8 @@ function registerQuestRoutes(app, deps) {
       return res.status(400).json({ error: 'Задание ещё не выполнено' });
     }
 
-    const dayKey = dq.date || new Date().toISOString().slice(0, 10);
-    const claimId = `quest_${questId}_${dayKey}`;
+    const questDay = dq.date || dayKey();
+    const claimId = `quest_${questId}_${questDay}`;
     const dup = ac.assertNotClaimed(user, 'quest', claimId);
     if (!dup.ok) return res.status(400).json(dup);
 
@@ -129,8 +129,8 @@ function registerQuestRoutes(app, deps) {
       });
     }
 
-    const dayKey = new Date().toISOString().slice(0, 10);
-    const claimId = `daily_${dayKey}`;
+    const today = dayKey();
+    const claimId = `daily_${today}`;
     const dup = ac.assertNotClaimed(user, 'daily', claimId);
     if (!dup.ok) return res.status(400).json(dup);
 
@@ -160,13 +160,10 @@ function registerQuestRoutes(app, deps) {
     }, user.expertise);
     // Карты добавляем ПОСЛЕ талантов: таланты множат ресурсы, а не предметы.
     if (reward.summonCards) scaledDailyReward.summonCards = reward.summonCards;
-    if (scaledDailyReward.crystals) {
-      scaledDailyReward.crystals = scaledDailyReward.crystals;
-    }
     ac.applyResourceChange(user, scaledDailyReward, {
       actionType: 'daily_claim',
       requestId,
-      meta: { dayKey, dayIdx, claimId },
+      meta: { dayKey: today, dayIdx, claimId },
     });
 
     const bloodRubiesDrop = rollBloodRubyDrop('daily_login', user.expertise);
@@ -214,7 +211,6 @@ function registerQuestRoutes(app, deps) {
     if (!result.ok) return res.status(400).json({ error: result.error, code: result.code });
 
     const reward = { ...result.reward };
-    if (reward.crystals) reward.crystals = reward.crystals;
     ac.applyResourceChange(user, reward, {
       actionType: 'weekly_goal_claim',
       requestId: req.securityContext?.requestId,

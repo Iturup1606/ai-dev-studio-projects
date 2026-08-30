@@ -236,10 +236,11 @@ async function loadUser(userId) {
   if (!useKv || !userId) return null;
   try {
     const redis = getRedis();
-    const data = await redis.get(userKey(userId));
+    // Профиль и его версия — одним MGET: два последовательных GET — это два
+    // round-trip на каждый findUser, а он зовётся на большинстве запросов.
+    const [data, ver] = await redis.mget(userKey(userId), userVersionKey(userId));
     if (!data) return null;
     const user = typeof data === 'string' ? JSON.parse(data) : data;
-    const ver = await redis.get(userVersionKey(userId));
     user._storageVersion = parseStorageVersion(ver ?? user._storageVersion);
     return user;
   } catch (e) {
@@ -1949,6 +1950,9 @@ async function saveMaintenanceBlob(state) {
 //     превышении порога: до 1.9.1 блоб дорос до 7,5 МБ (75% лимита Upstash) и
 //     мы узнали об этом из письма Upstash, а не из своих логов.
 const SECURITY_BLOB_WARN_BYTES = 2 * 1024 * 1024; // 2 МБ — заранее, а не «когда поздно»
+// 8 МБ — жёсткий срез хвоста suspiciousEvents: за ним лимит значения Upstash
+// (~10 МБ) и падение SET, то есть сохранение прогресса всех игроков.
+const SECURITY_BLOB_HARD_BYTES = 8 * 1024 * 1024;
 let lastSecurityJson = null; // снимок последней записи (на инстанс, как у гильд-блоба)
 
 /**
@@ -2019,10 +2023,37 @@ async function saveSecurityBlob(gameSecurity) {
   const redis = getRedis();
   // Буфер журнала — состояние процесса, в блоб не попадает (он уже слит в LIST).
   const { pendingResourceLog, globalResourceLog, _savedAt, ...persisted } = gameSecurity || {};
-  const json = JSON.stringify(persisted);
+  let json = JSON.stringify(persisted);
   if (json === lastSecurityJson) return { ok: true, unchanged: true };
 
-  const bytes = Buffer.byteLength(json);
+  let bytes = Buffer.byteLength(json);
+  // Жёсткий предохранитель: лимит значения Upstash ~10 МБ, при пересечении
+  // падает SET — то есть сохранение прогресса ВСЕХ игроков. На подходе к 8 МБ
+  // срезаем хвост suspiciousEvents (самое объёмное и самое расходуемое поле:
+  // это журнал для разбора, а не рабочее состояние) и ОРЁМ в лог. Критичные
+  // флаги (securityBlobVersion, блокировки, профили) не трогаем — они маленькие
+  // и без них анти-чит ослепнет. Срез идёт и в память (self-heal), иначе
+  // следующий save собрал бы раздутый json заново.
+  if (bytes >= SECURITY_BLOB_HARD_BYTES) {
+    const events = Array.isArray(persisted.suspiciousEvents) ? persisted.suspiciousEvents : [];
+    // unshift кладёт свежие в начало — срезаем с КОНЦА (самые старые).
+    let keep = events.length;
+    while (keep > 0 && bytes >= SECURITY_BLOB_HARD_BYTES) {
+      keep = Math.floor(keep / 2);
+      persisted.suspiciousEvents = events.slice(0, keep);
+      json = JSON.stringify(persisted);
+      bytes = Buffer.byteLength(json);
+    }
+    console.error('🚨 [security-blob][hard-truncate]', JSON.stringify({
+      bytes,
+      hardBytes: SECURITY_BLOB_HARD_BYTES,
+      eventsKept: keep,
+      eventsDropped: events.length - keep,
+    }));
+    if (gameSecurity && Array.isArray(gameSecurity.suspiciousEvents)) {
+      gameSecurity.suspiciousEvents = persisted.suspiciousEvents;
+    }
+  }
   await redis.set(SECURITY_KEY, { ...persisted, _savedAt: Date.now() });
   lastSecurityJson = json;
 
@@ -2167,11 +2198,20 @@ function shopUserOrdersKey(userId) {
   return `aob:shop:userorders:${String(userId)}`;
 }
 
+// TTL заказа в KV: ~90 суток. Заказ — это запись об ОДНОЙ попытке покупки;
+// recovery (reconcile/init) смотрит только на pending-заказы последних дней,
+// а исполненные хранить вечно незачем — ключи копятся без уборщика. Каждая
+// перезапись (confirm/fulfill) продлевает срок, так что «живой» заказ не
+// истечёт посреди оплаты. Индекс txsig (claimPaymentRef) живёт дольше
+// (400 суток): он и защищает от повторной траты подписи, когда самого заказа
+// уже нет, — ссылка на истёкший заказ безопасна, loadShopOrder вернёт null.
+const SHOP_ORDER_TTL_SEC = 90 * 24 * 60 * 60;
+
 async function saveShopOrder(order) {
   if (!useKv || !order?.orderId) return { ok: false };
   try {
     const redis = getRedis();
-    await redis.set(shopOrderKey(order.orderId), order);
+    await redis.set(shopOrderKey(order.orderId), order, { ex: SHOP_ORDER_TTL_SEC });
     // Maintain a per-user index so a player's orders can be found across
     // serverless instances (the in-memory map is per-lambda + ephemeral). This
     // is what lets a paid-but-unfulfilled order be located and reconciled.
@@ -3100,6 +3140,8 @@ module.exports = {
   loadMarketBlob,
   saveMarketBlob,
   SECURITY_BLOB_WARN_BYTES,
+  SECURITY_BLOB_HARD_BYTES,
+  SHOP_ORDER_TTL_SEC,
   loadMaintenanceBlob,
   saveMaintenanceBlob,
   loadSeasonPinsBlob,

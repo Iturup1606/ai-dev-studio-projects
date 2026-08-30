@@ -1,5 +1,5 @@
 import { uiAsset, buildingAsset } from '../utils/imageAssets';
-import { fmt } from '../utils/gameFormat';
+import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { HEROES_CATALOG, normalizeHeroRarity } from '../data/heroesCatalog';
 import VISUAL_CATALOG from '../data/visual-catalog.json';
@@ -129,13 +129,9 @@ export function allianceHitReward(reward) {
 export function resourceIconPath(type) {
   return RES_ICON_PATHS[type] || UI_ICON_PATHS[type] || RES_META[type]?.icon || null;
 }
-const SPECIAL_LABELS = {
-  critDamage: 'Крит. урон',
-  attackSpeed: 'Скорость атаки',
-  finalDamage: 'Финальный урон',
-  damageAbsorb: 'Поглощение урона',
-};
-export { SPECIAL_LABELS };
+// SPECIAL_LABELS и formatEquipSpecial удалены (дедуп WAVE 4): живой вариант —
+// formatEquipSpecial + EQUIP_SPECIAL_LABELS в utils/backpackItems.js, эта копия
+// нигде не использовалась.
 
 export const EQUIP_META = {
   weapon: { icon: '⚔️', img: uiAsset('/images/ui/misc/icon-sword.webp'), name: 'Оружие', nameKey: 'equip.weapon', stat: 'str' },
@@ -499,21 +495,10 @@ export function layeredSceneBgStyle(url) {
   };
 }
 
-export function normalizeAppError(e, t) {
-  const meta = e?.meta;
-  if (meta?.action === 'castle_upgrade' || meta?.needCastleLevel) {
-    return { message: e.message, action: 'castle_upgrade', needCastleLevel: meta.needCastleLevel };
-  }
-  // Локализация по коду ошибки: если есть ключ errors.<code> — берём его (параметры
-  // из meta, напр. needForgeLevel/waitSec). Иначе — исходное сообщение с сервера.
-  const code = e?.code || meta?.code;
-  if (code && t) {
-    const key = `errors.${code}`;
-    const localized = t(key, meta || {});
-    if (localized !== key) return localized;
-  }
-  return e?.message || (t ? t('common.error') : 'Ошибка');
-}
+// normalizeAppError переехал в utils/gameFormat (канон, дедуп WAVE 4): там
+// объединены строковая locale-версия и эта i18n-версия (e, t). Реэкспорт для
+// обратной совместимости — новый код импортирует из utils/gameFormat.
+export { normalizeAppError };
 
 // ECON_SCALE=10 — держим в синхроне с backend/economy.js (мягкие валюты ×10).
 export const ECON_SCALE = 10;
@@ -619,11 +604,6 @@ export function buildResourceRows(resources, income = {}, variant = 'panel') {
     { id: 'crystals', icon: RES_ICON_PATHS.crystals, ...RES_META.crystals, value: crystals, inc: inc.crystals || 0 },
   ];
   return rows;
-}
-export function formatEquipSpecial(special) {
-  if (!special?.type) return null;
-  const pct = Math.round((special.value || 0) * 100);
-  return `+${pct}% ${SPECIAL_LABELS[special.type] || special.type}`;
 }
 
 export function resolveEquipmentFromUser(user, catalog) {

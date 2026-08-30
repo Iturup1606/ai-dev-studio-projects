@@ -144,10 +144,8 @@ const CARD_RECIPES = Object.freeze([
 
 const deny = (code, error) => ({ ok: false, code, error });
 
-/** Сутки по UTC — тот же ключ, что у остальных дневных лимитов игры. */
-function dayKey(now = Date.now()) {
-  return new Date(now).toISOString().slice(0, 10);
-}
+// Сутки по UTC — тот же ключ, что у остальных дневных лимитов игры.
+const { dayKey } = require('./utils/date-key');
 
 /**
  * Состояние дневных лимитов игрока; пересоздаётся при смене суток.

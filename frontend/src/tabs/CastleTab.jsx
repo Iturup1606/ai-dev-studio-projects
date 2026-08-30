@@ -1,86 +1,34 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
-import { createPortal } from 'react-dom';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
-import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
-import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
+import { uiAsset, materialAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import NavIcon from '../components/NavIcon';
 import ResourceIcon from '../components/ResourceIcon';
-import ResourceRewardLine from '../components/ResourceRewardLine';
-import SkillIcon from '../components/SkillIcon';
-import EquipSprite from '../components/EquipSprite';
 import GameButton from '../components/GameButton';
-import LazyImg from '../components/LazyImg';
-import StarRow from '../components/StarRow';
-import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
+import { HelpButton } from '../components/InfoTooltip';
 import SummonOddsTable from '../components/SummonOddsTable';
-import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
-import PvpSeasonPanel from '../components/PvpSeasonPanel';
 import DisabledCtaHint, {
-  pveFightDisabledReason,
-  pvpFightDisabledReason,
-  towerFightDisabledReason,
   altarSummonDisabledReason,
   altarGoldSummonDisabledReason,
 } from '../components/DisabledCtaHint';
-import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
-import { amuletName, amuletDesc, amuletBonus } from '../utils/equipText';
-import {
-  HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc,
-  heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass,
-  resolveLordAvatar, resolveLordAvatarTemplateId,
-} from '../data/heroesCatalog';
-import {
-  formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
-} from '../utils/heroDisplay';
-import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
-import {
-  EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
-  expertiseStatMeta, formatExpertiseCost, expertiseResetCrystalCost,
-} from '../utils/expertiseConfig';
+import { HERO_LOCAL, heroCodexPortraitSrc } from '../data/heroesCatalog';
 import { useConfirm } from '../components/ConfirmDialog';
-import HubSquadCard from '../components/HubSquadCard';
 import IsoTownMap from '../components/IsoTownMap';
-import ResourceBar from '../components/ResourceBar';
 import TabTitleRow from '../components/TabTitleRow';
 import TorchFlames from '../components/TorchFlames';
 import HeroCard from '../components/HeroCard';
 import SummonReveal from '../components/SummonReveal';
 import {
   fmt,
-  fmtIncPerSec,
-  buildResourceRows,
   speedupCostFor,
   castleUpgradeBonusParams,
-  bossImageForFloor,
-  floorPreviewImage,
-  isLockedFloor,
-  heroMatchesCodexFilter,
-  WORLDS,
-  PATH_POSITIONS,
-  TOWER_VISIBLE_RANGE,
-  PVE_FLOOR_VISIBLE,
-  BOSS_FLOOR_IMAGES,
-  CASTLE_BUILDINGS,
-  MAP_W,
-  MAP_H,
   CASTLE_ROOMS,
   SUMMON_COST,
   SUMMON_PITY_MAX,
   ALTAR_CRYSTAL_PORTRAIT, ALTAR_GOLD_PORTRAIT,
-  STAT_MAX,
-  STAT_COLOR,
-  HERO_CODEX_FILTERS,
-  RARITY_STYLES,
-  RARITY_LABEL,
-  CDX_STAT_MAX,
-  CDX_STAT_CLR,
-  CDX_STAT_ICON,
-  CDX_STAT_NAME,
   CASTLE_UPGRADES,
   DISPLAY_SLOTS,
-  TREE_POSITIONS,
   layeredSceneBgStyle,
   RES_ICON_PATHS,
   HOME_FLOAT_ACTIONS,
@@ -90,14 +38,12 @@ import {
 
 const HeroCodex = lazy(() => import('./HeroesTab').then((mod) => ({ default: mod.HeroCodex })));
 
-const BattleScene = lazy(() => import('../components/BattleScene'));
-
 // Босс дня (1.8.1) открывается с 3 уровня Лорда — как рейтинг (NAV_TABS).
-export const DAILY_BOSS_UNLOCK_LEVEL = 3;
+const DAILY_BOSS_UNLOCK_LEVEL = 3;
 // Арт кнопки на хабе — готовая стойка босса (новый арт не генерируем).
-export const DAILY_BOSS_BTN_ART = '/images/monsters/battle-stance/boss_gravemaw_colossus.webp';
+const DAILY_BOSS_BTN_ART = '/images/monsters/battle-stance/boss_gravemaw_colossus.webp';
 // Вход в обменник — тот же осколок, что служит там валютой.
-export const BOSS_SHOP_BTN_ART = materialAsset('world_boss_shard');
+const BOSS_SHOP_BTN_ART = materialAsset('world_boss_shard');
 
 /** Подпись текущих акций: неделя легендарок + сутки мификов (или без них). */
 function offerSignature(user) {
@@ -423,58 +369,6 @@ export function CastleHubScreen({
     </div>
   );
 }
-export function CastleMapBuilding({ building, onClick, expeditionReady }) {
-  const { t } = useI18n();
-  const [pressed, setPressed] = useState(false);
-  const isBeacon = building.id === 'beacon';
-  const buildingName = building.nameKey ? t(building.nameKey) : building.name;
-
-  return (
-    <button
-      className={`map-building ${pressed ? 'map-building-pressed' : ''} ${isBeacon && expeditionReady ? 'map-building-ready' : ''}`}
-      style={{
-        left: building.x, top: building.y,
-        width: building.w, height: building.h,
-        '--bld-glow': building.glow,
-      }}
-      onPointerDown={() => setPressed(true)}
-      onPointerUp={() => { setPressed(false); onClick(building); }}
-      onPointerLeave={() => setPressed(false)}
-    >
-      {/* Тень под зданием */}
-      <div className="map-bld-shadow" />
-
-      {/* Изображение здания */}
-      <div className="map-bld-img">
-        <img
-          src={building.img}
-          alt={buildingName}
-          onError={e => { e.target.style.display = 'none'; e.target.nextSibling.style.display = 'flex'; }}
-        />
-        {/* Fallback если нет картинки */}
-        <div className="map-bld-fallback" style={{ display: 'none' }}>
-          <span>{building.icon}</span>
-        </div>
-      </div>
-
-      {/* Бейдж действия */}
-      {building.badge && (
-        <div className="map-bld-badge">{building.badge}</div>
-      )}
-
-      {/* Надпись */}
-      <div className="map-bld-label">
-        <span className="map-bld-name">{buildingName}</span>
-      </div>
-
-      {/* Пульс если экспедиция готова */}
-      {isBeacon && expeditionReady && (
-        <div className="map-bld-pulse" />
-      )}
-    </button>
-  );
-}
-
 // ============================================================
 //  ЗАМОК — Улучшения зданий + Витрина существ
 // ============================================================
@@ -838,16 +732,12 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
               {[...heroes].sort((a,b) => {
                 const slot = DISPLAY_SLOTS.find(s=>s.id===pickingSlot);
                 return (b.stats?.[slot?.boost]||0) - (a.stats?.[slot?.boost]||0);
-              }).map(h => {
-                const slot  = DISPLAY_SLOTS.find(s=>s.id===pickingSlot);
-                const boost = Math.floor(((h.stats?.[slot?.boost]||0)/8));
-                return (
-                  <HeroCard key={h.uid} hero={h}
-                    selected={Object.values(displaySlots).includes(h.uid)}
-                    onClick={() => { onAssign(pickingSlot, h.uid); setPickingSlot(null); }}
-                  />
-                );
-              })}
+              }).map(h => (
+                <HeroCard key={h.uid} hero={h}
+                  selected={Object.values(displaySlots).includes(h.uid)}
+                  onClick={() => { onAssign(pickingSlot, h.uid); setPickingSlot(null); }}
+                />
+              ))}
             </div>
           </div>
         </div>
@@ -859,87 +749,6 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
 // ============================================================
 //  ИССЛЕДОВАТЕЛЬСКИЙ ИНСТИТУТ
 // ============================================================
-export function AmuletsSection({ userId, resources, onUserUpdate, lordLevel }) {
-  const { t } = useI18n();
-  const [data, setData] = useState(null);
-  const [msg, setMsg]   = useState('');
-  const [loadError, setLoadError] = useState('');
-
-  const load = useCallback(async () => {
-    setLoadError('');
-    try {
-      const d = await api(`/api/amulets/list/${userId}`);
-      setData(d);
-    } catch (e) { setMsg(e.message); setLoadError(e.message); }
-  }, [userId]);
-
-  useEffect(() => { load(); }, [load]);
-
-  async function handleUpgrade(amuletId) {
-    try {
-      const res = await api('/api/amulets/upgrade', { userId, amuletId, lordLevel });
-      onUserUpdate(res.user);
-      setMsg(t('castle.amulets.upgraded'));
-      setTimeout(() => setMsg(''), 1500);
-      load();
-    } catch (e) { setMsg(e.message); setTimeout(() => setMsg(''), 2500); }
-  }
-
-  if (!data) {
-    return (
-      <div className="relics-wrap">
-        {loadError ? (
-          <>
-            <p className="sheet-error">{loadError}</p>
-            <button type="button" className="btn btn-ghost" onClick={load}>{t('common.retry')}</button>
-          </>
-        ) : (
-          <p className="empty-text">{t('common.loading')}</p>
-        )}
-      </div>
-    );
-  }
-
-  return (
-    <div className="relics-wrap">
-      <p className="cds-hint">{t('castle.amulets.hint', { n: data.maxSlots })}</p>
-      <p className="amulet-slots-count">{t('castle.amulets.slotsUsed', { used: data.slotsUsed, max: data.maxSlots })}</p>
-      {msg && <p className="forge-msg">{msg}</p>}
-      <div className="relics-list">
-        {(data.amulets || []).map(a => {
-          const locked = a.level === 0 && lordLevel < a.unlockLordLevel;
-          const noSlots = a.level === 0 && (data.slotsUsed + a.slots > data.maxSlots);
-          return (
-            <div key={a.id} className={`relic-card ${locked || noSlots ? 'relic-card-locked' : ''}`}>
-              <span className="relic-icon">
-                <img src={amuletAsset(a.id)} alt="" className="relic-icon__img" onError={(e) => { e.target.style.display = 'none'; }} />
-              </span>
-              <div className="relic-info">
-                <p className="relic-name">
-                  {amuletName(t, a.id, a.name)} <span className="institute-tier">{t('castle.tierShort', { level: a.level, max: a.maxLevel })}</span>
-                  <span className="relic-slot-tag"> · {a.slots} {a.slots===1?t('castle.amulets.slotOne'):t('castle.amulets.slotMany')}</span>
-                </p>
-                <p className="relic-desc">{a.level > 0 ? amuletDesc(t, a) : t('castle.amulets.notBought')}</p>
-                {a.level >= a.maxLevel && <p className="relic-bonus100">{amuletBonus(t, a.id, a.bonusAtMax)}</p>}
-                {locked && <p className="relic-locked-msg">{t('castle.amulets.needLord', { n: a.unlockLordLevel })}</p>}
-                {!locked && noSlots && <p className="relic-locked-msg">{t('castle.amulets.noSlots', { n: a.slots })}</p>}
-              </div>
-              {a.maxed ? (
-                <span className="cu-maxed">{t('common.max')}</span>
-              ) : (
-                <button className="btn-tiny" disabled={locked || noSlots || (resources[a.costRes]||0) < a.nextCost}
-                  onClick={() => handleUpgrade(a.id)}>
-                  <ResourceIcon type={a.costRes} size="xs" /> {fmt(a.nextCost)}
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 /**
  * Институт (1.9.71, решение владельца): раздел закрыт целиком — «убери всё, что
  * там есть, и напиши скоро».
@@ -1135,109 +944,6 @@ export function CastleRoomShell({ titleImg, title, bg, roomKey, onBack, onRoom, 
   );
 }
 
-export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate, onError, castleInvestment }) {
-  const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  const [batch, setBatch] = useState(2000);
-
-  if (!treasury) return null;
-
-  async function donate(resType) {
-    if (busy) return;
-    const amount = Math.floor(batch);
-    const have = resources?.[resType] || 0;
-    if (amount < treasury.minBatch || have < amount) return;
-    setBusy(true);
-    try {
-      const data = await api('/api/castle/donate', { userId, resType, amount });
-      onUserUpdate(data.user);
-    } catch (e) {
-      onError?.(e);
-    }
-    setBusy(false);
-  }
-
-  async function claimMilestone(milestoneId) {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const data = await api('/api/castle/treasury/claim', { userId, milestoneId });
-      onUserUpdate(data.user);
-    } catch (e) {
-      onError?.(e);
-    }
-    setBusy(false);
-  }
-
-  return (
-    <div className="castle-treasury-card">
-      <div className="castle-treasury-card__head">
-        <h3 className="castle-treasury-card__title">{t('castle.treasury.title')}</h3>
-        <span className="castle-treasury-card__pts">{t('castle.treasury.pointsWeek', { n: treasury.points })}</span>
-      </div>
-      <p className="castle-treasury-card__hint">
-        {t('castle.treasury.hint', { cap: fmt(treasury.dailyCap) })}
-      </p>
-      <div className="castle-treasury-card__batch">
-        <label className="castle-treasury-card__batch-label">{t('castle.treasury.batch')}</label>
-        <input
-          type="range"
-          min={treasury.minBatch}
-          max={10000}
-          step={500}
-          value={Math.min(batch, 10000)}
-          onChange={(e) => setBatch(Number(e.target.value))}
-        />
-        <span>{fmt(batch)}</span>
-      </div>
-      <div className="castle-treasury-card__actions">
-        <button type="button" className="btn-tiny" disabled={busy || (resources?.wood || 0) < batch} onClick={() => donate('wood')}>
-          <ResourceIcon type="wood" size="xs" /> {fmt(batch)}
-        </button>
-        <button type="button" className="btn-tiny" disabled={busy || (resources?.stone || 0) < batch} onClick={() => donate('stone')}>
-          <ResourceIcon type="stone" size="xs" /> {fmt(batch)}
-        </button>
-      </div>
-      {castleInvestment && (
-        <div className="castle-treasury-card__invest">
-          {castleInvestment.active ? (
-            <span>{t('castle.treasury.investActive', { pct: Math.round((castleInvestment.bonus || 0) * 1000) / 10, h: Math.ceil((castleInvestment.msRemaining || 0) / 3600000) })}</span>
-          ) : (
-            <button type="button" className="btn-tiny" disabled={busy || (resources?.gold || 0) < (castleInvestment.costGold || 4000)}
-              onClick={async () => {
-                setBusy(true);
-                try {
-                  const data = await api('/api/castle/invest', { userId });
-                  onUserUpdate(data.user);
-                } catch (e) { onError?.(e); }
-                setBusy(false);
-              }}>
-              {t('castle.treasury.invest')} {fmt(castleInvestment.costGold || 4000)}<ResourceIcon type="gold" size="xs" /> {t('castle.treasury.investSuffix', { pct: Math.round((castleInvestment.bonus || 0.0125) * 1000) / 10 })}
-            </button>
-          )}
-        </div>
-      )}
-      <div className="castle-treasury-card__milestones">
-        {treasury.milestones?.map((m) => (
-          <div key={m.id} className={`castle-treasury-milestone ${m.claimed ? 'castle-treasury-milestone--claimed' : ''}`}>
-            <span className="castle-treasury-milestone__pts">{t('castle.treasury.pts', { n: m.points })}</span>
-            <span className="castle-treasury-milestone__reward">
-              <ResourceRewardLine reward={m.reward} fmt={fmt} iconSize="xs" />
-              {m.reward.heroDust ? t('castle.treasury.dust', { n: m.reward.heroDust }) : ''}
-            </span>
-            {m.claimable && (
-              <button type="button" className="btn-tiny castle-treasury-milestone__claim" disabled={busy} onClick={() => claimMilestone(m.id)}>
-                {t('common.claim')}
-              </button>
-            )}
-            {m.claimed && <span className="castle-treasury-milestone__done">✓</span>}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // CastleHubTab удалён (2.0.28): компонент был мёртвым (хаб рендерит
 // CastleHubScreen поверх изо-карты), а его кнопка улучшения замка показывала
 // цену по фолбэк-формуле castleUpgradeCostDisplay — «100К × 2.5^(ур−1)
@@ -1245,7 +951,7 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
 // Живой путь улучшения замка — карточка здания на IsoTownMap, цена приходит
 // с сервера в user.townBuildings[].nextCost.
 
-export function AltarSummonButton({ count, resources, onSummon, busy }) {
+function AltarSummonButton({ count, resources, onSummon, busy }) {
   const { t } = useI18n();
   const costs = count === 10 ? SUMMON_COST.multi : SUMMON_COST.single;
   const cards = resources?.summonCards || 0;
@@ -1286,7 +992,7 @@ export function AltarSummonButton({ count, resources, onSummon, busy }) {
   );
 }
 
-export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSummonLeft, goldSummonCost }) {
+function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSummonLeft, goldSummonCost }) {
   const { t } = useI18n();
   // Цена — ТОЛЬКО с сервера (user.goldSummonCost из publicState, 1.8.2).
   // Локальный фолбэк удалён (2.0.28): угаданная цена при смене баланса врёт,

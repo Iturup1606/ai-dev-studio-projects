@@ -1155,7 +1155,6 @@ function registerBattleRoutes(app, deps) {
       // (кристаллы, пыль и сундуки не трогаем) — см. farm-limits.js.
       const farmFactorApplied = consumeFarmBattle(user);
       const scaledReward = applyFarmFactor(scaleRewardsByAccountTalents(reward, user.expertise), farmFactorApplied);
-      if (scaledReward.crystals) scaledReward.crystals = scaledReward.crystals;
       ac.applyResourceChange(user, scaledReward, {
         actionType: 'battle_tower_win',
         requestId,

@@ -1,8 +1,6 @@
 /** Profile-backed retention funnel. Activity days survive process restarts. */
 
-function utcDay(value = Date.now()) {
-  return new Date(value).toISOString().slice(0, 10);
-}
+const { dayKey: utcDay } = require('./utils/date-key');
 
 function touchPlayerActivity(user, now = Date.now()) {
   if (!user) return;

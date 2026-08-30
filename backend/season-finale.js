@@ -1,13 +1,10 @@
 /** Personal season-finale raid, open on days 28–30. The lasting reward is one hero star. */
 
 const { currentGameSeason } = require('./game-season');
+const { dayKey } = require('./utils/date-key');
 
 const FINALE_OPEN_DAY = 28;
 const FINALE_ATTACKS_PER_DAY = 3;
-
-function dayKey(now) {
-  return new Date(now).toISOString().slice(0, 10);
-}
 
 function ensureSeasonFinale(user, teamPower, now = Date.now()) {
   const season = currentGameSeason(now);

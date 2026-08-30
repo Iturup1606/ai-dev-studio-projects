@@ -10,14 +10,11 @@
  * инфраструктуры переписки не заводим.
  */
 const { displayLordName } = require('./lord-name');
+const { dayKey } = require('./utils/date-key');
 
 const DAY = 24 * 3600 * 1000;
 const MAX_TICKETS_PER_USER = 20;
 const TICKET_COOLDOWN_MS = 60 * 1000;
-
-function dayKey(ts) {
-  return new Date(ts).toISOString().slice(0, 10);
-}
 
 /**
  * Способ оплаты покупки.

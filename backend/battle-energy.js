@@ -13,7 +13,7 @@
  * ELITE-ПРОПУСК (1.9.47, решение владельца):
  *   подземелье и башня — восстановление на 50% быстрее;
  *   арена — 15 боёв в день вместо 10.
- * Поэтому reg// енерация и кап зависят от ИГРОКА, а не заданы константой:
+ * Поэтому регенерация и кап зависят от ИГРОКА, а не заданы константой:
  * владелец пропуска и обычный игрок получают разные числа, и публичное
  * состояние обязано показывать каждому его собственный кап — иначе на экране
  * будет «12/12» у того, у кого на самом деле 15.
@@ -152,8 +152,6 @@ function makeDailyPool({ field, dayField, max, eliteMax = null }) {
 const pvpEnergy = makeDailyPool({ field: 'arenaEnergy', dayField: 'arenaEnergyDay', max: PVP_FREE_MAX, eliteMax: ELITE_PVP_MAX });
 const dungeonEnergy = makeEnergyPool({ field: 'dungeonEnergy', updatedField: 'dungeonEnergyUpdatedAt', max: 12, regenMs: DUNGEON_REGEN_MS });
 const towerEnergy = makeEnergyPool({ field: 'towerEnergy', updatedField: 'towerEnergyUpdatedAt', max: 12 });
-// Волны (1.5.8): 1 попытка в сутки — раньше режим был безлимитным и позволял
-// накручивать победы (см. аудит). Сброс в полночь UTC.
 
 const ENERGY_POOLS = { pvp: pvpEnergy, dungeon: dungeonEnergy, tower: towerEnergy };
 

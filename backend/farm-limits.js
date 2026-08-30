@@ -23,9 +23,7 @@ const TAIL_FACTOR = 0.1;
 
 const SOFT_KEYS = ['gold', 'wood', 'stone', 'iron'];
 
-function dayKey(now = Date.now()) {
-  return new Date(now).toISOString().slice(0, 10);
-}
+const { dayKey } = require('./utils/date-key');
 
 function ensureFarmCounters(user, now = Date.now()) {
   const today = dayKey(now);

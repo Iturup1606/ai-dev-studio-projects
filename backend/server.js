@@ -483,6 +483,18 @@ if (corsOrigins) {
 }
 app.use(cors(corsOptions));
 app.use(express.json({ limit: '256kb' }));
+// Корреляция логов: каждому запросу — id. Клиентский x-request-id принимаем
+// только в безопасной форме (та же логика, что у anti-cheat sanitizeRequestId),
+// иначе генерируем свой. Печатается в логе необработанных ошибок (500), чтобы
+// стек в логах можно было связать с конкретным запросом.
+const REQUEST_ID_SAFE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
+app.use((req, _res, next) => {
+  const clientId = req.headers['x-request-id'];
+  req.id = (typeof clientId === 'string' && REQUEST_ID_SAFE_PATTERN.test(clientId))
+    ? clientId
+    : crypto.randomBytes(12).toString('hex');
+  next();
+});
 // Счётчики запросов/ошибок для раздела Live-ops (в памяти инстанса).
 app.use(liveopsMiddleware());
 app.use(persistMiddleware);
@@ -891,15 +903,6 @@ const STAR_POOLS = TIER_POOLS;
 // /api/summon/odds endpoint and the tests. Per rarity, must sum to 100.
 const { RARITY_ORDER, SUMMON_PITY_MAX, rollRarity, resolveSummonOdds, summonOddsConfig } = require('./summon-odds');
 
-/** @deprecated tier view kept only for pickFromTierPool fallbacks. */
-const GACHA_RATES = [
-  { tier: 6, chance: 0.4 },
-  { tier: 5, chance: 2.6 },
-  { tier: 4, chance: 15 },
-  { tier: 3, chance: 27 },
-  { tier: 2, chance: 55 },
-];
-
 function pickFromTierPool(tier) {
   let pool = TIER_POOLS[tier];
   if (!pool || !pool.length) {
@@ -917,10 +920,6 @@ function pickFromRarityPool(rarity) {
   if (pool?.length) return pool[Math.floor(Math.random() * pool.length)];
   // Legendary pity fallback: any tier-5 if rarity pool empty
   return pickFromTierPool(5);
-}
-
-function pickFromStarPool(stars) {
-  return pickFromTierPool(stars);
 }
 
 function rollHero(forceMin4 = false, forceTier = null, forceRarity = null) {
@@ -988,6 +987,8 @@ function migratePlayerProfile(u) {
   refundExpertiseTree(u);
   if (u.castleLevel === undefined) u.castleLevel = 1;
   if (!u.buildings || typeof u.buildings !== 'object') u.buildings = newBuildings();
+  // Заодно закрывает 1.4.1: у старых профилей нет новых зданий карты (магазин,
+  // рынок) — добавляем недостающие ключи, иначе улучшение падает на чтении уровня.
   for (const key of Object.keys(BUILDINGS_META)) {
     if (!u.buildings[key] || typeof u.buildings[key] !== 'object') u.buildings[key] = { level: 1 };
   }
@@ -1031,13 +1032,6 @@ function migratePlayerProfile(u) {
   // героев (вайп сбрасывает замок и сносит мификов, а её не трогал). Чистим при
   // каждом чтении профиля — застрявшие аккаунты чинятся сами.
   ensureDisplaySlots(u);
-
-  // 1.4.1: у старых профилей нет новых зданий карты (магазин, рынок) —
-  // добавляем недостающие ключи, иначе улучшение падает на чтении уровня.
-  if (!u.buildings) u.buildings = newBuildings();
-  for (const key of Object.keys(BUILDINGS_META)) {
-    if (!u.buildings[key]) u.buildings[key] = { level: 1 };
-  }
 
   migrateUserBackpack(u);
   ensureUserMaterials(u);
@@ -2789,6 +2783,20 @@ async function topPlayersForBoard(board, limit) {
       if (all) pool = { ...all, ...users };
     } catch (e) {
       console.error('⚠️  loadAllUsers rating rewards:', e.message);
+      // KV-режим: in-memory users — лишь прогретая часть базы. Считать топ по
+      // ней как по полной таблице нельзя — призы уехали бы не тем. Закрываемся
+      // в пустую доску: раздача ничего не начислит (владелец увидит paid: 0 и
+      // повторит после восстановления KV), а не раздаст случайным людям.
+      // В файловом режиме users и есть полная база — там фолбэк честный.
+      if (storage.useKv) return [];
+    }
+    // Снапшот мог прочитаться частично (отвалившийся чанк mget) — тот же риск.
+    if (storage.useKv) {
+      const meta = storage.getAllUsersMeta?.();
+      if (meta && meta.complete === false) {
+        console.error('⚠️  rating rewards: снапшот loadAllUsers неполный:', JSON.stringify(meta));
+        return [];
+      }
     }
     if (board === 'prosperity') rows = buildProsperityLeaderboard(pool, limit);
     else if (board === 'pvp') rows = buildPvpLeaderboard(pool, heroPower, limit);
@@ -2922,6 +2930,26 @@ app.post('/api/admin/rewards/distribute', adminAuth, async (req, res) => {
       if (all) pool = { ...all, ...users };
     } catch (e) {
       console.error('⚠️  loadAllUsers reward distribute:', e.message);
+      // KV-режим: in-memory users — лишь прогретая часть базы. Раздавать награды
+      // по неполной таблице как по полной нельзя — призы уехали бы не тем.
+      // Честный 503 вместо тихой раздачи (в файловом режиме users — полная база).
+      if (storage.useKv) {
+        return res.status(503).json({
+          error: 'База игроков прочиталась не полностью — раздача по неполной таблице отменена',
+          code: 'RATING_SOURCE_INCOMPLETE',
+        });
+      }
+    }
+    // Снапшот мог прочитаться частично (отвалившийся чанк mget) — тот же риск.
+    if (storage.useKv) {
+      const meta = storage.getAllUsersMeta?.();
+      if (meta && meta.complete === false) {
+        console.error('⚠️  reward distribute: снапшот loadAllUsers неполный:', JSON.stringify(meta));
+        return res.status(503).json({
+          error: 'База игроков прочиталась не полностью — раздача по неполной таблице отменена',
+          code: 'RATING_SOURCE_INCOMPLETE',
+        });
+      }
     }
     switch (leaderboard) {
       case 'power': board = buildPowerLeaderboard(pool, heroPower, 100); break;
@@ -3696,7 +3724,22 @@ function pickPvpOpponent(userId) {
 // power-снапшот на 45с; инвалидация по updatedAt/_savedAt профиля, чтобы свежие
 // изменения отряда/шмота не висели дольше TTL.
 const PVP_POWER_CACHE_TTL_MS = 45_000;
+// Потолок записей: без него Map росла бесконечно (по записи на каждого игрока,
+// попавшего в выдачу соперников). При переполнении выметаем протухшее, а если
+// и после этого тесно — самые старые записи.
+const PVP_POWER_CACHE_MAX = 500;
 const pvpPowerCache = new Map();
+function sweepPvpPowerCache(now) {
+  // Запись старше TTL всё равно уже никогда не попадёт в кэш — чистый вынос мусора.
+  for (const [id, entry] of pvpPowerCache) {
+    if (now - entry.at >= PVP_POWER_CACHE_TTL_MS) pvpPowerCache.delete(id);
+  }
+  // Map итерируется в порядке вставки — первые ключи и есть самые старые.
+  for (const id of pvpPowerCache.keys()) {
+    if (pvpPowerCache.size <= PVP_POWER_CACHE_MAX) break;
+    pvpPowerCache.delete(id);
+  }
+}
 function heroPowerCached(user) {
   if (!user?.id) return heroPower(user);
   const stamp = user.updatedAt || user._savedAt || 0;
@@ -3704,6 +3747,7 @@ function heroPowerCached(user) {
   const hit = pvpPowerCache.get(user.id);
   if (hit && hit.stamp === stamp && now - hit.at < PVP_POWER_CACHE_TTL_MS) return hit.power;
   const power = heroPower(user);
+  if (pvpPowerCache.size >= PVP_POWER_CACHE_MAX) sweepPvpPowerCache(now);
   pvpPowerCache.set(user.id, { power, at: now, stamp });
   return power;
 }
@@ -7108,7 +7152,6 @@ app.post('/api/wheel/spin', (req, res) => {
   const segment = rollWheelSegment();
   const r = { ...segment.reward };
   if (r.crystals) r.crystals = Math.round(r.crystals * (1 + getResearchEffect(user, 'fortune')));
-  if (r.crystals) r.crystals = r.crystals;
   const rewardDeltas = {};
   if (r.gold) rewardDeltas.gold = r.gold;
   if (r.wood) rewardDeltas.wood = r.wood;
@@ -8588,9 +8631,8 @@ app.post('/api/amulets/upgrade', guardAsync(async (req, res) => {
 }));
 
 // ============================================================
-//  ВОЛНЫ БОЯ — сражаешься с усложняющимися волнами подряд, пока не проиграешь.
-//  Между волнами отряд восстанавливается (каждая волна — отдельный честный бой),
-//  но противники с каждой волной сильнее. Награда растёт с числом пройденных волн.
+//  ФИНАЛЬНЫЕ MIDDLEWARE — мониторинг ошибок, 404 для неизвестных /api/*,
+//  глобальный обработчик ошибок. Регистрируются последними, после всех роутов.
 // ============================================================
 app.use(monitoringMiddleware());
 
@@ -8607,7 +8649,7 @@ app.use('/api', (req, res) => {
 //    (в т.ч. проброшенная через next(err)) возвращает JSON, а не падает. ──
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  console.error('❌  Необработанная ошибка запроса:', err?.stack || err?.message || err);
+  console.error(`❌  Необработанная ошибка запроса [req ${req.id || 'n/a'}] ${req.method} ${req.originalUrl || req.url}:`, err?.stack || err?.message || err);
   if (res.headersSent) return;
   if (err?.code === 'STORAGE_CONFLICT') {
     return res.status(503).json({ error: 'Save conflict. Please retry the action.', code: 'STORAGE_CONFLICT' });

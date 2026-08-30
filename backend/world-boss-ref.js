@@ -18,7 +18,8 @@
  *
  * Троттлинг: экран события опрашивается часто, лишний GET блоба на каждый
  * запрос стоил бы KV-лимита. Разъезд инстансов измерялся минутами, так что
- * полсекунды свежести более чем достаточно.
+ * трёх секунд свежести более чем достаточно (поднято с 500 мс — экран живёт
+ * дольше трёх секунд, а чтений KV стало в шесть раз меньше).
  */
 
 /** Влить содержимое `src` в `dst`, сохранив ссылку на `dst`. */
@@ -30,7 +31,7 @@ function assignInPlace(dst, src) {
   return dst;
 }
 
-function createWorldBossRef({ refreshState, throttleMs = 500, now = () => Date.now() } = {}) {
+function createWorldBossRef({ refreshState, throttleMs = 3000, now = () => Date.now() } = {}) {
   let ref = {};
   let refreshedAt = 0;
   let inFlight = null;
