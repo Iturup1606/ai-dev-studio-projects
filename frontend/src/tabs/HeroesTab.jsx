@@ -43,8 +43,6 @@ import {
   fmt,
   fmtIncPerSec,
   buildResourceRows,
-  castleUpgradeCostDisplay,
-  buildingUpgradeCostDisplay,
   bossImageForFloor,
   floorPreviewImage,
   isLockedFloor,

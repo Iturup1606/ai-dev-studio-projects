@@ -13,6 +13,8 @@ import { AltarPanel } from './CastleTab';
 // цена приходит с сервера (user.goldSummonCost), кнопка покупки карты призыва
 // за золото скрыта (избыточна при новой цене; backend-роут оставлен для
 // совместимости). Пити 1/40 не тронуто.
+// 2.0.28: локальный фолбэк цены удалён — без goldSummonCost кнопка показывает
+// загрузку, а не угаданное число.
 
 const wrap = (node) => render(
   <I18nProvider initialLocale="ru">
@@ -49,14 +51,18 @@ beforeEach(() => {
 });
 
 describe('AltarPanel · золотой алтарь (1.8.2)', () => {
-  it('цена призыва 200К🪙 / 2М🪙 за ×10 по фолбэк-константе (без goldSummonCost)', () => {
+  it('без goldSummonCost цена не угадывается — кнопки в состоянии загрузки', () => {
     const { container } = renderGoldBanner();
     const costs = summonCostTexts(container);
     expect(costs).toHaveLength(2);
-    expect(costs[0]).toContain('200.0К');
-    expect(costs[1]).toContain('2.0М');
+    expect(costs[0]).toContain('Загрузка');
+    expect(costs[1]).toContain('Загрузка');
+    // Никакой «фолбэк-цены»: ни 200К, ни 50К подглядывать нельзя.
+    expect(costs.join(' ')).not.toContain('200.0К');
     expect(costs.join(' ')).not.toContain('50.0К');
-    expect(costs.join(' ')).not.toContain('500.0К');
+    const buttons = container.querySelectorAll('.altar-summon-btn--gold');
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[1].disabled).toBe(true);
   });
 
   it('цена берётся с сервера (goldSummonCost), а не из локальной константы', () => {
@@ -77,8 +83,11 @@ describe('AltarPanel · золотой алтарь (1.8.2)', () => {
     expect(screen.getByText('5/40')).toBeTruthy();
   });
 
-  it('одиночный призыв недоступен при золоте меньше 200К', () => {
-    const { container } = renderGoldBanner({ resources: { gold: 150000, crystals: 0, summonCards: 0 } });
+  it('одиночный призыв недоступен при золоте меньше серверной цены', () => {
+    const { container } = renderGoldBanner({
+      resources: { gold: 150000, crystals: 0, summonCards: 0 },
+      goldSummonCost: { single: 200000, multi: 2000000 },
+    });
     const buttons = container.querySelectorAll('.altar-summon-btn--gold');
     expect(buttons[0].disabled).toBe(true);
     expect(buttons[1].disabled).toBe(true);

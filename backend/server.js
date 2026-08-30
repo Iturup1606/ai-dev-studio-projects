@@ -4737,12 +4737,32 @@ app.post('/api/summon/gold', guardAsync(async (req, res) => {
       }
 
       const pulls = [];
-      for (let i = 0; i < n; i += 1) {
-        // Пити 1/40 внутри rollGoldHeroWithPity: 40-й призыв — гарант-эпик,
-        // эпик/легенда сбрасывают счётчик (user.goldSummonPity).
-        const goldHero = rollGoldHeroWithPity(user, GOLD_ALTAR_PICKERS);
-        recordSummonStat(user, 'gold', goldHero.rarity);
-        pulls.push(addHeroToUser(user, goldHero));
+      try {
+        for (let i = 0; i < n; i += 1) {
+          // Пити 1/40 внутри rollGoldHeroWithPity: 40-й призыв — гарант-эпик,
+          // эпик/легенда сбрасывают счётчик (user.goldSummonPity).
+          const goldHero = rollGoldHeroWithPity(user, GOLD_ALTAR_PICKERS);
+          recordSummonStat(user, 'gold', goldHero.rarity);
+          pulls.push(addHeroToUser(user, goldHero));
+        }
+      } catch (rollErr) {
+        // 2.0.21 (аудит): ролл упал ПОСЛЕ списания — до фикса золото уходило
+        // без выдачи героев. Возвращаем стоимость НЕВЫДАННЫХ призывов через
+        // леджер (выданные до падения остаются игроку) и снимаем метку
+        // идемпотентности списания: ретрай тем же requestId должен пройти
+        // как новый призыв, а не как idempotentReplay с пустыми pulls.
+        const remaining = n - pulls.length;
+        if (remaining > 0) {
+          const refund = Math.round((cost * remaining) / n);
+          ac.applyResourceChange(user, { gold: refund }, {
+            actionType: 'summon_gold_refund',
+            requestId: charge.requestId,
+            meta: { count: n, granted: pulls.length, reason: String(rollErr?.message || rollErr) },
+          });
+        }
+        const sec = ac.ensureSecurityProfile(user);
+        delete sec.claims?.[`resource_charge:summon_gold_pay:${charge.requestId}`];
+        throw rollErr;
       }
       summonDay.pulls += n;
 
@@ -5247,7 +5267,14 @@ app.post('/api/equipment/sell', guardAsync(async (req, res) => {
       delete user.forgeLevels?.[itemId];
       backpackRemoveItem(user, 'equip', itemId, 1);
       const gold = sellGoldForRecipe(recipe);
-      user.resources.gold = (user.resources.gold || 0) + gold;
+      // 2.0.21 (аудит): начисление — через resource-ledger, как все денежные
+      // операции. Прямая мутация user.resources.gold обходила журнал экономики
+      // и анти-чит-агрегаты: продажа экипировки была невидима для аудита.
+      ac.applyResourceChange(user, { gold }, {
+        actionType: 'equipment_sell',
+        requestId: req.securityContext?.requestId,
+        meta: { itemId, recipeId: recipe.id },
+      });
       // 1.9.71: разбор отдаёт ещё и руны перековки — по редкости, начиная с
       // редких. Ненужная вещь перестаёт быть просто золотом: она становится
       // шансом исправить характеристики той, которую игрок носит.

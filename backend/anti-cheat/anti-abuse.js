@@ -9,19 +9,25 @@ const {
   getDailyCounter,
 } = require('./security-profile');
 const { logSuspiciousEvent, extractRequestMeta } = require('./suspicious-log');
-const { snapshotResources } = require('./resource-ledger');
 
 // NB: battles/rewards/levelUps counters reset once per calendar DAY (dailyCounters),
 // so these are effectively DAILY caps — set to bot-level, not per-minute. The old
 // values (25/40/60) were far below what an active veteran does in a day (e.g. a
 // floor-85 grinder), which falsely soft-locked whole accounts.
+//
+// Почасовых лимитов на РАЗМЕР прироста (maxGoldPerHour/maxCrystalsPerHour) здесь
+// намеренно НЕТ (аудит 3-5): они годами висели мёртвым конфигом — ни один вызов
+// runAntiAbuseChecks не передаёт суммы ресурсов, а в точке, где суммы известны
+// (resource-ledger.applyResourceChange), такой проверки нет. Реализация потребовала
+// бы правок леджера и всех роутов-вызывающих, а ценность сомнительна: легальная
+// экономика разрешает крупные разовые поступления (рейтинг мирового босса — до
+// 2M золота разом, Real Shop, казна гильдии), так что порог флагал бы ветеранов,
+// а не читеров — ровно то, от чего отказались в проверке запаса ниже.
 const LIMITS = {
   battlesPerMinute: 300, // check trips at ×3 → ~900 battles/day
   rewardsPer10Min: 400,  // reward/chest opens per day
   levelUpsPerHour: 400,  // hero stat level-ups per day
   walletChangesPerDay: 5,
-  maxGoldPerHour: 500_000,
-  maxCrystalsPerHour: 5_000,
 };
 
 function checkProgressVelocity(user, action, meta = {}) {
@@ -65,7 +71,8 @@ function checkProgressVelocity(user, action, meta = {}) {
 
   // NB: не флагаем по РАЗМЕРУ запаса — богатый ветеран (напр. этаж 85+) это не чит,
   // а статическая проверка копила подозрительность каждым действием и мягко
-  // блокировала весь аккаунт. Реальную инъекцию ловят velocity-лимиты (в час/мин).
+  // блокировала весь аккаунт. По размеру ПРИРОСТА тоже не флагаем — см.
+  // комментарий у LIMITS.
 
   const avgHeroLevel = user.heroes?.length
     ? user.heroes.reduce((sum, h) => sum + (h.level || 1), 0) / user.heroes.length

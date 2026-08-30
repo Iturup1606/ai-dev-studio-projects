@@ -147,6 +147,7 @@ export default function GameTabContent(props) {
             castleLevel={user.castleLevel}
             constructionDiscount={constructionDiscount}
             buildingUpgrades={user.buildingUpgrades}
+            castleBonuses={user.castleBonuses}
             constructionQueue={user.constructionQueue}
             onSpeedupConstruction={async () => {
               try { const data = await api('/api/building/speedup', { userId }); setUser(data.user); } catch (e) { reportError(e); }

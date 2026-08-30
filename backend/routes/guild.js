@@ -265,6 +265,25 @@ function registerGuildRoutes(app, deps) {
     };
   }
 
+  // Выдача kill-награды участнику рейда — ТОЛЬКО через ledger (аудит 3-1):
+  // раньше золото/алмазы начислялись прямым `+=` мимо журнала и единого
+  // дневного капа алмазов (capRewardCrystals, 500/день) — раздача обходила
+  // экономику. Излишек сверх капа сгорает: capRewardCrystals возвращает лишь
+  // остаток дня. Идемпотентность — как у прочих reapply (§18.3): функция
+  // вызывается один раз на попытку сохранения; при CAS-конфликте
+  // saveSecondaryUser накладывает её на СВЕЖУЮ копию, где первой выдачи (и
+  // инкремента дневного счётчика) нет, поэтому дубля не возникает.
+  function grantBossKillReward(target, personal, { requestId, guildId, cycle, rank, actionType = 'guild_boss_kill' }) {
+    if (!target?.resources) return;
+    const crystals = capRewardCrystals(target, personal.crystals);
+    ac.applyResourceChange(target, { gold: personal.gold, crystals }, {
+      actionType,
+      requestId,
+      meta: { guildId, cycle, rank },
+    });
+    addBloodRubies(target, personal.bloodRubies, actionType);
+  }
+
   // Частичная выплата за проваленный цикл (босс пережил окно): 50% kill-награды
   // пропорционально доле урона каждого участника прошлого damageLog.
   // Возвращает id игроков, которых надо передать в saveDataToDisk (режим без
@@ -297,9 +316,9 @@ function registerGuildRoutes(app, deps) {
         crystals: Math.round(killReward.crystals * 0.5 * share),
         bloodRubies: Math.round(killReward.bloodRubies * 0.5 * share),
       };
-      m.resources.gold += part.gold;
-      m.resources.crystals += part.crystals;
-      addBloodRubies(m, part.bloodRubies, 'guild_boss_partial');
+      // Выдача — только через ledger (как kill-награда, аудит 3-1): кап алмазов
+      // 500/день и журнал действуют и на частичную выплату.
+      grantBossKillReward(m, part, { guildId: guild.id, cycle: pending.cycle, actionType: 'guild_boss_partial' });
       if (typeof saveSecondaryUser === 'function' && !skipSecondaryIds?.has(uid)) {
         users[uid] = m; // saveSecondaryUser пишет копию из users-карты
         secondary.push({ uid, part });
@@ -313,9 +332,7 @@ function registerGuildRoutes(app, deps) {
       await Promise.all(secondary.slice(i, i + 25).map(({ uid, part }) =>
         saveSecondaryUser(uid, (fresh) => {
           if (!fresh?.resources) return;
-          fresh.resources.gold += part.gold;
-          fresh.resources.crystals += part.crystals;
-          addBloodRubies(fresh, part.bloodRubies, 'guild_boss_partial');
+          grantBossKillReward(fresh, part, { guildId: guild.id, cycle: pending.cycle, actionType: 'guild_boss_partial' });
         })));
     }
     return paid;
@@ -1038,9 +1055,10 @@ function registerGuildRoutes(app, deps) {
       hitGold = prevShared.hitGold ?? (300 + 100 * bossLevelAtHit) * ECON_SCALE;
       const retryReward = prevShared.attackerReward || rewardAll;
       if (defeated && retryReward) {
-        user.resources.gold     += retryReward.gold;
-        user.resources.crystals += retryReward.crystals;
-        addBloodRubies(user, retryReward.bloodRubies, 'guild_boss_kill');
+        // Профиль перечитан свежим (выдача первой попытки не сохранилась) —
+        // начисляем заново через ledger; кап пересчитается от персистентного
+        // дневного счётчика и даст ту же сумму, что в первой попытке.
+        grantBossKillReward(user, retryReward, { requestId, guildId: guild.id, cycle: boss.cycle, rank: 'retry' });
         ensureUserMaterials(user);
         // Усиленный сундук — топ-3 по урону (старые маркеры без флага — как раньше).
         if (prevShared.attackerChest !== false) bossChestDrop = grantBossChestDrop(user, 'enhanced');
@@ -1103,9 +1121,7 @@ function registerGuildRoutes(app, deps) {
             crystals: Math.round(rewardAll.crystals * mult),
             bloodRubies: Math.round(rewardAll.bloodRubies * mult),
           };
-          m.resources.gold     += personal.gold;
-          m.resources.crystals += personal.crystals;
-          addBloodRubies(m, personal.bloodRubies, 'guild_boss_kill');
+          grantBossKillReward(m, personal, { requestId, guildId: guild.id, cycle: boss.cycle, rank });
           if (rank <= 2) {
             const drop = grantBossChestDrop(m, 'enhanced');
             if (row.uid === userId) bossChestDrop = drop;
@@ -1120,16 +1136,16 @@ function registerGuildRoutes(app, deps) {
           }
         }
         // CAS-запись чужих профилей батчами по 25: при конфликте reapply
-        // идемпотентно накладывает ТУ ЖЕ награду на свежую копию (§18.3).
+        // идемпотентно накладывает ТУ ЖЕ награду на свежую копию (§18.3) —
+        // на свежей копии ни выдачи, ни инкремента дневного счётчика нет,
+        // поэтому ledger и кап применяются ровно один раз.
         // Сундук при повторе роллится заново — дубля не будет: первая
         // попытка не сохранилась, а сам конфликт редок.
         for (let i = 0; i < killSecondary.length; i += 25) {
           await Promise.all(killSecondary.slice(i, i + 25).map(({ uid, personal, rank }) =>
             saveSecondaryUser(uid, (fresh) => {
               if (!fresh?.resources) return;
-              fresh.resources.gold     += personal.gold;
-              fresh.resources.crystals += personal.crystals;
-              addBloodRubies(fresh, personal.bloodRubies, 'guild_boss_kill');
+              grantBossKillReward(fresh, personal, { requestId, guildId: guild.id, cycle: boss.cycle, rank });
               if (rank <= 2) grantBossChestDrop(fresh, 'enhanced');
             })));
         }

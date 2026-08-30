@@ -179,6 +179,48 @@ function registerWorldBossRoutes(app, deps) {
   };
 
   /**
+   * Купленные за алмазы попытки — АВТОРИТЕТНЫЙ счётчик в ПРОФИЛЕ игрока
+   * (user.worldBossPurchased = { date, count }), а не в world blob (аудит 3-4).
+   *
+   * Почему переехали. Списание алмазов живёт в профиле, а счётчик жил в blob —
+   * два хранилища, два коммита. При CAS-retry тела op они расходились в обе
+   * стороны: blob закоммичен, профиль откатился — попытка доставалась
+   * бесплатно; профиль задедупил списание (claim жив), а blob откатился —
+   * игрок заплатил и не получил ничего. Маркер requestId в blob (как
+   * markGuildProcessed в гильд-мире) здесь НЕ работает: mergeWorldBossDay
+   * собирает результат из remote-копии и неизвестные локальные поля роняет —
+   * маркер терялся бы ровно на том конфликте, для которого нужен. Профиль же
+   * коммитится ОДНИМ saveDataToDisk вместе со списанием и replay-записью.
+   *
+   * Счётчик в blob (state.purchased) остаётся ЗЕРКАЛОМ: его читают attackCap
+   * (лимит в атомарном Lua-пути), attacksLeft и витрина. Чужая дата в записи
+   * профиля = 0: счётчик обнуляется сменой суток естественно, как и blob.
+   */
+  function profilePurchased(user, date) {
+    const rec = user?.worldBossPurchased;
+    if (!rec || typeof rec !== 'object' || rec.date !== date) return 0;
+    return Math.max(0, Math.min(wb.PURCHASABLE_ATTACKS, Number(rec.count) || 0));
+  }
+
+  function setProfilePurchased(user, date, count) {
+    user.worldBossPurchased = { date, count };
+  }
+
+  /**
+   * Поднять зеркало purchased в живой копии blob до профильного значения —
+   * ТОЛЬКО в памяти, без saveWorld (вызывающий решает, коммитить ли).
+   * Зеркало могло отстать (тихий CAS-конфликт записи blob), и тогда оплаченная
+   * попытка отбивалась бы лимитом: Lua-путь получает кап числом из живой
+   * копии, CAS-фолбэк атаки сохранит состояние вместе с уроном.
+   */
+  function healPurchasedMirror(state, user) {
+    const have = profilePurchased(user, state?.date);
+    while (wb.purchasedAttacks(state, user.id) < have) {
+      if (!wb.grantPurchasedAttack(state, user.id)) break;
+    }
+  }
+
+  /**
    * Имена лордов для рейтинга. Берём карточки игроков (тот же лёгкий индекс,
    * что у лидербордов: ~350 Б против ~85 КБ профиля), свежие профили из памяти
    * накрываем сверху. Нужен именно резолвер, а не id на клиенте: чужой
@@ -373,6 +415,9 @@ function registerWorldBossRoutes(app, deps) {
       // (aob:world-boss:payout-checkpoint:<date>) + cron /api/cron/world-boss-day
       // доведут рассылку до конца, выдачи идемпотентны по отметкам в профилях.
       settleRanking(now).catch((e) => console.error('[world-boss] фоновый settleRanking:', e));
+      // Витрина читает purchased из blob-зеркала; поднимаем его из профиля,
+      // чтобы оплаченная попытка отображалась сразу (см. buy-attempt).
+      healPurchasedMirror(stateFor(now), user);
       res.json({
         ...wb.publicWorldBoss(world(), user.id, now, {
           teamPower: teamPowerOf(user),
@@ -437,6 +482,10 @@ function registerWorldBossRoutes(app, deps) {
     const now = Date.now();
     const requestId = req.securityContext?.requestId;
     const state = stateFor(now);
+    // Оплаченные попытки обязаны быть доступны: зеркало purchased в blob
+    // могло отстать от авторитетного счётчика в профиле. Поднимаем кап в
+    // живой копии — проверка attacksLeft и кап для Lua-пути читают её.
+    healPurchasedMirror(state, user);
     const win = wb.windowState(now);
 
     if (!win.active) {
@@ -592,9 +641,10 @@ function registerWorldBossRoutes(app, deps) {
 
   /**
    * Купить доп. попытку боя с мировым боссом за алмазы (2.0.22). Лимит покупок
-   * на сутки — PURCHASABLE_ATTACKS; счётчик живёт в суточном состоянии босса и
-   * обнуляется вместе с ним. Списываем алмазы ТОЛЬКО после успешной отметки —
-   * иначе на упёртом лимите игрок платил бы за воздух.
+   * на сутки — PURCHASABLE_ATTACKS; авторитетный счётчик — в профиле (см.
+   * profilePurchased), обнуляется сменой суток по дате записи. Списываем
+   * алмазы ТОЛЬКО после проверки лимита — иначе на упёртом лимите игрок
+   * платил бы за воздух.
    */
   app.post('/api/world-boss/buy-attempt', async (req, res) => {
     try {
@@ -606,7 +656,19 @@ function registerWorldBossRoutes(app, deps) {
           await syncWorld();
           const now = Date.now();
           const state = stateFor(now);
-          if (wb.purchasedAttacks(state, user.id) >= wb.PURCHASABLE_ATTACKS) {
+          // Выравнивание ДО проверок. max с blob — приём ЛЕГАСИ-покупок: до
+          // переезда счётчик жил только в blob, и старый код поднимал его
+          // лишь после успешного списания — такие записи оплачены. Новый код
+          // трогает blob только ПОСЛЕ коммита профиля, поэтому «бесплатного»
+          // blob, который max мог бы увековечить, больше не возникает.
+          const count = Math.max(profilePurchased(user, state.date), wb.purchasedAttacks(state, user.id));
+          if (profilePurchased(user, state.date) !== count) setProfilePurchased(user, state.date, count);
+          // Зеркало обязано покрывать оплаченные попытки, иначе купленная
+          // атака отобьётся лимитом («купил попытку, а атаковать не даёт»).
+          const mirrorBefore = wb.purchasedAttacks(state, user.id);
+          healPurchasedMirror(state, user);
+          if (wb.purchasedAttacks(state, user.id) !== mirrorBefore) await saveWorld();
+          if (count >= wb.PURCHASABLE_ATTACKS) {
             return {
               status: 400,
               body: { error: 'Больше попыток на сегодня купить нельзя', code: 'WORLD_BOSS_BUY_LIMIT' },
@@ -619,36 +681,48 @@ function registerWorldBossRoutes(app, deps) {
             meta: { date: state.date },
           });
           if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'NOT_ENOUGH_CRYSTALS' } };
-          // Повтор requestId при вытесненном replay-кэше: алмазы не списаны —
-          // попытку повторно не выдаём.
+          // Повтор requestId при вытесненном replay-кэше: живой claim ⇔ профиль
+          // закоммичен ⇔ счётчик УЖЕ включает ту покупку (они в одном
+          // сохранении) — повторно не выдаём и не списываем.
           if (charge.idempotentReplay) {
             return {
               status: 200,
               body: {
                 ok: true,
                 attacksLeft: wb.attacksLeft(state, user.id, now),
-                purchased: wb.purchasedAttacks(state, user.id),
+                purchased: count,
                 cost,
                 user: publicState(user),
                 idempotentReplay: true,
               },
             };
           }
-          // Отметку ставим ПОСЛЕ списания: если оно не прошло, попытку не даём.
-          wb.grantPurchasedAttack(state, user.id);
-          await saveWorld();
+          // Счётчик — в профиль ДО сохранения: коммитится одним CAS вместе со
+          // списанием и replay-записью. Blob здесь НЕ трогаем: его in-memory
+          // инкремент переживает неудачный CAS профиля (refresh мержит живую
+          // копию с KV) и на retry превращался бы в бесплатную попытку.
+          const purchased = count + 1;
+          setProfilePurchased(user, state.date, purchased);
+          const win = wb.windowState(now);
           const result = {
             status: 200,
             body: {
               ok: true,
-              attacksLeft: wb.attacksLeft(state, user.id, now),
-              purchased: wb.purchasedAttacks(state, user.id),
+              // Зеркало ещё не поднято (инкремент ниже, после коммита) —
+              // считаем ответ от будущего значения.
+              attacksLeft: win.activeIndex < 0 ? 0 : wb.attacksLeft(state, user.id, now) + 1,
+              purchased,
               cost,
               user: publicState(user),
             },
           };
           markResult(result);
           await saveDataToDisk(user.id);
+          // Профиль закоммичен — зеркалим в blob (attackCap/attacksLeft/
+          // витрина читают оттуда). Потеря этой записи лечится выравниванием
+          // выше и in-memory подъёмом капа в атаке и на экране.
+          wb.grantPurchasedAttack(state, user.id);
+          await saveWorld();
           return result;
         },
       );

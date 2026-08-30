@@ -45,8 +45,6 @@ import {
   fmtIncPerSec,
   ECON_SCALE as ECON_SCALE_UI,
   buildResourceRows,
-  castleUpgradeCostDisplay,
-  buildingUpgradeCostDisplay,
   bossImageForFloor,
   floorPreviewImage,
   isLockedFloor,

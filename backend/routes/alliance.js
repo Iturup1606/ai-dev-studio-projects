@@ -341,41 +341,70 @@ function registerAllianceRoutes(app, deps) {
   });
 
   app.post('/api/alliance/chest/claim', async (req, res) => {
-    const { userId, chestId } = req.body;
-    const user = users[userId];
-    const guild = guildOf(user);
-    if (!user || !guild) return res.status(400).json({ error: 'not in alliance' });
-    if (!chestId) return res.status(400).json({ error: 'chestId required' });
+    // Аудит 3-3: обёртка withIdempotentResult (как у соседних роутов) —
+    // повтор с тем же requestId возвращает сохранённый ответ без повторной
+    // выдачи, а CAS-retry восстанавливает награды из маркера blob (claimedBy
+    // там уже стоит от первой попытки, сундук второй раз не помечаем).
+    // Без обёртки (тестовый харнес) — прямой вызов op.
+    const idem = typeof withIdempotentResult === 'function'
+      ? withIdempotentResult
+      : (uid, _requestId, op) => op(users[uid], () => {});
+    try {
+      const { status, body } = await idem(req.body?.userId, req.securityContext?.requestId, async (user, markResult) => {
+        const { userId, chestId } = req.body;
+        const guild = guildOf(user);
+        if (!user || !guild) return { status: 400, body: { error: 'not in alliance' } };
+        if (!chestId) return { status: 400, body: { error: 'chestId required' } };
 
-    const claimId = `alliance_chest_${guild.id}_${chestId}`;
-    const dup = assertNotClaimed(user, 'alliance_chest', claimId);
-    if (!dup.ok) return res.status(409).json(dup);
+        const requestId = req.securityContext?.requestId;
+        const claimId = `alliance_chest_${guild.id}_${chestId}`;
+        // CAS-retry: claimedBy в blob уже мутирован первой попыткой (свежий
+        // claimAllianceChest вернул бы «Уже получено»), а профиль перечитан
+        // свежим — суммы выдачи берём из маркера, доначисляем их и журнал.
+        const prevShared = alliance.readGuildProcessed(guild, requestId);
+        let rewards;
+        if (prevShared) {
+          rewards = { ...(prevShared.rewards || {}) };
+        } else {
+          const dup = assertNotClaimed(user, 'alliance_chest', claimId);
+          if (!dup.ok) return { status: 409, body: dup };
+          const result = alliance.claimAllianceChest(user, guild, chestId);
+          if (!result.ok) return { status: 400, body: { error: result.error } };
+          rewards = result.rewards || {};
+          // Маркер ДО saveDataToDisk — иначе retry потерял бы суммы выдачи.
+          alliance.markGuildProcessed(guild, requestId, { rewards });
+        }
+        // Наградные алмазы — через ledger (аудит-запись). Дневной кап сундуки
+        // альянса не режут: решение владельца 1.9.44, кап остался только на
+        // арене (tests/alliance.test.js «дневной кап алмазов»).
+        rewards.crystals = rewards.crystals || 0;
+        applyResourceChange(user, {
+          gold: rewards.gold || 0,
+          wood: rewards.wood || 0,
+          stone: rewards.stone || 0,
+          iron: rewards.iron || 0,
+          crystals: rewards.crystals,
+          summonCards: rewards.summonCards || 0,
+          heroDust: rewards.heroDust || 0,
+        }, {
+          actionType: 'alliance_chest_claim',
+          requestId,
+          meta: { claimId, chestId, guildId: guild.id },
+        });
+        recordClaim(user, 'alliance_chest', claimId, { requestId, chestId, guildId: guild.id });
 
-    const result = alliance.claimAllianceChest(user, guild, chestId);
-    if (!result.ok) return res.status(400).json({ error: result.error });
-
-    const requestId = req.securityContext?.requestId;
-    const rewards = result.rewards || {};
-    // Наградные алмазы — через единый дневной кап 200 (как прочие награды),
-    // иначе гильд-сундуки обходили лимит экономики.
-    rewards.crystals = rewards.crystals || 0;
-    applyResourceChange(user, {
-      gold: rewards.gold || 0,
-      wood: rewards.wood || 0,
-      stone: rewards.stone || 0,
-      iron: rewards.iron || 0,
-      crystals: rewards.crystals,
-      summonCards: rewards.summonCards || 0,
-      heroDust: rewards.heroDust || 0,
-    }, {
-      actionType: 'alliance_chest_claim',
-      requestId,
-      meta: { claimId, chestId, guildId: guild.id },
-    });
-    recordClaim(user, 'alliance_chest', claimId, { requestId, chestId, guildId: guild.id });
-
-    saveDataToDisk();
-    res.json({ rewards, user: publicState(user), alliance: await publicAllianceFull(guild, userId) });
+        const response = {
+          status: 200,
+          body: { rewards, user: publicState(user), alliance: await publicAllianceFull(guild, userId) },
+        };
+        markResult(response);
+        await saveDataToDisk();
+        return response;
+      });
+      res.status(status).json(body);
+    } catch (e) {
+      respondPersistError(res, e);
+    }
   });
 
   // ── Звёзды активности: клейм недельного сундука (1.6.0) ──

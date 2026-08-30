@@ -155,13 +155,9 @@ export const SUMMON_COST = {
   single: { cards: 1, crystals: 100 },
   multi: { cards: 10, crystals: 900 },
 };
-// 1.8.2: 200К🪙 за призыв, 2М🪙 за ×10 (было 50К/500К — «дешёвая» вкладка
-// убрана). Это ФОЛБЭК: актуальная цена приходит с сервера в user.goldSummonCost.
-export const GOLD_SUMMON_COST = { single: 200000, multi: 2000000 };
-// 1.4.8: золотое пити (гарант-эпик) и карта призыва за золото раз в 2 дня.
-// 1.5.8: пити 20→40. Это только ФОЛБЭК на случай старого backend — источник
-// истины backend/gold-altar.js, актуальный pityMax приходит в user.goldSummonPityMax.
-export const DEFAULT_GOLD_SUMMON_PITY_MAX = 40;
+// Цена золотого призыва и pityMax НЕ зеркалятся: сервер отдаёт их готовыми
+// (user.goldSummonCost / user.goldSummonPityMax из publicState), а без
+// серверных данных UI показывает загрузку, а не угадывает число.
 // @deprecated 1.8.2: кнопка покупки карты скрыта (избыточна при цене призыва
 // 200К🪙); backend-роут /api/summon/buy-card-gold оставлен для совместимости.
 export const GOLD_CARD_COST = 200000;
@@ -285,8 +281,6 @@ export const CASTLE_UPGRADES = [
     id: 'kazarma', icon: '⚔️', img: uiAsset('/images/ui/upgrades/upgrade-barracks.webp'), name: 'Казарма',
     nameKey: 'ui.upgradeName.kazarma', descKey: 'ui.upgradeDesc.kazarma', bonusKey: 'ui.upgradeBonus.kazarma',
     desc: 'HP и атака героев в бою',
-    bonus: (lvl) => `+${lvl * 5}% HP, +${lvl * 3}% ATK`,
-    bonusParams: (lvl) => ({ hp: lvl * 5, atk: lvl * 3 }),
     resource: 'gold',
     color: '#c0392b',
   },
@@ -294,9 +288,6 @@ export const CASTLE_UPGRADES = [
     id: 'kuznitsa', icon: '⚒️', img: uiAsset('/images/ui/upgrades/upgrade-forge.webp'), name: 'Кузница',
     nameKey: 'ui.upgradeName.kuznitsa', descKey: 'ui.upgradeDesc.kuznitsa', bonusKey: 'ui.upgradeBonus.kuznitsa',
     desc: 'Снижает стоимость крафта снаряжения',
-    // Зеркало backend kuznitsaDiscount: скидка начинается со 2 уровня кузницы.
-    bonus: (lvl) => `-${Math.min(Math.max(0, lvl - 1) * 4, 60)}% стоимость крафта`,
-    bonusParams: (lvl) => ({ pct: Math.min(Math.max(0, lvl - 1) * 4, 60) }),
     resource: 'wood',
     color: '#e67e22',
   },
@@ -304,8 +295,6 @@ export const CASTLE_UPGRADES = [
     id: 'akademiya', icon: '📜', img: uiAsset('/images/ui/upgrades/upgrade-academy.webp'), name: 'Академия',
     nameKey: 'ui.upgradeName.akademiya', descKey: 'ui.upgradeDesc.akademiya', bonusKey: 'ui.upgradeBonus.akademiya',
     desc: 'Ускоряет получение опыта',
-    bonus: (lvl) => `+${lvl * 6}% опыт Лорда`,
-    bonusParams: (lvl) => ({ xp: lvl * 6 }),
     resource: 'gold',
     color: '#2980b9',
   },
@@ -313,8 +302,6 @@ export const CASTLE_UPGRADES = [
     id: 'sokrovischnitsa', icon: '💰', img: uiAsset('/images/ui/upgrades/upgrade-treasury.webp'), name: 'Сокровищница',
     nameKey: 'ui.upgradeName.sokrovischnitsa', descKey: 'ui.upgradeDesc.sokrovischnitsa', bonusKey: 'ui.upgradeBonus.sokrovischnitsa',
     desc: 'Усиливает добычу золотого прииска',
-    bonus: (lvl) => `+${Math.max(0, lvl - 1) * 3}% к добыче золота`,
-    bonusParams: (lvl) => ({ pct: Math.max(0, lvl - 1) * 3 }),
     resource: 'stone',
     color: '#f39c12',
   },
@@ -322,8 +309,6 @@ export const CASTLE_UPGRADES = [
     id: 'gold_mine', icon: '⛏️', img: uiAsset('/images/ui/upgrades/upgrade-gold-mine.webp'), name: 'Золотой прииск',
     nameKey: 'ui.upgradeName.gold_mine', descKey: 'ui.upgradeDesc.gold_mine', bonusKey: 'ui.upgradeBonus.gold_mine',
     desc: 'Пассивно добывает золото',
-    bonus: (lvl) => `${Math.round(3000 * Math.pow(1.45, lvl - 1))} золота/час`,
-    bonusParams: (lvl) => ({ rate: Math.round(3000 * Math.pow(1.45, lvl - 1)) }),
     resource: 'wood',
     color: '#e8b94d',
   },
@@ -331,8 +316,6 @@ export const CASTLE_UPGRADES = [
     id: 'sawmill', icon: '🌲', img: uiAsset('/images/ui/upgrades/upgrade-sawmill.webp'), name: 'Лесопилка',
     nameKey: 'ui.upgradeName.sawmill', descKey: 'ui.upgradeDesc.sawmill', bonusKey: 'ui.upgradeBonus.sawmill',
     desc: 'Пассивно производит древесину',
-    bonus: (lvl) => `${Math.round(3000 * Math.pow(1.45, lvl - 1))} дерева/час`,
-    bonusParams: (lvl) => ({ rate: Math.round(3000 * Math.pow(1.45, lvl - 1)) }),
     resource: 'gold',
     color: '#4a9a58',
   },
@@ -340,8 +323,6 @@ export const CASTLE_UPGRADES = [
     id: 'quarry', icon: '🪨', img: uiAsset('/images/ui/upgrades/upgrade-quarry.webp'), name: 'Каменоломня',
     nameKey: 'ui.upgradeName.quarry', descKey: 'ui.upgradeDesc.quarry', bonusKey: 'ui.upgradeBonus.quarry',
     desc: 'Пассивно добывает камень',
-    bonus: (lvl) => `${Math.round(3000 * Math.pow(1.45, lvl - 1))} камня/час`,
-    bonusParams: (lvl) => ({ rate: Math.round(3000 * Math.pow(1.45, lvl - 1)) }),
     resource: 'wood',
     color: '#929aa4',
   },
@@ -349,8 +330,6 @@ export const CASTLE_UPGRADES = [
     id: 'iron_mine', icon: '⚙️', img: uiAsset('/images/ui/upgrades/upgrade-iron-mine.webp'), name: 'Железный рудник',
     nameKey: 'ui.upgradeName.iron_mine', descKey: 'ui.upgradeDesc.iron_mine', bonusKey: 'ui.upgradeBonus.iron_mine',
     desc: 'Пассивно добывает железную руду',
-    bonus: (lvl) => `${Math.round(3000 * Math.pow(1.45, lvl - 1))} железа/час`,
-    bonusParams: (lvl) => ({ rate: Math.round(3000 * Math.pow(1.45, lvl - 1)) }),
     resource: 'stone',
     color: '#74879a',
   },
@@ -358,8 +337,6 @@ export const CASTLE_UPGRADES = [
     id: 'laboratoriya', icon: '🧪', img: uiAsset('/images/ui/upgrades/upgrade-laboratory.webp'), name: 'Лаборатория',
     nameKey: 'ui.upgradeName.laboratoriya', descKey: 'ui.upgradeDesc.laboratoriya', bonusKey: 'ui.upgradeBonus.laboratoriya',
     desc: 'Ускоряет прокачку навыков героев',
-    bonus: (lvl) => `-${Math.min(lvl * 4, 60)}% стоимость навыков`,
-    bonusParams: (lvl) => ({ pct: Math.min(lvl * 4, 60) }),
     resource: 'crystals',
     color: '#8e44ad',
   },
@@ -367,12 +344,39 @@ export const CASTLE_UPGRADES = [
     id: 'arena', icon: '🏟️', img: uiAsset('/images/ui/upgrades/upgrade-arena.webp'), name: 'Арена',
     nameKey: 'ui.upgradeName.arena', descKey: 'ui.upgradeDesc.arena', bonusKey: 'ui.upgradeBonus.arena',
     desc: 'Бонус в PvP боях',
-    bonus: (lvl) => `+${lvl * 4}% урон в PvP`,
-    bonusParams: (lvl) => ({ pct: lvl * 4 }),
     resource: 'gold',
     color: '#c0392b',
   },
 ];
+
+/**
+ * Параметры строки бонуса здания — из СЕРВЕРНЫХ чисел (user.castleBonuses,
+ * backend building-bonuses.js publicCastleBonuses).
+ *
+ * Раньше каждая запись CASTLE_UPGRADES держала СВОЮ копию формулы
+ * (bonus/bonusParams), и копии отстали от игры: шахты считались плоским
+ * 1.45^(ур−1) при затухающих полосах на сервере (на 13 уровне панель обещала
+ * в 2,6 раза больше правды), кузница и лаборатория — «−4% за уровень до 60%»
+ * при серверном buildingDiscount с потолком 25%. Второй реализации формулы
+ * быть не должно: без castleBonuses показываем загрузку, а не выдуманное число.
+ *
+ * Возвращает params для i18n-ключа ui.upgradeBonus.<id> или null, если данных
+ * с сервера ещё нет.
+ */
+export function castleUpgradeBonusParams(castleBonuses, upgradeId) {
+  const b = castleBonuses?.[upgradeId];
+  if (!b) return null;
+  switch (upgradeId) {
+    case 'kazarma': return { hp: b.hp, atk: b.dmg };
+    case 'akademiya': return { xp: b.xp };
+    case 'gold_mine':
+    case 'sawmill':
+    case 'quarry':
+    case 'iron_mine': return { rate: b.rate };
+    // kuznitsa, sokrovischnitsa, laboratoriya, arena — процент готовым числом.
+    default: return b.pct != null ? { pct: b.pct } : null;
+  }
+}
 
 // Слоты витрины: тип → какой стат героя усиливает буст
 // Порядок = приоритет открытия по уровню замка (синхронно с backend
@@ -513,26 +517,34 @@ export function normalizeAppError(e, t) {
 
 // ECON_SCALE=10 — держим в синхроне с backend/economy.js (мягкие валюты ×10).
 export const ECON_SCALE = 10;
-export const CASTLE_UPGRADE_BASE = 10000 * ECON_SCALE;
-export const CASTLE_UPGRADE_GROWTH = 2.5;
-export function castleUpgradeCostDisplay(level) {
-  return Math.round(CASTLE_UPGRADE_BASE * Math.pow(CASTLE_UPGRADE_GROWTH, (level || 1) - 1) / 1000) * 1000;
+
+/**
+ * Цена ускорения стройки — ЗЕРКАЛО backend economy.speedupCost (1.9.40),
+ * ЕДИНСТВЕННАЯ клиентская копия (2.0.28: вынесена сюда из CastleTab).
+ *
+ * Копия на клиенте неизбежна: цена пересчитывается каждую секунду по остатку
+ * таймера, запросом её не покрыть. Но копия должна быть ОДНА — раньше свои
+ * формулы жили в CastleTab (уже исправленная) и IsoTownMap (линейная
+ * ~6💎/мин из 1.5.8 и вторая inline-копия), и они расходились с сервером в
+ * разы. Совпадение с сервером стережёт backend/tests/speedup-cost-mirror.test.js.
+ */
+export function speedupCostFor(secondsRemaining) {
+  // 2.0.9: кривая насыщается к мягкому потолку — самое долгое улучшение в игре
+  // стоит 4 999💎 вместо прежних 15 583. Константа обязана совпадать с
+  // SPEEDUP_SOFT_CAP в backend/economy.js (паритет стережёт тест).
+  const SOFT_CAP = 6100;
+  const hours = Math.max(0, Number(secondsRemaining) || 0) / 3600;
+  const raw = 120 * Math.pow(hours, 0.75);
+  return Math.max(10, Math.round(SOFT_CAP * (1 - Math.exp(-raw / SOFT_CAP))));
 }
 
-export const BUILDING_UPGRADE_BASE = 2500 * ECON_SCALE;
-export const BUILDING_UPGRADE_GROWTH = 2;
-const PRODUCTION_BUILDINGS_UI = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine']);
-const PRODUCTION_BUILDING_UPGRADE_BASE = 500 * ECON_SCALE;
-const PRODUCTION_BUILDING_UPGRADE_GROWTH = 1.75;
-export function buildingUpgradeCostDisplay(level, buildingId) {
-  if (buildingId === 'laboratoriya') {
-    return Math.round((250 * Math.pow(1.6, level || 1)) / 50) * 50;
-  }
-  if (PRODUCTION_BUILDINGS_UI.has(buildingId)) {
-    return Math.round(PRODUCTION_BUILDING_UPGRADE_BASE * Math.pow(PRODUCTION_BUILDING_UPGRADE_GROWTH, level || 1) / 500) * 500;
-  }
-  return Math.round(BUILDING_UPGRADE_BASE * Math.pow(BUILDING_UPGRADE_GROWTH, level || 1) / 500) * 500;
-}
+// Цен улучшений здесь НЕТ и быть не должно: castleUpgradeCostDisplay и
+// buildingUpgradeCostDisplay удалены (2.0.28). Их копии отстали от сервера:
+// замок считался «100К × 2.5^(ур−1) золотом», а сервер берёт камень+руду по
+// buildings-progression; лаборатория — «250 × 1.6^L» при серверных 1.22;
+// добывающие здания — по кривой 1.75, удалённой на бэке ещё в 1.4.2.
+// Готовые цены приходят с сервера: user.buildingUpgrades (publicBuildingUpgrades)
+// и user.townBuildings[].nextCost (buildings-progression); без них — загрузка.
 
 export const SPENDABLE_RESOURCE_LABELS = {
   gold: 'золота', wood: 'дерева', stone: 'камня', crystals: 'кристаллов', iron: 'руды',

@@ -16,6 +16,7 @@ const {
   resourceProductionIncome,
 } = require('./economy');
 const { territoryRate, territoryCollectBonus } = require('./territory');
+const { PASSIVE_OFFLINE_CAP_SECONDS } = require('./economy-limits');
 
 const RESOURCE_MATERIAL_CONVERTERS = {
   wood: { materialId: 'wood_mat', resourceCost: 90 * ECON_SCALE, materialGain: 5, feePct: 0.10 },
@@ -229,8 +230,12 @@ function dustExchange(user) {
 }
 
 function castleInvestmentCost(user) {
-  const dailyGold = (resourceProductionIncome(user?.buildings || {}).gold || 0) * 86400;
-  return Math.max(CASTLE_INVEST_GOLD, Math.min(40000 * ECON_SCALE, Math.round((dailyGold * 0.08) / 100) * 100));
+  // 2.0.21 (аудит): цена считается от КАПНУТОГО интервала пассивки (12ч),
+  // а не от суток. Оффлайн-кап начислений — PASSIVE_OFFLINE_CAP_HOURS (12ч),
+  // поэтому от 24ч цена выходила выше того, что бонус успевает отбить, —
+  // инвестиция не окупалась никогда и была мёртвой фичей.
+  const cappedGold = (resourceProductionIncome(user?.buildings || {}).gold || 0) * PASSIVE_OFFLINE_CAP_SECONDS;
+  return Math.max(CASTLE_INVEST_GOLD, Math.min(40000 * ECON_SCALE, Math.round((cappedGold * 0.08) / 100) * 100));
 }
 
 function reforgeRareToEpic(user, materialId, targetMaterialId, times = 1) {

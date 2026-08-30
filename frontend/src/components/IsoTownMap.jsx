@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useI18n } from '../i18n';
 import { useConfirm } from './ConfirmDialog';
 import { api } from '../utils/api.js';
+import { speedupCostFor } from '../app/gameUiShared';
 import ResourceIcon from './ResourceIcon';
 import SoonModal from './SoonModal';
 import './IsoTownMap.css';
@@ -376,7 +377,10 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
       message: time == null
         ? t('confirm.buildUpgradeMapMsgNoTime', { name: b.nameKey ? t(b.nameKey) : b.name })
         : t('confirm.buildUpgradeMapMsg', {
-          name: b.nameKey ? t(b.nameKey) : b.name, time, speedup: Math.max(10, Math.ceil(dur / 10)),
+          // Цена мгновенной достройки — speedupCostFor (зеркало backend
+          // economy.speedupCost). Здесь стояла линейная «1💎/10с, минимум 10» —
+          // она отстала от сервера на две переработки и врала в разы (2.0.28).
+          name: b.nameKey ? t(b.nameKey) : b.name, time, speedup: speedupCostFor(dur),
         }),
       confirmLabel: t('confirm.buildUpgradeOk'),
     });
@@ -565,14 +569,10 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
         const q = queueFor(speedupFor);
         if (!q?.finishAt || q.finishAt <= Date.now()) { setSpeedupFor(null); return null; }
         const leftSec = Math.max(1, Math.ceil((q.finishAt - Date.now()) / 1000));
-        /**
-         * Цена ускорения — зеркало backend/economy.js speedupCost. Прежняя
-         * формула «2💎/мин, минимум 5» отстала от сервера на две переработки и
-         * врала в разы; совпадение стережёт backend/tests/speedup-cost-mirror.test.js.
-         */
-        const SPEEDUP_SOFT_CAP = 6100;
-        const rawCost = 120 * Math.pow(leftSec / 3600, 0.75);
-        const cost = Math.max(10, Math.round(SPEEDUP_SOFT_CAP * (1 - Math.exp(-rawCost / SPEEDUP_SOFT_CAP))));
+        // Цена ускорения — speedupCostFor из app/gameUiShared, единственная
+        // клиентская копия серверной формулы. Своя inline-копия здесь уже дважды
+        // отставала от сервера; паритет стережёт backend/tests/speedup-cost-mirror.test.js.
+        const cost = speedupCostFor(leftSec);
         // Номер слота для роута: третий тоже должен ускоряться (2.0.9).
         const slot = q === user?.constructionQueue3 ? 3 : q === user?.constructionQueue2 ? 2 : 1;
         return (

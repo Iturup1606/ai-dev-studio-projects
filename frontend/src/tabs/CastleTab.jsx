@@ -51,8 +51,8 @@ import {
   fmt,
   fmtIncPerSec,
   buildResourceRows,
-  castleUpgradeCostDisplay,
-  buildingUpgradeCostDisplay,
+  speedupCostFor,
+  castleUpgradeBonusParams,
   bossImageForFloor,
   floorPreviewImage,
   isLockedFloor,
@@ -67,8 +67,6 @@ import {
   MAP_H,
   CASTLE_ROOMS,
   SUMMON_COST,
-  GOLD_SUMMON_COST,
-  DEFAULT_GOLD_SUMMON_PITY_MAX,
   SUMMON_PITY_MAX,
   ALTAR_CRYSTAL_PORTRAIT, ALTAR_GOLD_PORTRAIT,
   STAT_MAX,
@@ -93,7 +91,6 @@ import {
 const HeroCodex = lazy(() => import('./HeroesTab').then((mod) => ({ default: mod.HeroCodex })));
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
-const LazyHomeHubAtmosphere = lazy(() => import('../components/HomeHubAtmosphere'));
 
 // Босс дня (1.8.1) открывается с 3 уровня Лорда — как рейтинг (NAV_TABS).
 export const DAILY_BOSS_UNLOCK_LEVEL = 3;
@@ -526,27 +523,9 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
 // Здания, которые улучшаются прямо на карте города.
 const MOVED_TO_TOWN_MAP = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine', 'arena', 'kuznitsa']);
 
-/**
- * Цена ускорения — ЗЕРКАЛО backend economy.speedupCost (1.9.40).
- *
- * Жалоба игрока: «время и алмазы в улучшениях показывают старое». Здесь стояла
- * линейная формула ~6💎/мин из 1.5.8, а сервер с 1.9.38 считает затухающую
- * 120 × часы^0.75. Расхождение било в обе стороны: за шестиминутное ускорение
- * клиент просил 36💎 вместо 21, а за девятичасовое — 3420💎 вместо 649.
- *
- * Копия остаётся, потому что цена пересчитывается каждую секунду по остатку
- * таймера и запросом её не покрыть. Чтобы формулы больше не разъехались, их
- * совпадение проверяет backend/tests/speedup-cost-mirror.test.js.
- */
-function speedupCostFor(secondsRemaining) {
-  // 2.0.9: кривая насыщается к мягкому потолку — самое долгое улучшение в игре
-  // стоит 4 999💎 вместо прежних 15 583. Константа обязана совпадать с
-  // SPEEDUP_SOFT_CAP в backend/economy.js (паритет стережёт тест).
-  const SOFT_CAP = 6100;
-  const hours = Math.max(0, Number(secondsRemaining) || 0) / 3600;
-  const raw = 120 * Math.pow(hours, 0.75);
-  return Math.max(10, Math.round(SOFT_CAP * (1 - Math.exp(-raw / SOFT_CAP))));
-}
+// speedupCostFor переехала в app/gameUiShared (2.0.28) — единственная клиентская
+// копия серверной формулы ускорения, общая с IsoTownMap; паритет с сервером
+// стережёт backend/tests/speedup-cost-mirror.test.js.
 
 // 1.9.39: своей копии формулы времени здесь БОЛЬШЕ НЕТ. Была
 // 60×1.35^(lvl-1) — зеркало старого бэкенда; после переработки 1.9.38 сервер
@@ -560,7 +539,7 @@ function fmtDurShort(sec, t) {
   return `${s}${t('common.sShort')}`;
 }
 
-export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade, buildingUpgrades }) {
+export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade, buildingUpgrades, castleBonuses }) {
   const { t } = useI18n();
   const confirm = useConfirm();
 
@@ -581,23 +560,26 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
           остаются только те, которых на карте нет. */}
       {CASTLE_UPGRADES.filter((u) => !MOVED_TO_TOWN_MAP.has(u.id)).map(upg => {
         const lvl  = buildings[upg.id]?.level || 1;
-        // Сервер прислал готовые цену и время (скидки уже учтены). Фолбэк на
-        // старую копию оставлен только для ответов старого сервера.
+        // Цена и время — ТОЛЬКО с сервера (скидки уже учтены). Фолбэк-формула
+        // удалена (2.0.28): её копия отстала от баланса и врала. Без серверных
+        // данных — состояние загрузки, а не угаданное число.
         const srv = buildingUpgrades?.[upg.id] || null;
-        const cost = srv
-          ? Math.round(Number(srv.cost?.[upg.resource]) || 0)
-          : Math.round(buildingUpgradeCostDisplay(lvl, upg.id) * (1 - (constructionDiscount || 0)));
+        const cost = srv ? Math.round(Number(srv.cost?.[upg.resource]) || 0) : null;
         // Зачёркнутая цена ДО скидки. Сервер отдаёт только итог со скидкой
         // (server.js publicBuildingUpgrades: cost = base * (1 - totalDiscount)),
         // поэтому базу восстанавливаем делением на известную клиенту скидку
         // исследования «Строительство» (research.construction * 0.05).
-        const rawCost = constructionDiscount > 0
+        const rawCost = cost != null && constructionDiscount > 0
           ? Math.round(cost / (1 - constructionDiscount))
           : cost;
+        // Бонус — готовое число с сервера (user.castleBonuses): своя копия
+        // формулы обещала −36% крафта при настоящих −11,8% и добычу вдвое
+        // выше реальной (1.9.43).
+        const bonusParams = castleUpgradeBonusParams(castleBonuses, upg.id);
         const maxed = lvl >= 20;
         const gated = (castleLevel || 1) < requiredCastleLevelForBuilding(lvl);
         const busy  = !!constructionQueue;
-        const canAfford = !gated && !busy && (resources[upg.resource] || 0) >= cost;
+        const canAfford = cost != null && !gated && !busy && (resources[upg.resource] || 0) >= cost;
 
         return (
           <div key={upg.id} className="cu-card" style={{ '--cu-color': upg.color }}>
@@ -613,7 +595,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
               <div className="cu-info">
                 <p className="cu-name">{upg.nameKey ? t(upg.nameKey) : upg.name}</p>
                 <p className="cu-desc">{upg.descKey ? t(upg.descKey) : upg.desc}</p>
-                <p className="cu-bonus">{upg.bonusKey ? t(upg.bonusKey, upg.bonusParams(lvl)) : upg.bonus(lvl)}</p>
+                <p className="cu-bonus">{bonusParams ? t(upg.bonusKey, bonusParams) : t('common.loading')}</p>
               </div>
             </div>
             <div className="cu-right">
@@ -631,6 +613,8 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
                 >
                   {t('castle.build.needCastle', { n: requiredCastleLevelForBuilding(lvl) })}
                 </button>
+              ) : cost == null ? (
+                <button className="cu-btn cu-btn-locked" disabled>{t('common.loading')}</button>
               ) : (
                 <button
                   className={`cu-btn ${canAfford ? 'cu-btn-active' : 'cu-btn-locked'}`}
@@ -1254,108 +1238,12 @@ export function CastleTreasuryPanel({ treasury, resources, userId, onUserUpdate,
   );
 }
 
-export function CastleHubTab({
-  onOpenRoom,
-  onNavigate,
-  onStartExpedition,
-  onClaimExpedition,
-  expedition,
-  expeditionTimeLeft,
-  castleLevel,
-  resources,
-  onCastleUpgrade,
-  constructionQueue,
-}) {
-  const { t } = useI18n();
-  const castleUpgradeCost = castleUpgradeCostDisplay(castleLevel);
-  // Замок качается до 20 (backend MAX_CASTLE_LEVEL): нужен для гейтов зданий
-  // (замок 10) и слотов витрины (замок 13). Раньше UI капил на 5 — гейты были
-  // недостижимы. Каждый уровень даёт +1% защиты отряду (см. подпись ниже).
-  const castleMaxed = (castleLevel || 1) >= 20;
-
-  function openRoom(room) {
-    if (room.navigate) {
-      onNavigate(room.navigate);
-      return;
-    }
-    onOpenRoom(room.key);
-  }
-
-  return (
-    <div className="castle-hub-tab">
-      <div className="castle-hub-tab__bg" aria-hidden />
-      <Suspense fallback={null}>
-        <LazyHomeHubAtmosphere className="home-hub-atmosphere--tab" />
-      </Suspense>
-      <div className="castle-hub-tab__overlay" aria-hidden />
-      <div className="castle-hub-tab__content">
-        <TabTitleRow titleImg={TAB_ICONS.castle} title={t('castle.title')} helpId="tabs.castle" />
-
-        <div className="castle-level-card">
-          <div className="castle-level-left">
-            <span className="castle-level-icon-wrap">
-              <NavIcon src={TAB_ICONS.castle} alt="" className="castle-level-icon-img" />
-            </span>
-            <div>
-              <p className="castle-level-title">{t('castle.levelTitle', { n: castleLevel || 1 })}</p>
-              <p className="castle-level-sub">{t('castle.levelSub')}</p>
-              <p className="castle-level-bonus">🛡️ {t('castle.defenseBonus', { pct: Math.max(0, (castleLevel || 1) - 1) })}</p>
-            </div>
-          </div>
-          {castleMaxed ? (
-            <span className="cu-maxed">{t('common.max')}</span>
-          ) : constructionQueue?.type === 'castle' ? null : (
-            <button
-              className="btn-tiny castle-level-upgrade-btn"
-              disabled={!!constructionQueue || (resources.gold || 0) < castleUpgradeCost}
-              onClick={onCastleUpgrade}
-            >
-              {t('castle.upgradeDot')} <ResourceIcon type="gold" size="xs" /> {fmt(castleUpgradeCost)}
-            </button>
-          )}
-        </div>
-
-        {expedition.active ? (
-          <div className={`castle-expedition-bar ${expedition.ready ? 'ced-ready' : ''}`}>
-            <span>{t('castle.expedition.title')}</span>
-            {expedition.ready
-              ? <button className="btn-tiny expedition-claim-btn" type="button" onClick={onClaimExpedition}>
-                  <img src="/images/ui/hub/hub-claim-rewards.webp" alt="" />
-                  {t('castle.expedition.claim')}
-                </button>
-              : <span className="ced-timer">⏱ {expeditionTimeLeft}</span>}
-          </div>
-        ) : (
-          <button type="button" className="castle-expedition-start" onClick={onStartExpedition}>
-            {t('castle.expedition.start')}
-          </button>
-        )}
-
-        <div className="castle-rooms-grid">
-          {CASTLE_ROOMS.map((room) => {
-            const locked = (room.unlockCastleLevel || 1) > (castleLevel || 1);
-            return (
-            <button
-              key={room.key}
-              type="button"
-              className={`castle-room-card ${locked ? 'castle-room-card--locked' : ''}`}
-              onClick={() => !locked && openRoom(room)}
-              disabled={locked}
-            >
-              <span className="castle-room-card__icon-wrap">
-                <NavIcon src={room.img} alt="" className="castle-room-card__icon" />
-              </span>
-              <span className="castle-room-card__label">
-                {locked ? t('castle.roomLocked', { label: room.labelKey ? t(room.labelKey) : room.label, n: room.unlockCastleLevel }) : (room.labelKey ? t(room.labelKey) : room.label)}
-              </span>
-            </button>
-            );
-          })}
-        </div>
-      </div>
-    </div>
-  );
-}
+// CastleHubTab удалён (2.0.28): компонент был мёртвым (хаб рендерит
+// CastleHubScreen поверх изо-карты), а его кнопка улучшения замка показывала
+// цену по фолбэк-формуле castleUpgradeCostDisplay — «100К × 2.5^(ур−1)
+// золотом», тогда как сервер берёт камень+руду по buildings-progression.
+// Живой путь улучшения замка — карточка здания на IsoTownMap, цена приходит
+// с сервера в user.townBuildings[].nextCost.
 
 export function AltarSummonButton({ count, resources, onSummon, busy }) {
   const { t } = useI18n();
@@ -1400,19 +1288,18 @@ export function AltarSummonButton({ count, resources, onSummon, busy }) {
 
 export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSummonLeft, goldSummonCost }) {
   const { t } = useI18n();
-  // Цена — с сервера (user.goldSummonCost из publicState, 1.8.2); фолбэк —
-  // локальная константа gameUiShared на случай старого backend.
-  const cost = count === 10
-    ? (goldSummonCost?.multi || GOLD_SUMMON_COST.multi)
-    : (goldSummonCost?.single || GOLD_SUMMON_COST.single);
+  // Цена — ТОЛЬКО с сервера (user.goldSummonCost из publicState, 1.8.2).
+  // Локальный фолбэк удалён (2.0.28): угаданная цена при смене баланса врёт,
+  // поэтому без серверных данных кнопка в состоянии загрузки.
+  const cost = count === 10 ? goldSummonCost?.multi : goldSummonCost?.single;
   const gold = resources?.gold || 0;
-  const canAfford = gold >= cost;
+  const canAfford = cost != null && gold >= cost;
   // Дневной лимит золотого алтаря (backend GOLD_SUMMON_DAILY_LIMIT = 30):
   // ×10 недоступен, если призывов осталось меньше 10.
   const limitReached = goldSummonLeft != null && goldSummonLeft < count;
   const label = count === 10 ? t('castle.altar.summonX10') : t('castle.altar.summon');
   const disabled = busy || !canAfford || limitReached;
-  const hint = disabled && !limitReached ? altarGoldSummonDisabledReason({ busy, canAfford, count, t }) : null;
+  const hint = disabled && !limitReached && cost != null ? altarGoldSummonDisabledReason({ busy, canAfford, count, t }) : null;
 
   return (
     <div className="altar-summon-btn-wrap">
@@ -1427,7 +1314,7 @@ export function AltarGoldSummonButton({ count, resources, onSummon, busy, goldSu
         <span className="altar-summon-btn__label">{label}</span>
         <span className="altar-summon-btn__cost">
           <NavIcon src={RES_ICON_PATHS.gold} alt="" className="altar-summon-btn__icon" />
-          <span>{fmt(gold)}/{fmt(cost)}</span>
+          <span>{cost != null ? `${fmt(gold)}/${fmt(cost)}` : t('common.loading')}</span>
         </span>
       </GameButton>
       <DisabledCtaHint reason={hint} />
@@ -1490,9 +1377,11 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
     }
   }
 
-  // pityMax приходит с backend (user.goldSummonPityMax); фолбэк — 40.
-  const goldPityMax = goldSummonPityMax > 0 ? goldSummonPityMax : DEFAULT_GOLD_SUMMON_PITY_MAX;
-  const goldPityPct = Math.min(100, Math.round((goldSummonPity / goldPityMax) * 100));
+  // pityMax приходит с backend (user.goldSummonPityMax). Фолбэк удалён
+  // (2.0.28): без серверного значения шкалу пити не рисуем — угаданный
+  // знаменатель врёт о близости гарант-эпика.
+  const goldPityMax = goldSummonPityMax > 0 ? goldSummonPityMax : null;
+  const goldPityPct = goldPityMax ? Math.min(100, Math.round((goldSummonPity / goldPityMax) * 100)) : 0;
 
   if (lastPulls && lastPulls.length > 0) {
     return (
@@ -1608,7 +1497,7 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
                     <div className="altar-pity__fill" style={{ width: `${Math.max(goldPityPct, goldPityPct > 0 ? 3 : 0)}%` }} />
                     <span className="altar-pity__chest">🎁</span>
                   </div>
-                  <span className="altar-pity__label">{goldSummonPity}/{goldPityMax}</span>
+                  <span className="altar-pity__label">{goldPityMax ? `${goldSummonPity}/${goldPityMax}` : t('common.loading')}</span>
                 </div>
 
                 <div className="altar-guarantee">
@@ -1616,7 +1505,9 @@ export function AltarPanel({ onSummon, onGoldSummon, onBuyGoldCard, onBack, last
                     {t('castle.altar.goldMaxA')} <b>{t('castle.altar.goldMaxRarity')}</b>
                   </p>
                   <p className="altar-guarantee__sub">{t('castle.altar.goldEpicChance')}</p>
-                  <p className="altar-guarantee__sub">{t('castle.altar.goldPityGuarantee', { n: goldPityMax })}</p>
+                  {goldPityMax != null && (
+                    <p className="altar-guarantee__sub">{t('castle.altar.goldPityGuarantee', { n: goldPityMax })}</p>
+                  )}
                   {goldSummonLeft != null && (
                     <p className="altar-guarantee__sub">{t('castle.altar.goldLeftToday', { n: goldSummonLeft })}</p>
                   )}
