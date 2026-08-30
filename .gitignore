@@ -71,3 +71,6 @@ backups/
 # Референс рестайла альянса (не для репозитория)
 mockups/
 references/
+
+# graphify (локальный анализ кода, не для репо)
+graphify-out/
