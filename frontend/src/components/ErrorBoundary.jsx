@@ -1,10 +1,10 @@
 import React from 'react';
-import { LOCALES, LANG_STORAGE_KEY } from '../i18n';
-import ru from '../i18n/locales/ru';
+import { LOCALES, LANG_STORAGE_KEY, getLoadedMessages } from '../i18n';
 
 // ErrorBoundary рендерится ВЫШЕ I18nProvider (main.jsx), поэтому хук useI18n
-// недоступен — читаем сохранённую локаль из localStorage и словари напрямую,
-// с тем же фолбэком на ru, что и у t().
+// недоступен — читаем сохранённую локаль из localStorage и кэш УЖЕ загруженных
+// словарей (ru/zh подгружаются лениво, статический импорт тянул бы их в main).
+// Фолбэк — ru (если успел загрузиться), затем en — как у t().
 function boundaryText(key) {
   let locale = 'en';
   try {
@@ -13,7 +13,7 @@ function boundaryText(key) {
   } catch { /* ignore */ }
   const path = key.split('.');
   const pick = (obj) => path.reduce((acc, part) => (acc && acc[part] != null ? acc[part] : undefined), obj);
-  return pick(LOCALES[locale]?.messages) ?? pick(ru) ?? key;
+  return pick(getLoadedMessages(locale)) ?? pick(getLoadedMessages('ru')) ?? pick(getLoadedMessages('en')) ?? key;
 }
 
 export default class ErrorBoundary extends React.Component {

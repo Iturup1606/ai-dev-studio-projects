@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { guardedUserSetter } from './utils/applyUserUpdate';
-import { getUserId } from './platform';
+import { getUserId, isTG, setCanonicalUserId } from './platform';
 import { useI18n } from './i18n';
 import { api, setSessionToken, getSessionToken, setApiAuthFailHandler, setApiMaintenanceHandler, API_URL } from './utils/api.js';
 import MaintenanceScreen from './components/MaintenanceScreen';
@@ -17,9 +17,13 @@ import { useGameLoader } from './hooks/useGameLoader';
 import { useGameSync } from './hooks/useGameSync';
 import LoadingScreen from './components/LoadingScreen';
 import GameLayout from './app/GameLayout';
-import AdminGate from './components/AdminLogin';
 import { adminGet } from './utils/adminApi';
 import { setViewerSnapshot } from './utils/api';
+import { lazyTab } from './app/lazyWithRetry';
+
+// Админка (AdminLogin + AdminEconomyPanel, ~150 КБ) нужна только на /admin/* —
+// отдельный чанк, чтобы игроки этот код не скачивали вовсе.
+const AdminGate = lazyTab(() => import('./components/AdminLogin'), 'admin');
 
 // Real path, not ?admin= — a query string lands in logs, Referer and history.
 // The vercel.json catch-all already rewrites /admin/* to index.html.
@@ -37,6 +41,13 @@ import { useConfirm } from './components/ConfirmDialog';
 
 
 import { normalizeAppError, calcEquipBonus, squadFromBattleTeam, battleTeamFromSquad } from './app/gameUiShared';
+import { buildInitPayload } from './app/buildInitPayload';
+
+// Модульные константы-фолбэки: литералы в теле компонента создавали бы новую
+// ссылку на каждый рендер и сводили на нет мемоизацию дочерних пропсов.
+const DEFAULT_MAP_PROGRESS = { forest: 0, desert: -1, winter: -1 };
+const DEFAULT_LORD = { level: 1, xp: 0, xpToNext: 100 };
+const EMPTY_LIST = [];
 
 
 // ============================================================
@@ -54,7 +65,10 @@ function GameApp() {
   useEffect(() => { userRef.current = user; }, [user]);
   const [avatarRevision, setAvatarRevision] = useState(0);
   const bumpAvatarRevision = useCallback(() => setAvatarRevision((n) => n + 1), []);
-  const [lordNick, setLordNick]     = useState(() => localStorage.getItem('eradon_nick') || '');
+  // Приватный режим / disabled storage: читаем как будто ключа нет.
+  const [lordNick, setLordNick]     = useState(() => {
+    try { return localStorage.getItem('eradon_nick') || ''; } catch { return ''; }
+  });
   // Гейт интро: вне TG — localStorage как раньше, в TG — серверный ник
   // из /api/init (WebView Telegram может сбрасывать localStorage).
   const { introShown, handleIntroEnter } = useIntroGate({ user, setUser, setLordNick });
@@ -227,13 +241,13 @@ function GameApp() {
   useEffect(() => {
     if (user?.locale) setLocale(user.locale);
   }, [user?.locale, setLocale]);
-  const mapProgress = user?.mapProgress ?? { forest: 0, desert: -1, winter: -1 };
+  const mapProgress = user?.mapProgress ?? DEFAULT_MAP_PROGRESS;
   // Замки карт считает сервер (уровень героя, а не прохождение предыдущей).
   const mapWorldUnlock = user?.mapWorldUnlock ?? null;
-  const lord = user?.lord ?? { level: 1, xp: 0, xpToNext: 100 };
+  const lord = user?.lord ?? DEFAULT_LORD;
   const winsDisplay = user?.wins ?? 0;
   const lossesDisplay = user?.losses ?? 0;
-  const dailyQuests = user?.dailyQuests || [];
+  const dailyQuests = user?.dailyQuests || EMPTY_LIST;
 
   const reportError = useCallback((e) => setError(normalizeAppError(e, tRef.current)), []);
   // Куда вернуть по «назад» из Магазина/Рынка (их открывают из Замка) — запоминаем
@@ -676,6 +690,31 @@ function AuthGatedApp() {
   const [logoutReason, setLogoutReason] = useState('');
   // Режим обслуживания: пока он включён, в игру не пускаем совсем — даже до входа.
   const [maintenance, setMaintenance] = useState(null);
+  // Telegram auto-login: внутри TG бэкенд авторизует по initData на /api/init
+  // (server.js, ветка mode='telegram'), поэтому вместо формы входа сначала молча
+  // пробуем получить сессию. AuthGate — только при неудаче.
+  const [tgLogin, setTgLogin] = useState(() => (!getSessionToken() && isTG() ? 'pending' : 'skip'));
+  const tgLoginStartedRef = useRef(false);
+
+  useEffect(() => {
+    if (tgLogin !== 'pending' || tgLoginStartedRef.current) return;
+    tgLoginStartedRef.current = true; // StrictMode в dev вызывает эффект дважды
+    let cancelled = false;
+    (async () => {
+      try {
+        const data = await api('/api/init', buildInitPayload(getUserId()));
+        if (cancelled) return;
+        if (data?.sessionToken) {
+          setSessionToken(data.sessionToken);
+          if (data.user?.id) setCanonicalUserId(data.user.id);
+          setAuthed(true);
+          return;
+        }
+      } catch { /* ниже покажем обычную форму входа */ }
+      if (!cancelled) setTgLogin('failed');
+    })();
+    return () => { cancelled = true; };
+  }, [tgLogin]);
 
   useEffect(() => {
     setApiMaintenanceHandler((state) => setMaintenance(state || { active: true }));
@@ -703,6 +742,19 @@ function AuthGatedApp() {
   }
 
   if (!authed) {
+    // TG auto-login ещё идёт — показываем экран проверки сессии, а не форму.
+    if (tgLogin === 'pending') {
+      return (
+        <LoadingScreen
+          bootHasSession
+          error=""
+          errorId=""
+          lordNick=""
+          retryLoad={() => {}}
+          retryState={{ busy: false, attempt: 0 }}
+        />
+      );
+    }
     return (
       <AuthGate
         reason={logoutReason}
@@ -765,7 +817,14 @@ function AdminViewerApp() {
 
 function App() {
   if (ADMIN_VIEW_ID) return <AdminViewerApp />;
-  return ADMIN_PAGE ? <AdminGate /> : <AuthGatedApp />;
+  if (ADMIN_PAGE) {
+    return (
+      <Suspense fallback={<div style={{ padding: 24, color: '#aeb9ce', fontFamily: 'Manrope, sans-serif' }}>Загрузка…</div>}>
+        <AdminGate />
+      </Suspense>
+    );
+  }
+  return <AuthGatedApp />;
 }
 
 export default App;

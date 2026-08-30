@@ -681,6 +681,25 @@ export default function BattleScene({
   const arenaRef = useRef(null);
   const arenaMeasureRef = useRef(null);
 
+  // Таймеры сцены: все отложенные эффекты идут через schedule(), чтобы
+  // clearScheduled() на размонтировании гасил их разом (а не только часть).
+  // Объявлено ДО fireEntryVfx: её useCallback захватывает schedule в замыкание.
+  const timerHandlesRef = useRef(new Set());
+
+  const clearScheduled = useCallback(() => {
+    timerHandlesRef.current.forEach((id) => clearTimeout(id));
+    timerHandlesRef.current.clear();
+  }, []);
+
+  const schedule = useCallback((fn, ms) => {
+    const id = setTimeout(() => {
+      timerHandlesRef.current.delete(id);
+      fn();
+    }, ms);
+    timerHandlesRef.current.add(id);
+    return id;
+  }, []);
+
   // ── VFX pack (aob-vfx-pack): overlay слой поверх арены. Строго аддитивно —
   // логика боя не меняется, эффекты рисуются рядом. Ошибка в VFX не ломает бой.
   useEffect(() => {
@@ -716,7 +735,9 @@ export default function BattleScene({
         flip: attackerSide === 'B',
         fx: (name, t, opts) => playVfx(name, t, opts),
         each: (name, els, opts, ms) => playVfxOnEach(name, els, opts, (ms || 110) * durScale),
-        delay: (ms, fn) => setTimeout(() => { try { fn(); } catch { /* vfx-safe */ } }, ms * durScale),
+        // Через schedule(), а не голый setTimeout: таймер попадает в общий
+        // реестр сцены и гасится clearScheduled() при размонтировании.
+        delay: (ms, fn) => schedule(() => { try { fn(); } catch { /* vfx-safe */ } }, ms * durScale),
         // P1: снаряд летит ОТ атакующего К цели (fallback — обычный fx на цели).
         travel: (name, opts) => (byKey(`${attackerSide}-${attackerId}`) && byKey(`${targetSide}-${targetId}`)
           ? playVfxTravel(name, byKey(`${attackerSide}-${attackerId}`), byKey(`${targetSide}-${targetId}`), opts)
@@ -789,7 +810,7 @@ export default function BattleScene({
       }
       if (offensive) basicAttackFx(ctx, { crit, heroClass: meta.heroClass, element: meta.element, heroId: meta.heroId });
     } catch { /* VFX must never break the fight */ }
-  }, []);
+  }, [schedule]);
 
   // --dash-x: дистанция рывка ближника до врага (ширина арены минус колонки и спрайты)
   useEffect(() => {
@@ -814,23 +835,8 @@ export default function BattleScene({
   const duckedAudioRef = useRef(new Map());
   const duckDepthRef = useRef(0);
   const duckRestoreTimerRef = useRef(null);
-  const timerHandlesRef = useRef(new Set());
 
   const isPvp = !!opponentName;
-
-  const clearScheduled = useCallback(() => {
-    timerHandlesRef.current.forEach((id) => clearTimeout(id));
-    timerHandlesRef.current.clear();
-  }, []);
-
-  const schedule = useCallback((fn, ms) => {
-    const id = setTimeout(() => {
-      timerHandlesRef.current.delete(id);
-      fn();
-    }, ms);
-    timerHandlesRef.current.add(id);
-    return id;
-  }, []);
 
   /**
    * Масштаб арены.

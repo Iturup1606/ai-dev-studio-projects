@@ -13,11 +13,14 @@ export function buildInitPayload(userId) {
     nick = String(localStorage.getItem('eradon_nick') || '').trim();
     gender = String(localStorage.getItem('eradon_gender') || '').trim();
   } catch { /* ignore */ }
+  // initData — только внутри Telegram: вне TG это пустая строка, и бэкенд её
+  // игнорирует, поэтому пустой ключ в payload не кладём вовсе.
+  const initData = getTelegramInitData();
   return {
     userId,
     profile: getTelegramProfile(),
     ref: getReferralFromStartParam(),
-    initData: getTelegramInitData(),
+    ...(initData ? { initData } : {}),
     guestSecret: getGuestSecret(),
     deviceId: getGuestDeviceId(),
     ...(nick ? { nick } : {}),

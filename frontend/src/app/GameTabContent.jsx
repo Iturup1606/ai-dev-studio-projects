@@ -4,16 +4,23 @@ import { canShowDailyLogin } from './appConstants';
 import { CASTLE_ROOMS } from './gameUiShared';
 import { uiAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
-import ForgeTab from '../tabs/ForgeTab';
 import { api } from '../utils/api.js';
-import BackpackTab from '../tabs/BackpackTab';
 import TabLoadingFallback from '../components/TabLoadingFallback';
 import TabErrorBoundary from '../components/TabErrorBoundary';
+import { lazyTab } from './lazyWithRetry';
 import { LazyHeroesTab, LazyBattleTab, LazyExpertiseTab, LazyProfileTab, LazyEventsTab, LazyShopTab, LazyMarketTab, LazyLimitedOfferTab, LazyRatingTab, LazyBattleAnimationView, LazyAllianceTab, LazyWorldBossTab, LazyBossShopTab } from './lazyTabs';
-import BuildersPanel from '../components/BuildersPanel';
-import TerritoryTab from '../tabs/TerritoryTab';
 import { territoryBonusMultClient } from '../utils/territory';
-import ChestTab from '../tabs/ChestTab';
+
+// 5-4: второстепенные экраны — отдельными чанками через lazyTab (та же защита
+// от битого кэша после деплоя, что и у остальных вкладок). Статическим остаётся
+// только дефолтный экран «home» (CastleHubScreen из CastleTab) — он нужен на
+// первом же рендере. Side-effect-ов на уровне модулей у этих экранов нет
+// (проверено: только константы), ленивая загрузка безопасна.
+const LazyForgeTab = lazyTab(() => import('../tabs/ForgeTab'), 'ForgeTab');
+const LazyBackpackTab = lazyTab(() => import('../tabs/BackpackTab'), 'BackpackTab');
+const LazyTerritoryTab = lazyTab(() => import('../tabs/TerritoryTab'), 'TerritoryTab');
+const LazyChestTab = lazyTab(() => import('../tabs/ChestTab'), 'ChestTab');
+const LazyBuildersPanel = lazyTab(() => import('../components/BuildersPanel'), 'BuildersPanel');
 
 // Контент-цепочка вкладок GameApp — перенесена как есть.
 /**
@@ -106,7 +113,8 @@ export default function GameTabContent(props) {
           helpId="tabs.forge"
         >
           <p className="castle-room__hint">{t('castle.forgeHint')}</p>
-          <ForgeTab
+          <Suspense fallback={<TabLoadingFallback />}>
+          <LazyForgeTab
             heroes={user.heroes}
             forgeLevels={user.forgeLevels}
             embedded
@@ -127,6 +135,7 @@ export default function GameTabContent(props) {
             bloodRubies={user.bloodRubies || 0}
             craftBuffs={user.craftBuffs || []}
           />
+          </Suspense>
         </CastleRoomShell>
       );
     } else if (castleSubView === 'upgrades') {
@@ -166,7 +175,8 @@ export default function GameTabContent(props) {
           roomKey="builders"
           onBack={backToHub} onRoom={setCastleSubView} castleLevel={user.castleLevel}
         >
-          <BuildersPanel
+          <Suspense fallback={<TabLoadingFallback />}>
+          <LazyBuildersPanel
             user={user}
             userId={userId}
             onUserUpdate={setUser}
@@ -175,6 +185,7 @@ export default function GameTabContent(props) {
             // а не в комнату улучшений (решение владельца).
             onNavigateBuildings={backToHub}
           />
+          </Suspense>
         </CastleRoomShell>
       );
     } else if (castleSubView === 'display') {
@@ -200,7 +211,8 @@ export default function GameTabContent(props) {
     }
   } else if (activeTab === 'backpack') {
     content = (
-      <BackpackTab
+      <Suspense fallback={<TabLoadingFallback />}>
+      <LazyBackpackTab
         backpackGrid={user.backpackGrid}
         backpackSlots={user.backpackSlots || 40}
         backpackUsed={user.backpackUsed}
@@ -226,6 +238,7 @@ export default function GameTabContent(props) {
         craftBuffs={user.craftBuffs || []}
         onSell={handleSellEquip}
       />
+      </Suspense>
     );
   } else if (activeTab === 'heroes') {
     content = (
@@ -409,7 +422,8 @@ export default function GameTabContent(props) {
     );
   } else if (activeTab === 'forge') {
     content = (
-      <ForgeTab
+      <Suspense fallback={<TabLoadingFallback />}>
+      <LazyForgeTab
         heroes={user.heroes}
         resources={displayResources}
         materials={user.materials}
@@ -429,6 +443,7 @@ export default function GameTabContent(props) {
         bloodRubies={user.bloodRubies || 0}
         craftBuffs={user.craftBuffs || []}
       />
+      </Suspense>
     );
   } else if (activeTab === 'events') {
     content = (
@@ -516,7 +531,8 @@ export default function GameTabContent(props) {
         />
       </Suspense>
     ) : (
-      <TerritoryTab
+      <Suspense fallback={<TabLoadingFallback />}>
+      <LazyTerritoryTab
         territory={user.territory}
         territorySlots={user.territorySlots}
         territoryStats={user.territoryStats}
@@ -534,6 +550,7 @@ export default function GameTabContent(props) {
         bonusMult={territoryBonusMultClient(user)}
         attackBusy={territoryAttackBusy}
       />
+      </Suspense>
     );
   } else if (activeTab === 'guild') {
     content = (
@@ -574,7 +591,11 @@ export default function GameTabContent(props) {
       </Suspense>
     );
   } else if (activeTab === 'chest') {
-    content = <ChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />;
+    content = (
+      <Suspense fallback={<TabLoadingFallback />}>
+        <LazyChestTab backpackItems={user.backpackItems} userId={userId} onUserUpdate={setUser} onError={reportError} />
+      </Suspense>
+    );
   }
   // Per-tab boundary: падение одной вкладки не роняет приложение;
   // key={activeTab} сбрасывает ошибку при смене раздела.

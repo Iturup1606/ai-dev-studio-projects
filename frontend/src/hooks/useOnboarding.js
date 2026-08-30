@@ -10,7 +10,8 @@ export function useOnboarding(ctx) {
 
   const finishOnboarding = useCallback((completed = true) => {
     if (completed) trackGameEvent(userId, 'onboarding_complete', { step: onboardingStep });
-    localStorage.setItem(ONBOARDING_STORAGE_KEY, 'done');
+    // Приватный режим / disabled storage: онбординг просто не запомнится.
+    try { localStorage.setItem(ONBOARDING_STORAGE_KEY, 'done'); } catch { /* ignore */ }
     setShowOnboarding(false);
     onboardingStartedRef.current = false;
   }, [onboardingStep, userId]);
@@ -38,7 +39,10 @@ export function useOnboarding(ctx) {
 
   const onboardingEligible = useMemo(() => {
     if (!user) return false;
-    if (localStorage.getItem(ONBOARDING_STORAGE_KEY) === 'done') return false;
+    // Приватный режим / disabled storage: читаем как будто ключа нет.
+    try {
+      if (localStorage.getItem(ONBOARDING_STORAGE_KEY) === 'done') return false;
+    } catch { /* ignore */ }
     if (user.tutorialStep === -1 || user.tutorialStep >= 4) return false;
     if (user.tutorialStep > 0 && user.tutorialStep < 4) return true;
     return (user.pveTier || 0) === 0 && (user.wins || 0) === 0;

@@ -1,9 +1,6 @@
-// @solana/web3.js and @solana/spl-token expect Node's global `Buffer` in the
-// browser (transaction serialization, PublicKey.toBuffer, base64). Provide it
-// once here, before any Solana module is dynamically imported by the shop flow.
-import { Buffer } from 'buffer';
-globalThis.Buffer ??= Buffer;
-
+// Buffer-полифилл для @solana/web3.js больше не грузится здесь статически
+// (~30 КБ в main-чанке): он подтягивается лениво через ensureBufferPolyfill()
+// на пути оплаты, перед динамическим import самих Solana-модулей.
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
@@ -15,6 +12,17 @@ import { I18nProvider, detectDefaultLocale } from './i18n';
 import { getTelegramProfile } from './platform';
 import { installChunkReloadGuard, installServiceWorkerReloadGuard } from './utils/chunkReload';
 import '@fontsource-variable/manrope';
+// Антиква альянса (была с Google Fonts CDN в index.html — внешний запрос на
+// критическом пути). Self-host через fontsource: latin + cyrillic подмножества,
+// woff2 скачиваются браузером только когда семейство реально используется.
+import '@fontsource/forum/latin-400.css';
+import '@fontsource/forum/cyrillic-400.css';
+import '@fontsource/cormorant-garamond/latin-400.css';
+import '@fontsource/cormorant-garamond/latin-500.css';
+import '@fontsource/cormorant-garamond/latin-600.css';
+import '@fontsource/cormorant-garamond/cyrillic-400.css';
+import '@fontsource/cormorant-garamond/cyrillic-500.css';
+import '@fontsource/cormorant-garamond/cyrillic-600.css';
 import './index.css';
 import './components/HeroPortrait.css';
 

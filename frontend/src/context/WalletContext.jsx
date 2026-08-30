@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { connectWallet, detectWalletProviders, WALLET_PROVIDERS, shortenAddress, signWalletMessage } from '../utils/solanaWallet';
 import { useI18n } from '../i18n';
 
@@ -128,7 +128,12 @@ export function WalletProvider({ children }) {
     return signWalletMessage(prov, message);
   }, [providerId, t]);
 
-  const value = {
+  const shorten = useCallback((addr) => shortenAddress(addr, 6), []);
+
+  // value мемоизируем: без useMemo каждый рендер провайдера (а он подвешен
+  // над всем приложением) давал новый объект и ререндерил ВСЕХ потребителей
+  // контекста, даже когда кошелёк не менялся.
+  const value = useMemo(() => ({
     walletAddress,
     providerId,
     connected: !!walletAddress,
@@ -145,8 +150,23 @@ export function WalletProvider({ children }) {
     dismissAccountChange,
     getActivePublicKey,
     signMessage,
-    shorten: (addr) => shortenAddress(addr, 6),
-  };
+    shorten,
+  }), [
+    walletAddress,
+    providerId,
+    busy,
+    error,
+    providers,
+    accountChanged,
+    connect,
+    disconnect,
+    refreshConnected,
+    acceptAccountChange,
+    dismissAccountChange,
+    getActivePublicKey,
+    signMessage,
+    shorten,
+  ]);
   return <WalletContext.Provider value={value}>{children}</WalletContext.Provider>;
 }
 

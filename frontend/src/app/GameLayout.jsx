@@ -16,7 +16,6 @@ import { canShowDailyLogin } from './appConstants';
 import DailyLoginModal from '../components/DailyLoginModal';
 import ModalSheet from '../components/ModalSheet';
 import SoonModal from '../components/SoonModal';
-import VestnikModal from '../components/VestnikModal';
 import { EquipCraftReveal } from '../components/EquipCraftReveal';
 import { EQUIP_SELL_GOLD } from '../utils/backpackItems';
 import ResourceFloatLayer from '../components/ResourceFloatLayer';
@@ -30,6 +29,9 @@ import { lazyTab } from './lazyWithRetry';
 // LazySeasonPassModal ниже про displayResources) — тот же класс защиты сюда.
 const LazySeasonPassModal = lazyTab(() => import('../components/SeasonPassModal'), 'SeasonPassModal');
 const LazyOnboardingGuide = lazy(() => import('../components/OnboardingGuide'));
+// Вестник (почта/соц.) открывается редко и по кнопке — отдельным чанком,
+// по тем же причинам, что и SeasonPassModal выше.
+const LazyVestnikModal = lazyTab(() => import('../components/VestnikModal'), 'VestnikModal');
 
 // Корневой layout GameApp (scene, модалки, TopPanel, BottomNav) — перенесён как есть.
 export default function GameLayout(props) {
@@ -104,15 +106,17 @@ export default function GameLayout(props) {
 
       {soonModal && <SoonModal title={soonModal} onClose={() => setSoonModal(null)} />}
       {showMail && (
-        <VestnikModal
-          userId={userId}
-          onClose={() => setShowMail(false)}
-          onUserUpdate={setUser}
-          mailSummary={user?.mail}
-          socialSummary={user?.social}
-          allianceId={user?.guildId || null}
-          onNavigate={navigate}
-        />
+        <Suspense fallback={null}>
+          <LazyVestnikModal
+            userId={userId}
+            onClose={() => setShowMail(false)}
+            onUserUpdate={setUser}
+            mailSummary={user?.mail}
+            socialSummary={user?.social}
+            allianceId={user?.guildId || null}
+            onNavigate={navigate}
+          />
+        </Suspense>
       )}
       {showSeasonPass && (
         <Suspense fallback={null}>

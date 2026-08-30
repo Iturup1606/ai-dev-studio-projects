@@ -1,7 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { adminLogin, adminLogout, adminSession, AdminAuthError } from '../utils/adminApi';
-import AdminEconomyPanel from './AdminEconomyPanel';
+import { lazyTab } from '../app/lazyWithRetry';
 import './AdminLogin.css';
+
+// Панель экономики (~147 КБ) грузится отдельным чанком и только после входа:
+// форма логина лёгкая, тяжёлый код игрокам и незалогиненным не нужен.
+const AdminEconomyPanel = lazyTab(() => import('./AdminEconomyPanel'), 'admin-panel');
 
 /**
  * Admin entry point. Asks for the key once, hands it straight to the backend and
@@ -51,7 +55,11 @@ export default function AdminGate() {
   }
 
   if (state === 'in') {
-    return <AdminEconomyPanel onLogout={logout} onSessionLost={() => setState('out')} />;
+    return (
+      <Suspense fallback={<div className="admin-login"><p className="admin-login__wait">Загрузка панели…</p></div>}>
+        <AdminEconomyPanel onLogout={logout} onSessionLost={() => setState('out')} />
+      </Suspense>
+    );
   }
 
   return (

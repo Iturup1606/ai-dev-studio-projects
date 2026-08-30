@@ -4,6 +4,7 @@
  */
 import { connectWallet, detectWalletProviders } from './solanaWallet';
 import { api, API_URL } from './api';
+import { ensureBufferPolyfill } from './ensureBuffer';
 
 const MEMO_PROGRAM_ID = 'MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr';
 
@@ -84,6 +85,8 @@ export async function sendRealShopPayment(payment, { providerId, userId, orderId
   const effectiveRpcUrl = rpcUrl || rpcProxyUrl();
 
   const { provider, fromAddress } = await ensureProvider(providerId);
+  // web3.js ждёт глобальный Buffer — полифилл грузим лениво перед импортом.
+  await ensureBufferPolyfill();
   const { Connection, PublicKey, SystemProgram, Transaction, TransactionInstruction } = await import('@solana/web3.js');
 
   const connection = new Connection(effectiveRpcUrl, 'confirmed');

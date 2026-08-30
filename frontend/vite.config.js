@@ -87,6 +87,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Async-only стек (Solana + Buffer-полифилл) НЕ загоняем в eager
+          // vendor: он нужен только на пути оплаты/кошелька и подтягивается
+          // динамическим import (ensureBuffer.js → solanaPay.js / walletFunds.js).
+          // Иначе catch-all ниже клал ~200 КБ web3.js и 30 КБ buffer в
+          // стартовую загрузку, а ленивый import был бессмысленным.
+          if (/node_modules[\\/](@solana|buffer|base64-js|ieee754|bn\.js|borsh|tweetnacl)[\\/]/.test(id)) {
+            return undefined;
+          }
           if (id.includes('node_modules')) {
             if (id.includes('react-dom') || id.includes('react/')) return 'vendor-react';
             if (id.includes('@fontsource')) return 'vendor-fonts';

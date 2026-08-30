@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { resolveLordAvatarTemplateId, heroCardThumbSrc, heroCodexPortraitSrc, HERO_LOCAL } from '../data/heroesCatalog';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { preloadImage, extractBackgroundUrls } from '../utils/imagePreload';
@@ -263,12 +263,25 @@ export function useGameSync(ctx) {
     if (spawned.length) {
       setResourceFloats((prev) => [...prev, ...spawned]);
       spawned.forEach((entry) => {
-        setTimeout(() => {
+        // Таймер в общем реестре: при размонтировании гасим все разом, иначе
+        // setState прилетал в уже снятый компонент.
+        const id = setTimeout(() => {
+          floatTimersRef.current.delete(id);
           setResourceFloats((prev) => prev.filter((x) => x.id !== entry.id));
         }, 1500);
+        floatTimersRef.current.add(id);
       });
     }
     prevResourcesRef.current = displayResources;
   }, [displayResources]);
+
+  // Таймеры всплывающих ресурсов НЕ гасим при перезапуске эффекта выше (они
+  // ещё не доиграли анимацию) — только при размонтировании всего хука.
+  const floatTimersRef = useRef(new Set());
+  useEffect(() => () => {
+    floatTimersRef.current.forEach((id) => clearTimeout(id));
+    floatTimersRef.current.clear();
+  }, []);
+
   return { displayResources, activeEquipmentCatalog };
 }

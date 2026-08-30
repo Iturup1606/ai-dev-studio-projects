@@ -20,9 +20,11 @@ import { isPlaceholderLordName } from '../utils/lordName';
  */
 export function useIntroGate({ user, setUser, setLordNick }) {
   const inTelegram = useMemo(() => isTG(), []);
-  const [introShown, setIntroShown] = useState(() => (
-    inTelegram ? true : !!localStorage.getItem('eradon_nick')
-  ));
+  // Приватный режим / disabled storage: читаем как будто ключа нет.
+  const [introShown, setIntroShown] = useState(() => {
+    if (inTelegram) return true;
+    try { return !!localStorage.getItem('eradon_nick'); } catch { return false; }
+  });
   const decidedRef = useRef(false);
 
   useEffect(() => {

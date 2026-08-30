@@ -1,13 +1,17 @@
+import { useCallback } from 'react';
 import { api } from '../utils/api.js';
 import { trackGameEvent } from '../utils/gameAnalytics';
 import { normalizeAppError } from '../app/gameUiShared';
 
-// Обработчики действий GameApp — перенесены как есть (plain functions,
-// пересоздаются на каждый рендер, как и в App.jsx).
+// Обработчики действий GameApp — перенесены как есть.
+// WAVE 5 (5-5): обёрнуты в useCallback, чтобы ссылки были стабильны между
+// рендерами и не заставляли перерендеривать мемоизированных потомков.
+// Дефолтные сеттеры useState стабильны сами по себе; включены в deps для
+// корректности и читаемости зависимостей.
 export function useGameActions(ctx) {
   const { advanceTutorialServer, battleTeam, claimingQuestId, confirm, dailyClaimBusy, fightBusy, finishOnboarding, navigate, onboardingStep, reportError, returningClaimingId, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setClaimingQuestId, setCraftReveal, setDailyClaimBusy, setError, setExpedition, setFightBusy, setLastPulls, setMapBattleMeta, setMapBattleResult, setMapContext, setOnboardingStep, setOpponentName, setPvpOutcome, setReturningClaimingId, setShardResult, setShowDaily, setTerritoryAttackBusy, setTerritoryBattleMeta, setTerritoryBattleResult, setTowerFightError, setTowerResult, setUser, t, territoryAttackBusy, user, userId, withUserRetry } = ctx;
 
-  function startExpedition() {
+  const startExpedition = useCallback(() => {
     api('/api/expedition/start', { userId })
       .then((data) => {
         setUser(data.user);
@@ -18,18 +22,18 @@ export function useGameActions(ctx) {
         });
       })
       .catch(reportError);
-  }
+  }, [userId, setUser, setExpedition, reportError]);
 
-  function claimExpedition() {
+  const claimExpedition = useCallback(() => {
     api('/api/expedition/claim', { userId })
       .then((data) => {
         setUser(data.user);
         setExpedition({ active: false, readyAt: null, ready: false });
       })
       .catch(reportError);
-  }
+  }, [userId, setUser, setExpedition, reportError]);
 
-  async function claimQuest(questId) {
+  const claimQuest = useCallback(async (questId) => {
     if (claimingQuestId) return;
     setClaimingQuestId(questId);
     try {
@@ -71,9 +75,9 @@ export function useGameActions(ctx) {
     } finally {
       setClaimingQuestId(null);
     }
-  }
+  }, [claimingQuestId, userId, t, setClaimingQuestId, setUser, setError]);
 
-  async function claimReturningQuest(questId) {
+  const claimReturningQuest = useCallback(async (questId) => {
     if (returningClaimingId) return;
     setReturningClaimingId(questId);
     try {
@@ -86,10 +90,10 @@ export function useGameActions(ctx) {
     } finally {
       setReturningClaimingId(null);
     }
-  }
+  }, [returningClaimingId, userId, t, setReturningClaimingId, setUser, setError]);
 
   // ---------- API-действия ----------
-  async function handleSummon(count) {
+  const handleSummon = useCallback(async (count) => {
     setError('');
     try {
       const data = await api('/api/summon', { userId, count });
@@ -98,9 +102,9 @@ export function useGameActions(ctx) {
     } catch (e) {
       setError(normalizeAppError(e, t));
     }
-  }
+  }, [userId, t, setError, setUser, setLastPulls]);
 
-  async function handleGoldSummon(count) {
+  const handleGoldSummon = useCallback(async (count) => {
     setError('');
     try {
       const data = await api('/api/summon/gold', { userId, count });
@@ -109,10 +113,10 @@ export function useGameActions(ctx) {
     } catch (e) {
       setError(normalizeAppError(e, t));
     }
-  }
+  }, [userId, t, setError, setUser, setLastPulls]);
 
   // Карта призыва за золото (1.4.8): 200k🪙, кулдаун 2 дня на backend.
-  async function handleBuyGoldCard() {
+  const handleBuyGoldCard = useCallback(async () => {
     setError('');
     try {
       const data = await api('/api/summon/buy-card-gold', { userId });
@@ -121,9 +125,9 @@ export function useGameActions(ctx) {
       setError(normalizeAppError(e, t));
       throw e; // AltarPanel покажет текст ошибки в summonError
     }
-  }
+  }, [userId, t, setError, setUser]);
 
-  async function handleLevelUp(heroUid) {
+  const handleLevelUp = useCallback(async (heroUid) => {
     try {
       const data = await api('/api/hero/levelup', { userId, heroUid });
       setUser(data.user);
@@ -135,24 +139,24 @@ export function useGameActions(ctx) {
         setBattleMode('monsters');
       }
     } catch (e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [userId, onboardingStep, advanceTutorialServer, navigate, t, setUser, setOnboardingStep, setBattleMode, setError]);
 
-  async function handleSkillUp(heroUid, slot) {
+  const handleSkillUp = useCallback(async (heroUid, slot) => {
     try {
       const data = await api('/api/hero/skill/upgrade', { userId, heroUid, slot });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [userId, t, setUser, setError]);
 
   // 1.9.14: экспертиза слита с прокачкой характеристик — отдельного роута
   // allocate/reset больше нет, всё качается через handleStatUpgrade.
 
   // Прокачка характеристик героя (statLevels) — ошибка пробрасывается,
   // ExpertiseSection покажет нехватку ресурсов из e.meta.missing.
-  async function handleStatUpgrade(heroUid, stat) {
+  const handleStatUpgrade = useCallback(async (heroUid, stat) => {
     const data = await api('/api/hero/stats/upgrade', { userId, heroUid, stat });
     setUser(data.user);
-  }
+  }, [userId, setUser]);
 
   /**
    * Сброс прокачки героя: 'level' | 'skills' | 'stats'.
@@ -163,55 +167,55 @@ export function useGameActions(ctx) {
    * Ошибку пробрасываем: кнопка сброса показывает её на месте, а не молча
    * оставляет игрока гадать, почему ничего не изменилось.
    */
-  async function handleHeroReset(heroUid, what) {
+  const handleHeroReset = useCallback(async (heroUid, what) => {
     const data = await api(`/api/hero/reset/${what}`, { userId, heroUid });
     setUser(data.user);
     return data;
-  }
+  }, [userId, setUser]);
 
-  async function handleStarUp(heroUid) {
+  const handleStarUp = useCallback(async (heroUid) => {
     try {
       const data = await api('/api/hero/star-up', { userId, heroUid });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [userId, t, setUser, setError]);
 
   // 1.4.9: докупка боёв — +10 попыток за 200 алмазов в выбранном режиме.
   // PvP — дневной пул: купленный остаток сгорает в полночь UTC, предупреждаем.
-  async function handleBuyBattles(mode) {
+  const handleBuyBattles = useCallback(async (mode) => {
     const msgKey = mode === 'pvp' ? 'confirm.buyBattlesMsgPvp' : 'confirm.buyBattlesMsg';
     if (!(await confirm({ title: t('confirm.buyBattlesTitle'), message: t(msgKey), confirmLabel: t('confirm.buyBattlesOk') }))) return;
     try {
       const data = await api('/api/battle/buy-energy', { userId, mode });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [confirm, userId, t, setUser, setError]);
 
-  async function handleFuse(heroUid, opts = {}) {
+  const handleFuse = useCallback(async (heroUid, opts = {}) => {
     if (!(await confirm({ title: t('confirm.fuseTitle'), message: t('confirm.fuseMsg'), confirmLabel: t('confirm.fuseOk') }))) return;
     try {
       const data = await api('/api/hero/fuse', { userId, heroUid, payDiamonds: !!opts.payDiamonds });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [confirm, userId, t, setUser, setError]);
 
-  async function handleDestroy(templateId, amount) {
+  const handleDestroy = useCallback(async (templateId, amount) => {
     if (!(await confirm({ title: t('confirm.destroyTitle'), message: t('confirm.destroyMsg', { n: amount }), confirmLabel: t('confirm.destroyOk') }))) return;
     try {
       const data = await api('/api/backpack/destroy', { userId, templateId, amount });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [confirm, userId, t, setUser, setError]);
 
-  async function handleExpandBackpack() {
+  const handleExpandBackpack = useCallback(async () => {
     if (!(await confirm({ title: t('confirm.expandTitle'), message: t('confirm.expandMsg'), confirmLabel: t('confirm.expandOk') }))) return;
     try {
       const data = await api('/api/backpack/expand', { userId });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [confirm, userId, t, setUser, setError]);
 
-  async function handlePve(focusTargetName, floor, battleId) {
+  const handlePve = useCallback(async (focusTargetName, floor, battleId) => {
     if (fightBusy) return;
     if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
     if (!battleId) { setError(t('errors.waitEnemy')); return; }
@@ -241,9 +245,9 @@ export function useGameActions(ctx) {
       }
     } catch (e) { setError(normalizeAppError(e, t)); }
     finally { setFightBusy(false); }
-  }
+  }, [fightBusy, battleTeam, userId, onboardingStep, advanceTutorialServer, finishOnboarding, t, setError, setFightBusy, setUser, setBattleResult, setBattleMeta, setBattleChestDrop, setBattleBossChestDrop, setBattleReward, setBattleIsNewFloor, setPvpOutcome, setBattleCombatReport, setBattleTeamSnapshot, setOpponentName, setOnboardingStep]);
 
-  async function handlePvp(pvpSessionId) {
+  const handlePvp = useCallback(async (pvpSessionId) => {
     if (fightBusy) return;
     if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
     if (!pvpSessionId) { setError(t('errors.waitOpponent')); return; }
@@ -268,9 +272,9 @@ export function useGameActions(ctx) {
       setOpponentName(data.opponentName);
     } catch (e) { setError(normalizeAppError(e, t)); }
     finally { setFightBusy(false); }
-  }
+  }, [fightBusy, battleTeam, userId, t, setError, setFightBusy, setUser, setBattleResult, setBattleMeta, setBattleReward, setPvpOutcome, setBattleIsNewFloor, setBattleChestDrop, setBattleBossChestDrop, setBattleCombatReport, setBattleTeamSnapshot, setOpponentName]);
 
-  async function handleDailyClaim() {
+  const handleDailyClaim = useCallback(async () => {
     if (!user || dailyClaimBusy) return;
     setDailyClaimBusy(true);
     try {
@@ -279,9 +283,9 @@ export function useGameActions(ctx) {
       setShowDaily(false);
     } catch (e) { setError(normalizeAppError(e, t)); }
     finally { setDailyClaimBusy(false); }
-  }
+  }, [user, dailyClaimBusy, withUserRetry, userId, t, setDailyClaimBusy, setUser, setShowDaily, setError]);
 
-  async function handleMapBattle(worldIdx, stageIdx) {
+  const handleMapBattle = useCallback(async (worldIdx, stageIdx) => {
     // Гейт как у handlePve/handleTowerFight: двойной клик не должен плодить
     // параллельные бои одного этапа (сервер и так отклонит второй, но лишний
     // запрос и ошибка-тост игроку не нужны).
@@ -325,16 +329,16 @@ export function useGameActions(ctx) {
       }
     } catch (e) { setError(normalizeAppError(e, t)); }
     finally { setFightBusy(false); }
-  }
+  }, [fightBusy, battleTeam, userId, t, setError, setMapContext, setFightBusy, setUser, setMapBattleResult, setMapBattleMeta, setShardResult]);
 
-  function resetMapBattle() {
+  const resetMapBattle = useCallback(() => {
     setMapBattleResult(null);
     setMapBattleMeta(null);
     setMapContext(null);
-  }
+  }, [setMapBattleResult, setMapBattleMeta, setMapContext]);
 
   // ── Башня ──
-  async function handleTowerFight(floor, focusTargetName, battleId) {
+  const handleTowerFight = useCallback(async (floor, focusTargetName, battleId) => {
     if (fightBusy) return;
     if (!battleTeam.length) { setError(t('errors.needBattleSquad')); return; }
     if (!battleId) { setError(t('errors.waitEnemy')); return; }
@@ -364,15 +368,16 @@ export function useGameActions(ctx) {
       setError(normalizeAppError(e, t));
     }
     finally { setFightBusy(false); }
-  }
-  function resetTowerResult() {
+  }, [fightBusy, battleTeam, userId, t, setError, setTowerFightError, setFightBusy, setUser, setTowerResult]);
+
+  const resetTowerResult = useCallback(() => {
     setTowerResult(null);
     setTowerFightError(null);
-  }
+  }, [setTowerResult, setTowerFightError]);
 
   // ── Территория ──
   // squadIndex — какой из трёх отрядов идёт в шахту и остаётся там добывать.
-  async function territoryAttack(slotKey, resType, slotIndex, squadIndex = 0) {
+  const territoryAttack = useCallback(async (slotKey, resType, slotIndex, squadIndex = 0) => {
     if (territoryAttackBusy) return;
     setTerritoryAttackBusy(true);
     setError('');
@@ -386,14 +391,14 @@ export function useGameActions(ctx) {
       setTerritoryBattleMeta(data.battleMeta || { mode: 'territory', resType, slotIndex, captured: data.captured });
     } catch (e) { setError(normalizeAppError(e, t)); }
     finally { setTerritoryAttackBusy(false); }
-  }
+  }, [territoryAttackBusy, userId, t, setTerritoryAttackBusy, setError, setUser, setTerritoryBattleResult, setTerritoryBattleMeta]);
 
-  function resetTerritoryBattle() {
+  const resetTerritoryBattle = useCallback(() => {
     setTerritoryBattleResult(null);
     setTerritoryBattleMeta(null);
-  }
+  }, [setTerritoryBattleResult, setTerritoryBattleMeta]);
 
-  async function territoryCollect(slotKey) {
+  const territoryCollect = useCallback(async (slotKey) => {
     try {
       const data = await api('/api/territory/collect', { userId, slotKey });
       setUser(data.user);
@@ -402,9 +407,9 @@ export function useGameActions(ctx) {
       setError(msg);
       return msg;
     }
-  }
+  }, [userId, t, setUser, setError]);
 
-  async function territoryCollectAll() {
+  const territoryCollectAll = useCallback(async () => {
     try {
       const data = await api('/api/territory/collect-all', { userId });
       setUser(data.user);
@@ -430,11 +435,11 @@ export function useGameActions(ctx) {
       setError(msg);
       return msg;
     }
-  }
+  }, [user, userId, t, setUser, setError]);
 
   // Досрочный отзыв отряда сжигает часть добытого — предупреждаем и называем
   // точные цифры до того, как игрок нажмёт «забрать».
-  async function territoryRelease(slotKey, warn = null) {
+  const territoryRelease = useCallback(async (slotKey, warn = null) => {
     if (warn) {
       const ok = await confirm({
         title: t('confirm.recallTitle'),
@@ -451,17 +456,17 @@ export function useGameActions(ctx) {
       setError(msg);
       return msg;
     }
-  }
+  }, [confirm, userId, t, setUser, setError]);
 
-  async function territoryExpand(resType) {
+  const territoryExpand = useCallback(async (resType) => {
     try {
       const data = await api('/api/territory/expand', { userId, resType });
       setUser(data.user);
     } catch(e) { setError(normalizeAppError(e, t)); }
-  }
+  }, [userId, t, setUser, setError]);
 
 
-  async function handleMaterialCraft(recipe) {
+  const handleMaterialCraft = useCallback(async (recipe) => {
     try {
       const data = await api('/api/craft/material', { userId, recipeId: recipe.id });
       setUser(data.user);
@@ -470,9 +475,9 @@ export function useGameActions(ctx) {
       setError(normalizeAppError(e, t));
       throw e;
     }
-  }
+  }, [userId, t, setUser, setError]);
 
-  async function handleUseCrafted(itemId) {
+  const handleUseCrafted = useCallback(async (itemId) => {
     try {
       const data = await api('/api/crafted/use', { userId, itemId });
       setUser(data.user);
@@ -481,12 +486,12 @@ export function useGameActions(ctx) {
       setError(normalizeAppError(e, t));
       throw e;
     }
-  }
+  }, [userId, t, setUser, setError]);
 
   // 1.9.0: ковка случайного предмета «1 из 3» на экране-алтаре. Показ награды
   // (setCraftReveal) остаётся за вызывающим — сначала докручивается барабан,
   // потом открывается карточка выпавшего предмета.
-  async function handleCraftRandom(slot, rarity, useLuckStone = false) {
+  const handleCraftRandom = useCallback(async (slot, rarity, useLuckStone = false) => {
     try {
       const data = await api('/api/equipment/craft-random', { userId, slot, rarity, useLuckStone });
       setUser(data.user);
@@ -496,13 +501,13 @@ export function useGameActions(ctx) {
       setError(normalizeAppError(e, t));
       throw e;
     }
-  }
+  }, [userId, t, setUser, setError]);
 
-  function revealCraftedItem(item) {
+  const revealCraftedItem = useCallback((item) => {
     if (item) setCraftReveal(item);
-  }
+  }, [setCraftReveal]);
 
-  async function handleSellEquip(item) {
+  const handleSellEquip = useCallback(async (item) => {
     if (!(await confirm({ title: t('confirm.sellTitle'), message: t('confirm.sellMsg', { name: item?.name || '' }), confirmLabel: t('confirm.sellOk') }))) return;
     try {
       // 1.9.71: сервер ждёт ключ ЭКЗЕМПЛЯРА (itemUid). recipeId шлём следом —
@@ -518,6 +523,7 @@ export function useGameActions(ctx) {
       setError(normalizeAppError(e, t));
       throw e;
     }
-  }
+  }, [confirm, userId, t, setUser, setError]);
+
   return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleHeroReset, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
 }

@@ -14,6 +14,7 @@
  * по-прежнему защищена серверным гейтом /api/real-shop/simulate. Ложно
  * запретить платёж хуже, чем показать ошибку на шаг позже.
  */
+import { ensureBufferPolyfill } from './ensureBuffer';
 
 export const LAMPORTS_PER_SOL = 1_000_000_000;
 export const USDC_DECIMALS = 6;
@@ -57,6 +58,8 @@ export function formatUsdc(raw) {
 
 /** Адрес USDC-ATA покупателя (детерминированный вывод, аккаунта может не быть). */
 async function defaultDeriveAta(owner, mint) {
+  // web3.js ждёт глобальный Buffer — полифилл грузим лениво перед импортом.
+  await ensureBufferPolyfill();
   const { PublicKey } = await import('@solana/web3.js');
   const {
     getAssociatedTokenAddress, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID,
