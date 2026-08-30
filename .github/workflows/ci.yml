@@ -14,10 +14,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # Node 24 — как в проде (Vercel project setting 24.x). Кроме того,
+          # `node --test 'tests/*.test.js'` с кавычками требует нативный glob
+          # node:test — он появился только в Node 21+, на Node 20 падает
+          # «Could not find tests/*.test.js».
+          node-version: 24
           cache: npm
           cache-dependency-path: |
             package-lock.json
