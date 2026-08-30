@@ -72,6 +72,14 @@ function levelRefund(hero, user = null) {
 
 /** Сколько алмазов вернётся за сброс навыков. Навыки качаются только за них. */
 function skillsRefund(hero, user = null) {
+  // Возврат от ФАКТИЧЕСКИ уплаченного (поле копит роут прокачки). Расчёт по
+  // ТЕКУЩЕЙ скидке лаборатории искажал цену в обе стороны: после сезонного
+  // ролловера (лаборатория = 1 ур., скидка 0) сброс возвращал ~100% уплаченного
+  // со скидкой — бесплатная карусель; наоборот, качал без скидки, сбросил со
+  // скидкой — получал 56% вместо 75%. Для старых героев без поля — прежняя
+  // формула (лучшая оценка, которую мы имеем).
+  const spent = Math.floor(Number(hero?.skillCrystalsSpent) || 0);
+  if (spent > 0) return { crystals: share(spent) };
   const off = 1 - skillDiscount(user);
   let crystals = 0;
   for (const s of hero?.skills || []) {
@@ -108,6 +116,7 @@ function resetLevel(hero, user = null) {
 function resetSkills(hero, user = null) {
   const refund = skillsRefund(hero, user);
   for (const s of hero?.skills || []) if (s) s.level = 0;
+  hero.skillCrystalsSpent = 0; // уплаченное возвращено — карусель закрыта
   return refund;
 }
 

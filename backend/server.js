@@ -1084,10 +1084,23 @@ function migratePlayerProfile(u) {
       return;
     }
     const kept = seen[h.templateId];
+    // Кто бы ни проиграл, его уровни навыков НЕ выбрасываем: переносим максимум
+    // по каждому слоту в оставшегося героя (с потолком MAX_SKILL_LEVEL). Иначе
+    // пара «1★ с прокачанными навыками» vs «2★ без навыков» молча хоронила все
+    // вложенные в навыки алмазы одной картой в рюкзак.
+    const mergeSkillLevels = (winner, loser) => {
+      for (const ls of loser.skills || []) {
+        const ws = (winner.skills || []).find((x) => x.slot === ls.slot);
+        if (ws) ws.level = Math.min(MAX_SKILL_LEVEL, Math.max(Number(ws.level) || 0, Number(ls.level) || 0));
+      }
+    };
     if (progressionScore(h) > progressionScore(kept)) {
+      mergeSkillLevels(h, kept);
       const idx = cleaned.indexOf(kept);
       cleaned[idx] = h;
       seen[h.templateId] = h;
+    } else {
+      mergeSkillLevels(kept, h);
     }
     backpackAddItem(u, 'card', h.templateId, 1);
   });
@@ -4974,6 +4987,17 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
         return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
       }
 
+      // Камень верной руки (2.0.22): не обязателен, но если положен — должен
+      // быть в наличии и сгорает при ЛЮБОМ исходе, как камни заточки.
+      // Проверка наличия — ДО любых списаний: раньше она стояла после charge/
+      // материалов/рубинов, и 400 LUCK_STONE_MISSING возвращался уже СО
+      // сгоревшими ресурсами (мутация фиксировалась ближайшим сейвом).
+      const wantStone = !!req.body.useLuckStone;
+      const hasStone = (user.materials?.[LUCK_STONE_ID] || 0) >= 1;
+      if (wantStone && !hasStone) {
+        return { status: 400, body: { error: 'Камня верной руки нет в запасе', code: 'LUCK_STONE_MISSING' } };
+      }
+
       // chargeResources (а не payCost): requestId-дедуп списания + audit-лог,
       // как в соседних тратах. canPayCost выше уже дал человеческую ошибку.
       const charge = ac.chargeResources(user, cost, {
@@ -4989,13 +5013,6 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       }
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
       payRubies(user, rubyCost);
-      // Камень верной руки (2.0.22): не обязателен, но если положен — должен
-      // быть в наличии и сгорает при ЛЮБОМ исходе, как камни заточки.
-      const wantStone = !!req.body.useLuckStone;
-      const hasStone = (user.materials?.[LUCK_STONE_ID] || 0) >= 1;
-      if (wantStone && !hasStone) {
-        return { status: 400, body: { error: 'Камня верной руки нет в запасе', code: 'LUCK_STONE_MISSING' } };
-      }
       if (wantStone) payMaterials(user, { [LUCK_STONE_ID]: 1 });
 
       /**
@@ -5114,6 +5131,14 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
         return { status: 400, body: { error: 'Рюкзак полон — освободите место' } };
       }
 
+      // Камень верной руки: проверка наличия ДО любых списаний — раньше она
+      // стояла после charge/материалов/рубинов, и 400 LUCK_STONE_MISSING
+      // приходил уже СО сгоревшими ресурсами.
+      const wantStone = !!req.body.useLuckStone;
+      if (wantStone && (user.materials?.[LUCK_STONE_ID] || 0) < 1) {
+        return { status: 400, body: { error: 'Камня верной руки нет в запасе', code: 'LUCK_STONE_MISSING' } };
+      }
+
       const charge = ac.chargeResources(user, cost, {
         actionType: 'equipment_craft_random',
         requestId: req.securityContext?.requestId,
@@ -5130,10 +5155,6 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
 
       // Шанс крафта — тот же, что на экране рецептов: алтарь «1 из 3» это тот
       // же крафт экипировки, только предмет выбирается случайно.
-      const wantStone = !!req.body.useLuckStone;
-      if (wantStone && (user.materials?.[LUCK_STONE_ID] || 0) < 1) {
-        return { status: 400, body: { error: 'Камня верной руки нет в запасе', code: 'LUCK_STONE_MISSING' } };
-      }
       if (wantStone) payMaterials(user, { [LUCK_STONE_ID]: 1 });
       const craftChance = gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
       if (Math.random() >= craftChance) {
@@ -5465,7 +5486,11 @@ app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
         return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
       }
 
-      skill.level += 1;
+      skill.level = (Number(skill.level) || 0) + 1;
+      // Фактически уплаченное — для честного возврата при сбросе (hero-reset):
+      // возврат по ТЕКУЩЕЙ скидке лаборатории искажал цену в обе стороны
+      // (бесплатный сброс после сезонного ролловера / недовозврат 56% вместо 75%).
+      hero.skillCrystalsSpent = (Number(hero.skillCrystalsSpent) || 0) + cost;
       const result = {
         status: 200,
         body: {
@@ -7303,6 +7328,9 @@ function restoreCatalogHeroes(user) {
   for (const hero of user.heroes || []) {
     syncHeroFromTemplate(hero, byId[hero.templateId]);
   }
+  // Состав мог сжаться (purge): снимок обязан сдвинуться, иначе recovery
+  // воскресит удалённых при следующей загрузке — как после fusion/дедупа.
+  if (removed > 0) refreshHeroRosterSnapshot(user);
 
   let added = 0;
   const addedIds = [];

@@ -8,7 +8,10 @@ import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
+vi.mock('../utils/api.js', () => ({
+  api: vi.fn(() => Promise.resolve({})),
+  makeRequestId: () => 'req_test_fixed',
+}));
 
 import ForgeAltar from './ForgeAltar';
 import ForgeTab from '../tabs/ForgeTab';
@@ -120,7 +123,7 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     // 2.0.22: кнопка открывает окно выбора камня, ковка начинается уже оттуда.
     fireEvent.click(screen.getByRole('button', { name: /^Скрафтить$/i }));
     fireEvent.click(await screen.findByRole('button', { name: /Без камня/i }));
-    await waitFor(() => expect(onCraftRandom).toHaveBeenCalledWith('weapon', 'common', false));
+    await waitFor(() => expect(onCraftRandom).toHaveBeenCalledWith('weapon', 'common', false, 'req_test_fixed'));
     await waitFor(() => expect(onReveal).toHaveBeenCalledWith(item), { timeout: 4000 });
   });
 

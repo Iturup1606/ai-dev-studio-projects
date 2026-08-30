@@ -87,7 +87,7 @@ describe('пул случайного крафта', () => {
 describe('роут /api/equipment/craft-random', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const idx = SRC.indexOf("app.post('/api/equipment/craft-random'");
-  const route = SRC.slice(idx, idx + 3600);
+  const route = SRC.slice(idx, idx + 4400);
 
   it('роут зарегистрирован', () => {
     assert.ok(idx > 0, 'роут должен существовать');
@@ -112,6 +112,15 @@ describe('роут /api/equipment/craft-random', () => {
 
   it('списание идёт через chargeResources (дедуп + аудит)', () => {
     assert.match(route, /ac\.chargeResources\(user, cost/);
+  });
+
+  it('камень верной руки проверяется ДО любых списаний', () => {
+    // Раньше 400 LUCK_STONE_MISSING приходил ПОСЛЕ charge/материалов/рубинов —
+    // игрок без камня платил за крафт, который даже не начался.
+    const checkIdx = route.indexOf('LUCK_STONE_MISSING');
+    const chargeIdx = route.indexOf('ac.chargeResources');
+    assert.ok(checkIdx > 0 && chargeIdx > 0, 'обе метки должны быть в роуте');
+    assert.ok(checkIdx < chargeIdx, 'проверка камня обязана стоять раньше chargeResources');
   });
 
   it('кровавые рубины проверяются ДО списаний и потом снимаются', () => {

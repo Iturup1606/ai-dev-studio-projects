@@ -33,6 +33,14 @@ function ensureDailyQuests(user) {
   if (!user.dailyQuests || user.dailyQuests.date !== today) {
     user.dailyQuests = { date: today, progress: {}, claimed: [] };
   }
+  // Запись того же дня могла повредиться в KV (обрыв записи, ручная правка):
+  // без валидации dq.progress/dq.claimed любой questProgress/publicDailyQuests
+  // падал TypeError'ом — в окне grant→save крафта это 500 ПОСЛЕ выдачи предмета
+  // в память и ДО сохранения.
+  if (!user.dailyQuests.progress || typeof user.dailyQuests.progress !== 'object') {
+    user.dailyQuests.progress = {};
+  }
+  if (!Array.isArray(user.dailyQuests.claimed)) user.dailyQuests.claimed = [];
   return user.dailyQuests;
 }
 
@@ -44,7 +52,9 @@ function questProgress(user, metric, amount = 1) {
   try { require('./weekly-goals').weeklyProgress(user, metric, amount); } catch { /* необязательная система */ }
   // The returning-player chain listens to the same authoritative gameplay metrics.
   // Lazy require avoids coupling profile migration to this optional system.
-  require('./returning-quests').returningQuestProgress(user, metric, amount);
+  // Тоже необязательная система: её сбой не должен ронять основное действие
+  // (крафт/бой) в окне между выдачей награды и сохранением.
+  try { require('./returning-quests').returningQuestProgress(user, metric, amount); } catch { /* необязательная система */ }
 }
 
 function publicDailyQuests(user) {

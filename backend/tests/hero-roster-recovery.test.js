@@ -149,6 +149,14 @@ describe('БАГ 3: связки в server.js (source-check)', () => {
     assert.match(src, /progressionScore\(h\) > progressionScore\(kept\)/, 'выбор копии по скорингу');
   });
 
+  it('дедуп НЕ выбрасывает уровни навыков проигравшей копии — мержит в оставшегося', () => {
+    // Пара «1★ с прокачанными навыками» vs «2★ без навыков»: скоринг оставит
+    // двухзвёздного, но уровни навыков обязаны переехать к нему по слотам —
+    // иначе вложенные алмазы сгорали одной картой в рюкзак.
+    assert.match(src, /mergeSkillLevels/, 'есть перенос уровней навыков');
+    assert.match(src, /Math\.min\(MAX_SKILL_LEVEL, Math\.max/, 'перенос с потолком MAX_SKILL_LEVEL');
+  });
+
   it('дедуп и fusion обновляют снимок ростера', () => {
     const dedupIdx = src.indexOf('дубликаты → рюкзак');
     assert.ok(dedupIdx > 0);

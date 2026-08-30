@@ -189,3 +189,44 @@ describe('ставка возврата', () => {
     assert.equal(s.statLevels.refund.crystals, 0);
   });
 });
+
+describe('возврат от ФАКТИЧЕСКИ уплаченного (skillCrystalsSpent)', () => {
+  // Роут прокачки копит реально списанные алмазы на герое. Возврат по ТЕКУЩЕЙ
+  // скидке лаборатории искажал цену в обе стороны: после сезонного ролловера
+  // (лаба = 1 ур.) сброс возвращал ~100% уплаченного со скидкой — карусель.
+  const withLab = (level) => ({ buildings: { laboratoriya: { level } } });
+
+  it('ролловер снёс лабораторию — возврат всё равно 75% от уплаченного', () => {
+    // Прокачал навык 0→5 со скидкой 25% (лаба 20): уплачено X = Σcost×0.75.
+    const { buildingDiscount } = require('../building-bonuses');
+    const off = 1 - buildingDiscount(20);
+    let spent = 0;
+    for (let l = 0; l < 5; l += 1) spent += Math.round(skillUpgradeCost(l, 'crystals') * off);
+    const h = hero({ skills: [{ slot: 1, level: 5 }], skillCrystalsSpent: spent });
+
+    const refund = reset.skillsRefund(h, withLab(1)).crystals; // лаба снесена ролловером
+    assert.equal(refund, Math.floor(spent * 0.75), 'ровно 75% от фактически уплаченного');
+    // Старая формула (по ТЕКУЩЕЙ скидке 0%) вернула бы заметно больше — карусель.
+    let fullPrice = 0;
+    for (let l = 0; l < 5; l += 1) fullPrice += skillUpgradeCost(l, 'crystals');
+    assert.ok(refund < Math.floor(fullPrice * 0.75), 'бесплатного сброса больше нет');
+  });
+
+  it('resetSkills обнуляет счётчик уплаченного — карусель закрыта', () => {
+    const h = hero({ skills: [{ slot: 1, level: 3 }], skillCrystalsSpent: 900 });
+    const refund = reset.resetSkills(h);
+    assert.equal(refund.crystals, Math.floor(900 * 0.75));
+    assert.equal(h.skillCrystalsSpent, 0, 'счётчик обнулён');
+    assert.equal(reset.resetSkills(h).crystals, 0, 'повторный сброс того же героя не платит второй раз');
+  });
+
+  it('герой без поля (прокачан до учёта) — прежняя формула-фолбэк', () => {
+    const withField = hero({ skills: [{ slot: 1, level: 4 }], skillCrystalsSpent: 100 });
+    const legacy = hero({ skills: [{ slot: 1, level: 4 }] });
+    // У обоих одинаковые навыки; у первого фолбэк не используется даже когда
+    // поле меньше «честной» цены — поле приоритетно (оно и есть честная цена).
+    assert.equal(reset.skillsRefund(withField).crystals, Math.floor(100 * 0.75));
+    assert.ok(reset.skillsRefund(legacy).crystals > Math.floor(100 * 0.75),
+      'без поля считаем по ценам таблицы, как раньше');
+  });
+});

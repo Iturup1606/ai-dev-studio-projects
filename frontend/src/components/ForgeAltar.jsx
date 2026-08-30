@@ -6,6 +6,7 @@ import { equipName } from '../utils/equipText';
 import { forgeAsset, materialAsset } from '../utils/imageAssets';
 import { craftGroup, craftPool, poolCost, poolMaterials, poolRubies, RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES } from '../utils/craftPool';
 import { applyForgeDiscount, forgeDiscount } from '../utils/forgeDiscount';
+import { makeRequestId } from '../utils/api';
 
 /**
  * Шанс удачного крафта по редкости — зеркало серверных GEAR_CRAFT_CHANCE
@@ -61,6 +62,8 @@ export default function ForgeAltar({
   const [msg, setMsg] = useState('');
   const [preview, setPreview] = useState(null);
   const timers = useRef([]);
+  // requestId текущей попытки ковки — переживает потерянный ответ (см. craft()).
+  const attemptReqId = useRef(null);
 
   useEffect(() => () => { timers.current.forEach(clearTimeout); }, []);
 
@@ -114,12 +117,18 @@ export default function ForgeAltar({
     if (!canCraft || typeof onCraftRandom !== 'function') return;
     setBusy(true);
     setSpinIdx(0);
+    // Один requestId на ПОПЫТКУ ковки: если ответ потерялся (обрыв сети,
+    // 15-секундный abort), повторный клик пойдёт с тем же id, и сервер отдаст
+    // сохранённый результат вместо ВТОРОГО списания за тот же крафт.
+    if (!attemptReqId.current) attemptReqId.current = makeRequestId();
     const startedAt = Date.now();
     // Барабан крутится, пока идёт запрос; останавливаем не раньше SPIN_MIN_MS,
     // чтобы анимация не мигала на быстром ответе.
     const spin = setInterval(() => setSpinIdx((i) => (i + 1) % Math.max(1, ordered.length)), SPIN_STEP_MS);
     try {
-      const data = await onCraftRandom(slot, rarity, withStone);
+      const data = await onCraftRandom(slot, rarity, withStone, attemptReqId.current);
+      // Осмысленный ответ получен — попытка закрыта, следующий клик = новая.
+      attemptReqId.current = null;
       const wait = Math.max(0, SPIN_MIN_MS - (Date.now() - startedAt));
       await new Promise((resolve) => { const id = setTimeout(resolve, wait); timers.current.push(id); });
       clearInterval(spin);
@@ -133,12 +142,22 @@ export default function ForgeAltar({
           flash(t('forge.craftFailed', { chance: Math.round((data.chance || 0) * 100) }));
           return;
         }
+        // Повтор requestId после вытеснения replay-кэша: предмет выдан раньше
+        // и лежит в рюкзаке — скажем это, а не оставим игрока в тишине.
+        if (data?.idempotentReplay) {
+          flash(t('forge.craftAlreadyProcessed'));
+          return;
+        }
         onReveal?.(data?.item);
       }, 420);
       timers.current.push(id);
     } catch (e) {
       clearInterval(spin);
       setSpinIdx(-1);
+      // Сервер ОТВЕТИЛ отказом (4xx) — операция не выполнялась, попытка
+      // закрыта. А вот при обрыве сети (без status) id сохраняем: следующий
+      // клик должен попасть в дедуп, а не во второе списание.
+      if (e?.status) attemptReqId.current = null;
       flash(e?.message || t('forge.craftError'));
     } finally {
       setBusy(false);

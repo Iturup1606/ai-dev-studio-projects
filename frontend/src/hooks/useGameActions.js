@@ -491,9 +491,11 @@ export function useGameActions(ctx) {
   // 1.9.0: ковка случайного предмета «1 из 3» на экране-алтаре. Показ награды
   // (setCraftReveal) остаётся за вызывающим — сначала докручивается барабан,
   // потом открывается карточка выпавшего предмета.
-  const handleCraftRandom = useCallback(async (slot, rarity, useLuckStone = false) => {
+  const handleCraftRandom = useCallback(async (slot, rarity, useLuckStone = false, requestId = undefined) => {
     try {
-      const data = await api('/api/equipment/craft-random', { userId, slot, rarity, useLuckStone });
+      // requestId держится на попытку ковки (см. ForgeAltar): ответ потерян —
+      // повторный клик идёт с ТЕМ ЖЕ id и сервер дедупит, а не списывает дважды.
+      const data = await api('/api/equipment/craft-random', { userId, slot, rarity, useLuckStone }, requestId ? { requestId } : {});
       setUser(data.user);
       setError('');
       return data;

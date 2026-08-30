@@ -1682,6 +1682,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     chanceLabel: 'Craft chance',
     stoneHint: 'Steady Hand Stone: +10% chance, consumed either way',
     craftFailed: 'The craft failed — the chance was {{chance}}%. Rubies and materials are spent.',
+    craftAlreadyProcessed: 'This request was already processed — the item is waiting in your backpack.',
     altarForging: 'Forging…',
     altarRandomOf: 'Random item — 1 of {n}',
     altarHint: 'Tap to start the random roll',
