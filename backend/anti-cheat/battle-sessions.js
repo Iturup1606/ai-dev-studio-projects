@@ -69,9 +69,15 @@ async function kvConsume(key, consumedTtlMs) {
     const payload = result[1];
     return { ok: true, session: typeof payload === 'string' ? JSON.parse(payload) : payload };
   } catch (e) {
-    // Атомарный путь недоступен (KV/скрипт/parse) — пусть вызывающий
-    // откатится на неатомарную проверку сессии, а не 500.
+    // Redis есть, но eval упал (деградация Upstash, скрипт, parse).
+    // Fail-CLOSED: откат на неатомарный GET→проверка→SET здесь недопустим —
+    // в окно деградации N параллельных consume одной сессии на разных
+    // инстансах выдали бы награду N раз. Вызывающий отвечает 503, сессия
+    // не сгорает, игрок повторяет запрос.
     console.error('⚠️  kvConsume:', e.message);
+    if (getRedis()) return { ok: false, reason: 'kv_unavailable' };
+    // Redis исчез между проверками (file/memory режим) — там гонки нет,
+    // однопроцессный синхронный участок: можно на неатомарный fallback.
     return null;
   }
 }
@@ -135,6 +141,7 @@ async function consumePveBattleSession(user, battleId) {
   const atomic = await kvConsume(pveKvKey(user.id, battleId), CONSUMED_TTL_MS);
   if (atomic) {
     if (!atomic.ok) {
+      if (atomic.reason === 'kv_unavailable') return { ok: false, error: 'Хранилище боевых сессий временно недоступно — повторите попытку', code: 'BATTLE_SESSION_STORE_UNAVAILABLE' };
       if (atomic.reason === 'consumed') return { ok: false, error: 'Этот бой уже завершён', code: 'BATTLE_ALREADY_PLAYED' };
       if (atomic.reason === 'expired') return { ok: false, error: 'Сессия боя истекла', code: 'BATTLE_SESSION_EXPIRED' };
       return { ok: false, error: 'Сессия боя не найдена или истекла — обновите превью', code: 'BATTLE_SESSION_INVALID' };
@@ -144,6 +151,8 @@ async function consumePveBattleSession(user, battleId) {
     return { ok: true, session: atomic.session };
   }
 
+  // Неатомарный путь — только file/memory режим (redis отсутствует): там один
+  // процесс, параллельной гонки между инстансами нет, GET→проверка→SET безопасен.
   const session = await getPveBattleSession(user, battleId);
   if (!session) return { ok: false, error: 'Сессия боя не найдена или истекла — обновите превью', code: 'BATTLE_SESSION_INVALID' };
   if (session.consumed) return { ok: false, error: 'Этот бой уже завершён', code: 'BATTLE_ALREADY_PLAYED' };
@@ -191,6 +200,7 @@ async function consumePvpSession(user, pvpSessionId) {
   const atomic = await kvConsume(pvpKvKey(user.id, pvpSessionId), CONSUMED_TTL_MS);
   if (atomic) {
     if (!atomic.ok) {
+      if (atomic.reason === 'kv_unavailable') return { ok: false, error: 'Хранилище боевых сессий временно недоступно — повторите попытку', code: 'BATTLE_SESSION_STORE_UNAVAILABLE' };
       if (atomic.reason === 'consumed') return { ok: false, error: 'Этот PvP-бой уже проведён', code: 'PVP_ALREADY_PLAYED' };
       if (atomic.reason === 'expired') return { ok: false, error: 'PvP-сессия истекла', code: 'PVP_SESSION_EXPIRED' };
       return { ok: false, error: 'PvP-сессия не найдена — обновите превью арены', code: 'PVP_SESSION_INVALID' };
@@ -200,6 +210,8 @@ async function consumePvpSession(user, pvpSessionId) {
     return { ok: true, session: atomic.session };
   }
 
+  // Неатомарный путь — только file/memory режим (redis отсутствует): гонки
+  // между инстансами нет, однопроцессный синхронный участок.
   pruneExpiredSessions(user);
   const s = ensureSecurityProfile(user);
   let session = s.pvpSessions[pvpSessionId];

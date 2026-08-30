@@ -564,7 +564,11 @@ function registerBattleRoutes(app, deps) {
     }
 
     const sessionResult = await ac.consumePveBattleSession(user, battleId);
-    if (!sessionResult.ok) return res.status(400).json(sessionResult);
+    // Хранилище сессий деградировало → fail-closed 503: бой не стартует,
+    // сессия не сгорает, клиент повторит (двойная выдача наград недопустима).
+    if (!sessionResult.ok) {
+      return res.status(sessionResult.code === 'BATTLE_SESSION_STORE_UNAVAILABLE' ? 503 : 400).json(sessionResult);
+    }
 
     // Чужие типы сессий (башня, волны) этот роут не обслуживает — иначе бой
     // башни через /api/battle/pve обходил бы пул towerEnergy.
@@ -822,7 +826,10 @@ function registerBattleRoutes(app, deps) {
     }
 
     const sessionResult = await ac.consumePvpSession(user, pvpSessionId);
-    if (!sessionResult.ok) return res.status(400).json(sessionResult);
+    // Как в PvE: деградация хранилища сессий → fail-closed 503, сессия жива.
+    if (!sessionResult.ok) {
+      return res.status(sessionResult.code === 'BATTLE_SESSION_STORE_UNAVAILABLE' ? 503 : 400).json(sessionResult);
+    }
 
     applyPassiveIncome(user);
 
@@ -1076,7 +1083,10 @@ function registerBattleRoutes(app, deps) {
     }
 
     const sessionResult = await ac.consumePveBattleSession(user, battleId);
-    if (!sessionResult.ok) return res.status(400).json(sessionResult);
+    // Как в /api/battle/pve: деградация хранилища сессий → fail-closed 503.
+    if (!sessionResult.ok) {
+      return res.status(sessionResult.code === 'BATTLE_SESSION_STORE_UNAVAILABLE' ? 503 : 400).json(sessionResult);
+    }
 
     // Роут башни принимает только сессии типа 'tower' — иначе бой подземелья
     // через /api/tower/fight обходил бы пул dungeonEnergy.
