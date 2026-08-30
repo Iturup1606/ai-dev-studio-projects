@@ -153,6 +153,20 @@ function snapshotHeroRoster(user) {
 }
 
 /**
+ * Вызывать ТОЛЬКО после подтверждённого (легального) изменения размера ростера:
+ * дедуп дубликатов в миграции, fusion-сжигание. Легальное сжатие обязано
+ * сдвинуть и пик, и снимок — иначе recoverHeroRosterIfNeeded принимает его за
+ * потерю и откатывает ростер на старый снимок (навыки = 0) при каждой загрузке.
+ */
+function refreshHeroRosterSnapshot(user) {
+  if (!user) return;
+  const heroes = Array.isArray(user.heroes) ? user.heroes : [];
+  user._heroesPeakCount = heroes.length;
+  user._heroesSnapshot = JSON.parse(JSON.stringify(heroes));
+  user._heroesSnapshotAt = Date.now();
+}
+
+/**
  * If migration accidentally dropped heroes, restore the last snapshot and remap.
  * @returns {boolean} true if roster was recovered
  */
@@ -165,8 +179,24 @@ function recoverHeroRosterIfNeeded(user, ctx) {
   console.warn(
     `♻️  Игрок ${user.id}: восстановление героев из снимка (${current} → ${user._heroesSnapshot.length})`,
   );
-  user.heroes = JSON.parse(JSON.stringify(user._heroesSnapshot));
+  // MERGE, а не полная замена: текущий ростер мог быть свежее снимка (игрок
+  // качал навыки/уровни ПОСЛЕ снимка), и замена затирала эту прокачку нулями
+  // из старого снимка. Живых героев не трогаем, из снимка добираем только
+  // пропавших.
+  const currentHeroes = Array.isArray(user.heroes) ? user.heroes : [];
+  const heroKey = (h) => h?.uid || `${h?.templateId || ''}:${h?.name || ''}`;
+  const currentKeys = new Set(currentHeroes.map(heroKey).filter(Boolean));
+  const missing = user._heroesSnapshot.filter((h) => {
+    const key = heroKey(h);
+    return key && !currentKeys.has(key);
+  });
+  user.heroes = [
+    ...currentHeroes,
+    ...JSON.parse(JSON.stringify(missing)),
+  ];
   remapHeroRoster(user, ctx);
+  user._heroesSnapshot = JSON.parse(JSON.stringify(user.heroes));
+  user._heroesSnapshotAt = Date.now();
   return true;
 }
 
@@ -333,6 +363,7 @@ module.exports = {
   resolveHeroTemplateId,
   syncHeroFromTemplate,
   snapshotHeroRoster,
+  refreshHeroRosterSnapshot,
   recoverHeroRosterIfNeeded,
   remapHeroRoster,
   purgeInvalidHeroes,

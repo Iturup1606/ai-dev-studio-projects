@@ -613,6 +613,7 @@ const heroesConfig = JSON.parse(
 const {
   migrateUserHeroData,
   reconcileHeroRoster,
+  refreshHeroRosterSnapshot,
   STARTER_HERO_IDS,
 } = require('./hero-migration');
 
@@ -1066,6 +1067,15 @@ function migratePlayerProfile(u) {
 
   const seen = {};
   const cleaned = [];
+  // Какую копию дубликата оставить: звёзды важнее всего, затем ПРОКАЧКА НАВЫКОВ
+  // (раньше навыки не считались — оставлялась копия с skills=0, и игрок терял
+  // прокачку), затем уровень.
+  const skillScore = (hero) =>
+    (hero.skills || []).reduce((sum, s) => sum + (Number(s?.level) || 0), 0);
+  const progressionScore = (hero) =>
+    (Number(hero?.stars) || 0) * 1_000_000
+    + skillScore(hero) * 10_000
+    + (Number(hero?.level) || 0);
   (u.heroes || []).forEach(h => {
     if (!h?.templateId) return;
     if (!seen[h.templateId]) {
@@ -1074,7 +1084,7 @@ function migratePlayerProfile(u) {
       return;
     }
     const kept = seen[h.templateId];
-    if (h.stars > kept.stars || (h.stars === kept.stars && h.level > kept.level)) {
+    if (progressionScore(h) > progressionScore(kept)) {
       const idx = cleaned.indexOf(kept);
       cleaned[idx] = h;
       seen[h.templateId] = h;
@@ -1084,6 +1094,9 @@ function migratePlayerProfile(u) {
   if (cleaned.length !== (u.heroes || []).length) {
     console.log(`🧹 Игрок ${u.id}: дубликаты → рюкзак (${(u.heroes || []).length - cleaned.length} карт)`);
     u.heroes = cleaned;
+    // Легальное сжатие ростера: снимок и пик обязаны сдвинуться, иначе
+    // recoverHeroRosterIfNeeded откатит ростер на дедуп при каждой загрузке.
+    refreshHeroRosterSnapshot(u);
   }
   // 1.9.18: очки экспертизы переезжают в общий список характеристик (1 очко =
   // 2 уровня строки), после чего экспертизы как отдельной прокачки больше нет.
@@ -8382,6 +8395,9 @@ if (!Array.isArray(rawSacrifice)) return null;
   // повис бы в displaySlots. Чистим сразу же, тем же ensureDisplaySlots.
   ensureDisplaySlots(user);
   hero.stars += 1;
+  // Fusion — легальное сжатие ростера: без обновления снимка recovery
+  // вернул бы сожжённых героев при следующей загрузке.
+  refreshHeroRosterSnapshot(user);
 
   const fused = {
     status: 200,
