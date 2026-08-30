@@ -5,7 +5,7 @@ import { equipImageSrc } from '../utils/backpackItems';
 import { equipName } from '../utils/equipText';
 import { forgeAsset, materialAsset } from '../utils/imageAssets';
 import { craftGroup, craftPool, poolCost, poolMaterials, poolRubies, RANDOM_CRAFT_SLOTS, RANDOM_CRAFT_RARITIES } from '../utils/craftPool';
-import { applyForgeDiscount } from '../utils/forgeDiscount';
+import { applyForgeDiscount, forgeDiscount } from '../utils/forgeDiscount';
 
 /**
  * Шанс удачного крафта по редкости — зеркало серверных GEAR_CRAFT_CHANCE
@@ -80,7 +80,12 @@ export default function ForgeAltar({
   const needMaterials = useMemo(() => poolMaterials(pool), [pool]);
   // Кровавые рубины (2.0.23): нужны каждому рецепту. Живут отдельным полем
   // профиля, а не в resources, — поэтому и остаток берём отдельным пропом.
-  const needRubies = useMemo(() => poolRubies(pool), [pool]);
+  // Скидка кузницы действует и на рубины (сервер списывает со скидкой) —
+  // иначе витрина показывала цену выше реального списания.
+  const needRubies = useMemo(
+    () => Math.round(poolRubies(pool) * (1 - forgeDiscount(kuznitsaLevel))),
+    [pool, kuznitsaLevel],
+  );
   const haveRubies = Math.floor(Number(bloodRubies) || 0);
 
   const forgeNeed = FORGE_RARITY_LEVEL[rarity] || 1;
