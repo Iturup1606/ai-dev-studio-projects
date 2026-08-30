@@ -504,7 +504,23 @@ function ensureUserGameSeason(user, now = Date.now()) {
     user.gameSeasonStartedAt = season.startAt;
     return { reset: false, migrated: true, ...season };
   }
-  if (user.gameSeasonId !== season.seasonId) return rolloverUserSeason(user, now);
+  if (user.gameSeasonId !== season.seasonId) {
+    // Не ролловерим, пока эпоха не разрешена чтением maintenance-блоба (см.
+    // комментарий у epochResolved): инстанс с недочитанным блобом считал
+    // ЧУЖОЙ seasonId и сбрасывал игроку застройку/рейтинг/дневные задания,
+    // а корректный инстанс потом повторял сброс — двойной вайп после деплоев
+    // (симптомы BUG-4: weekly-шкалы и счётчики арены «обнуляются сами»).
+    if (!isGameSeasonEpochResolved()) {
+      console.warn('[game-season][rollover-deferred]', JSON.stringify({
+        userId: user.id, have: user.gameSeasonId, want: season.seasonId,
+      }));
+      return { reset: false, deferred: true, ...season };
+    }
+    console.warn('[game-season][rollover]', JSON.stringify({
+      userId: user.id, from: user.gameSeasonId, to: season.seasonId,
+    }));
+    return rolloverUserSeason(user, now);
+  }
   return { reset: false, ...season };
 }
 

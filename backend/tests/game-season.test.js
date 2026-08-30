@@ -18,6 +18,11 @@ const { attackSeasonFinale, publicSeasonFinale } = require('../season-finale');
 const { startReturningCampaign, returningQuestProgress, publicReturningCampaign, claimReturningQuest } = require('../returning-quests');
 const { simulateFirstSession } = require('../first-session-simulator');
 
+// Тесты этого файла проверяют МЕХАНИКУ сезонных сбросов — разрешаем эпоху
+// явно (с 30.08 сброс откладывается, пока эпоха не разрешена чтением
+// maintenance-блоба — гейт BUG-1/BUG-4; в проде флаг ставит loadDataFromDisk).
+require('../game-season').__setEpochResolvedForTests(true);
+
 describe('unified 30-day game season', () => {
   it('uses exact contiguous 30-day windows', () => {
     const first = currentGameSeason(GAME_SEASON_EPOCH + 1);

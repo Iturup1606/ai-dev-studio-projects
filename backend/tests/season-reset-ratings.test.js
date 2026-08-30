@@ -17,6 +17,10 @@ const { ensurePvpSeasonUser } = require('../pvp-season');
 const { currentGameSeason } = require('../game-season');
 const LB = require('../leaderboards');
 
+// Тесты проверяют механику сезонного сброса — эпоху разрешаем явно (с 30.08
+// сброс отложен, пока эпоха не разрешена чтением maintenance-блоба — BUG-1/4).
+require('../game-season').__setEpochResolvedForTests(true);
+
 const heroPower = () => 500;
 
 function player(extra = {}) {

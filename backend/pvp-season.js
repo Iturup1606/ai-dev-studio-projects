@@ -8,7 +8,7 @@ const { effectiveLordAvatarId } = require('./leaderboards');
 // превратилось в копейки — приводим к общему масштабу.
 const { ECON_SCALE } = require('./economy');
 const { displayLordName } = require('./lord-name');
-const { currentGameSeason } = require('./game-season');
+const { currentGameSeason, isGameSeasonEpochResolved } = require('./game-season');
 const DEFAULT_RATING = 1000;
 const MIN_RATING = 800;
 /**
@@ -100,6 +100,19 @@ function ensurePvpSeasonUser(user, { applySeasonReset = true } = {}) {
 
   const season = currentSeasonInfo();
   if (applySeasonReset && user.seasonId !== season.seasonId) {
+    // Как и у игрового сезона (ensureUserGameSeason): не сбрасываем рейтинг,
+    // пока эпоха не разрешена чтением maintenance-блоба — иначе инстанс с
+    // недочитанным блобом обнулял арену при каждом деплое (симптом BUG-4
+    // «счётчики арены сбрасываются после обновлений»).
+    if (!isGameSeasonEpochResolved()) {
+      console.warn('[pvp-season][reset-deferred]', JSON.stringify({
+        userId: user.id, have: user.seasonId || null, want: season.seasonId,
+      }));
+      if (user.seasonPoints == null) user.seasonPoints = 0;
+      if (user.seasonPvpWins == null) user.seasonPvpWins = 0;
+      if (user.seasonPvpLosses == null) user.seasonPvpLosses = 0;
+      return user;
+    }
     user.seasonId = season.seasonId;
     user.seasonPoints = 0;
     user.seasonRewardsClaimed = [];
