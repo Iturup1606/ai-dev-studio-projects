@@ -8,6 +8,8 @@
     "dev:backend": "npm run dev --prefix backend",
     "dev:all": "npm run dev:backend & npm run dev:frontend",
     "build": "npm run build --prefix frontend",
+    "test": "npm run test --prefix backend && npm run test --prefix frontend",
+    "lint": "npm run lint --prefix backend && npm run lint --prefix frontend",
     "start:backend": "npm run start --prefix backend",
     "smoke:api": "node scripts/smoke-api.mjs",
     "test:persistence": "node scripts/verify-persistence.mjs",

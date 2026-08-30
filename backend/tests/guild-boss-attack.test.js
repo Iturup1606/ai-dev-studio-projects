@@ -667,11 +667,13 @@ test('параллельные /api/guild/mine пересчитывают HP б�
     ]);
     assert.equal(r1.status, 200);
     assert.equal(r2.status, 200);
-    // Предзагрузка ростера теперь кешируется в users + троттлинг, поэтому число
-    // findUser варьируется от гонки (3–4): 2 на HP-пересчёт + 1–2 на подгрузку u2
-    // (второй запрос может найти u2 уже в кеше). Главный инвариант — дедуп самого
-    // пересчёта HP (powerPending=false, scaledPower=2400) — проверяем ниже.
-    assert.ok(findUserCalls >= 2 && findUserCalls <= 4, `ожидалось 2–4 findUser, было ${findUserCalls}`);
+    // Предзагрузка ростера кешируется в users + троттлинг, а члены читаются
+    // батчем (аудит 1-9), поэтому число findUser варьируется от гонки (1–4):
+    // 1 на HP-пересчёт (u2; u1 уже в users) + 0–2 на подгрузку ростера
+    // (мог найти u2 уже в кеше или пропустить по троттлу). Главный инвариант —
+    // дедуп самого пересчёта HP (powerPending=false, scaledPower=2400) —
+    // проверяем ниже.
+    assert.ok(findUserCalls >= 1 && findUserCalls <= 4, `ожидалось 1–4 findUser, было ${findUserCalls}`);
     assert.equal(guild.boss.powerPending, false);
     assert.equal(guild.boss.scaledPower, 2400);
   } finally {

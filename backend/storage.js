@@ -1057,6 +1057,15 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
     return parsed;
   }
 
+  // Дешёвое чтение ТОЛЬКО версии blob (аудит 1-11): refresh сверяет её первой
+  // и не тянет весь payload (сотни КБ), пока blob реально не изменился.
+  // Намеренно НЕ обновляет локальное `version`: версия и syncedJson меняются
+  // только вместе (load/save) — иначе CAS в save прошёл бы со старой базой
+  // merge и затёр бы чужие изменения без конфликта.
+  async function loadVersion() {
+    return parseStorageVersion(await redis.get(verKey));
+  }
+
   // После записи blob'а синхронизируем ЖИВУЮ карту гильдий (liveGuilds ===
   // guildsRef инстанса) со свежими данными из KV. Без этого stale-гильдия
   // оставалась в памяти инстанса и при следующем ЧИСТОМ сохранении (без CAS-
@@ -1092,6 +1101,16 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
       return { ok: true, version, unchanged: true };
     }
     let payloadObj = { ...(guilds || {}), _savedAt: Date.now() };
+    // Снимок payload текущей попытки (аудит 1-12). Инвариант на входе в
+    // итерацию: payloadSnapshot === snapshotOf(payloadObj). Первая попытка
+    // переиспользует startSnapshot: между snapshotOf(guilds) и
+    // JSON.stringify(payloadObj) в eval нет await — оба описывают одно
+    // состояние (snapshotOf пропускает _savedAt). Раньше после успешной
+    // записи весь blob сериализовался ПОВТОРНО ради syncedJson — лишний
+    // stringify на каждое сохранение, плюс за await eval'а другой запрос
+    // мог мутировать живую гильдию, и пост-записный снимок объявлял
+    // «синхронизированной» мутацию, которой в KV нет.
+    let payloadSnapshot = startSnapshot;
     for (let attempt = 0; attempt <= retries; attempt++) {
       const expected = version;
       const saved = await redis.eval(
@@ -1101,7 +1120,7 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
       );
       if (Number(saved) === 1) {
         version = expected + 1;
-        syncedJson = snapshotOf(payloadObj);
+        syncedJson = payloadSnapshot;
         reconcileLiveGuilds(liveGuilds, payloadObj, startSnapshot);
         return { ok: true, version };
       }
@@ -1112,7 +1131,7 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
         : {};
       version = parseStorageVersion(verRaw);
       const remoteJson = snapshotOf(remote);
-      const localJson = snapshotOf(payloadObj);
+      const localJson = payloadSnapshot;
       const merged = {};
       for (const k of new Set([...Object.keys(remoteJson), ...Object.keys(localJson)])) {
         const localHas = Object.prototype.hasOwnProperty.call(localJson, k);
@@ -1142,6 +1161,9 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
       }
       merged._savedAt = Date.now();
       payloadObj = merged;
+      // merged собран из новых объектов merge/remote — снимок пересчитываем,
+      // чтобы инвариант payloadSnapshot === snapshotOf(payloadObj) держался.
+      payloadSnapshot = snapshotOf(merged);
       // Дальше сравниваем с тем, что реально лежит в KV.
       syncedJson = remoteJson;
     }
@@ -1154,6 +1176,7 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
 
   return {
     load,
+    loadVersion,
     save,
     // Для сквозного refresh (чтений): synced-снимок и версия нужны dirty-гейту,
     // чтобы перечитка из KV не затирала локальные несохранённые мутации.
@@ -1226,6 +1249,18 @@ async function refreshGuildsBlob(liveGuilds, { force = false, throttleMs = GUILD
     try {
       // Снимок ДО перечитки: dirty-гейт «гильдия мутирована локально».
       const preSynced = { ...(target.getSyncedJson() || {}) };
+      // Аудит 1-11: сначала дёшевый GET ключа версии. Весь payload (сотни КБ)
+      // тянем, только когда blob реально изменился на другом инстансе —
+      // раньше каждый инстанс читал blob целиком каждые 12с ради ответа
+      // «ничего не изменилось». Хранилища без loadVersion (старые тестовые
+      // фейки) — прежний путь с полным load().
+      if (typeof target.loadVersion === 'function') {
+        const remoteVersion = await target.loadVersion();
+        if (remoteVersion === target.getVersion()) {
+          guildsRefreshAt = now();
+          return { ok: true, mode: 'unchanged', version: remoteVersion };
+        }
+      }
       const fresh = await target.load(); // одновременно обновляет version/synced
       if (!fresh || typeof fresh !== 'object') return { ok: true, mode: 'empty' };
       for (const [k, v] of Object.entries(fresh)) {

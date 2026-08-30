@@ -2,7 +2,6 @@ import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspens
 import { createPortal } from 'react-dom';
 import ElementIcon, { ElementBadge } from '../components/ElementIcon';
 import { useI18n } from '../i18n';
-import { useConfirm } from '../components/ConfirmDialog';
 import HeroFusionSheet from '../components/HeroFusionSheet';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
@@ -446,9 +445,11 @@ export function StatBar({ label, value, max, color, statKey, showHelp = true, di
  */
 export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpackCount, userId, onUserUpdate }) {
   const { t } = useI18n();
-  const confirm = useConfirm();
-  const [fusionOpen, setFusionOpen] = useState(false);
 
+  // Хуков ниже нет — ранний return на максимуме звёзд безопасен. Раньше тут
+  // жили мёртвые fusionOpen/confirm: состояние нигде не рендерилось, а его
+  // useEffect стоял ПОСЛЕ этого return и ронял вкладку с «Rendered fewer
+  // hooks than expected» при достижении maxStars.
   if (hero.stars >= hero.maxStars) {
     return <p className="empty-text" style={{margin:'0 0 14px'}}>{t('heroes.maxStars')}</p>;
   }
@@ -459,12 +460,6 @@ export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpack
   const needCards = hero.stars;
   const haveCards = backpackCount || 0;
   const canFuse = haveCards >= needCards;
-
-  useEffect(() => {
-    // Смена героя закрывает открытое окно: иначе оно осталось бы висеть с
-    // данными предыдущего.
-    setFusionOpen(false);
-  }, [hero.uid, hero.stars, haveCards]);
 
   return (
     <div className="star-up-wrap">

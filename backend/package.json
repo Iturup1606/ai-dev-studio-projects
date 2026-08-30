@@ -7,6 +7,7 @@
     "start": "node server.js",
     "dev": "node server.js",
     "test": "AOB_STRICT_LEDGER=1 node --test 'tests/*.test.js'",
+    "lint": "eslint .",
     "economy:simulate": "node ../scripts/simulate-season-economy.js",
     "session:simulate": "node ../scripts/simulate-first-session.js",
     "assets:audit": "node ../scripts/audit-hero-assets.mjs && node ../scripts/audit-scene-assets.mjs"
@@ -22,5 +23,8 @@
   },
   "overrides": {
     "rpc-websockets": "9.3.8"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5"
   }
 }

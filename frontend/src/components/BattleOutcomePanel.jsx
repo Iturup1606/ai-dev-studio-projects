@@ -146,12 +146,6 @@ function BattleHeroDamageTable({ rows, fmt }) {
 function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  if (!combatReport?.contributions) return null;
-
-  const ally = combatReport.contributions.A;
-  const enemy = combatReport.contributions.B;
-  const powerLayers = teamPowerLayerRows(teamSnapshot);
-
   /**
    * Сторона, которую читаем (2.0.20, заказ владельца: «вкладка урона вражеского
    * отряда и индикатор стороны, чтобы отчёт читался легко»).
@@ -163,6 +157,13 @@ function CombatReportBreakdown({ combatReport, teamSnapshot, fmt }) {
    * цветной кромке блока.
    */
   const [side, setSide] = useState('ally');
+  // Хуки — строго до любого early return (rules-of-hooks), иначе краш
+  // «Rendered fewer hooks than expected» при появлении/исчезновении отчёта.
+  if (!combatReport?.contributions) return null;
+
+  const ally = combatReport.contributions.A;
+  const enemy = combatReport.contributions.B;
+  const powerLayers = teamPowerLayerRows(teamSnapshot);
   const isEnemy = side === 'enemy';
   const current = isEnemy ? enemy : ally;
   const metrics = combatSideMetricRows(current, fmt);

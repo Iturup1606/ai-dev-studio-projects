@@ -286,8 +286,8 @@ function publicSolanaConfig() {
     tokenName: cfg.tokenName,
     tokenDecimals: cfg.tokenDecimals,
     maxClaimUi: cfg.maxClaimUi,
-    // Only expose an RPC URL when Web3 is actually enabled (no public fallback leaks).
-    rpcUrl: cfg.enabled ? cfg.rpcUrl : null,
+    // rpcUrl намеренно не отдаём: приватный RPC (Helius API key) не должен
+    // уходить на публичный GET /api/solana/config — фронт ходит через rpc-proxy.
   };
 }
 

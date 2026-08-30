@@ -42,7 +42,8 @@ function publicSolanaConfigSafe() {
     tokenName: cfg.tokenName,
     tokenDecimals: cfg.tokenDecimals,
     maxClaimUi: cfg.maxClaimUi,
-    rpcUrl: cfg.rpcUrl,
+    // rpcUrl намеренно не отдаём: приватный RPC (Helius API key) не должен
+    // уходить на публичный GET /api/solana/config — фронт ходит через rpc-proxy.
     runtimeLoaded: false,
   };
 }

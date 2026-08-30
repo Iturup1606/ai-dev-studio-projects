@@ -21,6 +21,7 @@
 
 const { displayLordName } = require('./lord-name');
 const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
+const { playerGlory } = require('./glory');
 
 /**
  * Версия схемы карточки. Поднимать при ЛЮБОМ изменении набора полей.
@@ -32,7 +33,9 @@ const { DEFAULT_LORD_AVATAR } = require('./hero-migration');
  * отдавал 1 запись вместо 50. Теперь карточка чужой версии считается
  * ОТСУТСТВУЮЩЕЙ: читатель берёт профиль, а индекс перезаписывается.
  */
-const CARD_VERSION = 4;
+// v5: + glory (слава игрока) — гильдейский лидерборд сортируется по сумме славы
+// участников и теперь читается из карточек без полного loadAllUsers.
+const CARD_VERSION = 5;
 
 /**
  * Причина бана в карточке урезается: setAdminBan разрешает 300 символов, а в
@@ -131,6 +134,9 @@ function buildPlayerCard(user, heroPowerFn) {
     lordLevel: user.lordLevel ?? user.level ?? 1,
     heroesCount: Array.isArray(user.heroes) ? user.heroes.length : 0,
     power,
+    // Слава игрока (1.9.32) — гильдейский борт сортируется по сумме славы
+    // членов; без неё в карточке читателю пришлось бы грузить профили.
+    glory: playerGlory(user),
     prosperity,
     castleLevel: user.castleLevel || 1,
     arenaRating: user.arenaRating ?? 1000,

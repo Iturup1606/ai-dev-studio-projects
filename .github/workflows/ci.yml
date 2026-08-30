@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    name: build-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            backend/package-lock.json
+            frontend/package-lock.json
+
+      - name: Install root deps
+        run: npm ci
+
+      - name: Install backend deps
+        run: npm ci --prefix backend
+
+      - name: Install frontend deps
+        run: npm ci --prefix frontend
+
+      # Lint: baseline только зафиксирован, правила почти все warn.
+      # continue-on-error до тех пор, пока react-hooks/rules-of-hooks
+      # и прочие error-находки не разобраны.
+      - name: Lint backend
+        run: npm run lint --prefix backend
+        continue-on-error: true
+
+      - name: Lint frontend
+        run: npm run lint --prefix frontend
+        continue-on-error: true
+
+      # Скрипт test в backend использует unix-синтаксис env — на ubuntu работает.
+      - name: Backend tests
+        run: npm run test --prefix backend
+
+      - name: Frontend tests
+        run: npm run test --prefix frontend
+
+      - name: Build frontend
+        run: npm run build --prefix frontend

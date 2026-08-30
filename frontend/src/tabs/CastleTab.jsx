@@ -587,6 +587,13 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
         const cost = srv
           ? Math.round(Number(srv.cost?.[upg.resource]) || 0)
           : Math.round(buildingUpgradeCostDisplay(lvl, upg.id) * (1 - (constructionDiscount || 0)));
+        // Зачёркнутая цена ДО скидки. Сервер отдаёт только итог со скидкой
+        // (server.js publicBuildingUpgrades: cost = base * (1 - totalDiscount)),
+        // поэтому базу восстанавливаем делением на известную клиенту скидку
+        // исследования «Строительство» (research.construction * 0.05).
+        const rawCost = constructionDiscount > 0
+          ? Math.round(cost / (1 - constructionDiscount))
+          : cost;
         const maxed = lvl >= 20;
         const gated = (castleLevel || 1) < requiredCastleLevelForBuilding(lvl);
         const busy  = !!constructionQueue;

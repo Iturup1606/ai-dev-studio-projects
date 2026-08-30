@@ -1,5 +1,6 @@
 const { publicRatingRewards } = require('../rating-rewards');
 const { previousSeasonBoard } = require('../season-archive');
+const { loadPlayerCards } = require('../player-cards');
 const {
   buildPowerLeaderboard,
   buildFloorLeaderboard,
@@ -47,6 +48,37 @@ function writeLeaderboardCache(board, limit, payload) {
   leaderboardResponseCache.set(`${board}:${limit}`, { at: Date.now(), payload });
 }
 
+// ── Shared-кэш гильдейского борта в KV ──
+// In-memory кэш выше локален для инстанса: N serverless-инстансов пересчитывали
+// бы один и тот же борт N раз (а сборка тянет индекс карточек целиком). Общий
+// JSON-снимок в Redis с тем же TTL срезает пересчёты до одного на TTL на всю
+// флоту. В file-mode redis нет (getRedis() → null) — остаётся in-memory кэш.
+const GUILD_BOARD_KV_KEY = 'aob:lb:guilds:';
+
+async function readGuildBoardKvCache(storage, limit) {
+  try {
+    const redis = storage && typeof storage.getRedis === 'function' ? storage.getRedis() : null;
+    if (!redis) return null;
+    const raw = await redis.get(GUILD_BOARD_KV_KEY + limit);
+    if (!raw) return null;
+    // Upstash-клиент сам десериализует JSON — принимаем и строку, и объект.
+    return typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch (e) {
+    console.warn('⚠️  guild leaderboard kv-cache read:', e.message);
+    return null;
+  }
+}
+
+async function writeGuildBoardKvCache(storage, limit, payload) {
+  try {
+    const redis = storage && typeof storage.getRedis === 'function' ? storage.getRedis() : null;
+    if (!redis) return;
+    await redis.set(GUILD_BOARD_KV_KEY + limit, JSON.stringify(payload), { px: LEADERBOARD_CACHE_TTL_MS });
+  } catch (e) {
+    console.warn('⚠️  guild leaderboard kv-cache write:', e.message);
+  }
+}
+
 function registerLeaderboardRoutes(app, deps) {
   const {
     users,
@@ -68,6 +100,37 @@ function registerLeaderboardRoutes(app, deps) {
       console.error('⚠️  loadAllUsers leaderboard:', e.message);
     }
     return users;
+  }
+
+  // Состав для гильдейского борта БЕЗ полного loadAllUsers: индекс карточек
+  // (power/glory посчитаны при записи) + свежие in-memory профили поверх.
+  // Индекс недоступен/неполон → loadPlayerCards вернёт null (и запустит
+  // самозалечивание, §17) — тогда legacy-путь по полному снапшоту профилей.
+  async function guildBoardUsers(guilds) {
+    const cards = storage ? await loadPlayerCards(storage) : null;
+    if (!cards) return allUsers();
+    const merged = { ...cards, ...users };
+    // Добор членов гильдий, которых нет ни в карточках, ни в памяти инстанса
+    // (индекс допускает долю отставания; карточка могла быть старой версии и
+    // отфильтрована): читаем их профили батчем, иначе мощь и слава гильдии
+    // занижались бы — тот же класс бага, что «1 запись вместо 50».
+    const missing = new Set();
+    for (const g of Object.values(guilds || {})) {
+      for (const id of g.members || []) {
+        if (!merged[id]) missing.add(id);
+      }
+    }
+    if (missing.size && typeof storage.loadUsersByIds === 'function') {
+      try {
+        const fetched = await storage.loadUsersByIds([...missing]);
+        for (const [id, u] of Object.entries(fetched || {})) {
+          if (u) merged[id] = u;
+        }
+      } catch (e) {
+        console.warn('⚠️  guild leaderboard member fetch:', e.message);
+      }
+    }
+    return merged;
   }
 
   // Строгий вариант allUsers для ленивого backfill ZSET: при сбое KV-снапшота
@@ -171,16 +234,26 @@ function registerLeaderboardRoutes(app, deps) {
     res.json(payload);
   });
 
-  // Гильдейский борт остаётся на legacy-пути: скор — живой агрегат по
-  // member'ам и boss-логу, топ мал (≤30), выгоды от ZSET нет (см. leaderboards.js).
+  // Гильдейский борт: скор — живой агрегат по member'ам и boss-логу, топ мал
+  // (≤30), выгоды от ZSET нет (см. leaderboards.js). Но и полного loadAllUsers
+  // больше нет: состав считается из индекса карточек (power/glory уже в
+  // карточке), профили дочитываются только для членов без годной карточки.
+  // Поверх — двухслойный кэш: in-memory инстанса + shared JSON-снимок в KV,
+  // чтобы N инстансов не считали одно и то же.
   app.get('/api/leaderboard/guilds', async (req, res) => {
     const limit = Math.min(50, Math.max(10, parseInt(req.query.limit, 10) || 30));
     const cached = readLeaderboardCache('guilds', limit);
     if (cached) return res.json(cached);
+    const shared = await readGuildBoardKvCache(storage, limit);
+    if (shared) {
+      writeLeaderboardCache('guilds', limit, shared);
+      return res.json(shared);
+    }
     const guilds = getGuilds();
-    const leaderboard = buildGuildLeaderboard(guilds, await allUsers(), heroPower, limit);
+    const leaderboard = buildGuildLeaderboard(guilds, await guildBoardUsers(guilds), heroPower, limit);
     const payload = { leaderboard, mode: 'guilds' };
     writeLeaderboardCache('guilds', limit, payload);
+    await writeGuildBoardKvCache(storage, limit, payload);
     res.json(payload);
   });
 

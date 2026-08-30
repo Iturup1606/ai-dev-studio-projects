@@ -230,6 +230,8 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
   // Ростер строим по guildId (авторитетно) из ВСЕХ юзеров — g.members мог быть
   // неполным (десинк guildId/members или незагруженные из KV), из-за чего «мощь
   // всего состава» занижалась. Fallback на g.members, если по guildId никого нет.
+  // Записи могут быть КАРТОЧКАМИ (power/glory посчитаны при записи) — аксессор
+  // powerOf берёт готовое число, для профилей считает heroPowerFn как раньше.
   const byGuild = {};
   for (const u of Object.values(users || {})) {
     if (u && u.guildId) (byGuild[u.guildId] = byGuild[u.guildId] || []).push(u);
@@ -239,7 +241,7 @@ function buildGuildLeaderboard(guilds, users, heroPowerFn, limit = 30) {
       const memberUsers = (byGuild[g.id] && byGuild[g.id].length)
         ? byGuild[g.id]
         : (g.members || []).map((id) => users[id]).filter(Boolean);
-      const totalPower = memberUsers.reduce((sum, u) => sum + heroPowerFn(u), 0);
+      const totalPower = memberUsers.reduce((sum, u) => sum + powerOf(u, heroPowerFn), 0);
       // Слава альянса (1.9.32) — сумма славы участников: именно она сортирует
       // таблицу, мощь показывается рядом как второй показатель.
       const totalGlory = glory.allianceGlory(memberUsers);

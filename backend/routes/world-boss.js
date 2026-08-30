@@ -387,7 +387,12 @@ function registerWorldBossRoutes(app, deps) {
       // открывают все и первым делом, а атака идёт под идемпотентностью и со
       // своим сохранением профиля — подмешивать в неё рассылку писем другим
       // игрокам значило бы гонять два разных сохранения одного запроса.
-      await settleRanking(now);
+      // НЕ ждём разбор в ответе: на полном рейтинге это сотни чтений/записей
+      // профилей — пользовательский GET превращался в таймаут-бомбу (аудит 1-7).
+      // Запускаем фоном; обрыв лямбды безопасен — checkpoint в KV
+      // (aob:world-boss:payout-checkpoint:<date>) + cron /api/cron/world-boss-day
+      // доведут рассылку до конца, выдачи идемпотентны по отметкам в профилях.
+      settleRanking(now).catch((e) => console.error('[world-boss] фоновый settleRanking:', e));
       res.json({
         ...wb.publicWorldBoss(world(), user.id, now, {
           teamPower: teamPowerOf(user),

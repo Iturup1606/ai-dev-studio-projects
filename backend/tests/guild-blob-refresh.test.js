@@ -108,7 +108,7 @@ test('локально мутированная гильдия НЕ затира
 
 test('троттл: повторный refresh в окне не ходит в KV', async () => {
   const redis = makeFakeRedis();
-  const { B, liveB } = await twoInstances(redis, baseGuild());
+  const { A, B, liveB } = await twoInstances(redis, baseGuild());
 
   // Контролируемое время: module-level метка refresh общая на процесс.
   // t ставим в будущее — тогда первая проверка гарантированно вне окна
@@ -116,16 +116,25 @@ test('троттл: повторный refresh в окне не ходит в KV
   let t = Date.now() + 120_000;
   const now = () => t;
   const first = await refreshGuildsBlob(liveB, { throttleMs: 60000, store: B, now });
-  assert.equal(first.mode, 'refreshed');
+  // Версия blob не менялась с B.load() — payload не тянется (аудит 1-11).
+  assert.equal(first.mode, 'unchanged');
   const getsAfterFirst = redis.gets;
   t += 1000; // +1с — внутри окна 60с
   const second = await refreshGuildsBlob(liveB, { throttleMs: 60000, store: B, now });
   assert.equal(second.mode, 'throttled');
   assert.equal(redis.gets, getsAfterFirst, 'в окне троттла KV не читается');
-  // Форс пробивает троттл (путь после собственной мутации).
+  // Форс пробивает троттл (путь после собственной мутации): версия та же —
+  // достаточно одного дешёвого GET :ver, payload по-прежнему не нужен.
   const forced = await refreshGuildsBlob(liveB, { force: true, throttleMs: 60000, store: B, now });
-  assert.equal(forced.mode, 'refreshed');
-  assert.ok(redis.gets > getsAfterFirst);
+  assert.equal(forced.mode, 'unchanged');
+  assert.equal(redis.gets, getsAfterFirst + 1, 'форс-refresh без смены версии — один GET :ver');
+  // А вот когда другой инстанс записал blob, форс-refresh тянет payload.
+  const gA = baseGuild();
+  gA.gloryXp = 1800;
+  await A.save({ g1: gA });
+  const afterWrite = await refreshGuildsBlob(liveB, { force: true, throttleMs: 60000, store: B, now });
+  assert.equal(afterWrite.mode, 'refreshed');
+  assert.equal(liveB.g1.gloryXp, 1800, 'свежая запись другого инстанса подтянута');
 });
 
 test('служебные ключи blob (`_`-префикс) refresh не трогает', async () => {
@@ -145,9 +154,13 @@ test('гильдия, удалённая в KV, вымывается из пам
   const { B, liveB } = await twoInstances(redis, baseGuild());
 
   // Удалили гильдию напрямую из KV (другой инстанс расформировал клан).
+  // Версию бампаем, как это сделала бы честная CAS-запись: refresh сверяет
+  // :ver первой (аудит 1-11) и без её смены payload не перечитывает.
   const blob = readBlob(redis);
   delete blob.g1;
   redis.data.set(GUILDS_KEY, JSON.stringify(blob));
+  const verKey = 'aob:guilds:ver';
+  redis.data.set(verKey, String((parseInt(redis.data.get(verKey) ?? '0', 10) || 0) + 1));
 
   await refreshGuildsBlob(liveB, { force: true, store: B });
   assert.equal(liveB.g1, undefined, 'расформированная гильдия исчезла из памяти');

@@ -13,7 +13,10 @@ const { ensureSquads } = require('../starter-heroes');
 const { requireSquadNotMining } = require('../territory-squads');
 // Атомарный claim убийства рейд-босса (SET NX в KV; in-memory в file-mode) —
 // защита от двойной kill-награды при гонке инстансов (см. storage.js).
-const { claimGuildBossKill, releaseGuildBossKill } = require('../storage');
+// Модуль нужен и целиком: loadUsersByIds вызывается через объект модуля,
+// чтобы тесты могли подменить его шпионом (аудит 1-9).
+const storage = require('../storage');
+const { claimGuildBossKill, releaseGuildBossKill } = storage;
 // Дневной пул арены — источник счётчика «Арена» в блоке «Сегодня» (1.9.22).
 const { pvpEnergy } = require('../battle-energy');
 // У рейд-босса раунды — бюджет урона: бой обязан держать прежний предел (см.
@@ -183,6 +186,20 @@ function registerGuildRoutes(app, deps) {
     refreshGuilds,
   } = deps;
 
+  // Батч-загрузка профилей одним mget (аудит 1-9): раньше каждый нужный
+  // профиль тянулся отдельным findUser → N round-trip'ов KV на операцию.
+  // Кого батч не вернул (file-mode, недоступный профиль, тестовый харнес) —
+  // догружаем прежним поштучным findUser. Возвращает { id → user }.
+  async function batchLoadUsers(ids) {
+    const missing = [...new Set((ids || []).filter((id) => id && !users[id]))];
+    if (!missing.length || typeof storage.loadUsersByIds !== 'function') return {};
+    try {
+      return await storage.loadUsersByIds(missing) || {};
+    } catch {
+      return {}; // сбой батча не роняет операцию — ниже сработает findUser
+    }
+  }
+
   // Ленивый пересчёт HP свежего босса от силы альянса. Вызывается только из
   // async-контекстов (mine, attack) — в синхронных (createGuild, publicGuild)
   // босс остаётся с базовым HP и флагом powerPending до первого пересчёта.
@@ -204,9 +221,13 @@ function registerGuildRoutes(app, deps) {
       // 1.8.0: HP считается только от АКТИВНЫХ членов (allianceActivity.lastSeenAt
       // за 7 дней) — «мёртвые души» не раздувают босса. Пол 1 активный член:
       // если активных нет вовсе, HP считается от сильнейшего члена альянса.
-      for (const mid of (guild.members || [])) {
-        let m = null;
-        try { m = await findUser(mid); } catch { m = null; } // недоступный профиль — пропускаем
+      const memberIds = guild.members || [];
+      const batch = await batchLoadUsers(memberIds);
+      for (const mid of memberIds) {
+        let m = users[mid] || batch[mid] || null;
+        if (!m) {
+          try { m = await findUser(mid); } catch { m = null; } // недоступный профиль — пропускаем
+        }
         if (!m) continue;
         let best = 0;
         for (const sq of ensureSquads(m)) best = Math.max(best, squadPowerFor(m, sq) || 0);
@@ -246,8 +267,11 @@ function registerGuildRoutes(app, deps) {
 
   // Частичная выплата за проваленный цикл (босс пережил окно): 50% kill-награды
   // пропорционально доле урона каждого участника прошлого damageLog.
-  // Возвращает id игроков с начислением — их надо передать в saveDataToDisk.
-  async function payPartialBossPayout(guild) {
+  // Возвращает id игроков, которых надо передать в saveDataToDisk (режим без
+  // saveSecondaryUser); чужие профили при наличии saveSecondaryUser сохраняются
+  // здесь же через CAS (§18). skipSecondaryIds — профили, которые сохранит
+  // вызывающий сам (атакующий пишется общим saveDataToDisk в конце op).
+  async function payPartialBossPayout(guild, { skipSecondaryIds = null } = {}) {
     const pending = guild.bossPartialPayout;
     if (!pending?.damageLog) return [];
     // Выплата одноразовая: маркер снимаем до начисления (как markGuildProcessed —
@@ -256,16 +280,43 @@ function registerGuildRoutes(app, deps) {
     const killReward = bossKillReward(pending.level || 1);
     const total = Object.values(pending.damageLog).reduce((s, d) => s + Math.max(0, Number(d) || 0), 0);
     if (total <= 0) return [];
+    const entries = Object.entries(pending.damageLog)
+      .map(([uid, rawDmg]) => ({ uid, share: Math.max(0, Number(rawDmg) || 0) / total }))
+      .filter((e) => e.share > 0);
+    const batch = await batchLoadUsers(entries.map((e) => e.uid));
     const paid = [];
-    for (const [uid, rawDmg] of Object.entries(pending.damageLog)) {
-      const share = Math.max(0, Number(rawDmg) || 0) / total;
-      if (share <= 0) continue;
-      const m = users[uid] || (findUser ? await findUser(uid) : null);
+    const secondary = [];
+    for (const { uid, share } of entries) {
+      let m = users[uid] || batch[uid] || null;
+      if (!m && findUser) {
+        try { m = await findUser(uid); } catch { m = null; }
+      }
       if (!m?.resources) continue;
-      m.resources.gold += Math.round(killReward.gold * 0.5 * share);
-      m.resources.crystals += Math.round(killReward.crystals * 0.5 * share);
-      addBloodRubies(m, Math.round(killReward.bloodRubies * 0.5 * share), 'guild_boss_partial');
-      paid.push(uid);
+      const part = {
+        gold: Math.round(killReward.gold * 0.5 * share),
+        crystals: Math.round(killReward.crystals * 0.5 * share),
+        bloodRubies: Math.round(killReward.bloodRubies * 0.5 * share),
+      };
+      m.resources.gold += part.gold;
+      m.resources.crystals += part.crystals;
+      addBloodRubies(m, part.bloodRubies, 'guild_boss_partial');
+      if (typeof saveSecondaryUser === 'function' && !skipSecondaryIds?.has(uid)) {
+        users[uid] = m; // saveSecondaryUser пишет копию из users-карты
+        secondary.push({ uid, part });
+      } else {
+        paid.push(uid);
+      }
+    }
+    // CAS-запись чужих профилей батчами по 25: reapply идемпотентно накладывает
+    // ТУ ЖЕ выплату на свежую копию при конфликте (§18.3).
+    for (let i = 0; i < secondary.length; i += 25) {
+      await Promise.all(secondary.slice(i, i + 25).map(({ uid, part }) =>
+        saveSecondaryUser(uid, (fresh) => {
+          if (!fresh?.resources) return;
+          fresh.resources.gold += part.gold;
+          fresh.resources.crystals += part.crystals;
+          addBloodRubies(fresh, part.bloodRubies, 'guild_boss_partial');
+        })));
     }
     return paid;
   }
@@ -908,9 +959,11 @@ function registerGuildRoutes(app, deps) {
     const { team: buffedTeamSyn, heroUids } = built;
 
     // 1.8.0: частичная выплата за проваленный прошлый цикл (босс пережил окно).
-    // Платится один раз при первой атаке нового цикла; получатели добавляются
-    // в saveDataToDisk ниже. Маркер одноразовый — CAS-retry не платит дважды.
-    const partialPaidUserIds = await payPartialBossPayout(guild);
+    // Платится один раз при первой атаке нового цикла; чужие профили сохраняются
+    // внутри через saveSecondaryUser (CAS), атакующий — общим saveDataToDisk
+    // ниже (его op ещё мутирует: hitGold, попытки). Маркер одноразовый —
+    // CAS-retry не платит дважды.
+    const partialPaidUserIds = await payPartialBossPayout(guild, { skipSecondaryIds: new Set([userId]) });
 
     const bossStat = (v) => Math.round(v * GUILD_BOSS_STAT_MULT);
     const bossTeam = [{
@@ -968,6 +1021,10 @@ function registerGuildRoutes(app, deps) {
     let hitGold;
     let attackerReward = null;
     let attackerChest = false;
+    // Получатели kill-награды, сохранённые через saveSecondaryUser (CAS) —
+    // их исключаем из финального saveDataToDisk (двойная запись одного
+    // профиля дала бы лишний CAS-конфликт).
+    const killSecondaryUids = new Set();
 
     if (sharedApplied) {
       // CAS-retry: урон по боссу, damageLog, казна, слава и rewardAll участникам
@@ -1024,15 +1081,22 @@ function registerGuildRoutes(app, deps) {
         // Награда за убийство — всем из damageLog с бонусом за место по урону:
         // топ-1 +50%, топ-2-3 +25%; усиленный сундук — топ-3 (не добившему).
         // На serverless профиль участника мог ни разу не попасть на этот инстанс,
-        // поэтому грузим через findUser (KV/файл), а не только in-memory users[uid]
-        // — иначе награда терялась навсегда. Каждый получатель сохраняется в
-        // saveDataToDisk ниже.
+        // поэтому грузим из KV/файла, а не только из in-memory users[uid] — иначе
+        // награда терялась навсегда. Загрузка — ОДНИМ mget (аудит 1-9): раньше
+        // каждый участник тянулся отдельным findUser (до 50 round-trip'ов на
+        // убийство). Чужие профили сохраняются через saveSecondaryUser (CAS +
+        // reapply, §18), а не общим saveDataToDisk со stale-копии.
         const ranking = Object.entries(boss.damageLog)
           .map(([uid, dmg]) => ({ uid, dmg: Math.max(0, Number(dmg) || 0) }))
           .sort((a, b) => b.dmg - a.dmg);
+        const batch = await batchLoadUsers(ranking.map((r) => r.uid).filter((uid) => uid !== userId));
+        const killSecondary = [];
         for (const [rank, row] of ranking.entries()) {
-          const m = row.uid === userId ? user : await findUser(row.uid);
-          if (!m) continue;
+          let m = row.uid === userId ? user : (users[row.uid] || batch[row.uid] || null);
+          if (!m && row.uid !== userId) {
+            try { m = await findUser(row.uid); } catch { m = null; }
+          }
+          if (!m?.resources) continue;
           const mult = rank === 0 ? 1.5 : (rank <= 2 ? 1.25 : 1);
           const personal = {
             gold: Math.round(rewardAll.gold * mult),
@@ -1049,7 +1113,25 @@ function registerGuildRoutes(app, deps) {
           if (row.uid === userId) {
             attackerReward = personal;
             attackerChest = rank <= 2;
+          } else if (typeof saveSecondaryUser === 'function') {
+            users[row.uid] = m; // saveSecondaryUser пишет копию из users-карты
+            killSecondary.push({ uid: row.uid, personal, rank });
+            killSecondaryUids.add(row.uid);
           }
+        }
+        // CAS-запись чужих профилей батчами по 25: при конфликте reapply
+        // идемпотентно накладывает ТУ ЖЕ награду на свежую копию (§18.3).
+        // Сундук при повторе роллится заново — дубля не будет: первая
+        // попытка не сохранилась, а сам конфликт редок.
+        for (let i = 0; i < killSecondary.length; i += 25) {
+          await Promise.all(killSecondary.slice(i, i + 25).map(({ uid, personal, rank }) =>
+            saveSecondaryUser(uid, (fresh) => {
+              if (!fresh?.resources) return;
+              fresh.resources.gold     += personal.gold;
+              fresh.resources.crystals += personal.crystals;
+              addBloodRubies(fresh, personal.bloodRubies, 'guild_boss_kill');
+              if (rank <= 2) grantBossChestDrop(fresh, 'enhanced');
+            })));
         }
         ensureUserMaterials(user);
         boss.active = false;
@@ -1123,10 +1205,17 @@ function registerGuildRoutes(app, deps) {
     markResult(response);
     // Сохраняем не только атакующего, но и всех из damageLog — при убийстве
     // босса им уже начислены rewardAll, а босс в guild blob умирает персистентно.
-    // Плюс получатели частичной выплаты за проваленный прошлый цикл (1.8.0).
-    // При CAS-конфликте чужого профиля persistMiddleware ответит честным 503
-    // (без молчаливого «успеха»), конфликтный профиль перечитывается свежим.
-    await saveDataToDisk(...new Set([userId, ...Object.keys(boss.damageLog), ...partialPaidUserIds]));
+    // Плюс получатели частичной выплаты за проваленный прошлый цикл (1.8.0),
+    // если они не ушли через saveSecondaryUser. Профили, сохранённые через
+    // saveSecondaryUser (CAS) выше, исключаем — иначе вторая запись того же
+    // профиля дала бы лишний CAS-конфликт. При CAS-конфликте оставшегося
+    // профиля persistMiddleware ответит честным 503 (без молчаливого
+    // «успеха»), конфликтный профиль перечитывается свежим.
+    await saveDataToDisk(...new Set([
+      userId,
+      ...Object.keys(boss.damageLog).filter((uid) => !killSecondaryUids.has(uid)),
+      ...partialPaidUserIds,
+    ]));
     return response;
   }
 
