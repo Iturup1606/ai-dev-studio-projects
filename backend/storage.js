@@ -1003,8 +1003,11 @@ function mergeGuildStates(localGuild, remoteGuild, syncedGuild, key = null) {
         break;
       case 'activeWar':
         try {
+          // Третьим аргументом — synced-снапшот войны: damage/damageByUser
+          // мержатся трёхсторонней дельтой (параллельные бои двух инстансов
+          // складываются), а не max'ом, который терял чужой урон.
           out[k] = (l[k] && r[k])
-            ? require('./alliance-war').mergeWarState(l[k], r[k])
+            ? require('./alliance-war').mergeWarState(l[k], r[k], s[k])
             : mergeScalarThreeWay(l[k], r[k], s[k]);
         } catch {
           out[k] = l[k];
@@ -1635,6 +1638,97 @@ function createChestSpawnClaim(redis, { prefix = GUILD_CHEST_SPAWN_PREFIX } = {}
 async function claimGuildChestSpawn(key, opts) {
   if (!useKv || !key) return { ok: true, claimed: true, degraded: !useKv };
   return createChestSpawnClaim(getRedis())(key, opts);
+}
+
+// ── Атомарный claim убийства рейд-босса альянса (SET NX + TTL) ──
+// Два serverless-инстанса могут одновременно добить босса (оба видели
+// boss.active=true и вошли в ветку boss.hp <= 0), а mergeGuildBoss сливает
+// hp-дельты и active без конфликта — kill-награда раздавалась ВСЕМ участникам
+// damageLog дважды. Per-user KV-lock здесь не помогает: атакуют РАЗНЫЕ игроки.
+// Поэтому перед раздачей наград берём дедуп-ключ на цикл босса: кто claim
+// не взял — сохраняет только свой урон, наград не раздаёт.
+const GUILD_BOSS_KILL_PREFIX = 'aob:guild:bossKill:';
+// File-mode (локальная разработка без KV): процесс один, а гонка возможна
+// только на ОДНОМ объекте босса в памяти (два запроса одного процесса делят
+// guild blob). Поэтому claim — WeakSet по ссылке на boss: check-and-add
+// синхронен (до первого await в раздаче наград), а новый цикл/свежая копия
+// босса — новый объект, который ложно не блокируется прошлым claim'ом.
+// Строковый Set — фолбэк, если ссылку на объект не передали.
+const localBossKillClaimRefs = new WeakSet();
+const localBossKillClaimKeys = new Set();
+const LOCAL_BOSS_KILL_CLAIMS_CAP = 5000;
+
+function localClaimBossKill(key, bossRef) {
+  if (bossRef && typeof bossRef === 'object') {
+    if (localBossKillClaimRefs.has(bossRef)) return false;
+    localBossKillClaimRefs.add(bossRef);
+    return true;
+  }
+  if (localBossKillClaimKeys.has(key)) return false;
+  if (localBossKillClaimKeys.size >= LOCAL_BOSS_KILL_CLAIMS_CAP) {
+    localBossKillClaimKeys.delete(localBossKillClaimKeys.values().next().value);
+  }
+  localBossKillClaimKeys.add(key);
+  return true;
+}
+
+function localReleaseBossKill(key, bossRef) {
+  if (bossRef && typeof bossRef === 'object') localBossKillClaimRefs.delete(bossRef);
+  localBossKillClaimKeys.delete(key);
+}
+
+function createBossKillClaim(redis, { prefix = GUILD_BOSS_KILL_PREFIX } = {}) {
+  return async function claimBossKillKey(key, { ttlSec = 8 * 24 * 60 * 60 } = {}) {
+    try {
+      const set = await redis.set(prefix + key, '1', { nx: true, ex: Math.floor(ttlSec) });
+      if (set === 'OK') return { ok: true, claimed: true };
+      return { ok: true, claimed: false, alreadyExists: true };
+    } catch (e) {
+      console.error('⚠️  claimBossKillKey:', e.message);
+      // KV недоступен — деградируем до прежнего поведения (выплатить), иначе
+      // убийство босса вообще не оплачивалось бы при сбое KV.
+      return { ok: true, claimed: true, degraded: true };
+    }
+  };
+}
+
+/**
+ * @param {string} guildId
+ * @param {number|string} cycle — цикл рейд-босса (boss.cycle); внутри цикла
+ *   босс умирает один раз (hp=0 не реактивируется), поэтому пары гильдия+цикл
+ *   достаточно. TTL 8 суток перекрывает 7-дневный цикл.
+ * @param {{bossRef?: object, ttlSec?: number}} [opts] — bossRef: живая ссылка
+ *   на объект босса для file-mode (WeakSet, см. выше).
+ */
+async function claimGuildBossKill(guildId, cycle, { bossRef, ttlSec } = {}) {
+  const key = `${guildId}:${cycle}`;
+  if (!useKv) {
+    return localClaimBossKill(key, bossRef)
+      ? { ok: true, claimed: true, mode: 'local' }
+      : { ok: true, claimed: false, alreadyExists: true, mode: 'local' };
+  }
+  return createBossKillClaim(getRedis())(key, { ttlSec });
+}
+
+/**
+ * Освобождение claim'а: запрос взял его, но упал ДО персиста (503). Без
+ * release ключ остался бы, а босс в KV — живым/неоплаченным: kill-награда
+ * цикла не выплачивалась бы никому. Вызывать ТОЛЬКО при финальной ошибке
+ * запроса — после удачного save claim обязан остаться.
+ */
+async function releaseGuildBossKill(guildId, cycle, { bossRef } = {}) {
+  const key = `${guildId}:${cycle}`;
+  if (!useKv) {
+    localReleaseBossKill(key, bossRef);
+    return { ok: true, mode: 'local' };
+  }
+  try {
+    await getRedis().del(GUILD_BOSS_KILL_PREFIX + key);
+    return { ok: true };
+  } catch (e) {
+    console.error('⚠️  releaseGuildBossKill:', e.message);
+    return { ok: false };
+  }
 }
 
 // ── Режим обслуживания — общий флаг на все инстансы. На Vercel процессы не
@@ -2942,6 +3036,9 @@ module.exports = {
   mergeWorldBoss,
   createChestSpawnClaim,
   claimGuildChestSpawn,
+  createBossKillClaim,
+  claimGuildBossKill,
+  releaseGuildBossKill,
   loadAllUsersForStartup,
   migrateMonolithToPerPlayer,
   pingStorage,

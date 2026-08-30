@@ -634,6 +634,21 @@ function registerWorldBossRoutes(app, deps) {
             meta: { date: state.date },
           });
           if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'NOT_ENOUGH_CRYSTALS' } };
+          // Повтор requestId при вытесненном replay-кэше: алмазы не списаны —
+          // попытку повторно не выдаём.
+          if (charge.idempotentReplay) {
+            return {
+              status: 200,
+              body: {
+                ok: true,
+                attacksLeft: wb.attacksLeft(state, user.id, now),
+                purchased: wb.purchasedAttacks(state, user.id),
+                cost,
+                user: publicState(user),
+                idempotentReplay: true,
+              },
+            };
+          }
           // Отметку ставим ПОСЛЕ списания: если оно не прошло, попытку не даём.
           wb.grantPurchasedAttack(state, user.id);
           await saveWorld();

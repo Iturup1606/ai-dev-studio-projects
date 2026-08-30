@@ -102,6 +102,11 @@ function registerBuildingRoutes(app, deps) {
           meta: { building, level: lvl + 1 },
         });
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
+        // Повтор requestId при вытесненном replay-кэше: списание задедуплено —
+        // вторую постройку того же запроса не запускаем (бесплатный апгрейд).
+        if (charge.idempotentReplay) {
+          return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+        }
 
         const duration = Math.round(buildingUpgradeDuration(lvl) * (1 - discount));
         user[slotKey] = { type: 'building', key: building, targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000, duration };
@@ -232,6 +237,11 @@ function registerBuildingRoutes(app, deps) {
           meta: { level: lvl + 1 },
         });
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
+        // Повтор requestId при вытесненном replay-кэше: списание задедуплено —
+        // вторую постройку замка того же запроса не запускаем.
+        if (charge.idempotentReplay) {
+          return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+        }
 
         const duration = castleUpgradeDuration(lvl);
         user[slotKey] = { type: 'castle', key: 'castle', targetLevel: lvl + 1, finishAt: Date.now() + duration * 1000, duration };
@@ -278,6 +288,22 @@ function registerBuildingRoutes(app, deps) {
           meta: { resType, batch },
         });
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
+        // Повтор requestId при вытесненном replay-кэше: ресурс не списан —
+        // очки казны и опыт лорда повторно не начисляем.
+        if (charge.idempotentReplay) {
+          return {
+            status: 200,
+            body: {
+              donated: 0,
+              resType,
+              pointsGained: 0,
+              lordXp: 0,
+              treasury: deps.publicCastleTreasury(user),
+              user: publicState(user),
+              idempotentReplay: true,
+            },
+          };
+        }
 
         const points = donateTreasuryPoints(resType, batch);
         treasury.points += points;

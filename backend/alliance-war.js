@@ -253,8 +253,10 @@ function recordWarBattle(war, { side, userId, targetUserId, damage, won, now = D
 // Война — shared-объект в blob ОБЕИХ гильдий; по-гильдейный last-write-wins
 // затирал свежий урон старой in-memory копией другого serverless-инстанса.
 // Правила (спека владельца):
-//   war.damage       — max на КАЖДУЮ сторону (урон не откатывается);
-//   war.damageByUser — max на игрока (консистентно с damage);
+//   war.damage       — при наличии synced-снапшота ТОЙ ЖЕ войны — трёхсторонняя
+//                      дельта (base + Δa + Δb, как deltaCounter в storage.js);
+//                      без снапшота — прежний max на сторону;
+//   war.damageByUser — то же по игроку (консистентно с damage);
 //   warProgress      — union по игроку: beatenIds объединяются, cycle — max;
 //   battleLimits     — union по игроку: запись с бОльшим count, при равном —
 //                      более поздний windowStart (консервативно, лимит не сбрасывается);
@@ -264,7 +266,39 @@ function recordWarBattle(war, { side, userId, targetUserId, damage, won, now = D
 //                      те же последние 50;
 //   timestamps       — max (declaredAt/startedAt/prepEndsAt/endsAt).
 // Разные войны (id не совпал) — свежая (позже объявленная) важнее.
-function mergeWarState(a, b) {
+
+// Трёхсторонняя дельта для монотонных счётчиков (как deltaCounter в storage.js):
+// merged = remote + (local − synced) = base + Δlocal + Δremote. Урон войны —
+// чистый инкремент (recordWarBattle только добавляет), поэтому дельта корректна,
+// а max() терял чужой бой: base 10000, A→15000, B→13000 давали 15000 вместо
+// 18000 — урон B (3000) исчезал, хотя бой и слава были списаны.
+function deltaNum(lv, rv, sv) {
+  return Math.max(0, (Number(rv) || 0) + ((Number(lv) || 0) - (Number(sv) || 0)));
+}
+
+// Семантика mergeMapThreeWay из storage.js: ключ, удалённый любой стороной,
+// выпадает; «ключа нет» ≠ «0» (§20 AGENTS.md). Дубликат здесь, а не require
+// из storage.js — alliance-war.js тянется из storage.js лениво, прямой require
+// дал бы циклическую зависимость.
+function deltaNumMapThreeWay(ma, mb, ms) {
+  const a = ma || {};
+  const b = mb || {};
+  const s = ms || {};
+  const out = {};
+  const keys = new Set([...Object.keys(s), ...Object.keys(a), ...Object.keys(b)]);
+  for (const k of keys) {
+    const inA = Object.prototype.hasOwnProperty.call(a, k);
+    const inB = Object.prototype.hasOwnProperty.call(b, k);
+    const inS = Object.prototype.hasOwnProperty.call(s, k);
+    if (inA && inB) out[k] = deltaNum(a[k], b[k], s[k]);
+    else if (inA && !inS) out[k] = a[k]; // добавлен локально
+    else if (inB && !inS) out[k] = b[k]; // добавлен remote
+    // inS && (!inA || !inB) — удалён одной из сторон: уважаем удаление
+  }
+  return out;
+}
+
+function mergeWarState(a, b, synced = null) {
   if (!a) return b || null;
   if (!b) return a;
   if (a.id !== b.id) {
@@ -285,8 +319,21 @@ function mergeWarState(a, b) {
     }
     return res;
   };
-  out.damage = maxNumMap(a.damage, b.damage);
-  if (a.damageByUser || b.damageByUser) out.damageByUser = maxNumMap(a.damageByUser, b.damageByUser);
+  // synced-снапшот ТОЙ ЖЕ войны (копия blob на старт CAS-записи) — трёхсторонняя
+  // дельта урона: параллельные бои двух инстансов складываются, а не max'ятся.
+  // synced есть, но война в нём ДРУГАЯ — обе копии выросли из нуля новой войны,
+  // база пустая. synced нет вовсе (syncWarCopies — снапшота нет по построению) —
+  // прежний консервативный max.
+  const s = synced ? (synced.id === a.id ? synced : {}) : null;
+  if (s) {
+    out.damage = deltaNumMapThreeWay(a.damage, b.damage, s.damage);
+    if (a.damageByUser || b.damageByUser) {
+      out.damageByUser = deltaNumMapThreeWay(a.damageByUser, b.damageByUser, s.damageByUser);
+    }
+  } else {
+    out.damage = maxNumMap(a.damage, b.damage);
+    if (a.damageByUser || b.damageByUser) out.damageByUser = maxNumMap(a.damageByUser, b.damageByUser);
+  }
 
   // warProgress: union beatenIds, max cycle.
   const progress = { ...(a.warProgress || {}) };

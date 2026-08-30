@@ -1666,6 +1666,24 @@ function registerRealShopRoutes(app, deps) {
         if (!charge.ok) {
           return { status: 400, body: { error: charge.error || 'Недостаточно алмазов' } };
         }
+        // Повтор requestId при вытесненном replay-кэше: списание задедуплено,
+        // fulfillRealShopOrder ниже отказал бы (заказ уже fulfilled) — и
+        // сработал refund: игрок получал алмазы за воздух. Поэтому replay
+        // завершаем успехом ДО fulfill/refund, без повторной выдачи.
+        if (charge.idempotentReplay) {
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              productId,
+              paidCrystals: 0,
+              granted: {},
+              user: publicState(user),
+              vip: getVipProgress(user),
+              idempotentReplay: true,
+            },
+          };
+        }
 
         // orderId детерминирован по requestId: если replay-кэш вытеснен,
         // fulfillRealShopOrder всё равно дедупит выдачу по fulfilledOrderIds.

@@ -78,7 +78,7 @@ function mkGuildWithWar(overrides = {}) {
 }
 
 describe('war-merge — CAS-конфликт blob не сбрасывает урон войны', () => {
-  it('два инстанса мутируют одну гильдию: урон — max на сторону, прогресс — union', async () => {
+  it('два инстанса мутируют одну гильдию: урон — дельта-сумма боёв, прогресс — union', async () => {
     const redis = makeFakeRedis();
     const A = createGuildBlobStore(redis); // «инстанс A»
     const B = createGuildBlobStore(redis); // «инстанс B»
@@ -112,8 +112,12 @@ describe('war-merge — CAS-конфликт blob не сбрасывает ур
     assert.equal(r.ok, true, 'CAS после merge прошёл');
 
     const war = readBlob(redis).g1.activeWar;
-    assert.equal(war.damage.g1, 1000, 'свежий урон A НЕ сброшен stale-копией B');
-    assert.equal(war.damage.g2, 200, 'по второй стороне — max (урон B)');
+    // 1.9.x: max → трёхсторонняя дельта (осознанное изменение поведения):
+    // A добавил 100→1000 (+900), B добавил 100→400 (+300) — это ДВА РАЗНЫХ
+    // боя, оба обязаны примениться: 100 + 900 + 300 = 1300. Прежний max (1000)
+    // молча терял бой B (300 урона), хотя бой и слава были списаны.
+    assert.equal(war.damage.g1, 1300, 'урон обоих инстансов СЛОЖЕН дельтой (бой B не потерян)');
+    assert.equal(war.damage.g2, 200, 'по второй стороне — дельта урона B');
     assert.deepEqual(war.damageByUser, { a1: 900, a2: 300 }, 'damageByUser — union');
     assert.deepEqual(war.warProgress.a1.beatenIds, ['b1'], 'прогресс A сохранён');
     assert.deepEqual(war.warProgress.a2, { beatenIds: ['b2'], cycle: 1 }, 'прогресс B сохранён');

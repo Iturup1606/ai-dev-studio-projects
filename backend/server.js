@@ -4590,10 +4590,11 @@ app.post('/api/summon', guardAsync(async (req, res) => {
       const costs = n === 10 ? SUMMON_COST.multi : SUMMON_COST.single;
       const cards = user.resources.summonCards || 0;
       let paidWith = null;
+      let charge = null;
       const requestId = req.securityContext?.requestId;
 
       if (cards >= costs.cards) {
-        const charge = ac.chargeResources(user, { summonCards: costs.cards }, {
+        charge = ac.chargeResources(user, { summonCards: costs.cards }, {
           actionType: 'summon_pay_cards',
           requestId,
           meta: { count: n },
@@ -4601,7 +4602,7 @@ app.post('/api/summon', guardAsync(async (req, res) => {
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
         paidWith = 'card';
       } else if (user.resources.crystals >= costs.crystals) {
-        const charge = ac.chargeResources(user, { crystals: costs.crystals }, {
+        charge = ac.chargeResources(user, { crystals: costs.crystals }, {
           actionType: 'summon_pay_crystals',
           requestId,
           meta: { count: n },
@@ -4612,6 +4613,23 @@ app.post('/api/summon', guardAsync(async (req, res) => {
         return { status: 400, body: { error: `Нужно ${costs.cards} карт призыва или ${costs.crystals} алмазов` } };
       } else {
         return { status: 400, body: { error: `Нужно ${costs.crystals} алмазов` } };
+      }
+
+      // Повтор requestId при вытесненном replay-кэше: списание задедуплено
+      // (idempotentReplay — ресурсы НЕ сняты повторно), поэтому выдачу героев
+      // не повторяем. Иначе призыв становился бесплатным, а дневного лимита
+      // у кристального призыва нет — дуп безлимитный.
+      if (charge && charge.idempotentReplay) {
+        return {
+          status: 200,
+          body: {
+            user: publicState(user),
+            pulls: [],
+            paidWith,
+            summonPity: user.summonPity || 0,
+            idempotentReplay: true,
+          },
+        };
       }
 
       const pulls = [];
@@ -4703,6 +4721,20 @@ app.post('/api/summon/gold', guardAsync(async (req, res) => {
         meta: { count: n },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      // Повтор requestId при вытесненном replay-кэше: золото не списано —
+      // героев повторно не выдаём.
+      if (charge.idempotentReplay) {
+        return {
+          status: 200,
+          body: {
+            user: publicState(user),
+            pulls: [],
+            paidWith: 'gold',
+            goldSummon: publicGoldSummonStatus(user),
+            idempotentReplay: true,
+          },
+        };
+      }
 
       const pulls = [];
       for (let i = 0; i < n; i += 1) {
@@ -4758,6 +4790,19 @@ app.post('/api/summon/buy-card-gold', guardAsync(async (req, res) => {
         meta: { cards: 1 },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      // Повтор requestId при вытесненном replay-кэше: золото не списано —
+      // карту повторно не выдаём (до сюда replay обычно не доходит: первым
+      // срабатывает кулдаун-гейт выше, проверка — страховка).
+      if (charge.idempotentReplay) {
+        return {
+          status: 200,
+          body: {
+            user: publicState(user),
+            summonCards: Math.floor(user.resources.summonCards || 0),
+            idempotentReplay: true,
+          },
+        };
+      }
 
       user.resources.summonCards = (user.resources.summonCards || 0) + 1;
       user.goldCardLastAt = now;
@@ -4843,6 +4888,11 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
         meta: { recipeId },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      // Повтор requestId при вытесненном replay-кэше: ресурсы не списаны —
+      // материалы/рубины не трогаем и предмет повторно не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { user: publicState(user), item: null, idempotentReplay: true } };
+      }
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
       payRubies(user, rubyCost);
       // Камень верной руки (2.0.22): не обязателен, но если положен — должен
@@ -4974,6 +5024,11 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
         meta: { slot, rarity, recipeId: recipe.id },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      // Повтор requestId при вытесненном replay-кэше: ресурсы не списаны —
+      // материалы/рубины не трогаем и предмет повторно не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { user: publicState(user), item: null, idempotentReplay: true } };
+      }
       if (Object.keys(craftMaterials).length) payMaterials(user, craftMaterials);
       payRubies(user, rubyCost);
 
@@ -5241,6 +5296,11 @@ app.post('/api/hero/levelup', guardAsync(async (req, res) => {
         meta: { heroUid },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      // Повтор requestId при вытесненном replay-кэше: списание задедуплено —
+      // бесплатный +1 уровень не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+      }
 
       hero.level += 1;
       questProgress(user, 'heroLevelUps');
@@ -5296,6 +5356,11 @@ app.post('/api/hero/skill/upgrade', guardAsync(async (req, res) => {
         meta: { heroUid, slot, currency: payCurrency },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error, costOptions: skillUpgradeCostOptions(skill.level) } };
+      // Повтор requestId при вытесненном replay-кэше: списание задедуплено —
+      // бесплатный +1 уровень навыка не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+      }
 
       skill.level += 1;
       const result = {
@@ -7550,6 +7615,11 @@ app.post('/api/hero/stats/upgrade', guardAsync(async (req, res) => {
         meta: { heroUid, stat },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      // Повтор requestId при вытесненном replay-кэше: списание задедуплено —
+      // бесплатный +1 уровень характеристики не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+      }
       hero.statLevels[stat] = current + 1;
       questProgress(user, 'heroLevelUps');
       const result = {
@@ -7594,6 +7664,11 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
         meta: { heroUid },
       });
       if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев' } };
+      // Повтор requestId при вытесненном replay-кэше: пыль не списана —
+      // бесплатную звезду не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+      }
 
       hero.stars += 1;
       const result = { status: 200, body: { user: publicState(user) } };
@@ -7819,14 +7894,35 @@ app.post('/api/market/slot/buy', guardAsync(async (req, res) => {
       req.securityContext?.requestId,
       async (user, markResult) => {
         if (!user) return { status: 404, body: { error: 'not found' } };
+        // Проверки доступа и лимита — ДО списания (порядок market.buySlot:
+        // любой отказ бесплатен). Списание вынесено из колбэка chargeGold
+        // наружу, чтобы поймать charge.idempotentReplay: повтор requestId
+        // при вытесненном replay-кэше не должен выдавать второе место
+        // бесплатно.
+        const access = market.canUseMarket(user);
+        if (!access.ok) return { status: 400, body: { error: access.error, code: access.code } };
+        if (market.activeSlots(user) + market.FREE_SLOTS >= market.MAX_SLOTS) {
+          return { status: 400, body: { error: `Больше ${market.MAX_SLOTS} мест держать нельзя`, code: 'MARKET_SLOTS_MAX' } };
+        }
         // Золото списывается тем же путём, что и остальные траты, — через
         // анти-чит: у модуля правил своей кассы нет и быть не должно.
-        const bought = market.buySlot(user, {
-          chargeGold: (amount) => ac.chargeResources(user, { gold: amount }, {
-            actionType: 'market_slot_buy',
-            requestId: req.securityContext?.requestId,
-          }),
+        const charge = ac.chargeResources(user, { gold: market.SLOT_PRICE_GOLD }, {
+          actionType: 'market_slot_buy',
+          requestId: req.securityContext?.requestId,
         });
+        if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'MARKET_NO_GOLD' } };
+        if (charge.idempotentReplay) {
+          return {
+            status: 200,
+            body: {
+              granted: 0,
+              market: market.publicMarketConfig(user),
+              user: publicState(user),
+              idempotentReplay: true,
+            },
+          };
+        }
+        const bought = market.buySlot(user, {});
         if (!bought.ok) {
           return { status: 400, body: { error: bought.error, code: bought.code } };
         }
@@ -7947,6 +8043,21 @@ app.post('/api/exchange/swap', guardAsync(async (req, res) => {
           meta: { from: plan.from, to: plan.to },
         });
         if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'EXCHANGE_NOT_ENOUGH' } };
+        // Повтор requestId при вытесненном replay-кэше: отданное задедуплено —
+        // полученное второй раз не начисляем и лимит не двигаем.
+        if (charge.idempotentReplay) {
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              gave: {},
+              got: {},
+              exchange: exchange.publicExchangeConfig(user),
+              user: publicState(user),
+              idempotentReplay: true,
+            },
+          };
+        }
         ac.applyResourceChange(user, { [plan.to]: plan.get }, {
           actionType: 'exchange_swap',
           requestId: req.securityContext?.requestId,
@@ -7993,6 +8104,21 @@ app.post('/api/exchange/card', guardAsync(async (req, res) => {
           meta: { recipeId: plan.recipe.id },
         });
         if (!charge.ok) return { status: 400, body: { error: charge.error, code: 'EXCHANGE_NOT_ENOUGH' } };
+        // Повтор requestId при вытесненном replay-кэше: списание задедуплено —
+        // карту/рубины второй раз не выдаём и лимит не двигаем.
+        if (charge.idempotentReplay) {
+          return {
+            status: 200,
+            body: {
+              ok: true,
+              gain: {},
+              spent: {},
+              exchange: exchange.publicExchangeConfig(user),
+              user: publicState(user),
+              idempotentReplay: true,
+            },
+          };
+        }
 
         // Рубины живут отдельным полем со своим дневным потолком, остальное —
         // обычные ресурсы профиля. Потолок проверен до списания (planCardCraft).
@@ -8042,6 +8168,11 @@ app.post('/api/backpack/expand', guardAsync(async (req, res) => {
       });
       if (!charge.ok) {
         return { status: 400, body: { error: notEnoughRes('crystals', cost, getResourceAmount(user, 'crystals')) } };
+      }
+      // Повтор requestId при вытесненном replay-кэше: алмазы не списаны —
+      // +10 слотов повторно не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { cost, user: publicState(user), idempotentReplay: true } };
       }
       user.backpackSlots = (user.backpackSlots || 40) + 10;
       const result = { status: 200, body: { cost, user: publicState(user) } };
@@ -8302,6 +8433,11 @@ app.post('/api/hero/fuse', guardAsync(async (req, res) => {
           meta: { heroUid, stars: hero.stars + 1, dustUsed, crystalsUsed },
         });
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
+        // Повтор requestId при вытесненном replay-кэше: пыль/кристаллы не
+        // списаны — звезду и сжигание карт повторно не проводим.
+        if (charge.idempotentReplay) {
+          return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+        }
       }
       backpackRemoveItem(user, 'card', hero.templateId, need);
       hero.stars += 1;
@@ -8405,6 +8541,11 @@ app.post('/api/amulets/upgrade', guardAsync(async (req, res) => {
         meta: { amuletId, level: level + 1 },
       });
       if (!charge.ok) return { status: 400, body: { error: charge.error } };
+      // Повтор requestId при вытесненном replay-кэше: списание задедуплено —
+      // бесплатный +1 уровень амулета не выдаём.
+      if (charge.idempotentReplay) {
+        return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+      }
       user.amulets = user.amulets || {};
       user.amulets[amuletId] = level + 1;
 

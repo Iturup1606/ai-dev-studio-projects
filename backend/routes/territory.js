@@ -92,6 +92,11 @@ function registerTerritoryRoutes(app, deps) {
           meta: { resType },
         });
         if (!charge.ok) return { status: 400, body: { error: charge.error } };
+        // Повтор requestId при вытесненном replay-кэше: золото не списано —
+        // слот повторно не выдаём.
+        if (charge.idempotentReplay) {
+          return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
+        }
 
         user.territorySlots[resType] = slots + 1;
         const result = { status: 200, body: { user: publicState(user) } };

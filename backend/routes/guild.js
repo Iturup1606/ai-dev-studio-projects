@@ -11,6 +11,9 @@ const { ensureUserMaterials } = require('../materials');
 const { recordTokenEvent } = require('../token-events');
 const { ensureSquads } = require('../starter-heroes');
 const { requireSquadNotMining } = require('../territory-squads');
+// Атомарный claim убийства рейд-босса (SET NX в KV; in-memory в file-mode) —
+// защита от двойной kill-награды при гонке инстансов (см. storage.js).
+const { claimGuildBossKill, releaseGuildBossKill } = require('../storage');
 // Дневной пул арены — источник счётчика «Арена» в блоке «Сегодня» (1.9.22).
 const { pvpEnergy } = require('../battle-energy');
 // У рейд-босса раунды — бюджет урона: бой обязан держать прежний предел (см.
@@ -492,6 +495,15 @@ function registerGuildRoutes(app, deps) {
               },
             };
           }
+          // Повтор requestId при вытесненном replay-кэше: списание задедуплено
+          // (idempotentReplay — ресурсы НЕ сняты повторно), гильдию не создаём
+          // заново — иначе создание клана становилось бы бесплатным.
+          if (charge.idempotentReplay) {
+            return {
+              status: 200,
+              body: { user: publicState(user), idempotentReplay: true },
+            };
+          }
         }
 
         const guild = createGuild(name.trim(), icon, user.id, { tag, emblem, joinMode });
@@ -508,59 +520,108 @@ function registerGuildRoutes(app, deps) {
     }
   });
 
-  // Вступить в альянс
+  // Вступить в альянс.
+  // Обёрнуто в withConflictRetry (как /create): per-user KV-lock закрывает
+  // почти всю гонку двойного вступления, но запрос может жить дольше 30с TTL
+  // лока — тогда второй join того же игрока проходит по свежему профилю, а
+  // первый ловит STORAGE_CONFLICT на save. Без retry первый отвечал бы 503,
+  // уже добавив игрока в members своей гильдии (запись blob могла пройти) —
+  // «призрак» в двух кланах сразу. Поэтому: retry на свежем профиле + откат
+  // членства, добавленного прошлой попыткой.
   app.post('/api/guild/join', async (req, res) => {
     try {
       const { userId, guildId } = req.body;
-      const user = users[userId];
-      const guild = guilds[guildId];
-      if (!user) return res.status(404).json({ error: 'user not found' });
-      if (!guild) return res.status(404).json({ error: 'guild not found' });
-      // Членство проверяем через resolveMembershipDesync (как в /create):
-      // гильдия жива, а записи в members нет — desync, восстанавливаем членство,
-      // а не стираем привязку. Стёртую ссылку чистим только если гильдия пропала.
-      const ms = resolveMembershipDesync(user);
-      if (ms.state === 'member') {
-        return res.status(400).json({ error: 'already in guild' });
-      }
-      if (ms.state === 'restored') {
-        alliance.removeFromOtherGuilds(guilds, userId, user.guildId); // 1.9.10: чистим призраков
-        await saveDataToDisk(user.id); // персистим восстановленный ростер
-        return res.status(400).json({ error: 'already in guild', code: 'GUILD_MEMBERSHIP_RESTORED' });
-      }
+      // Харнесы без withConflictRetry (старые тесты kick/join) — деградируем
+      // до одного прогона op, как роут работал до обёртки.
+      const conflictRetry = typeof withConflictRetry === 'function'
+        ? withConflictRetry
+        : (async (_id, op) => op(users[_id]));
+      // Гильдия, в members которой ЭТОТ запрос добавил игрока. Между попытками
+      // retry профиль перечитывается; если в свежей копии игрок уже в ДРУГОЙ
+      // гильдии — наше членство призрачное и подлежит откату.
+      let touchedGuildId = null;
+      const rollbackGhostMembership = async () => {
+        const gid = touchedGuildId;
+        touchedGuildId = null;
+        if (!gid) return;
+        const fresh = users[userId];
+        if (fresh?.guildId === gid) return; // вступление подтверждено — не трогаем
+        const g = guilds[gid];
+        if (!g || !(g.members || []).includes(userId)) return;
+        g.members = g.members.filter((m) => m !== userId);
+        const ag = alliance.ensureAllianceGuild(g);
+        delete ag.memberRoles[userId];
+        delete ag.memberStats[userId];
+        await saveDataToDisk();
+      };
 
-      const ag = alliance.ensureAllianceGuild(guild);
-      // 1.6.0: tombstone — исключённый Магистром не возвращается самовступлением.
-      if (ag.kicked?.[userId]) {
-        return res.status(403).json({ error: 'Вы исключены из этого альянса', code: 'GUILD_KICKED' });
-      }
-      if ((user.lordLevel || 1) < (ag.minLordLevel || 1)) {
-        return res.status(400).json({ error: `Минимальный уровень Лорда: ${ag.minLordLevel}` });
-      }
-      if (guild.members.length >= alliance.maxMembersForAlliance(ag)) {
-        return res.status(400).json({ error: 'guild full' });
-      }
-
-      if (ag.joinMode === alliance.JOIN_MODES.APPLICATION) {
-        if ((ag.applications || []).some((a) => a.userId === userId)) {
-          return res.status(400).json({ error: 'Заявка уже отправлена' });
+      const { status, body } = await conflictRetry(userId, async (user) => {
+        const guild = guilds[guildId];
+        if (!user) return { status: 404, body: { error: 'user not found' } };
+        if (!guild) return { status: 404, body: { error: 'guild not found' } };
+        // Членство проверяем через resolveMembershipDesync (как в /create):
+        // гильдия жива, а записи в members нет — desync, восстанавливаем членство,
+        // а не стираем привязку. Стёртую ссылку чистим только если гильдия пропала.
+        const ms = resolveMembershipDesync(user);
+        if (ms.state === 'member') {
+          return { status: 400, body: { error: 'already in guild' } };
         }
-        ag.applications.push({ userId, at: Date.now() });
-        saveDataToDisk();
-        return res.json({ pending: true, message: 'Заявка отправлена' });
-      }
+        if (ms.state === 'restored') {
+          alliance.removeFromOtherGuilds(guilds, userId, user.guildId); // 1.9.10: чистим призраков
+          await saveDataToDisk(user.id); // персистим восстановленный ростер
+          return { status: 400, body: { error: 'already in guild', code: 'GUILD_MEMBERSHIP_RESTORED' } };
+        }
 
-      guild.members.push(userId);
-      user.guildId = guild.id;
-      ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
-      ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
-      // 1.9.10: призраков больше не будет — вычищаем из members других кланов.
-      alliance.removeFromOtherGuilds(guilds, userId, guild.id);
-      saveDataToDisk();
-      // Вступивший сразу видит ПОЛНЫЙ состав: догружаем профили членов из KV
-      // (serverless-память видит не всех) — см. alliance.ensureGuildMembersLoaded.
-      await alliance.ensureGuildMembersLoaded(guild, users, findUser);
-      res.json({ guild: publicGuild(guild) });
+        const ag = alliance.ensureAllianceGuild(guild);
+        // 1.6.0: tombstone — исключённый Магистром не возвращается самовступлением.
+        if (ag.kicked?.[userId]) {
+          return { status: 403, body: { error: 'Вы исключены из этого альянса', code: 'GUILD_KICKED' } };
+        }
+        if ((user.lordLevel || 1) < (ag.minLordLevel || 1)) {
+          return { status: 400, body: { error: `Минимальный уровень Лорда: ${ag.minLordLevel}` } };
+        }
+        if (guild.members.length >= alliance.maxMembersForAlliance(ag)) {
+          return { status: 400, body: { error: 'guild full' } };
+        }
+
+        if (ag.joinMode === alliance.JOIN_MODES.APPLICATION) {
+          if ((ag.applications || []).some((a) => a.userId === userId)) {
+            return { status: 400, body: { error: 'Заявка уже отправлена' } };
+          }
+          ag.applications.push({ userId, at: Date.now() });
+          await saveDataToDisk();
+          return { status: 200, body: { pending: true, message: 'Заявка отправлена' } };
+        }
+
+        // includes-гард: при CAS-retry первая попытка могла уже добавить игрока
+        // (запись blob прошла, профильный CAS — нет) — дубль в members недопустим.
+        if (!guild.members.includes(userId)) guild.members.push(userId);
+        touchedGuildId = guild.id;
+        user.guildId = guild.id;
+        ag.memberRoles[userId] = alliance.ALLIANCE_ROLES.RECRUIT;
+        ag.memberStats[userId] = { gloryDonated: 0, gloryEarned: 0, joinedAt: Date.now() };
+        // 1.9.10: призраков больше не будет — вычищаем из members других кланов.
+        alliance.removeFromOtherGuilds(guilds, userId, guild.id);
+        // await обязателен: конфликт CAS должен уйти в withConflictRetry,
+        // а не в persistMiddleware как 503 после «удачного» ответа.
+        await saveDataToDisk(user.id);
+        // Инвариант после save: актуальный профиль (users[userId] — ссылка могла
+        // быть заменена перезагрузкой) обязан указывать на целевую гильдию.
+        // Расходиться может при конкурентной перезаписи профиля — тогда
+        // членство откатываем, игрок не должен числиться в двух кланах.
+        if (users[userId]?.guildId !== guild.id) {
+          await rollbackGhostMembership();
+          return { status: 409, body: { error: 'Конфликт вступления — повторите', code: 'GUILD_JOIN_CONFLICT' } };
+        }
+        // Вступивший сразу видит ПОЛНЫЙ состав: догружаем профили членов из KV
+        // (serverless-память видит не всех) — см. alliance.ensureGuildMembersLoaded.
+        await alliance.ensureGuildMembersLoaded(guild, users, findUser);
+        return { status: 200, body: { guild: publicGuild(guild) } };
+      });
+      // Гонка join (истёкший TTL лока): retry увидел игрока уже в ДРУГОЙ
+      // гильдии — сносим членство, добавленное нашей первой попыткой.
+      await rollbackGhostMembership();
+      res.status(status).json(body);
     } catch (e) {
       respondPersistError(res, e);
     }
@@ -930,12 +991,31 @@ function registerGuildRoutes(app, deps) {
     } else {
       actualDmg = Math.max(0, Math.min(cappedDmg, boss.hp)); // урон боссу не бывает отрицательным
       boss.hp = Math.max(0, Math.min(boss.maxHp, boss.hp - actualDmg)); // HP не превышает maxHp и не уходит в минус
-      boss.damageLog[userId] = Math.max(0, (boss.damageLog[userId] || 0) + actualDmg);
+      // Ключ создаём только при ненулевом уроне: иначе добивший уже мёртвого
+      // босса (проигравший гонку kill, actualDmg=0) попадал в damageLog с 0
+      // и забирал место (×1.25) в ЕДИНСТВЕННОЙ раздаче kill-награды.
+      if (actualDmg > 0 || boss.damageLog[userId] != null) {
+        boss.damageLog[userId] = Math.max(0, (boss.damageLog[userId] || 0) + actualDmg);
+      }
       // 1.8.0: личная награда за удар по уровню босса на момент удара.
       hitGold = (300 + 100 * bossLevelAtHit) * ECON_SCALE;
 
       if (boss.hp <= 0) {
         defeated = true;
+        // Гонка убийства: два инстанса (или два запроса на одном — второй вошёл
+        // в ветку с boss.hp уже 0) могут добить босса одновременно, а
+        // mergeGuildBoss сливает их без конфликта → kill-награда всем ×2.
+        // Атомарный claim на цикл босса: награды раздаёт только победитель
+        // claim'а; проигравший сохраняет лишь свой урон (уже применён выше).
+        const killClaim = await claimGuildBossKill(guild.id, boss.cycle, { bossRef: boss });
+        if (!killClaim.claimed) {
+          // Убийство уже оплачено другим инстансом: defeatedCount/level и
+          // rewardAll НЕ трогаем — они приедут с чужой записью через merge.
+          boss.active = false;
+        } else {
+        // Стэш для release: если запрос упадёт ДО персиста (503), роут
+        // освободит ключ — иначе kill-награда цикла не выплачивалась бы никому.
+        req._guildBossKillClaim = { guildId: guild.id, cycle: boss.cycle, bossRef: boss };
         boss.defeatedCount += 1;
         rewardAll = bossKillReward(bossLevelAtHit);
         // Уровень растёт после подсчёта награды: следующий цикл рейда
@@ -973,6 +1053,7 @@ function registerGuildRoutes(app, deps) {
         }
         ensureUserMaterials(user);
         boss.active = false;
+        }
       }
     }
 
@@ -1058,6 +1139,14 @@ function registerGuildRoutes(app, deps) {
       );
       res.status(status).json(body);
     } catch (e) {
+      // Claim убийства взят, но запрос упал ДО персиста: освобождаем ключ,
+      // иначе kill-награда этого цикла не досталась бы никому (claim есть,
+      // а выплаты нет). После удачного ответа claim освобождать нельзя.
+      if (req._guildBossKillClaim) {
+        const { guildId, cycle, bossRef } = req._guildBossKillClaim;
+        req._guildBossKillClaim = null;
+        await releaseGuildBossKill(guildId, cycle, { bossRef }).catch(() => {});
+      }
       respondPersistError(res, e);
     }
   });

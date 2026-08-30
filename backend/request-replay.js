@@ -13,10 +13,21 @@
 // Храним последние N ответов. TTL выровнен с claims-дедупом списаний
 // (CLAIM_TTL_MS = 90 дней в anti-cheat/idempotency.js): при TTL 24ч replay
 // старого requestId проходил мимо вытесненного кэша, charge по живому claim
-// был no-op — и выдача доставалась бесплатно. Профиль не раздувается:
-// прунинг по размеру (REPLAY_MAX_ENTRIES) ограничивает число записей.
-const REPLAY_MAX_ENTRIES = 100;
+// был no-op — и выдача доставалась бесплатно.
+//
+// Защита от дупа через ВЫТЕСНЕНИЕ кэша (атакующий шлёт N дешёвых запросов,
+// чтобы смыть запись дорогого requestId, и повторяет его) — НЕ здесь, а в
+// роутах: проверка charge.idempotentReplay после chargeResources (эталон —
+// /api/battle/buy-energy в routes/battle.js). Кэш отвечает только за точное
+// воспроизведение ответа при честном ретрае (секунды/минуты), поэтому лимит
+// поднят 100 → 300 с запасом на реальные ретраи, а раздутие профиля (кэш
+// живёт в KV-blob игрока, §17 AGENTS.md) держит бюджет REPLAY_MAX_TOTAL_CHARS:
+// без него 300 тел по 24 КБ добавляли бы до ~7 МБ к профилю.
+const REPLAY_MAX_ENTRIES = 300;
 const REPLAY_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+// Суммарный бюджет тел кэша в профиле: при превышении вытесняются старейшие,
+// даже если лимит по числу записей не достигнут.
+const REPLAY_MAX_TOTAL_CHARS = 256 * 1024;
 // Поле user в теле НЕ храним (это весь профиль — раздуло бы blob и мгновенно
 // протухло бы); при replay подставляем актуальный publicState. Остальное тело
 // ограничиваем по размеру — слишком большой ответ не кэшируем (остаточный риск,
@@ -30,9 +41,28 @@ function pruneProcessedRequests(user, now = Date.now()) {
     if (!v || typeof v !== 'object' || !v.at || now - v.at > REPLAY_TTL_MS) delete store[k];
   }
   const keys = Object.keys(store);
-  if (keys.length <= REPLAY_MAX_ENTRIES) return;
-  keys.sort((a, b) => (store[a].at || 0) - (store[b].at || 0));
-  for (const k of keys.slice(0, keys.length - REPLAY_MAX_ENTRIES)) delete store[k];
+  if (keys.length > REPLAY_MAX_ENTRIES) {
+    keys.sort((a, b) => (store[a].at || 0) - (store[b].at || 0));
+    for (const k of keys.slice(0, keys.length - REPLAY_MAX_ENTRIES)) delete store[k];
+  }
+  // Бюджет суммарного размера тел (кэш — часть профиля в KV): вытесняем
+  // старейшие, пока не влезем. Считаем по JSON тел — тот же вид, в котором
+  // записи уедут в blob.
+  let total = 0;
+  const sized = [];
+  for (const [k, v] of Object.entries(store)) {
+    let size = REPLAY_BODY_MAX_CHARS;
+    try { size = JSON.stringify(v.body || {}).length; } catch { /* оставляем потолок */ }
+    sized.push([k, v.at || 0, size]);
+    total += size;
+  }
+  if (total <= REPLAY_MAX_TOTAL_CHARS) return;
+  sized.sort((a, b) => a[1] - b[1]);
+  for (const [k, , size] of sized) {
+    if (total <= REPLAY_MAX_TOTAL_CHARS) break;
+    delete store[k];
+    total -= size;
+  }
 }
 
 /** Сохранённый ответ для requestId или null. */
@@ -99,4 +129,5 @@ module.exports = {
   recordProcessedResult,
   REPLAY_MAX_ENTRIES,
   REPLAY_TTL_MS,
+  REPLAY_MAX_TOTAL_CHARS,
 };
