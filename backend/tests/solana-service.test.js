@@ -219,14 +219,13 @@ describe('verifySolTransfer — сумма, получатель, возраст
     assert.match(r.error, /слишком старая/);
   });
 
-  it('tx без blockTime: ТЕКУЩЕЕ поведение — принимается', async () => {
-    // TODO(WAVE 2-2): по аудиту tx без blockTime должна ОТКЛОНЯТЬСЯ, а не
-    // подставлять Date.now() (solana-service.js, verifySolTransfer). Правка
-    // запланирована другой волной — этот тест фиксирует текущее поведение;
-    // после правки заменить ожидание на ok === false.
+  it('tx без blockTime отклоняется (WAVE 2-2)', async () => {
+    // Подстановка Date.now() вместо отсутствующего blockTime позволяла подсунуть
+    // неподтверждённую по времени tx как свежую — теперь это отказ.
     rpcTx = txFor([solTransferIx({ lamports: 50000000 })], { blockTime: null });
     const r = await verifySolTransfer(base);
-    assert.equal(r.ok, true, 'текущий код принимает tx без blockTime (подставляет Date.now())');
+    assert.equal(r.ok, false);
+    assert.match(r.error, /blockTime/);
   });
 
   it('у RPC запрашивается jsonParsed с maxSupportedTransactionVersion', async () => {
@@ -241,10 +240,9 @@ describe('verifySolTransfer — сумма, получатель, возраст
     const opts = lastRpcParams.params[1];
     assert.equal(opts.encoding, 'jsonParsed');
     assert.equal(opts.maxSupportedTransactionVersion, 0);
-    // Текущий контракт — commitment 'confirmed'. Аудит предлагает 'finalized'
-    // для подтверждения платежей; смена commitment — отдельная правка, здесь
-    // фиксируем фактическое значение, чтобы регрессия была видна.
-    assert.equal(opts.commitment, 'confirmed');
+    // Платёж подтверждается только по finalized (WAVE 2-2): confirmed-блок
+    // ещё может быть откачен сетью.
+    assert.equal(opts.commitment, 'finalized');
   });
 });
 
@@ -350,5 +348,29 @@ describe('verifyMainnetPayment — memo, получатель, mint (USDC)', () 
     assert.equal(r.ok, false);
     assert.match(r.error, /treasury/);
     assert.equal(lastRpcParams, null, 'RPC не должен вызываться при неверном получателе заказа');
+  });
+
+  it('tx без blockTime отклоняется (WAVE 2-2)', async () => {
+    const order = usdcOrder('10000000');
+    const ata = (await resolveTreasuryUsdcAta(TREASURY, USDC_MINT)).toBase58();
+    rpcTx = txFor([
+      { program: 'spl-memo', programId: MEMO_PID, parsed: order.memo },
+      await usdcTransferIx({ destination: ata, amount: 10000000 }),
+    ], { blockTime: null });
+    const r = await verifyMainnetPayment(order, 'sigNoBlockTime');
+    assert.equal(r.ok, false);
+    assert.match(r.error, /blockTime/);
+  });
+
+  it('подтверждение платежа запрашивает у RPC commitment finalized', async () => {
+    const order = usdcOrder('10000000');
+    const ata = (await resolveTreasuryUsdcAta(TREASURY, USDC_MINT)).toBase58();
+    rpcTx = txFor([
+      { program: 'spl-memo', programId: MEMO_PID, parsed: order.memo },
+      await usdcTransferIx({ destination: ata, amount: 10000000 }),
+    ]);
+    await verifyMainnetPayment(order, 'sigCommitment');
+    const opts = lastRpcParams.params[1];
+    assert.equal(opts.commitment, 'finalized');
   });
 });

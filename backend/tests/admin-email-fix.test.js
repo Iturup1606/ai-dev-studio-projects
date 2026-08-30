@@ -1,6 +1,6 @@
 // 1.9.8: admin-роут правки email игрока (опечатка при регистрации / потеря
-// доступа). Кейс Natalia: email записан с опечаткой (attiveal@), логин по
-// правильному адресу не находит аккаунт.
+// доступа). Кейс Natalia: email записан с опечаткой в локальной части, логин
+// по правильному адресу не находит аккаунт.
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
@@ -47,22 +47,22 @@ function makeApp({ users, kvIndex = {}, auditLog = [] }) {
 
 describe('admin players/:userId/email', () => {
   it('правка email: профиль обновлён, индекс перелинкован, старый ключ удалён', async () => {
-    const users = { guest_1: { id: 'guest_1', email: 'attiveal@list.ru', emailLower: 'attiveal@list.ru', emailVerified: true, resources: {} } };
+    const users = { guest_1: { id: 'guest_1', email: 'player-old@example.com', emailLower: 'player-old@example.com', emailVerified: true, resources: {} } };
     const auditLog = [];
-    const { app, storage, saves } = makeApp({ users, kvIndex: { 'attiveal@list.ru': 'guest_1' }, auditLog });
+    const { app, storage, saves } = makeApp({ users, kvIndex: { 'player-old@example.com': 'guest_1' }, auditLog });
     const server = await listen(app);
     const base = `http://127.0.0.1:${server.address().port}`;
     try {
       const { status, body } = await post(base, '/api/admin/players/guest_1/email', {
-        email: 'attivea@list.ru', reason: 'опечатка при регистрации (кейс Natalia)',
+        email: 'player-new@example.com', reason: 'опечатка при регистрации (кейс Natalia)',
       });
       assert.equal(status, 200);
-      assert.equal(body.oldEmail, 'attiveal@list.ru');
-      assert.equal(body.email, 'attivea@list.ru');
-      assert.equal(users.guest_1.emailLower, 'attivea@list.ru');
+      assert.equal(body.oldEmail, 'player-old@example.com');
+      assert.equal(body.email, 'player-new@example.com');
+      assert.equal(users.guest_1.emailLower, 'player-new@example.com');
       assert.equal(users.guest_1.emailVerified, false, 'новый адрес требует верификации');
-      assert.equal(storage._index.get('attivea@list.ru'), 'guest_1', 'индекс указывает на новый email');
-      assert.equal(storage._index.has('attiveal@list.ru'), false, 'старый ключ индекса удалён');
+      assert.equal(storage._index.get('player-new@example.com'), 'guest_1', 'индекс указывает на новый email');
+      assert.equal(storage._index.has('player-old@example.com'), false, 'старый ключ индекса удалён');
       assert.deepEqual(saves[0], ['guest_1'], 'профиль сохранён');
       assert.equal(auditLog[0].action, 'player.email', 'действие залогировано в аудит');
     } finally {

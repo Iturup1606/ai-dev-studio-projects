@@ -11,14 +11,27 @@
  */
 const crypto = require('crypto');
 
-const SESSION_SECRET =
-  process.env.SESSION_SECRET ||
-  process.env.TELEGRAM_BOT_TOKEN ||
-  'dev-session-secret-change-in-production';
+// Секрет подписи — ТОЛЬКО process.env.SESSION_SECRET. Фолбэка на
+// TELEGRAM_BOT_TOKEN больше нет: токен бота ходит в Bot API и не должен
+// быть ключом подписи сессий. В production без SESSION_SECRET подписывать
+// нельзя вовсе (env-guard не даёт серверу стартовать, здесь — вторая линия);
+// локально допустим dev-фолбэк с предупреждением.
+function resolveSessionSecret() {
+  const secret = process.env.SESSION_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') return null;
+  console.warn('⚠️  [auth] SESSION_SECRET не задан — dev-фолбэк, только для локальной разработки');
+  return 'dev-session-secret-change-in-production';
+}
+
+const SESSION_SECRET = resolveSessionSecret();
 
 const SESSION_TTL_MS = parseInt(process.env.SESSION_TTL_MS || String(7 * 24 * 3600 * 1000), 10);
 
 function hmac(payload) {
+  if (!SESSION_SECRET) {
+    throw new Error('[auth] SESSION_SECRET не задан — подпись и проверка сессий невозможны');
+  }
   return crypto.createHmac('sha256', SESSION_SECRET).update(payload).digest('base64url');
 }
 

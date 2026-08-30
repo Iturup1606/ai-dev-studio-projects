@@ -81,39 +81,26 @@ describe('роут расписания', () => {
     if (saved === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = saved;
   });
 
-  // Работать расписание обязано СРАЗУ после выкатки. «Закрыто до ручной
-  // настройки» означало бы «не работает, пока кто-то не зайдёт в панель
-  // Vercel» — а награды в это время лежат неразосланными.
-  it('без CRON_SECRET расписание всё равно работает', async () => {
+  // Без секрета роут закрыт: в production env-guard не даст стартовать без
+  // CRON_SECRET, а открытый cron-эндпоинт позволял бы кому угодно дёргать
+  // смену суток и разбор рейтинга.
+  it('без CRON_SECRET роут закрыт', async () => {
     delete process.env.CRON_SECRET;
     const res = reply();
     await routes['/api/cron/world-boss-day']({ headers: {} }, res);
-    assert.equal(res.out.status, 200, 'расписание молчит без ручной настройки');
-    assert.equal(res.out.body.ok, true);
+    assert.equal(res.out.status, 503, 'без секрета роут обязан отказывать');
+    assert.equal(res.out.body.code, 'CRON_NOT_CONFIGURED');
   });
 
-  it('без секрета роут нельзя использовать как усилитель нагрузки', async () => {
-    delete process.env.CRON_SECRET;
-    const first = reply();
-    await routes['/api/cron/world-boss-day']({ headers: {} }, first);
-    assert.equal(first.out.status, 200);
-
-    const second = reply();
-    await routes['/api/cron/world-boss-day']({ headers: {} }, second);
-    assert.equal(second.out.status, 429, 'окно тишины не сработало');
-    assert.equal(second.out.body.code, 'CRON_THROTTLED');
-    assert.ok(second.out.body.retryAfterMs > 0, 'не сказано, когда повторять');
-  });
-
-  // Секрет остаётся самым строгим режимом: задал переменную — и роут закрылся,
-  // без единой правки кода.
-  it('с заданным секретом окно тишины уступает место проверке', async () => {
+  // Секрет — единственный пропуск: задал переменную — и роут открывается
+  // строго по ней, без единой правки кода.
+  it('с заданным секретом повторные вызовы проходят без троттлинга', async () => {
     process.env.CRON_SECRET = 'правильный';
     for (let i = 0; i < 3; i += 1) {
       const res = reply();
       // eslint-disable-next-line no-await-in-loop
       await routes['/api/cron/world-boss-day']({ headers: { authorization: 'Bearer правильный' } }, res);
-      assert.equal(res.out.status, 200, 'свой вызов упёрся в окно тишины');
+      assert.equal(res.out.status, 200, 'свой вызов отклонён');
     }
   });
 

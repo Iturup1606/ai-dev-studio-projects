@@ -45,6 +45,12 @@ const DEFAULT_LIMITS = {
   '/api/shop/buy-crystals': { windowMs: 60_000, max: 5 },
   '/api/real-shop/orders': { windowMs: 60_000, max: 15 },
   '/api/real-shop/orders/:orderId/confirm': { windowMs: 60_000, max: 10 },
+  // Заказы за Telegram Stars — создание инвойса, жёстче обычных заказов.
+  '/api/real-shop/orders/stars': { windowMs: 60_000, max: 5 },
+  '/api/real-shop/simulate': { windowMs: 60_000, max: 10 },
+  // Фоновый on-chain reconcile: RPC-скан подписей на каждый вызов, 3/мин
+  // с запасом покрывает штатное восстановление после оплаты.
+  '/api/real-shop/reconcile': { windowMs: 60_000, max: 3 },
   '/api/real-shop/buy-crystals': { windowMs: 60_000, max: 20 },
   '/api/guild/create': { windowMs: 60_000, max: 3 },
   '/api/guild/join': { windowMs: 60_000, max: 10 },
@@ -61,6 +67,18 @@ const DEFAULT_LIMITS = {
   '/api/alliance/war/assist': { windowMs: 60_000, max: 5 },
   '/api/alliance/war/state/:userId': { windowMs: 60_000, max: 30 },
   '/api/alliance/chat/send': { windowMs: 60_000, max: 30 },
+  // Кросс-инстансовый анти-спам чатов: per-instance cooldown (1.5с world / 0.7с dm)
+  // в routes/social.js не держится между serverless-инстансами — KV-лимит закрывает
+  // разгон спама ротацией инстансов. Потолок выше штатной скорости переписки.
+  '/api/world-chat/send': { windowMs: 60_000, max: 20 },
+  '/api/dm/send': { windowMs: 60_000, max: 30 },
+  // Обменник — трата/конвертация валюты, в стиле shop/buy-crystals.
+  '/api/exchange/swap': { windowMs: 60_000, max: 10 },
+  '/api/exchange/card': { windowMs: 60_000, max: 10 },
+  // Продажа экипировки — в стиле chest/open.
+  '/api/equipment/sell': { windowMs: 60_000, max: 20 },
+  // Казна замка накапливается часами, штатно забирают изредка — жёсткий потолок.
+  '/api/castle/treasury/claim': { windowMs: 60_000, max: 5 },
   '/api/research/claim': { windowMs: 60_000, max: 20 },
   '/api/expedition/claim': { windowMs: 60_000, max: 5 },
   '/api/shards/claim-boss': { windowMs: 60_000, max: 5 },
@@ -83,6 +101,10 @@ const AUTH_LIMITS = {
   '/api/auth/register': { windowMs: 60_000, max: 5 },
   '/api/auth/verify': { windowMs: 60_000, max: 12 },
   '/api/auth/resend-code': { windowMs: 60_000, max: 4 },
+  // Восстановление пароля: письмо с кодом + смена пароля по коду. 10/час по IP
+  // против перебора 6-значных кодов и почтового флуда жертвы.
+  '/api/auth/request-reset': { windowMs: 3_600_000, max: 10 },
+  '/api/auth/reset-password': { windowMs: 3_600_000, max: 10 },
   // /api/init — вход в игру без обязательной сессии (гость), поэтому лимит по IP.
   // 60/мин — запас ×2 над e2e-трафиком (каждый e2e-тест делает init пару раз).
   '/api/init': { windowMs: 60_000, max: 60 },
@@ -153,6 +175,17 @@ function checkRateLimitMemory(userId, path, limits = DEFAULT_LIMITS) {
   return { ok: true, remaining: rule.max - entry.count };
 }
 
+// INCR + выставление TTL одним Lua-скриптом. Раньше EXPIRE шёл отдельной командой
+// после INCR: при падении/таймауте между ними ключ оставался без TTL — игрок
+// получал вечный 429 до истечения... ничего. PEXPIRE с флагом NX на всякий случай
+// не перезапишет TTL, если ключ уже имеет срок (ветка count == 1 и так гарантирует
+// первый запрос окна).
+const INCR_WINDOW_LUA = `local count = redis.call('INCR', KEYS[1])
+if count == 1 then
+  redis.call('PEXPIRE', KEYS[1], ARGV[1], 'NX')
+end
+return count`;
+
 async function checkRateLimitRedis(userId, path, ip, limits = DEFAULT_LIMITS) {
   const found = resolveLimit(limits, path);
   if (!found || !userId) return { ok: true };
@@ -162,11 +195,9 @@ async function checkRateLimitRedis(userId, path, ip, limits = DEFAULT_LIMITS) {
   if (!redis) return checkRateLimitMemory(userId, path, limits);
 
   const key = bucketKey(userId, ruleKey);
-  const windowSec = Math.ceil(rule.windowMs / 1000);
 
   try {
-    const count = await redis.incr(key);
-    if (count === 1) await redis.expire(key, windowSec);
+    const count = await redis.eval(INCR_WINDOW_LUA, [key], [String(rule.windowMs)]);
     if (count > rule.max) {
       const ttl = await redis.ttl(key);
       return { ok: false, retryAfterMs: Math.max(1000, ttl * 1000), limit: rule.max };
@@ -233,6 +264,7 @@ function authRateLimitMiddleware(limits = AUTH_LIMITS) {
 module.exports = {
   DEFAULT_LIMITS,
   AUTH_LIMITS,
+  INCR_WINDOW_LUA,
   checkRateLimit: checkRateLimitRedis,
   rateLimitMiddleware,
   authRateLimitMiddleware,

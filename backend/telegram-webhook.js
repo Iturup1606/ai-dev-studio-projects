@@ -32,6 +32,7 @@
  * Telegram retry the update forever. A paid-but-undelivered order is marked
  * recoveryStatus 'needs_review' — same manual-recovery lane as crypto orders.
  */
+const crypto = require('crypto');
 const { getRealShopProduct } = require('./shop-catalog');
 const {
   getOrder,
@@ -62,6 +63,17 @@ The gates are open — enter the realm.`;
 const START_REPLY_MARKUP = {
   inline_keyboard: [[{ text: '▶️ Play', web_app: { url: 'https://ageofblood.net' } }]],
 };
+
+/**
+ * Сравнение secret_token вебхука без утечки по времени. Длины сторон могут
+ * отличаться (заголовок присылает кто угодно), поэтому сначала хэшируем обе
+ * стороны sha256 — timingSafeEqual требует равной длины буферов.
+ */
+function webhookSecretEqual(a, b) {
+  const ha = crypto.createHash('sha256').update(String(a)).digest();
+  const hb = crypto.createHash('sha256').update(String(b)).digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 function registerTelegramWebhook(app, deps) {
   // Точки инъекции для тестов.
@@ -157,6 +169,13 @@ function registerTelegramWebhook(app, deps) {
     const chargeId = sp.telegram_payment_charge_id;
     if (chargeId) {
       const claim = await claimRef('tgcharge', chargeId, order.orderId);
+      if (!claim.ok && claim.storageError) {
+        // claimPaymentRef fail-closed: KV недоступен — дубль charge id не
+        // проверить. Не выдаём и не молчим (вебхук всегда отвечает 200, ретрая
+        // от Telegram не будет): помечаем заказ для сверки — деньги списаны.
+        await markOrderNeedsReview(order.orderId, 'PAYMENT_REF_STORAGE_UNAVAILABLE');
+        return;
+      }
       if (!claim.ok && claim.conflict) return;
     }
 
@@ -222,7 +241,7 @@ function registerTelegramWebhook(app, deps) {
       [process.env.TELEGRAM_WEBHOOK_SECRET || '', process.env.TELEGRAM_BOT_TOKEN || ''],
       [process.env.TELEGRAM_WEBHOOK_SECRET_DEV || '', process.env.TELEGRAM_BOT_TOKEN_DEV || ''],
     ].filter(([s, t]) => s && t);
-    const matched = header ? botPairs.find(([s]) => s === header) : null;
+    const matched = header ? botPairs.find(([s]) => webhookSecretEqual(s, header)) : null;
     if (!matched) {
       return res.status(401).json({ ok: false });
     }

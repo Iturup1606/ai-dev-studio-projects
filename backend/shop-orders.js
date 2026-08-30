@@ -452,6 +452,11 @@ async function markOrderConfirmed(orderId, { txSignature, walletAddress, receive
   // Bind the signature to THIS order in KV before confirming — survives cold
   // starts and blocks the same payment being spent on a second order.
   const bind = await bindTxSignature(txSignature, orderId);
+  if (!bind.ok && bind.storageError) {
+    // claimPaymentRef fail-closed: KV недоступен — дубль подписи не проверить.
+    // Платёж on-chain не теряется: игрок повторит confirm или доберёт recovery.
+    return { ok: false, error: 'Хранилище платёжных ссылок недоступно — повторите попытку', code: 'PAYMENT_REF_STORAGE_UNAVAILABLE' };
+  }
   if (!bind.ok && bind.conflict) {
     return { ok: false, error: 'Транзакция уже использована для другого заказа', code: 'TX_SIGNATURE_TAKEN' };
   }

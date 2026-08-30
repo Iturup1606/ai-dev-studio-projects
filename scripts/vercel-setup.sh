@@ -57,7 +57,7 @@ else
   echo "⚠️  RESEND_API_KEY не задан — пропуск (добавьте вручную в Vercel)"
 fi
 add_env PREREG_FROM_EMAIL "Age of Blood <noreply@mail.ageofblood.net>"
-add_env PREREG_ADMIN_EMAIL fortuna280613@gmail.com
+add_env PREREG_ADMIN_EMAIL admin@ageofblood.net
 add_env PREREG_GAME_URL https://ageofblood.net
 
 echo ""

@@ -9,7 +9,8 @@ const WEAK_SECRETS = new Set([
 ]);
 
 function getSessionSecret() {
-  return process.env.SESSION_SECRET || process.env.TELEGRAM_BOT_TOKEN || '';
+  // Только SESSION_SECRET: TELEGRAM_BOT_TOKEN не материал для подписи сессий.
+  return process.env.SESSION_SECRET || '';
 }
 
 function isWeakSessionSecret(secret) {
@@ -35,6 +36,16 @@ function assertProductionEnv() {
   if (isWeakSessionSecret(secret)) {
     console.error(
       '❌ FATAL: В production задайте SESSION_SECRET (случайная строка ≥32 символов). См. DEPLOY.md',
+    );
+    process.exit(1);
+  }
+
+  // Без CRON_SECRET cron-роут /api/cron/world-boss-day открыт для любого:
+  // смену суток и разбор рейтинга может дёрнуть кто угодно. В production это
+  // недопустимо — не стартуем, пока секрет не задан (роут без секрета закрыт).
+  if (!process.env.CRON_SECRET) {
+    console.error(
+      '❌ FATAL: В production задайте CRON_SECRET (openssl rand -hex 32) — без него cron-роуты закрыты. См. DEPLOY.md',
     );
     process.exit(1);
   }

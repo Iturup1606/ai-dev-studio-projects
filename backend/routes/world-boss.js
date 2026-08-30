@@ -164,11 +164,6 @@ function registerWorldBossRoutes(app, deps) {
     storage = null,
   } = deps;
 
-  // Окно тишины для роута расписания, когда CRON_SECRET не задан (см.
-  // /api/cron/world-boss-day). Cron ходит раз в сутки — минута его не задевает.
-  const OPEN_CRON_MIN_GAP_MS = 60_000;
-  let lastOpenCronAt = 0;
-
   const world = () => getWorldBoss();
   const syncWorld = async () => (refreshWorldBoss ? refreshWorldBoss() : world());
   const saveWorld = async () => (persistWorldBoss ? persistWorldBoss() : null);
@@ -315,40 +310,25 @@ function registerWorldBossRoutes(app, deps) {
    * если расписание не сработало.
    *
    * ДОСТУП. Роут в PUBLIC_API_PATHS: игровой сессии у планировщика нет и быть
-   * не может. Защита двухступенчатая и работает БЕЗ ручной настройки.
+   * не может. Защита — строго по CRON_SECRET: Vercel шлёт его заголовком
+   * Authorization. Без секрета роут ЗАКРЫТ (503): в production env-guard
+   * вообще не даст серверу стартовать без CRON_SECRET (см. env-guard.js),
+   * а локально закрытый роут честнее молча открытого.
    *
-   *  • Задана переменная CRON_SECRET — пускаем строго по ней: Vercel шлёт её
-   *    заголовком Authorization. Самый строгий режим, включается сам.
-   *  • Переменной нет — пускаем, но держим окно тишины.
-   *
-   * Второй режим нужен потому, что «закрыто до ручной настройки» означало бы
-   * «не работает вовсе, пока кто-то не зайдёт в панель Vercel». Это хуже
-   * открытого роута — тем более что открывать тут почти нечего: обработчик не
-   * принимает от вызывающего НИКАКИХ данных и делает ровно то же, что и любой
-   * запрос игрока к событию (смену суток по часам). Повторные вызовы —
-   * пустышки: выдача идемпотентна по отметке в профиле игрока.
-   *
-   * Остаётся усиление нагрузки — от него окно тишины: тяжёлый разбор не чаще
-   * раза в минуту. Окно живёт в памяти инстанса, то есть на serverless оно не
-   * глобальное; но цена лишнего вызова — одно чтение KV, столько же стоит
-   * /api/health.
+   * Раньше без секрета роут пускал с «окном тишины» — троттлингом в памяти
+   * инстанса. Окно убрано: per-instance состояние между лямбдами бесполезно
+   * (каждый холодный инстанс начинает с нуля), а защищать было нечего —
+   * обработчик не принимает от вызывающего НИКАКИХ данных и делает ровно то
+   * же, что любой запрос игрока к событию; повторные вызовы идемпотентны по
+   * отметке в профиле игрока.
    */
   app.get('/api/cron/world-boss-day', async (req, res) => {
     const secret = String(process.env.CRON_SECRET || '');
-    if (secret) {
-      if (String(req.headers.authorization || '') !== `Bearer ${secret}`) {
-        return res.status(401).json({ error: 'unauthorized', code: 'CRON_UNAUTHORIZED' });
-      }
-    } else {
-      const since = Date.now() - lastOpenCronAt;
-      if (since < OPEN_CRON_MIN_GAP_MS) {
-        return res.status(429).json({
-          error: 'Слишком часто',
-          code: 'CRON_THROTTLED',
-          retryAfterMs: OPEN_CRON_MIN_GAP_MS - since,
-        });
-      }
-      lastOpenCronAt = Date.now();
+    if (!secret) {
+      return res.status(503).json({ error: 'CRON_SECRET не задан', code: 'CRON_NOT_CONFIGURED' });
+    }
+    if (String(req.headers.authorization || '') !== `Bearer ${secret}`) {
+      return res.status(401).json({ error: 'unauthorized', code: 'CRON_UNAUTHORIZED' });
     }
     try {
       await syncWorld();

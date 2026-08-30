@@ -9,8 +9,15 @@ dist/
 # Локальные данные и окружение
 .env
 .env.local
+.env.*
+!.env.example
 backend/.env
 backend/.env.local
+
+# Ключи и сертификаты — никогда в git
+*.key
+*.pem
+id_rsa*
 .solana-devnet/
 game-data.json
 backend/maintenance.json

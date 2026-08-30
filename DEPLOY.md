@@ -10,6 +10,7 @@
 |------------|----------|--------|
 | `AUTH_ALLOW_GUEST` | `1` | Вход с сайта без Telegram |
 | `SESSION_SECRET` | случайная строка **≥32 символов** (обязательно в production) | Подпись сессий; без неё сервер не стартует |
+| `CRON_SECRET` | случайная строка, `openssl rand -hex 32` (обязательно в production) | Доступ к cron-роутам (`/api/cron/world-boss-day`); без неё сервер не стартует |
 | `KV_REST_API_URL` | из Vercel KV | Персистентность |
 | `KV_REST_API_TOKEN` | из Vercel KV | Персистентность |
 
@@ -20,6 +21,7 @@
 ## Чеклист перед продом
 
 - [ ] `SESSION_SECRET` ≥32 символов
+- [ ] `CRON_SECRET` задан (`openssl rand -hex 32`) — иначе cron-роуты закрыты, а в production сервер не стартует
 - [ ] `KV_REST_API_URL` + `KV_REST_API_TOKEN` (на Vercel обязательно)
 - [ ] `AUTH_ALLOW_GUEST=1` и/или `TELEGRAM_BOT_TOKEN`
 - [ ] `GET /api/health` → `ok: true`, `storage.ready: true`, `auth.mode` ≠ `none`
@@ -65,7 +67,7 @@ BLOOD token остаётся на Devnet (`SOLANA_NETWORK=devnet`) — не см
 |------------|----------|
 | `RESEND_API_KEY` | `re_...` (Secret) |
 | `PREREG_FROM_EMAIL` | `Age of Blood <noreply@mail.ageofblood.net>` |
-| `PREREG_ADMIN_EMAIL` | `fortuna280613@gmail.com` |
+| `PREREG_ADMIN_EMAIL` | `admin@ageofblood.net` |
 | `PREREG_GAME_URL` | `https://ageofblood.net` |
 
 Домен `mail.ageofblood.net` должен быть Verified (SPF + DKIM) в Resend.

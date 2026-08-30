@@ -112,6 +112,19 @@ describe('POST /api/telegram/webhook', () => {
     assert.equal(preCheckoutAnswers.length, before, 'pre_checkout не дошёл до обработчика');
   });
 
+  it('секрет другой длины (короче/длиннее) → 401, сравнение не падает (timing-safe)', async () => {
+    const order = await newOrder();
+    const before = preCheckoutAnswers.length;
+    const update = {
+      pre_checkout_query: { id: 'q_len', currency: 'XTR', total_amount: 100, invoice_payload: order.orderId },
+    };
+    const shorter = await postWebhook(update, 'x');
+    assert.equal(shorter.status, 401);
+    const longer = await postWebhook(update, `${SECRET}${SECRET}${SECRET}`);
+    assert.equal(longer.status, 401);
+    assert.equal(preCheckoutAnswers.length, before, 'апдейты с чужим секретом не обработаны');
+  });
+
   it('pre_checkout: валидный заказ → ok: true', async () => {
     const order = await newOrder();
     const { status } = await postWebhook({

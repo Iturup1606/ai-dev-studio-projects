@@ -15,9 +15,22 @@
  */
 const crypto = require('crypto');
 
-const BASE_SECRET = process.env.SESSION_SECRET
-  || process.env.TELEGRAM_BOT_TOKEN
-  || 'dev-session-secret-change-in-production';
+// Тот же hardening, что в auth/session.js: только SESSION_SECRET, без
+// фолбэка на TELEGRAM_BOT_TOKEN и без молчаливого дефолта. В production без
+// секрета — отказ при загрузке модуля (сервер не стартует; env-guard дублирует
+// этот отказ на своём уровне). Локально — dev-фолбэк с предупреждением.
+function resolveBaseSecret() {
+  const secret = process.env.SESSION_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === 'production') return null;
+  console.warn('⚠️  [auth] SESSION_SECRET не задан — dev-фолбэк, только для локальной разработки');
+  return 'dev-session-secret-change-in-production';
+}
+
+const BASE_SECRET = resolveBaseSecret();
+if (!BASE_SECRET) {
+  throw new Error('[admin-session] SESSION_SECRET не задан — admin-сессии в production невозможны');
+}
 
 /** Domain separation: an admin token and a player token share no signing key. */
 const ADMIN_SECRET = crypto.createHmac('sha256', BASE_SECRET).update('aob-admin-session-v1').digest();

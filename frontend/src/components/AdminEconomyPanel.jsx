@@ -142,6 +142,22 @@ function eventDetails(ev) {
   return parts.join(' · ');
 }
 
+/**
+ * Экранирование ячейки CSV (2.0.23, аудит 2-7).
+ *
+ * Формульная инъекция: ячейка, начинающаяся с = + - @ или табуляции, при
+ * открытии файла в Excel выполняется как формула — ник игрока вида "=HYPERLINK(...)"
+ * становится кодом на машине админа. Поэтому таким значениям ставим префикс '
+ * (Excel показывает ячейку как текст, апостроф не отображает). Остальное — как
+ * раньше: значения с кавычкой, разделителем или переводом строки оборачиваются
+ * в кавычки с удвоением внутренних.
+ */
+export function csvEscape(v) {
+  let s = v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+  if (/^[=+\-@\t]/.test(s)) s = `'${s}`;
+  return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [report, setReport] = useState(null);
   const [stats, setStats] = useState(null);
@@ -384,11 +400,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   function exportCsv(filename, rows) {
     if (!rows || !rows.length) return;
     const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
-    const esc = (v) => {
-      const s = v == null ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
-      return /[",;\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-    };
-    const csv = [cols.join(';'), ...rows.map((r) => cols.map((c) => esc(r[c])).join(';'))].join('\n');
+    const csv = [cols.join(';'), ...rows.map((r) => cols.map((c) => csvEscape(r[c])).join(';'))].join('\n');
     // BOM — иначе Excel ломает кириллицу.
     const blob = new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);

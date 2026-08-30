@@ -163,7 +163,9 @@ async function verifyMainnetPayment(order, txSignature, { skipAgeCheck = false }
     const connection = getMainnetConnection();
     const tx = await connection.getParsedTransaction(txSignature, {
       maxSupportedTransactionVersion: 0,
-      commitment: 'confirmed',
+      // Платёж подтверждаем только по finalized: confirmed-блок ещё может быть
+      // откачен сетью, а выдача товара по откаченной tx — прямой убыток казны.
+      commitment: 'finalized',
     });
 
     if (!tx) return { ok: false, error: 'Транзакция не найдена — дождитесь подтверждения Mainnet' };
@@ -174,8 +176,14 @@ async function verifyMainnetPayment(order, txSignature, { skipAgeCheck = false }
     // genuine payment for THIS order (matched by memo + exact amount + recipient)
     // that was made earlier but never fulfilled.
     if (!skipAgeCheck) {
+      // Tx без blockTime отклоняем, а не подставляем Date.now(): подстановка
+      // считала «свежей» любую tx, для которой сеть время блока не вернула,
+      // — то есть неподтверждённую по времени транзакцию.
+      if (!tx.blockTime) {
+        return { ok: false, error: 'Транзакция без blockTime — не подтверждена сетью' };
+      }
       const maxAgeMs = cfg.orderTtlMs + 5 * 60 * 1000;
-      const blockTime = tx.blockTime ? tx.blockTime * 1000 : Date.now();
+      const blockTime = tx.blockTime * 1000;
       if (Date.now() - blockTime > maxAgeMs) {
         return { ok: false, error: 'Транзакция слишком старая' };
       }

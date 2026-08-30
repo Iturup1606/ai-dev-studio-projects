@@ -2199,7 +2199,7 @@ function shopPaymentRefKey(prefix, ref) {
  * telegram_payment_charge_id. Survives cold starts, unlike the old in-memory
  * scan, so one payment reference can never be spent on two different orders
  * across lambda instances.
- * @returns {Promise<{ok:boolean, orderId:(string|null), conflict?:boolean, alreadyOurs?:boolean, degraded?:boolean}>}
+ * @returns {Promise<{ok:boolean, orderId:(string|null), conflict?:boolean, alreadyOurs?:boolean, degraded?:boolean, storageError?:boolean, code?:string}>}
  */
 async function claimPaymentRef(prefix, ref, orderId, { ttlSec = 400 * 24 * 60 * 60 } = {}) {
   if (!useKv || !ref || !orderId) return { ok: true, orderId, degraded: !useKv };
@@ -2214,8 +2214,20 @@ async function claimPaymentRef(prefix, ref, orderId, { ttlSec = 400 * 24 * 60 * 
     return { ok: false, conflict: true, orderId: owner };
   } catch (e) {
     console.error('⚠️  claimPaymentRef:', e.message);
-    // Degraded: the distributed real_shop_tx claim is still the hard guard.
-    return { ok: true, orderId: String(orderId), degraded: true };
+    // Fail-closed: при сбое Redis нельзя узнать, не привязан ли этот платёжный
+    // ref к ДРУГОМУ заказу на другом инстансе — пропуск (прежний degraded)
+    // позволял потратить одну подпись/charge id дважды. Отказ безопасен:
+    // on-chain платёж не теряется, заказ подтвердится повтором или recovery.
+    // conflict: true оставлен, чтобы существующие вызовы вида
+    // `if (!claim.ok && claim.conflict)` тоже отклоняли операцию; storageError
+    // позволяет вызывающему отличить сбой хранилища от честного конфликта.
+    return {
+      ok: false,
+      conflict: true,
+      orderId: null,
+      storageError: true,
+      code: 'PAYMENT_REF_STORAGE_UNAVAILABLE',
+    };
   }
 }
 

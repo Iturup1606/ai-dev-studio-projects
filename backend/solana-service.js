@@ -318,12 +318,19 @@ async function verifySolTransfer({
     const connection = getConnection();
     const tx = await connection.getParsedTransaction(signature, {
       maxSupportedTransactionVersion: 0,
-      commitment: 'confirmed',
+      // Платёж подтверждаем только по finalized (как в shop-payment-service):
+      // confirmed-блок ещё может быть откачен сетью.
+      commitment: 'finalized',
     });
     if (!tx) return { ok: false, error: 'Транзакция не найдена — подождите подтверждения сети' };
     if (tx.meta?.err) return { ok: false, error: 'Транзакция отклонена сетью' };
 
-    const blockTime = tx.blockTime ? tx.blockTime * 1000 : Date.now();
+    // Tx без blockTime отклоняем, а не подставляем Date.now(): подстановка
+    // позволяла подсунуть неподтверждённую по времени транзакцию как свежую.
+    if (!tx.blockTime) {
+      return { ok: false, error: 'Транзакция без blockTime — не подтверждена сетью' };
+    }
+    const blockTime = tx.blockTime * 1000;
     if (Date.now() - blockTime > maxAgeSec * 1000) {
       return { ok: false, error: 'Транзакция слишком старая' };
     }

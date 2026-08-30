@@ -144,17 +144,30 @@ async function issueVerificationCode(user) {
   user.emailCodeAttempts = 0;
   user.emailCodeLastSentAt = Date.now();
 
+  // В production сам код в логи НЕ пишем — только факт отправки/сбоя (код в
+  // логе = обход email-верификации для любого, кто читает логи). В dev код
+  // логируем с пометкой [auth-dev] — иначе локально регистрацию не пройти.
+  const isProd = process.env.NODE_ENV === 'production';
   const subject = 'Age of Blood — verification code';
   const text = `Welcome, commander.\n\nYour Age of Blood verification code is: ${code}\n\nIt expires in 15 minutes. If you did not request this, you can ignore this email.`;
   try {
     const result = await sendResendEmail({ to: user.email, subject, text });
     if (!result?.sent) {
-      console.log(`✉️  [auth] email code for ${user.email}: ${code} (delivery skipped: ${result?.reason || result?.errorMessage || 'unknown'})`);
+      const reason = result?.reason || result?.errorMessage || 'unknown';
+      if (isProd) {
+        console.log(`✉️  [auth] verification code for ${user.email} NOT sent (delivery skipped: ${reason})`);
+      } else {
+        console.log(`✉️  [auth-dev] email code for ${user.email}: ${code} (delivery skipped: ${reason})`);
+      }
     }
   } catch (e) {
-    console.log(`✉️  [auth] email code for ${user.email}: ${code} (send error: ${e.message})`);
+    if (isProd) {
+      console.log(`✉️  [auth] verification code for ${user.email} NOT sent (send error: ${e.message})`);
+    } else {
+      console.log(`✉️  [auth-dev] email code for ${user.email}: ${code} (send error: ${e.message})`);
+    }
   }
-  if (isEmailDevMode()) {
+  if (!isProd && isEmailDevMode()) {
     console.log(`✉️  [auth-dev] verification code for ${user.email}: ${code}`);
   }
   return code;
@@ -631,6 +644,7 @@ module.exports = {
   registerAccountRoutes,
   hashPassword,
   verifyPassword,
+  issueVerificationCode,
   USERNAME_RE,
   EMAIL_RE,
 };

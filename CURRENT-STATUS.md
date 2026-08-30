@@ -46,16 +46,16 @@ _Last updated: 2026-08-05 — версия **1.9.60** (локально, без 
 ## 📌 Памятка: ручной запуск проверок мирового босса (02.08)
 
 Проверки ставились на расписание внутри сессии агента и при закрытии VS Code не
-сработают. Запускать руками. **Токен QA-аккаунта:** `C:\Users\User\aob-qa-token.txt`
-(аккаунт `guest_10000487`). Скрипты: `C:\Users\User\AppData\Local\Temp\claude\`
+сработают. Запускать руками. **Токен QA-аккаунта:** `<LOCAL_QA_TOKEN_PATH>`
+(аккаунт `<QA_ACCOUNT_ID>`). Скрипты: `C:\Users\User\AppData\Local\Temp\claude\`
 `c--Users-User-GitHub-ai-dev-studio-projects-telegram-games-age-of-blood\`
 `9dd87d6c-ad8c-486b-987e-5331e63cba5b\scratchpad\`.
 
 **1. Второе/третье окно (12:00-13:00 и 18:00-19:00 UTC) — проверка фикса обрезки**
 
 ```powershell
-$t = Get-Content "$env:USERPROFILE\aob-qa-token.txt" -Raw
-Invoke-RestMethod -Uri "https://ageofblood.net/api/world-boss/state/guest_10000487" `
+$t = Get-Content "<LOCAL_QA_TOKEN_PATH>" -Raw
+Invoke-RestMethod -Uri "https://ageofblood.net/api/world-boss/state/<QA_ACCOUNT_ID>" `
   -Headers @{ Authorization = "Bearer $t" } | Select-Object hp, maxHp, totalDamage, progressPct, defeated
 ```
 Смотреть: `totalDamage` РАСТЁТ между двумя вызовами с паузой 90 с (утром после
@@ -76,8 +76,8 @@ Invoke-RestMethod -Uri "https://ageofblood.net/api/world-boss/state/guest_100004
 логах Vercel найти `[world-boss][day-opened]` — там `participantsYesterday` и
 `maxHp`. Если `participantsYesterday = null`, значит сработал дефолт
 `DEFAULT_PARTICIPANTS = 20`, а не реальные вчерашние участники.
-Логи: projectId `prj_6UzXoKlL4jeq8mVDgBX1RWmsSFnM`,
-teamId `team_Ua0bgc7wtwUmgu10VNJyKhk8`, query `world-boss`.
+Логи: projectId `<VERCEL_PROJECT_ID>`,
+teamId `<VERCEL_TEAM_ID>`, query `world-boss`.
 
 ## 🔴 Мутации гильдий не атомарны — состояние РАСХОДИТСЯ между инстансами
 
@@ -259,7 +259,7 @@ serverless-инстанс держит свою копию блоба гильд
   перечитать свежее → наложить мутацию заново → ответить по факту.
 
 - **Защита от опечаток в email при регистрации** (кейс Natalia, 2026-07-31:
-  email записан как attivea**l**@list.ru — логин по правильному адресу не
+  email записан с опечаткой в локальной части — логин по правильному адресу не
   находил аккаунт; данные целы, guest_10000276). Варианты:
   1. Обязательная верификация кода ДО активации — формально есть
      (emailVerified=false + 403 на логине), но выяснить, как аккаунт Natalia
@@ -295,7 +295,7 @@ serverless-инстанс держит свою копию блоба гильд
      `E`, `sujiwoted`, `Johneh`, `Jbbvv`. Похоже на пробы второго
      разработчика — снести можно только с его подтверждением.
   Инструмент: `DELETE /api/admin/players/:userId` (сносит профиль, индекс и
-  карточку). Постоянный QA-аккаунт `guest_10000487` из чистки исключён.
+  карточку). Постоянный QA-аккаунт `<QA_ACCOUNT_ID>` из чистки исключён.
 
 - **Постоянный QA-аккаунт для проверок прода (вместо гостя на каждый запуск).**
   Сейчас каждая живая проверка (`check:deploy`, проба мирового босса, проверка
@@ -410,11 +410,12 @@ serverless-инстанс держит свою копию блоба гильд
 
 ## 🛠 Версия 1.9.8 (2026-07-31) — admin-правка email + кейс Natalia разобран
 
-- **Кейс Natalia (attivea@list.ru)**: данные ЦЕЛЫ — guest_10000276 «Vixen»
+- **Кейс Natalia (<PLAYER_EMAIL>)**: данные ЦЕЛЫ — guest_10000276 «Vixen»
   (ур. 6, 6 героев, $0, создан 2026-07-30). Дублей email в базе нет (сверено
   все 476 игроков, 101 зарегистрированный). Корень — опечатка при
-  регистрации: в профиле attivea**l**@list.ru (двойная l), логин по
-  правильному адресу не находит аккаунт → клиент уходит в гостевой флоу.
+  регистрации: в профиле адрес с опечаткой (двойная l в локальной части),
+  логин по правильному адресу не находит аккаунт → клиент уходит в гостевой
+  флоу.
 - **POST /api/admin/players/:userId/email** — правка email игрока с
   перелинковкой KV-индекса (старый ключ удаляется, новый ставится только
   если свободен → 409 EMAIL_TAKEN), reason обязателен, аудит-лог, новый

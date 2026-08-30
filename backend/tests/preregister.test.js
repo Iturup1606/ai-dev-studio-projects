@@ -124,13 +124,13 @@ describe('preregister admin email', () => {
 
 describe('preregister env masking', () => {
   it('masks admin email for logs', () => {
-    assert.equal(maskEmailForLog('fortuna280613@gmail.com'), 'fo***13@gmail.com');
+    assert.equal(maskEmailForLog('admin@ageofblood.net'), 'ad***in@ageofblood.net');
   });
 
   it('reads PREREG_ADMIN_EMAIL from env', () => {
     const prev = process.env.PREREG_ADMIN_EMAIL;
-    process.env.PREREG_ADMIN_EMAIL = 'fortuna280613@gmail.com';
-    assert.equal(getPreregEnv().adminEmail, 'fortuna280613@gmail.com');
+    process.env.PREREG_ADMIN_EMAIL = 'admin@ageofblood.net';
+    assert.equal(getPreregEnv().adminEmail, 'admin@ageofblood.net');
     if (prev === undefined) delete process.env.PREREG_ADMIN_EMAIL;
     else process.env.PREREG_ADMIN_EMAIL = prev;
   });
@@ -147,7 +147,7 @@ describe('preregister sendPreregEmails', () => {
     const prevAdmin = process.env.PREREG_ADMIN_EMAIL;
     process.env.RESEND_API_KEY = 're_test_key';
     process.env.PREREG_FROM_EMAIL = 'Age of Blood <noreply@mail.ageofblood.net>';
-    process.env.PREREG_ADMIN_EMAIL = 'fortuna280613@gmail.com';
+    process.env.PREREG_ADMIN_EMAIL = 'admin@ageofblood.net';
 
     const calls = [];
     mock.method(global, 'fetch', async (url, opts) => {
@@ -172,7 +172,7 @@ describe('preregister sendPreregEmails', () => {
 
     assert.equal(calls.length, 2);
     assert.equal(calls[0].body.to[0], 'player@example.com');
-    assert.equal(calls[1].body.to[0], 'fortuna280613@gmail.com');
+    assert.equal(calls[1].body.to[0], 'admin@ageofblood.net');
     assert.notEqual(calls[0].body.to[0], calls[1].body.to[0]);
     assert.equal(result.userEmailSent, true);
     assert.equal(result.adminEmailSent, true);

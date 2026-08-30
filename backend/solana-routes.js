@@ -25,6 +25,51 @@ const {
 } = require('./token-economy');
 const { buildClaimIdempotencyKey, verifyRewardEvent, commitRewardEvent } = require('./token-events');
 const { reserveDistributedClaim, releaseDistributedClaim } = require('./anti-cheat/distributed-claim');
+const storage = require('./storage');
+
+// ── SET NX-дедуп привязки кошелька (паттерн claimPaymentRef в storage.js) ──
+// In-memory проверка дубля (`Object.values(users).find(...)`) пуста на холодном
+// serverless-инстансе, поэтому в гонке двух запросов один кошелёк мог быть
+// привязан к двум профилям. KV-ключ переживает cold start; значение — userId
+// владельца. Ключ освобождается при /api/wallet/disconnect.
+const WALLET_LINK_CLAIM_PREFIX = 'aob:solana:walletlink:';
+const WALLET_LINK_CLAIM_TTL_SEC = 400 * 24 * 60 * 60;
+
+function createWalletLinkClaim(redis) {
+  return async function claimWalletLinkKey(walletAddress, userId) {
+    try {
+      const key = WALLET_LINK_CLAIM_PREFIX + walletAddress;
+      const set = await redis.set(key, String(userId), { nx: true, ex: WALLET_LINK_CLAIM_TTL_SEC });
+      if (set === 'OK') return { ok: true };
+      const owner = await redis.get(key);
+      if (owner != null && String(owner) === String(userId)) return { ok: true, alreadyOurs: true };
+      return { ok: false, conflict: true, ownerUserId: owner != null ? String(owner) : null };
+    } catch (e) {
+      // Fail-closed (как claimPaymentRef): без KV дубль привязки не проверить —
+      // отказ безопасен, привязка ещё не записана, повторная попытка сработает.
+      console.error('⚠️  claimWalletLink:', e.message);
+      return { ok: false, code: 'WALLET_LINK_STORAGE_UNAVAILABLE' };
+    }
+  };
+}
+
+async function claimWalletLink(walletAddress, userId) {
+  if (!storage.useKv) return { ok: true, mode: 'local' };
+  return createWalletLinkClaim(storage.getRedis())(walletAddress, userId);
+}
+
+async function releaseWalletLink(walletAddress, userId) {
+  if (!storage.useKv || !walletAddress) return;
+  try {
+    const redis = storage.getRedis();
+    const key = WALLET_LINK_CLAIM_PREFIX + walletAddress;
+    const owner = await redis.get(key);
+    // Чужой ключ не трогаем: кошелёк могли успеть привязать к другому профилю.
+    if (owner != null && String(owner) === String(userId)) await redis.del(key);
+  } catch (e) {
+    console.error('⚠️  releaseWalletLink:', e.message);
+  }
+}
 
 const AUTH_TTL_MS = 10 * 60 * 1000;
 const WALLET_LINK_MAX_SKEW_MS = 10 * 60 * 1000;
@@ -51,6 +96,32 @@ function msUntilNextUtcDay() {
 
 function registerSolanaRoutes(app, deps) {
   const { users, saveDataToDisk, publicState, antiCheat } = deps;
+
+  // Точки инъекции для тестов (как deps.claimPaymentRef у telegram-webhook).
+  // Без KV (file-mode, один процесс) KV-claim не нужен и ВРЕДЕН: in-memory
+  // проверка дубля атомарна только потому, что между ней и записью привязки
+  // нет await — лишний await здесь позволил бы двум запросам одного процесса
+  // пройти проверку до записи. Поэтому без KV claim-шаг пропускаем полностью.
+  const claimWalletLinkFn = deps.claimWalletLink || (storage.useKv ? claimWalletLink : null);
+  const releaseWalletLinkFn = deps.releaseWalletLink || releaseWalletLink;
+
+  // SET NX-claim привязки кошелька ПОСЛЕ проверки подписи (чтобы запрос с
+  // невалидной подписью не мог «присвоить» ключ чужого кошелька) и ДО записи
+  // привязки в профиль. true — можно продолжать, false — ответ уже отправлен.
+  async function guardWalletLinkClaim(res, walletAddress, userId, conflictMessage) {
+    if (!claimWalletLinkFn) return true;
+    const claim = await claimWalletLinkFn(walletAddress, userId);
+    if (claim.ok) return true;
+    if (claim.conflict) {
+      res.status(409).json({ error: conflictMessage });
+      return false;
+    }
+    res.status(503).json({
+      error: 'Хранилище привязки кошелька недоступно — повторите попытку',
+      code: 'WALLET_LINK_STORAGE_UNAVAILABLE',
+    });
+    return false;
+  }
 
   function getAuthUserId(req) {
     return authenticatedUserId(req);
@@ -120,8 +191,9 @@ function registerSolanaRoutes(app, deps) {
         tokenName: cfg.tokenName,
         decimals: cfg.tokenDecimals,
         treasuryReady,
-        treasuryBalance: treasury.tokenBalance || '0',
-        solBalance: treasury.solBalance || '0',
+        // Точные суммы казны из публичного health убраны (WAVE 2-2): раскрытие
+        // запасов казны — разведка перед атакой. Флага treasuryReady достаточно;
+        // балансы остаются только в admin-контуре за adminAuth.
       };
       if (!treasury.ok && treasury.error) payload.treasuryError = treasury.error;
       if (!cfg.payoutsEnabled) {
@@ -166,6 +238,12 @@ function registerSolanaRoutes(app, deps) {
     );
     if (duplicate) {
       return res.status(409).json({ error: 'This wallet is already linked to another profile' });
+    }
+
+    // Кросс-инстанс дедуп (SET NX в KV) — in-memory проверка выше пуста на
+    // холодном serverless-инстансе. После проверки подписи, до записи в профиль.
+    if (!(await guardWalletLinkClaim(res, walletAddress, userId, 'This wallet is already linked to another profile'))) {
+      return undefined;
     }
 
     const sol = ensureSolanaUser(user);
@@ -269,6 +347,12 @@ function registerSolanaRoutes(app, deps) {
       if (sec.walletBanned) {
         return res.status(403).json({ error: 'Этот профиль не может привязать кошелёк', code: 'WALLET_BANNED' });
       }
+    }
+
+    // Кросс-инстанс дедуп (SET NX в KV) — in-memory проверка выше пуста на
+    // холодном serverless-инстансе. После проверки подписи, до записи в профиль.
+    if (!(await guardWalletLinkClaim(res, walletAddress, userId, 'Этот кошелёк уже привязан к другому профилю'))) {
+      return undefined;
     }
 
     sol.walletAddress = walletAddress;
@@ -700,7 +784,7 @@ function registerSolanaRoutes(app, deps) {
     });
   });
 
-  app.post('/api/wallet/disconnect', (req, res) => {
+  app.post('/api/wallet/disconnect', async (req, res) => {
     const { userId } = req.body;
     if (!userId) return res.status(400).json({ error: 'userId required' });
 
@@ -708,15 +792,28 @@ function registerSolanaRoutes(app, deps) {
     if (!user) return undefined;
 
     const sol = ensureSolanaUser(user);
+    const prevWallet = sol.walletAddress;
     sol.walletAddress = null;
     sol.walletVerifiedAt = null;
     sol.pendingAuth = null;
     sol.tokenBalanceCached = '0';
     sol.lastTokenSyncAt = null;
 
+    // Освобождаем SET NX-ключ привязки (только если владелец — этот профиль),
+    // иначе кошелёк нельзя было бы привязать к другому профилю до TTL ключа.
+    await releaseWalletLinkFn(prevWallet, userId);
+
     saveDataToDisk();
     return res.json({ ok: true, user: publicState(user), solana: publicSolanaState(user) });
   });
 }
 
-module.exports = { registerSolanaRoutes, authenticatedUserId };
+module.exports = {
+  registerSolanaRoutes,
+  authenticatedUserId,
+  // Экспортировано для тестов (дедуп привязки кошелька).
+  createWalletLinkClaim,
+  claimWalletLink,
+  releaseWalletLink,
+  WALLET_LINK_CLAIM_PREFIX,
+};

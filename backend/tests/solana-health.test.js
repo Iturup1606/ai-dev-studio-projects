@@ -51,6 +51,14 @@ describe('solana/health — FEATURE_DISABLED vs real outage', () => {
     }
   });
 
+  it('public health carries no treasury AMOUNTS — flags only (WAVE 2-2 / 2-10)', () => {
+    // Запасы казны в публичном ответе — разведка перед атакой; достаточно
+    // флага treasuryReady. Точные балансы остаются в admin-контуре за adminAuth.
+    assert.match(realHealth, /treasuryReady/);
+    assert.ok(!/treasuryBalance/.test(realHealth), 'treasuryBalance не должен попадать в публичный health');
+    assert.ok(!/solBalance/.test(realHealth), 'solBalance не должен попадать в публичный health');
+  });
+
   it('the real Mainnet shop is a different subsystem (separate RPC/treasury)', () => {
     // Sanity: touching solana/health cannot affect real-shop payments.
     assert.match(shop, /REAL_SHOP_RPC_URL/);
