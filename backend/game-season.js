@@ -131,6 +131,14 @@ function restoreSeasonArchive(user, archiveId, now = Date.now()) {
 // Рантайм-override эпохи (кнопка «Start Beta Test» в админке). Персистится в
 // maintenance-блоб и подгружается на старте сервера. null → берётся дефолт/env.
 let epochOverride = null;
+// Эпоха считается РАЗРЕШЕННОЙ только после чтения maintenance-блоба на старте
+// (успешного — даже если betaStartAt там нет). До этого seasonId может
+// считаться по неверной эпохе, и сезонный сброс прогресса (альянсы, профили)
+// обязан ждать: холодный старт с недочитанным блобом уже вайпил казну и XP
+// альянсов по кругу (прод 23–30.08, донаты 4.2кк и XP 250→0).
+let epochResolved = false;
+function markGameSeasonEpochResolved() { epochResolved = true; }
+function isGameSeasonEpochResolved() { return epochResolved; }
 function setGameSeasonEpoch(ts) {
   const n = Number(ts);
   epochOverride = Number.isFinite(n) && n > 0 ? n : null;
@@ -537,6 +545,10 @@ function resetUserForBeta(user, now = Date.now()) {
 module.exports = {
   setGameSeasonEpoch,
   getGameSeasonEpoch,
+  markGameSeasonEpochResolved,
+  isGameSeasonEpochResolved,
+  // Тестовый хук: вернуть флаг в исходное между кейсами.
+  __setEpochResolvedForTests: (v) => { epochResolved = !!v; },
   resetUserForBeta,
   GAME_SEASON_LENGTH_DAYS,
   GAME_SEASON_LENGTH_MS,

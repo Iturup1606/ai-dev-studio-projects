@@ -1822,20 +1822,34 @@ const MAINTENANCE_KEY = 'aob:maintenance';
 const MAINTENANCE_FILE = path.join(path.dirname(LOCAL_DATA_FILE), 'maintenance.json');
 let localMaintenance = null;
 
-async function loadMaintenanceBlob() {
+/**
+ * Строгое чтение maintenance-блоба: ошибка чтения БРОСАЕТСЯ, а не маскируется
+ * под «блоба нет». Нужно при старте: «блоба нет» (кнопку беты не нажимали —
+ * дефолтная эпоха окончательна) и «не смогли прочитать» (override возможен —
+ * сезонные сбросы надо отложить) — принципиально разные исходы.
+ */
+async function loadMaintenanceBlobStrict() {
   if (!useKv) {
     // Читаем файл каждый раз: флаг должен переживать рестарт и быть виден
-    // другим процессам. Частоту сдерживает кэш в maintenance.js.
+    // другим процессам. Отсутствующий файл — это честное «блоба нет» (null),
+    // а не ошибка: в файловом режиме override'у больше негде жить.
     try {
       localMaintenance = JSON.parse(fs.readFileSync(MAINTENANCE_FILE, 'utf8'));
-    } catch { localMaintenance = null; }
+    } catch (e) {
+      if (e && e.code === 'ENOENT') localMaintenance = null;
+      else throw e;
+    }
     return localMaintenance;
   }
+  const redis = getRedis();
+  const data = await redis.get(MAINTENANCE_KEY);
+  if (!data) return null;
+  return typeof data === 'string' ? JSON.parse(data) : data;
+}
+
+async function loadMaintenanceBlob() {
   try {
-    const redis = getRedis();
-    const data = await redis.get(MAINTENANCE_KEY);
-    if (!data) return null;
-    return typeof data === 'string' ? JSON.parse(data) : data;
+    return await loadMaintenanceBlobStrict();
   } catch (e) {
     console.error('⚠️  loadMaintenanceBlob:', e.message);
     return null;
@@ -3143,6 +3157,7 @@ module.exports = {
   SECURITY_BLOB_HARD_BYTES,
   SHOP_ORDER_TTL_SEC,
   loadMaintenanceBlob,
+  loadMaintenanceBlobStrict,
   saveMaintenanceBlob,
   loadSeasonPinsBlob,
   saveSeasonPinsBlob,

@@ -171,6 +171,10 @@ test('merge: локальное удаление босса — легитимн
 });
 
 test('resetAllianceProgress: сезон босса НЕ трогает — у него свой 7-дневный цикл', () => {
+  // С 30.08 сезонный сброс откладывается, пока эпоха не разрешена чтением
+  // maintenance-блоба (BUG-1: вайп казны/XP на холодном старте). В проде флаг
+  // ставит loadDataFromDisk; здесь разрешаем явно тестовым хуком.
+  require('../game-season').__setEpochResolvedForTests(true);
   const guild = {
     id: 'g1',
     _allianceV2: true,

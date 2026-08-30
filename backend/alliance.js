@@ -55,7 +55,7 @@ const {
   EMBLEM_SYMBOLS,
   EMBLEM_COLORS,
 } = require('./alliance-config');
-const { currentGameSeason } = require('./game-season');
+const { currentGameSeason, isGameSeasonEpochResolved } = require('./game-season');
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -363,11 +363,28 @@ function claimActivityChest(guild, userId, { sharedApplied = false, tierId = nul
 
 function ensureAllianceWorldSeason() {
   const seasonId = currentGameSeason().seasonId;
-  if (allianceWorld.seasonId !== seasonId) allianceWorld = initAllianceWorld();
+  if (allianceWorld.seasonId !== seasonId) {
+    // Пересоздание мира — тот же сезонный сброс: ждём разрешения эпохи
+    // (см. ensureAllianceGuild), иначе холодный старт с недочитанным
+    // maintenance-блобом пересоздавал мир по неверному сезону.
+    if (!isGameSeasonEpochResolved()) {
+      console.warn('[alliance][world-reset-deferred]', JSON.stringify({
+        have: allianceWorld.seasonId || null, want: seasonId, reason: 'epoch-not-resolved',
+      }));
+      return allianceWorld;
+    }
+    allianceWorld = initAllianceWorld();
+  }
   return allianceWorld;
 }
 
 function resetAllianceProgress(guild, seasonId) {
+  // Вайп обязан быть ВИДЕН: до 30.08 он молчал, и сгоревшие донаты/XP
+  // находили по жалобам игроков, а не по логам.
+  console.warn('[alliance][season-reset]', JSON.stringify({
+    guildId: guild.id, from: guild.allianceSeasonId || null, to: seasonId,
+    level: guild.level, gloryXp: guild.gloryXp, treasury: { ...(guild.treasury || {}) },
+  }));
   guild.level = 1;
   guild.gloryXp = 0;
   guild.buildings = defaultBuildings();
@@ -399,7 +416,22 @@ function ensureAllianceGuild(guild) {
   ensureAllianceWorldSeason();
   const seasonId = currentGameSeason().seasonId;
   if (guild._allianceV2) {
-    if (guild.allianceSeasonId !== seasonId) resetAllianceProgress(guild, seasonId);
+    if (guild.allianceSeasonId !== seasonId) {
+      // Не вайпаем прогресс, пока эпоха сезона не разрешена: холодный старт,
+      // применявший ensureAllianceGuild ДО чтения maintenance-блоба (или при
+      // его недоступности), считал seasonId по дефолтной эпохе и обнулял
+      // казну и XP альянса на каждом поднятии инстанса (прод: донаты 4.2кк,
+      // XP 250/528 → 0/528). Отложенный сброс безопасен: гильдия просто
+      // дождётся следующего обращения на разрешённой эпохе.
+      if (isGameSeasonEpochResolved()) {
+        resetAllianceProgress(guild, seasonId);
+      } else {
+        console.warn('[alliance][season-reset-deferred]', JSON.stringify({
+          guildId: guild.id, have: guild.allianceSeasonId || null, want: seasonId,
+          reason: 'epoch-not-resolved',
+        }));
+      }
+    }
     // 1.6.0: ленивые поля для уже существующих v2-гильдий.
     guild.kicked = guild.kicked || {};
     ensureGuildActivity(guild);

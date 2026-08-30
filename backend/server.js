@@ -1151,33 +1151,50 @@ function applyPersistedState(parsed) {
 }
 
 async function loadDataFromDisk() {
+  // СНАЧАЛА эпоха сезона (кнопка «Start Beta Test» в maintenance-блобе), и ТОЛЬКО
+  // ПОТОМ профили и гильдии. Раньше порядок был обратный: applyPersistedState
+  // гонял ensureAllianceGuild по каждой гильдии, эпоха ещё не была загружена,
+  // seasonId считался по дефолту и расходился с тем, что в KV, —
+  // resetAllianceProgress ВАЙПИЛ казну и XP альянсов на КАЖДОМ холодном старте
+  // serverless-инстанса (прод 23–30.08: донаты ~4.2кк золота и XP 250/528 → 0/528).
+  // С ретраями: если чтение блоба на холодном старте молча падает, инстанс
+  // остаётся на дефолтной эпохе и считает ДРУГОЙ seasonId — такие инстансы
+  // пересбрасывали сезон гильдиям по кругу (мигание/гибель рейд-босса).
+  try {
+    const { setGameSeasonEpoch, markGameSeasonEpochResolved } = require('./game-season');
+    let blob = null;
+    let readFailed = false;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        blob = await storage.loadMaintenanceBlobStrict();
+        readFailed = false;
+        break;
+      } catch {
+        readFailed = true;
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
+      }
+    }
+    if (blob && blob.betaStartAt) {
+      setGameSeasonEpoch(blob.betaStartAt);
+      console.log(`🧪  Бета-старт из блоба: ${new Date(blob.betaStartAt).toISOString()}`);
+    }
+    if (!readFailed) {
+      // Блоб ПРОЧИТАН (пустой — тоже исход: кнопку беты не нажимали, дефолтная
+      // эпоха окончательна) — сезонным сбросам можно работать. Отложенный
+      // сброс переживёт запрос; вайп по неверной эпохе необратим.
+      markGameSeasonEpochResolved();
+    } else {
+      console.error('⚠️  maintenance-блоб не прочитан после 3 попыток — эпоха сезона по дефолту/env, сезонные сбросы ОТЛОЖЕНЫ');
+    }
+  } catch (e) {
+    console.error('⚠️  beta start load:', e.message);
+  }
   try {
     const parsed = await storage.loadAllUsersForStartup();
     applyPersistedState(parsed);
     console.log(`💾  Прогресс загружен (${storage.getStorageMode()}): ${Object.keys(users).length} игрок(ов)`);
   } catch (e) {
     console.error('⚠️  Не удалось загрузить сохранение:', e.message);
-  }
-  // Подхватываем сохранённый старт беты (кнопка «Start Beta Test»), чтобы сезон
-  // считался от него после рестарта сервера. С ретраями: если чтение блоба
-  // на холодном старте молча падает, инстанс остаётся на дефолтной эпохе и
-  // считает ДРУГОЙ seasonId — такие инстансы пересбрасывали сезон гильдиям
-  // по кругу (мигание/гибель рейд-босса после деплоя).
-  try {
-    let blob = null;
-    for (let attempt = 0; attempt < 3 && !blob; attempt++) {
-      blob = await storage.loadMaintenanceBlob().catch(() => null);
-      if (!blob && attempt < 2) await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
-    }
-    if (blob && blob.betaStartAt) {
-      const { setGameSeasonEpoch } = require('./game-season');
-      setGameSeasonEpoch(blob.betaStartAt);
-      console.log(`🧪  Бета-старт из блоба: ${new Date(blob.betaStartAt).toISOString()}`);
-    } else if (!blob) {
-      console.error('⚠️  maintenance-блоб не прочитан после 3 попыток — эпоха сезона по дефолту/env');
-    }
-  } catch (e) {
-    console.error('⚠️  beta start load:', e.message);
   }
 
   // Автораздача призов конкурса «Кровавый Призыв» за ЗАВЕРШЁННЫЙ месяц (идемпотентно
