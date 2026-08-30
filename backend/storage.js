@@ -804,6 +804,13 @@ function mergeGuildBoss(l, r, s) {
       const grew = (Number(l[k]) || 0) > (Number(sb[k]) || 0);
       out[k] = (grew && twSame(l[k], r[k])) ? l[k] : deltaCounter(l[k], r[k], sb[k]);
     }
+    else if (k === 'damageLog') {
+      // Урон участников копится, как hp: атаки, принятые двумя инстансами от
+      // РАЗНЫХ игроков, обязаны сложиться. Скалярный merge отдавал победу
+      // локальной стороне — записи remote сгорали, а по damageLog считаются
+      // kill-награды и частичная выплата (недоплата рейда).
+      out[k] = mergeMapThreeWay(l[k], r[k], sb[k], deltaCounter);
+    }
     else out[k] = mergeScalarThreeWay(l[k], r[k], sb[k]);
   }
   return out;
@@ -812,11 +819,24 @@ function mergeGuildBoss(l, r, s) {
 function mergeGuildActivity(l, r, s) {
   if (!l || !r) return mergeScalarThreeWay(l, r, s);
   const sameWeek = l.weekKey && l.weekKey === r.weekKey && l.weekKey === s?.weekKey;
-  if (!sameWeek) return mergeScalarThreeWay(l, r, s);
+  if (!sameWeek) {
+    // Недели разные — берём СВЕЖУЮ weekKey, а не «локальную при обеих
+    // изменённых»: при параллельном ролловере недели на двух инстансах
+    // mergeScalarThreeWay отдавал победу локальной (могла быть СТАРОЙ неделей),
+    // и звёзды свежей недели сгорали — шкала X/90 «проседала».
+    if (l.weekKey && r.weekKey && l.weekKey !== r.weekKey) {
+      return String(l.weekKey) > String(r.weekKey) ? l : r;
+    }
+    return mergeScalarThreeWay(l, r, s);
+  }
   return {
     ...r,
     stars: deltaCounter(l.stars, r.stars, s.stars),
     chestClaimedWeek: mergeScalarThreeWay(l.chestClaimedWeek, r.chestClaimedWeek, s.chestClaimedWeek),
+    // Клеймы сундуков недели — union: параллельные клеймы РАЗНЫХ порогов на
+    // двух инстансах оба действительны. Копия только с remote теряла локальный
+    // клейм — и тот же сундук забирался дважды.
+    chestsClaimed: [...new Set([...(r.chestsClaimed || []), ...(l.chestsClaimed || [])])],
   };
 }
 
@@ -938,10 +958,79 @@ function mergeWorldBoss(l, r, s) {
   };
 }
 
+/**
+ * Мир осад (_allianceWorld) — merge по фортам (аудит 30.08).
+ *
+ * Раньше мир падал в default-ветку mergeScalarThreeWay: refreshFortState
+ * «грязнит» копию на чтении (щиты, реген защитников) → обе стороны «изменились»
+ * → побеждала ЛОКАЛЬНАЯ протухшая, и чужой захват форта с потраченными
+ * попытками осады откатывался. Семантика полей — как у гильдий: накопления
+ * (урон, вклады, штурмы) — дельта, замены (владелец, гарнизон, щит) — по
+ * последнему событию.
+ */
+function mergeFortState(l, r, s) {
+  if (!l || typeof l !== 'object') return r;
+  const sb = s || {};
+  const out = { ...r };
+  // HP гарнизона и счётчик штурмов — дельта: урон двух инстансов складывается.
+  out.garrisonHp = deltaCounter(l.garrisonHp, r.garrisonHp, sb.garrisonHp);
+  out.assaultCount = deltaCounter(l.assaultCount, r.assaultCount, sb.assaultCount);
+  out.garrisonMaxHp = Math.max(Number(l.garrisonMaxHp) || 0, Number(r.garrisonMaxHp) || 0);
+  if (l.rosterMaxHp || r.rosterMaxHp) {
+    out.rosterMaxHp = Math.max(Number(l.rosterMaxHp) || 0, Number(r.rosterMaxHp) || 0);
+  }
+  // Вклады в осаду по игрокам — дельта.
+  out.contributions = mergeMapThreeWay(l.contributions, r.contributions, sb.contributions, deltaCounter);
+  // Владелец/гарнизон/щит — ЗАМЕНА по последнему захвату, а не дельта.
+  const capL = Number(l.lastCapture?.at) || 0;
+  const capR = Number(r.lastCapture?.at) || 0;
+  if (capL > capR) {
+    for (const k of ['ownerAllianceId', 'lastCapture', 'lastSuccessfulAllianceId', 'defense', 'defenseChangedAt', 'shieldEndsAt', 'siegeStartedAt']) {
+      out[k] = l[k];
+    }
+  }
+  // Попытки осады по игрокам: count — ОСТАТОК (реген до максимума считается
+  // на лету). Один игрок не может честно потратить попытки на двух инстансах
+  // дважды: берём МЕНЬШИЙ остаток (больше потрачено), при равенстве — более
+  // ранний regenAt (реген раньше = тоже «больше потрачено»).
+  out.attackerAttempts = mergeMapThreeWay(l.attackerAttempts, r.attackerAttempts, sb.attackerAttempts, (lv, rv) => {
+    if (!lv || typeof lv !== 'object') return rv;
+    if (!rv || typeof rv !== 'object') return lv;
+    const lc = Number.isFinite(lv.count) ? lv.count : Infinity;
+    const rc = Number.isFinite(rv.count) ? rv.count : Infinity;
+    if (lc !== rc) return lc < rc ? lv : rv;
+    return (Number(lv.regenAt) || Infinity) <= (Number(rv.regenAt) || Infinity) ? lv : rv;
+  });
+  // Журналы идемпотентности CAS-retry — union по requestId (как claimed гильдий).
+  out.processedSiege = mergeMapThreeWay(l.processedSiege, r.processedSiege, sb.processedSiege,
+    (lv, rv) => (rv !== undefined ? rv : lv));
+  out.processedDamage = mergeMapThreeWay(l.processedDamage, r.processedDamage, sb.processedDamage,
+    (lv, rv) => (rv !== undefined ? rv : lv));
+  return out;
+}
+
+function mergeAllianceWorld(l, r, s) {
+  if (!l || !r || typeof l !== 'object' || typeof r !== 'object') return mergeScalarThreeWay(l, r, s);
+  const sb = s || {};
+  const out = { ...r };
+  out.seasonId = mergeScalarThreeWay(l.seasonId, r.seasonId, sb.seasonId);
+  out.updatedAt = Math.max(Number(l.updatedAt) || 0, Number(r.updatedAt) || 0);
+  const lForts = new Map((Array.isArray(l.forts) ? l.forts : []).map((f) => [f?.id, f]).filter(([id]) => id));
+  const sForts = new Map((Array.isArray(sb.forts) ? sb.forts : []).map((f) => [f?.id, f]).filter(([id]) => id));
+  const merged = (Array.isArray(r.forts) ? r.forts : []).map((rf) => mergeFortState(lForts.get(rf?.id), rf, sForts.get(rf?.id)));
+  for (const [id, lf] of lForts) {
+    if (!merged.some((f) => f?.id === id)) merged.push(lf);
+  }
+  out.forts = merged;
+  return out;
+}
+
 function mergeGuildStates(localGuild, remoteGuild, syncedGuild, key = null) {
   // Мировой босс — служебный ключ blob'а, а не гильдия: у него свой merge,
   // иначе урон с другого инстанса терялся целиком (см. mergeWorldBoss).
   if (key === '_worldBoss') return mergeWorldBoss(localGuild, remoteGuild, syncedGuild);
+  // Мир осад — merge по фортам, а не скаляр (см. mergeAllianceWorld).
+  if (key === '_allianceWorld') return mergeAllianceWorld(localGuild, remoteGuild, syncedGuild);
   // Не-объекты (служебные ключи blob'а) — прежняя деградация: локальная важнее.
   if (!localGuild || !remoteGuild || typeof localGuild !== 'object' || typeof remoteGuild !== 'object'
     || Array.isArray(localGuild) || Array.isArray(remoteGuild)) {
@@ -950,9 +1039,18 @@ function mergeGuildStates(localGuild, remoteGuild, syncedGuild, key = null) {
   const l = localGuild;
   const r = remoteGuild;
   const s = syncedGuild || {};
-  // Разошлись сезоны — прогресс берём у свежей (remote) версии, метаданные
-  // всё равно мержим ниже поскалярно.
-  const progressSrc = (s.allianceSeasonId && l.allianceSeasonId !== r.allianceSeasonId) ? r : null;
+  // Разошлись сезоны — прогресс берём у стороны ТЕКУЩЕГО сезона, а не слепо у
+  // remote: remote может быть копией инстанса с неразрешённой эпохой (сброс у
+  // него отложен навсегда), и тогда merge воскрешал СТАРЫЙ сезон со старой
+  // казной, а следующее касание ensureAllianceGuild вайпил её снова —
+  // пинг-понг обнулений, пока жив хоть один такой инстанс.
+  let progressSrc = null;
+  if (s.allianceSeasonId && l.allianceSeasonId !== r.allianceSeasonId) {
+    const currentSeasonId = require('./game-season').currentGameSeason().seasonId;
+    if (r.allianceSeasonId === currentSeasonId) progressSrc = r;
+    else if (l.allianceSeasonId === currentSeasonId) progressSrc = l;
+    else progressSrc = r; // обе стороны вне текущего сезона — прежнее поведение
+  }
   const out = { ...r };
   const keys = new Set([...Object.keys(l), ...Object.keys(r)]);
   for (const k of keys) {
@@ -1241,7 +1339,7 @@ function assignInPlace(dst, src) {
   return dst;
 }
 
-async function refreshGuildsBlob(liveGuilds, { force = false, throttleMs = GUILDS_REFRESH_THROTTLE_MS, store = null, now = () => Date.now() } = {}) {
+async function refreshGuildsBlob(liveGuilds, { force = false, throttleMs = GUILDS_REFRESH_THROTTLE_MS, store = null, now = () => Date.now(), onAllianceWorld = null } = {}) {
   if (!liveGuilds || (!useKv && !store)) return { ok: false, mode: 'skip' };
   if (!force && now() - guildsRefreshAt < throttleMs) return { ok: true, mode: 'throttled' };
   if (guildsRefreshInFlight) return guildsRefreshInFlight;
@@ -1265,7 +1363,15 @@ async function refreshGuildsBlob(liveGuilds, { force = false, throttleMs = GUILD
       const fresh = await target.load(); // одновременно обновляет version/synced
       if (!fresh || typeof fresh !== 'object') return { ok: true, mode: 'empty' };
       for (const [k, v] of Object.entries(fresh)) {
-        if (k.startsWith('_')) continue; // служебные ключи — не здесь (см. шапку)
+        if (k.startsWith('_')) {
+          // Мир осад — живой module-state альянса (форты, попытки осады):
+          // вливаем свежее через колбэк, иначе тёплый инстанс нёс замороженную
+          // копию часовой давности и клобберил ей живой мир при сейве.
+          if (k === '_allianceWorld' && typeof onAllianceWorld === 'function') {
+            try { onAllianceWorld(v); } catch (e) { console.warn('⚠️  refreshGuildsBlob allianceWorld:', e.message); }
+          }
+          continue; // остальные служебные ключи — не здесь (см. шапку)
+        }
         if (!v || typeof v !== 'object' || Array.isArray(v)) { liveGuilds[k] = v; continue; }
         const live = liveGuilds[k];
         if (!live || typeof live !== 'object' || Array.isArray(live)) { liveGuilds[k] = v; continue; }
@@ -2373,25 +2479,33 @@ async function saveGameData(payload, { liveGuilds = null } = {}) {
   if (useKv) {
     try {
       const { users, guilds, gameSecurity } = body;
+      if (guilds) {
+        // Гильд-блоб — ПЕРВЫМ, до профилей, а не в общем Promise.all. Это
+        // единственный порядок, на который рассчитана идемпотентность shared-
+        // мутаций (markGuildProcessed/readGuildProcessed в донате, апгрейдах,
+        // боссе): если blob записан, а профиль упал с STORAGE_CONFLICT, retry
+        // находит маркер в ПЕРСИСТИРОВАННОМ blob и применяет только user-side
+        // часть. Обратный порядок давал худший сценарий: профиль сохранён
+        // (списание + replay-кэш), blob — нет → ретрай с тем же requestId
+        // читал replay-кэш из профиля и возвращал ФЕЙКОВЫЙ 200 «донат прошёл»,
+        // а казна в KV оставалась нулевой («ресурсы альянса обнуляются»).
+        const r = await saveGuildsBlob(guilds, { liveGuilds });
+        if (!r?.ok) {
+          // Полный провал записи blob после retry — ошибка наверх ДО записи
+          // профилей: молча устаревший blob хуже — после cold start босс
+          // «воскресал» и rewardAll выдавался повторно. persistMiddleware /
+          // respondPersistError ответят клиенту честным 503, ретрай повторит
+          // операцию целиком (профиль ещё не тронут записью).
+          const err = new Error('GUILD_BLOB_SAVE_FAILED: guild blob не записан после retry');
+          err.code = 'GUILD_BLOB_SAVE_FAILED';
+          throw err;
+        }
+      }
       const saves = [];
       if (users) {
         for (const [id, u] of Object.entries(users)) {
           saves.push(saveUser(id, u));
         }
-      }
-      if (guilds) {
-        // Полный провал записи blob после retry — ошибка наверх: сохранение
-        // игрока уже прошло, но молча устаревший blob хуже — после cold start
-        // босс «воскресал» и rewardAll выдавался повторно. persistMiddleware /
-        // respondPersistError ответят клиенту честным 503.
-        saves.push(saveGuildsBlob(guilds, { liveGuilds }).then((r) => {
-          if (!r?.ok) {
-            const err = new Error('GUILD_BLOB_SAVE_FAILED: guild blob не записан после retry');
-            err.code = 'GUILD_BLOB_SAVE_FAILED';
-            throw err;
-          }
-          return r;
-        }));
       }
       if (gameSecurity) {
         // Журнал ресурсов — отдельным RPUSH'ем, до записи блоба: буфер
@@ -3135,6 +3249,7 @@ module.exports = {
   selfCheckWorldBossAtomic,
   createWorldBossStore,
   mergeWorldBoss,
+  mergeGuildStates,
   createChestSpawnClaim,
   claimGuildChestSpawn,
   createBossKillClaim,

@@ -1373,6 +1373,12 @@ function runSaveDataToDisk(explicitUserIds, { enqueue = true } = {}) {
     guilds: guildsPayload,
     gameSecurity,
   }, { liveGuilds: guildsRef }) // синхронизируем in-memory guildsRef со свежим KV после записи (анти-клобер доната/славы)
+    .then((r) => {
+      // Мир осад записан в blob — отметка «синхронно»: refresh после этого
+      // может вливать свежий мир из KV (иначе dirty-гейт его остановит).
+      alliance.markAllianceWorldSynced();
+      return r;
+    })
     .catch(async (e) => {
       console.error('⚠️  Не удалось сохранить прогресс:', e.message);
       if (e.code === 'STORAGE_CONFLICT' && e.userId && storage.useKv) {
@@ -6760,7 +6766,12 @@ registerBuildingRoutes(app, {
 // в storage.refreshGuildsBlob.
 async function refreshGuilds(opts) {
   if (!guildsRef) return { ok: false, mode: 'skip' };
-  return storage.refreshGuildsBlob(guildsRef, opts).catch((e) => {
+  return storage.refreshGuildsBlob(guildsRef, {
+    // Мир осад — тоже сквозное чтение: вливаем в module-state альянса,
+    // если он не «грязный» (alliance.syncAllianceWorldFromRemote сам решит).
+    onAllianceWorld: (w) => alliance.syncAllianceWorldFromRemote(w),
+    ...opts,
+  }).catch((e) => {
     console.warn('⚠️  refreshGuilds:', e.message);
     return { ok: false, mode: 'error' };
   });

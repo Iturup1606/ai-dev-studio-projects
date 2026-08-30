@@ -227,8 +227,13 @@ test('контракт server.js: сундук за tier-5 спавнится ч
 // Релиз 1.4.9: полный провал записи guild blob больше не тонет в warning —
 // saveGameData бросает GUILD_BLOB_SAVE_FAILED, чтобы persistMiddleware
 // ответил честным 503 (иначе босс/форты в KV устаревали молча).
+// Аудит 30.08: blob пишется ПЕРВЫМ, до профилей — иначе сохранённый профиль
+// с replay-кэшем превращал упавшую запись blob'а в фейковый 200 «донат прошёл».
 test('saveGameData эскалирует провал записи guild blob в ошибку', () => {
   const src = require('node:fs').readFileSync(require.resolve('../storage.js'), 'utf8');
   assert.match(src, /GUILD_BLOB_SAVE_FAILED/);
-  assert.match(src, /saveGuildsBlob\(guilds,\s*\{[^)]*\}\)\.then/);
+  const blobIdx = src.indexOf('await saveGuildsBlob(guilds');
+  const usersIdx = src.indexOf('saves.push(saveUser(id, u))');
+  assert.ok(blobIdx > 0 && usersIdx > 0, 'обе записи должны быть в saveGameData');
+  assert.ok(blobIdx < usersIdx, 'гильд-блоб обязан сохраняться ДО профилей игроков');
 });

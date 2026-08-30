@@ -190,10 +190,41 @@ function loadAllianceWorld(blob) {
     };
   } else allianceWorld = initAllianceWorld();
   ensureAllianceWorldSeason();
+  // Загруженное из blob'а — синхронно с ним по определению (гейт «грязного»
+  // мира в syncAllianceWorldFromRemote опирается на эту отметку).
+  markAllianceWorldSynced();
 }
 
 function exportAllianceWorld() {
   return allianceWorld;
+}
+
+/**
+ * Синхронизация мира осад с blob'ом (аудит 30.08: «замороженная копия
+ * клобберит живой мир»).
+ *
+ * Мир — module-level и раньше загружался из blob'а ТОЛЬКО на cold start, а
+ * экспортировался в КАЖДЫЙ saveDataToDisk: тёплый инстанс нёс копию часовой
+ * давности, и при CAS-конфликте merge откатывал чужие захваты фортов и
+ * потраченные попытки осады. Теперь refreshGuildsBlob вливает свежий мир
+ * через syncAllianceWorldFromRemote — но только если локальный НЕ «грязный»
+ * (нет мутаций после последней синхронной записи): грязный мир сольётся на
+ * сохранении (mergeAllianceWorld в storage.js), а refresh его не оборвёт.
+ */
+let allianceWorldSyncedJson = null;
+function allianceWorldJson() {
+  const { updatedAt, ...rest } = allianceWorld || {};
+  return JSON.stringify(rest);
+}
+function markAllianceWorldSynced() { allianceWorldSyncedJson = allianceWorldJson(); }
+function isAllianceWorldDirty() {
+  return allianceWorldSyncedJson !== null && allianceWorldJson() !== allianceWorldSyncedJson;
+}
+function syncAllianceWorldFromRemote(blob) {
+  if (!blob || typeof blob !== 'object') return false;
+  if (isAllianceWorldDirty()) return false; // несохранённые мутации — не затираем
+  loadAllianceWorld(blob);
+  return true;
 }
 
 function ensureUserAllianceFields(user) {
@@ -1456,6 +1487,9 @@ module.exports = {
   getAllianceWorld,
   loadAllianceWorld,
   exportAllianceWorld,
+  markAllianceWorldSynced,
+  isAllianceWorldDirty,
+  syncAllianceWorldFromRemote,
   initAllianceWorld,
   allianceCombatBonus,
   allianceTechBonuses,
