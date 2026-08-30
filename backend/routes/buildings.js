@@ -57,6 +57,14 @@ function registerBuildingRoutes(app, deps) {
         if (!slotKey) {
           return { status: 400, body: { error: 'Все строительные слоты заняты', queues: activeConstructionQueues(user) } };
         }
+        // Одно здание — одна очередь: без проверки его можно было поставить во
+        // ВСЕ слоты сразу. Оба апгрейда целили в один уровень (12→13), второй
+        // завершался no-op (13→13), а ресурсы сгорали при старте.
+        const alreadyQueued = ['constructionQueue', 'constructionQueue2', 'constructionQueue3']
+          .some((k) => user[k]?.type === 'building' && user[k]?.key === building);
+        if (alreadyQueued) {
+          return { status: 409, body: { error: 'Здание уже улучшается', code: 'BUILDING_ALREADY_UPGRADING' } };
+        }
 
         const lvl = user.buildings[building].level;
         if (lvl >= MAX_BUILDING_LEVEL) return { status: 400, body: { error: 'max level' } };
@@ -218,6 +226,13 @@ function registerBuildingRoutes(app, deps) {
         const slotKey = freeConstructionSlot(user);
         if (!slotKey) {
           return { status: 400, body: { error: 'Все строительные слоты заняты', queues: activeConstructionQueues(user) } };
+        }
+        // Замок — тоже одна очередь: два апгрейда замка в разных слотах целили
+        // в один уровень, второй завершался no-op, ресурсы сгорали.
+        const castleQueued = ['constructionQueue', 'constructionQueue2', 'constructionQueue3']
+          .some((k) => user[k]?.type === 'castle');
+        if (castleQueued) {
+          return { status: 409, body: { error: 'Замок уже улучшается', code: 'BUILDING_ALREADY_UPGRADING' } };
         }
 
         const lvl = user.castleLevel || 1;

@@ -433,9 +433,13 @@ function fmtDurShort(sec, t) {
   return `${s}${t('common.sShort')}`;
 }
 
-export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, onSpeedupConstruction, onGoCastleUpgrade, buildingUpgrades, castleBonuses }) {
+export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleLevel, constructionDiscount, constructionQueue, constructionQueue2, constructionQueue3, onSpeedupConstruction, onGoCastleUpgrade, buildingUpgrades, castleBonuses }) {
   const { t } = useI18n();
   const confirm = useConfirm();
+  // Строительных слотов до трёх: занятость считаем по ВСЕМ очередям, а не
+  // только по первой — иначе здание можно было запустить повторно в другой
+  // слот, и второй апгрейд сгорал в no-op на том же уровне (ресурсы терялись).
+  const anyQueue = constructionQueue || constructionQueue2 || constructionQueue3 || null;
 
   return (
     <div className="cu-list">
@@ -472,7 +476,7 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
         const bonusParams = castleUpgradeBonusParams(castleBonuses, upg.id);
         const maxed = lvl >= 20;
         const gated = (castleLevel || 1) < requiredCastleLevelForBuilding(lvl);
-        const busy  = !!constructionQueue;
+        const busy  = !!anyQueue;
         const canAfford = cost != null && !gated && !busy && (resources[upg.resource] || 0) >= cost;
 
         return (
