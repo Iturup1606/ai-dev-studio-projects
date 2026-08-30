@@ -74,3 +74,6 @@ references/
 
 # graphify (локальный анализ кода, не для репо)
 graphify-out/
+
+# дизайн-превью (локальная работа, не для деплоя)
+frontend/public/design-previews/
