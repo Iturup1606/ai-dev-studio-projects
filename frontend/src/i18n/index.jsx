@@ -85,6 +85,7 @@ export function detectDefaultLocale(telegramLanguageCode) {
   if (stored) return stored;
   const code = (telegramLanguageCode || '').toLowerCase();
   if (code.startsWith('zh')) return 'zh';
+  if (code.startsWith('ru')) return 'ru';
   if (code === 'en' || code.startsWith('en-')) return 'en';
   return 'en';
 }

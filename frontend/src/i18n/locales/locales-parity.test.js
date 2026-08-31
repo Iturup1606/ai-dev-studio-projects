@@ -225,16 +225,17 @@ describe('i18n · фолбэк t() — английский, а не русск�
 describe('detectDefaultLocale — дефолт английский', () => {
   afterEach(() => { localStorage.clear(); });
 
-  it('ru/fr/пусто/неизвестный код → en', () => {
-    expect(detectDefaultLocale('ru')).toBe('en');
+  it('fr/пусто/неизвестный код → en', () => {
     expect(detectDefaultLocale('fr')).toBe('en');
     expect(detectDefaultLocale('')).toBe('en');
     expect(detectDefaultLocale(undefined)).toBe('en');
   });
 
-  it('zh и zh-* → zh, en и en-* → en', () => {
+  it('zh и zh-* → zh, ru и ru-* → ru, en и en-* → en', () => {
     expect(detectDefaultLocale('zh')).toBe('zh');
     expect(detectDefaultLocale('zh-TW')).toBe('zh');
+    expect(detectDefaultLocale('ru')).toBe('ru');
+    expect(detectDefaultLocale('ru-RU')).toBe('ru');
     expect(detectDefaultLocale('en')).toBe('en');
     expect(detectDefaultLocale('en-US')).toBe('en');
   });
