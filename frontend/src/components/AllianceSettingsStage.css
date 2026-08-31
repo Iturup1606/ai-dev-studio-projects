@@ -227,3 +227,17 @@
   font-size: 13.5px;
   color: var(--alt-dim);
 }
+
+/* Счётчик заявок — кликабельный переход в «Участники». */
+.al-set__roleitem--link {
+  width: 100%;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.al-set__roleitem--link:hover .al-set__role-body h4 {
+  color: var(--alt-gold, #d9b45b);
+}

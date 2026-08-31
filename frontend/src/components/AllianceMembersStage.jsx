@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
-import { fmt } from '../utils/gameFormat';
+import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { AllianceRoleModal, lastSeenLabel } from './AllianceMembersPanel';
 import { allianceIcon } from '../utils/allianceAssetsV3';
 import './alliance-theme.css';
@@ -49,7 +49,7 @@ function KickSheet({ member, onConfirm, onClose, t }) {
   );
 }
 
-export default function AllianceMembersStage({ userId, guild, isMagister, onUpdate, onLeave, onOpenSettings }) {
+export default function AllianceMembersStage({ userId, guild, isMagister, canManage = false, onUpdate, onLeave, onOpenSettings }) {
   const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('all');
@@ -59,6 +59,10 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
   // Выход из альянса необратим (роль и вклад теряются), поэтому спрашиваем.
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [inviteMsg, setInviteMsg] = useState('');
+  // Ошибка действий (заявки/роль/кик/выход) — рядом со списком, а не молчаливый
+  // catch: иначе магистр «исключил» человека, которого не исключил.
+  const [actionError, setActionError] = useState('');
+  const [busyAction, setBusyAction] = useState(false);
   const now = Date.now();
 
   const activityByUser = useMemo(() => {
@@ -95,6 +99,22 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       const data = await api('/api/guild/kick', { userId, targetUserId });
       if (data.guild) onUpdate(data.guild);
     } catch { /* ignore */ }
+  }
+
+  // Приём/отклонение заявки (офицеры и Магистр — проверяет и сервер). До
+  // рестайла блок жил только в немонтируемой AllianceMembersPanel, поэтому
+  // альянс «по заявке» физически не мог набрать игроков.
+  async function resolveApp(applicantId, accept) {
+    setBusyAction(true);
+    setActionError('');
+    try {
+      const data = await api('/api/alliance/application/resolve', { userId, applicantId, accept });
+      onUpdate(data.alliance);
+    } catch (e) {
+      setActionError(normalizeAppError(e, t));
+    } finally {
+      setBusyAction(false);
+    }
   }
 
   async function invite() {
@@ -167,6 +187,43 @@ export default function AllianceMembersStage({ userId, guild, isMagister, onUpda
       </div>
 
       <div className="alt-diamond" aria-hidden />
+
+      {actionError && <p className="al-mems__error sheet-error">{actionError}</p>}
+
+      {/* Заявки на вступление — только управляющим (рядовому они не нужны, а
+          сервер всё равно откажет). Строка поверх списка: офицер должен
+          увидеть заявку раньше состава. */}
+      {canManage && guild.applications?.length > 0 && (
+        <div className="al-mems__apps">
+          <p className="al-mems__apps-title">
+            {t('alliance.members.applications')} · {guild.applications.length}
+          </p>
+          {guild.applications.map((a) => (
+            <div key={a.userId} className="al-mems__row al-mems__row--app">
+              <div className="al-mems__who">
+                <div className="al-mems__nm"><b className="guild-member-name">{a.userName}</b></div>
+                <div className="al-mems__stats">{t('alliance.lvlShort', { n: a.lordLevel })}</div>
+              </div>
+              <span className="al-mems__app-actions">
+                <button
+                  type="button"
+                  className="btn-tiny"
+                  disabled={busyAction}
+                  aria-label={t('alliance.members.appAccept')}
+                  onClick={() => resolveApp(a.userId, true)}
+                >✓</button>
+                <button
+                  type="button"
+                  className="btn-tiny"
+                  disabled={busyAction}
+                  aria-label={t('alliance.members.appDecline')}
+                  onClick={() => resolveApp(a.userId, false)}
+                >✗</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Список состава. */}
       <div className="al-mems__list">

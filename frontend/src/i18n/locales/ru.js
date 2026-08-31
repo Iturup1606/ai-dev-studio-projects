@@ -964,6 +964,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       leaveConfirm: 'Покинуть альянс?',
       applications: '📋 Заявки',
       applicant: '{name} (ур. {n})',
+      appAccept: 'Принять заявку',
+      appDecline: 'Отклонить заявку',
       title: '👥 Участники',
       glory: 'слава: {n}',
       kick: 'Исключить',

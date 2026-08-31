@@ -959,6 +959,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       leaveConfirm: '要离开联盟吗？',
       applications: '📋 申请',
       applicant: '{name}（{n}级）',
+      appAccept: '接受申请',
+      appDecline: '拒绝申请',
       title: '👥 成员',
       glory: '荣耀：{n}',
       kick: '踢出',

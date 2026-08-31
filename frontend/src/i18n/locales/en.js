@@ -960,6 +960,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       leaveConfirm: 'Leave the alliance?',
       applications: '📋 Applications',
       applicant: '{name} (Lv. {n})',
+      appAccept: 'Accept application',
+      appDecline: 'Decline application',
       title: '👥 Members',
       glory: 'glory: {n}',
       kick: 'Kick',

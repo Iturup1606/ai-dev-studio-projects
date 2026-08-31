@@ -27,7 +27,7 @@ const ROLE_ROWS = [
   { role: 'recruit', icon: 'role-member' },
 ];
 
-export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate, onLeave }) {
+export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate, onLeave, onOpenMembers }) {
   const { t } = useI18n();
   const isMagister = myRole === 'magister';
   const [busy, setBusy] = useState(false);
@@ -213,7 +213,14 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
             </div>
           </div>
         ))}
-        <div className="al-set__roleitem">
+        {/* Счётчик заявок — кнопка-переход в «Участники», там же их и
+            принимают. Раньше это был некликабельный тупик: «Заявок: 3»
+            видно, а принять негде. */}
+        <button
+          type="button"
+          className="al-set__roleitem al-set__roleitem--link"
+          onClick={() => onOpenMembers?.()}
+        >
           <img src={allianceIcon('join-application')} alt="" aria-hidden className="al-set__role-ico" />
           <div className="al-set__role-body">
             <h4>{t('alliance.settings.applications')}</h4>
@@ -223,7 +230,7 @@ export default function AllianceSettingsStage({ userId, guild, myRole, onUpdate,
               {t(form.joinMode === 'application' ? 'alliance.settings.notifyOn' : 'alliance.settings.notifyOff')}
             </p>
           </div>
-        </div>
+        </button>
       </section>
 
       {/* ── Выход и роспуск ── */}

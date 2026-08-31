@@ -215,3 +215,29 @@
   font-size: 14px;
   color: #7ee0a0;
 }
+
+/* Заявки на вступление (приём офицерами) — над списком состава. */
+.al-mems__apps {
+  margin: 0 0 12px;
+}
+.al-mems__apps-title {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--alt-gold, #d9b45b);
+}
+.al-mems__app-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.al-mems__app-actions .btn-tiny {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 18px;
+}
+.al-mems__error {
+  margin: 0 0 10px;
+}

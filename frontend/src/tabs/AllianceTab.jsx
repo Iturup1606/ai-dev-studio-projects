@@ -967,6 +967,7 @@ function AllianceScreen({
             userId={userId}
             guild={guild}
             isMagister={isMagister}
+            canManage={canManage}
             onUpdate={updateGuild}
             onLeave={onLeave}
             onOpenSettings={() => setTab('settings')}
@@ -1033,6 +1034,7 @@ function AllianceScreen({
             myRole={myMember?.role}
             onUpdate={updateGuild}
             onLeave={onLeave}
+            onOpenMembers={() => setTab('members')}
           />
         </AllianceScreenFrame>
       ) : (
