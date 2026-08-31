@@ -469,8 +469,11 @@ describe('AllianceWarRoom · война 1.8.0 (фазы по спеке)', () =>
     // Альянс с <5 участников — вместо кнопки причина.
     expect(card.textContent).toContain('needs ≥5 members');
     expect(screen.queryByTestId('war-declare-g3')).toBeNull();
-    // Валидная цель — POST declare с каноническим targetAllianceId.
+    // Валидная цель — сначала подтверждение (война тратит казну и втягивает
+    // весь альянс), и только потом POST declare с каноническим targetAllianceId.
     fireEvent.click(screen.getByTestId('war-declare-g2'));
+    expect(api).not.toHaveBeenCalledWith('/api/alliance/war/declare', expect.anything());
+    fireEvent.click(await screen.findByTestId('war-declare-confirm'));
     await waitFor(() => expect(api).toHaveBeenCalledWith('/api/alliance/war/declare', { userId: 'u1', targetAllianceId: 'g2' }));
   });
 

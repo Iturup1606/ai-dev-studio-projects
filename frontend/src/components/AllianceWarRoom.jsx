@@ -121,6 +121,9 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
   const [battle, setBattle] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // Подтверждение объявления войны: война тратит казну и втягивает весь
+  // альянс — один случайный тап по btn-red не должен её начинать.
+  const [declareTarget, setDeclareTarget] = useState(null);
 
   const loadState = useCallback(async () => {
     try {
@@ -137,6 +140,7 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
   }, [loadState]);
 
   async function declareWar(targetAllianceId) {
+    setDeclareTarget(null);
     setBusy(true);
     setError('');
     try {
@@ -238,6 +242,38 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
   return (
     <div className="alliance-war-room">
       {battle?.result && <WarBattleOverlay battle={battle} onClose={closeBattle} />}
+
+      {/* Ошибка — до карточек, у начала экрана: при активной войне с длинным
+          списком целей ошибка атаки внизу уходила за сгиб, и тап по
+          «Атаковать» выглядел как «ничего не произошло». */}
+      {error && <p className="sheet-error">{error}</p>}
+
+      {/* Подтверждение объявления войны — с повтором цены и цели. */}
+      {declareTarget && (
+        <div className="sheet-overlay" onClick={() => setDeclareTarget(null)}>
+          <div className="sheet confirm-sheet" onClick={(e) => e.stopPropagation()}>
+            <h3 className="confirm-sheet__title">{t('alliance.warRoom.declareConfirmTitle')}</h3>
+            <p className="confirm-sheet__msg">
+              {t('alliance.warRoom.declareConfirmMsg', { tag: declareTarget.tag, name: declareTarget.name })}
+            </p>
+            {declareCost && (
+              <p className="confirm-sheet__msg">{t('alliance.warRoom.declareCost')}: <WarCostLine cost={declareCost} /></p>
+            )}
+            <div className="confirm-sheet__actions">
+              <button type="button" className="btn btn-ghost confirm-sheet__cancel" onClick={() => setDeclareTarget(null)}>{t('common.cancel')}</button>
+              <button
+                type="button"
+                className="btn confirm-sheet__ok"
+                disabled={busy}
+                data-testid="war-declare-confirm"
+                onClick={() => declareWar(declareTarget.id)}
+              >
+                {t('alliance.warRoom.declareBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {phase === 'preparing' && war && (
         <div className="alliance-war-card" data-testid="war-phase-preparing">
@@ -382,7 +418,7 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
                         className="btn btn-red btn-tiny"
                         data-testid={`war-declare-${g.id}`}
                         disabled={busy}
-                        onClick={() => declareWar(g.id)}
+                        onClick={() => setDeclareTarget(g)}
                       >
                         {t('alliance.warRoom.declareBtn')}
                       </button>
@@ -437,8 +473,6 @@ export default function AllianceWarRoom({ userId, guild, canManage, guildList = 
           ))}
         </div>
       )}
-
-      {error && <p className="sheet-error">{error}</p>}
 
       {history.length > 0 && (
         <div className="alliance-war-history">
