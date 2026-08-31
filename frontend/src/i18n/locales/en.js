@@ -498,6 +498,8 @@ export default {
       none: 'none',
       nothing: 'Nothing to contribute',
       submit: 'Contribute',
+      successTitle: 'Added to the treasury',
+      successNote: '+ alliance XP and activity star',
     },
     settings: {
       freeSlots: 'Free slots',
@@ -582,6 +584,11 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       announcementPlaceholder: 'E.g. boss raid at 8 PM',
       donate: 'Donate resources',
       quests: 'Alliance quests',
+      helpWaiting: 'Awaiting help: {n}',
+      helpedMsg: 'You helped allies: {n} (−{min} min)',
+      helpNoneMsg: 'Nobody needs help right now',
+      chestSentMsg: 'Chest sent to members — claim it in Development',
+      chestsOfficerOnly: 'Chests are claimed by officers and the Magister',
     },
     battles: {
       boss: 'Alliance boss',

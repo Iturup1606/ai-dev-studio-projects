@@ -834,6 +834,7 @@ function AllianceScreen({
   // Конфиг развития нужен и дереву технологий на сцене, поэтому живёт здесь.
   const [devConfig, setDevConfig] = useState(null);
   const [techBusy, setTechBusy] = useState(false);
+  const [techError, setTechError] = useState('');
   const [guild, setGuild] = useState(initialGuild);
   const [guildList, setGuildList] = useState([]);
   const [warBoard, setWarBoard] = useState([]);
@@ -847,10 +848,15 @@ function AllianceScreen({
 
   async function upgradeTech(techId) {
     setTechBusy(true);
+    setTechError('');
     try {
       const data = await api('/api/alliance/tech/upgrade', { userId, techId });
       updateGuild(data.alliance);
-    } catch { /* сообщение об ошибке даёт сама панель развития */ }
+    } catch (e) {
+      // Ошибка — пропсом в панель технологий, к кнопке «Исследовать»:
+      // раньше catch молчал, и при нехватке казны кнопка просто отмигала.
+      setTechError(normalizeAppError(e, t));
+    }
     setTechBusy(false);
   }
 
@@ -1003,6 +1009,7 @@ function AllianceScreen({
               config={devConfig}
               canManage={canManage}
               busy={techBusy}
+              error={techError}
               onUpgradeTech={upgradeTech}
             />
           ) : (

@@ -62,7 +62,7 @@ function AllianceCard({ guild: g, lordLevel, onOpen, t }) {
 }
 
 /** Подробная карточка перед вступлением: пакет требует её отдельным шагом. */
-function AllianceDetails({ guild: g, lordLevel, busy, onJoin, onClose, t }) {
+function AllianceDetails({ guild: g, lordLevel, busy, error = '', onJoin, onClose, t }) {
   const full = g.memberCount >= g.maxMembers;
   const locked = (g.minLordLevel || 1) > lordLevel;
   const byApp = g.joinMode === 'application';
@@ -84,6 +84,10 @@ function AllianceDetails({ guild: g, lordLevel, busy, onJoin, onClose, t }) {
           <div><dt>{t('alliance.browser.activity')}</dt><dd>{g.activityStars || 0}</dd></div>
           <div><dt>{t('alliance.browser.joinMode')}</dt><dd>{t(byApp ? 'alliance.browser.joinApp' : 'alliance.browser.joinOpen')}</dd></div>
         </dl>
+        {/* Ошибка вступления — ВНУТРИ листа: раньше она рендерилась в сцене
+            под оверлеем, и отказ («альянс заполнился») выглядел как сломанная
+            кнопка. */}
+        {error && <p className="al-br__details-error sheet-error">{error}</p>}
         <div className="al-br__details-actions">
           <button type="button" className="btn btn-ghost" onClick={onClose}>{t('common.cancel')}</button>
           <button
@@ -526,8 +530,9 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
           guild={details}
           lordLevel={lordLevel}
           busy={busy}
+          error={error}
           onJoin={handleJoin}
-          onClose={() => setDetails(null)}
+          onClose={() => { setDetails(null); setError(''); }}
           t={t}
         />
       )}

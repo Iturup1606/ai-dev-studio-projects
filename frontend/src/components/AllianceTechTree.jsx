@@ -39,7 +39,7 @@ function nodeCost(tech, lvl) {
   );
 }
 
-export default function AllianceTechTree({ guild, config, canManage, busy, onUpgradeTech }) {
+export default function AllianceTechTree({ guild, config, canManage, busy, error = '', onUpgradeTech }) {
   const { t } = useI18n();
   // null — все категории свёрнуты (владелец просил уметь закрывать).
   const [openCat, setOpenCat] = useState('combat');
@@ -147,6 +147,10 @@ export default function AllianceTechTree({ guild, config, canManage, busy, onUpg
                     <span className="al-tech__cost-empty">{pickedMaxed ? t('alliance.dev.techMaxed') : t('alliance.dev.techPick')}</span>
                   )}
                 </div>
+
+                {/* Ошибка исследования (не хватило казны и т.п.) — рядом с
+                    кнопкой, иначе неудача была неотличима от «игра зависла». */}
+                {error && <p className="al-tech__error sheet-error">{error}</p>}
 
                 <button
                   type="button"

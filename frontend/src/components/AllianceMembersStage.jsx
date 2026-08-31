@@ -87,18 +87,32 @@ export default function AllianceMembersStage({ userId, guild, isMagister, canMan
 
   async function setRole(targetUserId, role) {
     setRoleTarget(null);
+    setBusyAction(true);
+    setActionError('');
     try {
       const data = await api('/api/alliance/role/set', { userId, targetUserId, role });
       onUpdate(data.alliance);
-    } catch { /* ignore */ }
+    } catch (e) {
+      // Молчаливый catch оставлял ложное ощущение выполненного действия:
+      // магистр «менял роль», а сервер отказал — и никто не узнавал.
+      setActionError(normalizeAppError(e, t));
+    } finally {
+      setBusyAction(false);
+    }
   }
 
   async function kick(targetUserId) {
     setKickTarget(null);
+    setBusyAction(true);
+    setActionError('');
     try {
       const data = await api('/api/guild/kick', { userId, targetUserId });
       if (data.guild) onUpdate(data.guild);
-    } catch { /* ignore */ }
+    } catch (e) {
+      setActionError(normalizeAppError(e, t));
+    } finally {
+      setBusyAction(false);
+    }
   }
 
   // Приём/отклонение заявки (офицеры и Магистр — проверяет и сервер). До
@@ -129,10 +143,15 @@ export default function AllianceMembersStage({ userId, guild, isMagister, canMan
   }
 
   async function handleLeave() {
+    setBusyAction(true);
+    setActionError('');
     try {
       await api('/api/guild/leave', { userId });
       onLeave();
-    } catch { /* ignore */ }
+    } catch (e) {
+      setActionError(normalizeAppError(e, t));
+      setBusyAction(false);
+    }
   }
 
   return (

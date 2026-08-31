@@ -502,6 +502,8 @@ export default {
       none: 'нет',
       nothing: 'Нечего вносить',
       submit: 'Внести',
+      successTitle: 'Принято в казну',
+      successNote: '+ опыт альянса и звезда активности',
     },
     settings: {
       freeSlots: 'Свободные места',
@@ -586,6 +588,11 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       announcementPlaceholder: 'Например: сбор на босса в 20:00',
       donate: 'Внести ресурсы',
       quests: 'Задания альянса',
+      helpWaiting: 'Ждут помощи: {n}',
+      helpedMsg: 'Вы помогли соратникам: {n} (−{min} мин)',
+      helpNoneMsg: 'Сейчас некому помогать',
+      chestSentMsg: 'Сундук отправлен участникам — заберите его в «Развитии»',
+      chestsOfficerOnly: 'Сундуки забирают офицеры и Магистр',
     },
     battles: {
       boss: 'Босс альянса',

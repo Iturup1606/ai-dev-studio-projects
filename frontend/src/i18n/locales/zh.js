@@ -498,6 +498,8 @@ export default {
       none: '不捐',
       nothing: '没有可捐献的资源',
       submit: '捐献',
+      successTitle: '已存入金库',
+      successNote: '+ 联盟经验与活跃之星',
     },
     settings: {
       freeSlots: '空位',
@@ -581,6 +583,11 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       announcementPlaceholder: '例如：晚上八点集合打首领',
       donate: '捐献资源',
       quests: '联盟任务',
+      helpWaiting: '等待帮助：{n}',
+      helpedMsg: '你帮助了盟友：{n}（−{min} 分钟）',
+      helpNoneMsg: '目前没有人需要帮助',
+      chestSentMsg: '宝箱已发给成员——请在「发展」中领取',
+      chestsOfficerOnly: '宝箱由官员和盟主领取',
     },
     battles: {
       boss: '联盟首领',

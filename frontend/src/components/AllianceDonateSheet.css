@@ -85,3 +85,34 @@
   cursor: pointer;
 }
 .al-don__amount { flex: none; min-width: 56px; text-align: right; color: #f0d79b; }
+
+/* Экран успеха доната (1.4с до закрытия листа). */
+.al-don__success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 22px 8px;
+  text-align: center;
+}
+.al-don__success-title {
+  font-size: 18px;
+  color: var(--alt-gold, #d9b45b);
+}
+.al-don__success-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin: 0;
+}
+.al-don__success-list span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 700;
+}
+.al-don__success-note {
+  font-size: 13px;
+  color: #7ee0a0;
+}

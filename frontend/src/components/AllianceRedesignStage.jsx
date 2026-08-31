@@ -242,6 +242,10 @@ export default function AllianceRedesignStage({
   const { t } = useI18n();
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  // Короткие подтверждения действий (помощь / клейм сундука) — рядом с местом
+  // действия: молчаливый тап читался как «игра съела клик».
+  const [helpMsg, setHelpMsg] = useState('');
+  const [chestMsg, setChestMsg] = useState('');
   const [donateOpen, setDonateOpen] = useState(false);
   const [editAnnounce, setEditAnnounce] = useState(false);
   const [draft, setDraft] = useState(guild?.announcement?.text || '');
@@ -265,10 +269,18 @@ export default function AllianceRedesignStage({
     if (busy) return;
     setBusy('help');
     setError('');
+    setHelpMsg('');
     try {
       const data = await api('/api/alliance/help/click', { userId });
       if (data.alliance) onUpdate?.(data.alliance);
       if (data.user) onUserUpdate?.(data.user);
+      // helped/secReduced сервер отдаёт всегда — скажем, чем кончился тап,
+      // вместо молчания «число не изменилось — сработало ли?».
+      const helped = Number(data?.helped) || 0;
+      setHelpMsg(helped > 0
+        ? t('alliance.overview.helpedMsg', { n: helped, min: Math.max(1, Math.round((Number(data?.secReduced) || 0) / 60)) })
+        : t('alliance.overview.helpNoneMsg'));
+      window.setTimeout(() => setHelpMsg(''), 3000);
     } catch (e) {
       setError(normalizeAppError(e, t));
     } finally {
@@ -281,9 +293,14 @@ export default function AllianceRedesignStage({
     if (busy) return;
     setBusy(tierId);
     setError('');
+    setChestMsg('');
     try {
       const data = await api('/api/alliance/activity/claim', { userId, tierId });
       if (data.alliance) onUpdate?.(data.alliance);
+      // Сундук падает в общие сундуки альянса (забираются в «Развитии») —
+      // без подсказки офицер не понимал, куда он делся.
+      setChestMsg(t('alliance.overview.chestSentMsg'));
+      window.setTimeout(() => setChestMsg(''), 3500);
     } catch (e) {
       setError(normalizeAppError(e, t));
     } finally {
@@ -378,6 +395,12 @@ export default function AllianceRedesignStage({
             />
           ))}
         </div>
+        {/* Сколько соратников ждут помощи — число приезжает с сервером
+            (guild.helpRequests), без него кольцо тапали вслепую. */}
+        {Number(guild?.helpRequests) > 0 && (
+          <p className="alrd__help-waiting">{t('alliance.overview.helpWaiting', { n: guild.helpRequests })}</p>
+        )}
+        {helpMsg && <p className="alrd__notice">{helpMsg}</p>}
       </div>
 
       {/* 5. Казна: пять ресурсов (нули — штатное состояние) + DONATE. */}
@@ -456,6 +479,7 @@ export default function AllianceRedesignStage({
             );
           })}
         </div>
+        {chestMsg && <p className="alrd__notice">{chestMsg}</p>}
       </div>
 
       {/* Объявление: текст — кнопка редактирования для офицеров и Магистра. */}

@@ -619,3 +619,17 @@
 .alrd .al-rivalry__top li { display: inline-flex; align-items: baseline; gap: 3px; }
 .alrd .al-rivalry__uid { opacity: 0.7; }
 .alrd .al-rivalry__top em { font-style: normal; font-weight: 800; color: var(--alrd-gold); }
+
+/* Подтверждения действий обзора (помощь, клейм сундука) и счётчик заявок. */
+.alrd__notice {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #7ee0a0;
+  text-align: center;
+}
+.alrd__help-waiting {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--alt-gold, #d9b45b);
+  text-align: center;
+}

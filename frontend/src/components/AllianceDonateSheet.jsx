@@ -30,6 +30,8 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
   const [crystals, setCrystals] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Снимок внесённого — для экрана успеха (показываем, что и сколько ушло).
+  const [done, setDone] = useState(null);
 
   // Вместимость казны считает сервер (от уровня Сокровищницы) — здесь берём то,
   // что он уже прислал в состоянии альянса, и показываем свободное место.
@@ -50,7 +52,7 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
   const total = Object.entries(plan).reduce((s, [k, v]) => s + (k === 'crystals' ? 0 : v), 0);
 
   async function submit() {
-    if (busy) return;
+    if (busy || done) return;
     if (!total && !plan.crystals) {
       setError(t('alliance.donate.nothing'));
       return;
@@ -61,7 +63,10 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
       const data = await api('/api/alliance/treasury/donate', { userId, ...plan });
       if (data.alliance) onUpdate?.(data.alliance);
       if (data.user) onUserUpdate?.(data.user);
-      onClose?.();
+      // Успех — экраном в самом листе (1.4с), а не мгновенным закрытием:
+      // игрок видит, что внёс и что получил (опыт альянса + звезда активности).
+      setDone({ ...plan });
+      window.setTimeout(() => onClose?.(), 1400);
     } catch (e) {
       setError(normalizeAppError(e, t));
     }
@@ -75,6 +80,19 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
           <img src={allianceIcon('treasury')} alt="" aria-hidden />
           {t('alliance.donate.title')}
         </h3>
+
+        {done ? (
+          <div className="al-don__success">
+            <b className="al-don__success-title">{t('alliance.donate.successTitle')}</b>
+            <p className="al-don__success-list">
+              {Object.entries(done).filter(([, v]) => v > 0).map(([k, v]) => (
+                <span key={k}><ResourceIcon type={k} size="xs" /> {fmt(v)}</span>
+              ))}
+            </p>
+            <em className="al-don__success-note">{t('alliance.donate.successNote')}</em>
+          </div>
+        ) : (
+          <>
 
         {SOFT.map((key) => {
           const have = Math.floor(resources?.[key] || 0);
@@ -144,6 +162,8 @@ export default function AllianceDonateSheet({ userId, guild, resources, onUpdate
             {t('alliance.donate.submit')}
           </button>
         </div>
+          </>
+        )}
       </div>
     </div>
   );
