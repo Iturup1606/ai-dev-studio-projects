@@ -190,6 +190,9 @@ function loadAllianceWorld(blob) {
     };
   } else allianceWorld = initAllianceWorld();
   ensureAllianceWorldSeason();
+  // Лечим унаследованные нарушения лимита владения (копии из KV, собранные
+  // merge до появления пост-обработки): 3 обычных замка у одного альянса.
+  enforceWorldHoldingsCaps(allianceWorld);
   // Загруженное из blob'а — синхронно с ним по определению (гейт «грязного»
   // мира в syncAllianceWorldFromRemote опирается на эту отметку).
   markAllianceWorldSynced();
@@ -1047,6 +1050,38 @@ function enforceHoldingsCap(allianceId, keepFortId) {
   for (const f of others.slice(0, Math.max(0, others.length - keepOthers))) releaseFort(f);
 }
 
+/**
+ * Лимит владения для ПРОИЗВОЛЬНОГО мира — самозалечивание инварианта.
+ *
+ * enforceHoldingsCap срабатывает при захвате на одном инстансе, но merge двух
+ * миров (storage.mergeAllianceWorld) собирает владельцев по фортам независимо:
+ * инстанс A захватил f2 (и по капу отпустил f3), инстанс B — f3 (отпустил f2),
+ * и у альянса стало 3 обычных замка при лимите 2 («занял 3 территории без
+ * центральной»). Здесь лишние — самые старые по lastCapture.at — отпускаются.
+ * Вызывается из merge (storage) и при загрузке мира (лечение старых копий).
+ *
+ * @returns {boolean} true, если что-то отпустили
+ */
+function enforceWorldHoldingsCaps(world) {
+  if (!world?.forts?.length) return false;
+  const byAlliance = new Map();
+  for (const f of world.forts) {
+    if (!f.ownerAllianceId || f.throne) continue;
+    if (!byAlliance.has(f.ownerAllianceId)) byAlliance.set(f.ownerAllianceId, []);
+    byAlliance.get(f.ownerAllianceId).push(f);
+  }
+  let changed = false;
+  for (const forts of byAlliance.values()) {
+    if (forts.length <= MAX_CASTLES_PER_ALLIANCE) continue;
+    forts.sort((a, b) => (b.lastCapture?.at || 0) - (a.lastCapture?.at || 0));
+    for (const f of forts.slice(MAX_CASTLES_PER_ALLIANCE)) {
+      releaseFort(f);
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 function captureFortFor(fort, winnerAllianceId, ranking, powerLookup, now) {
   const ownerPower = typeof powerLookup === 'function' ? (powerLookup(winnerAllianceId) || 0) : 0;
   const maxHp = fortMaxHpFromPower(fort.baseHp, ownerPower);
@@ -1490,6 +1525,7 @@ module.exports = {
   markAllianceWorldSynced,
   isAllianceWorldDirty,
   syncAllianceWorldFromRemote,
+  enforceWorldHoldingsCaps,
   initAllianceWorld,
   allianceCombatBonus,
   allianceTechBonuses,

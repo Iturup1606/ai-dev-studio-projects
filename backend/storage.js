@@ -1022,6 +1022,11 @@ function mergeAllianceWorld(l, r, s) {
     if (!merged.some((f) => f?.id === id)) merged.push(lf);
   }
   out.forts = merged;
+  // Лимит владения (2 обычных + трон): merge собирает владельцев по фортам
+  // независимо — инстанс A захватил f2, инстанс B захватил f3, и у альянса
+  // стало 3 обычных замка («3 территории без центральной»). Старейшие сверх
+  // лимита отпускаем (самозалечивание, §17.3).
+  try { require('./alliance').enforceWorldHoldingsCaps(out); } catch { /* merge не должен падать из-за лечилки */ }
   return out;
 }
 
