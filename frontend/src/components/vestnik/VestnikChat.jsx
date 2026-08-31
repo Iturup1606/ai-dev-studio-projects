@@ -87,6 +87,9 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
   const [hasNew, setHasNew] = useState(false);
   const [profile, setProfile] = useState(null);
   const [profileBusy, setProfileBusy] = useState(false);
+  // «Скрыть игрока» — с подтверждением: mute необратим из UI (размута нет
+  // нигде в приложении), случайный тап прятал человека навсегда.
+  const [muteTarget, setMuteTarget] = useState(null);
   const streamRef = useRef(null);
   const stickRef = useRef(true); // игрок «прилип» к концу ленты
 
@@ -210,14 +213,24 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
       if (kind === 'friend') {
         await api('/api/friends/request', { userId, targetId });
         setNote(t('social.search.requested'));
-      } else if (kind === 'mute') {
-        const d = await api('/api/social/mute', { userId, targetId, muted: true });
-        setMuted(d.muted || []);
-        setNote(t('vestnik.chat.muted'));
       } else if (kind === 'report') {
         await api('/api/social/report', { userId, targetId, messageId: msg.id, channel, reason: 'abuse', text: msg.text });
         setNote(t('vestnik.chat.reported'));
       }
+      setTimeout(() => setNote(''), 2500);
+    } catch (e) { setError(e.message); }
+  }
+
+  /** Скрытие игрока после подтверждения в листе. */
+  async function confirmMute() {
+    const m = muteTarget;
+    setMuteTarget(null);
+    if (!m) return;
+    setError('');
+    try {
+      const d = await api('/api/social/mute', { userId, targetId: m.userId || m.from, muted: true });
+      setMuted(d.muted || []);
+      setNote(t('vestnik.chat.muted'));
       setTimeout(() => setNote(''), 2500);
     } catch (e) { setError(e.message); }
   }
@@ -265,6 +278,21 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
       {profileBusy && <p className="vs-flash vs-flash--inline">…</p>}
       {profile && <PlayerProfileSheet profile={profile} onClose={() => setProfile(null)} t={t} />}
       {note && <p className="vs-flash vs-flash--inline">{note}</p>}
+
+      {muteTarget && (
+        <div className="sheet-overlay" onClick={() => setMuteTarget(null)}>
+          <div className="sheet confirm-sheet" onClick={(e) => e.stopPropagation()}>
+            <h3 className="confirm-sheet__title">{t('vestnik.chat.hideConfirmTitle')}</h3>
+            <p className="confirm-sheet__msg">
+              {t('vestnik.chat.hideConfirmMsg', { name: muteTarget.userName || t('hub.lordDefault') })}
+            </p>
+            <div className="confirm-sheet__actions">
+              <button type="button" className="btn btn-ghost confirm-sheet__cancel" onClick={() => setMuteTarget(null)}>{t('common.cancel')}</button>
+              <button type="button" className="btn confirm-sheet__ok" onClick={confirmMute}>{t('vestnik.chat.hide')}</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {channel === 'dm' && !openThread ? (
         <div className="vs-scroll">
@@ -334,7 +362,7 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
                         <button type="button" role="menuitem" onClick={() => act('profile', m)}>{t('vestnik.chat.viewProfile')}</button>
                         <button type="button" role="menuitem" onClick={() => act('dm', m)}>{t('vestnik.chat.writeDm')}</button>
                         <button type="button" role="menuitem" onClick={() => act('friend', m)}>{t('social.search.add')}</button>
-                        <button type="button" role="menuitem" onClick={() => act('mute', m)}>{t('vestnik.chat.hide')}</button>
+                        <button type="button" role="menuitem" onClick={() => { setMenuFor(null); setMuteTarget(m); }}>{t('vestnik.chat.hide')}</button>
                         <button type="button" role="menuitem" className="vs-msg__menu-danger" onClick={() => act('report', m)}>
                           <img src={UI_ICON.report} alt="" aria-hidden />{t('vestnik.chat.report')}
                         </button>

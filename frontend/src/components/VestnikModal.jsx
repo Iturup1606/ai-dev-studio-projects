@@ -93,7 +93,12 @@ export default function VestnikModal({ userId, onClose, onUserUpdate, mailSummar
                 role="tab"
                 aria-selected={tab === key}
                 className={`vs-tab ${tab === key ? 'is-active' : ''}`}
-                onClick={() => setTab(key)}
+                onClick={() => {
+                  setTab(key);
+                  // DM-цель одноразовая: ушли с вкладки чата — забываем, иначе
+                  // возврат в чат снова открывал старый диалог вместо «Мира».
+                  if (key !== 'chat') setDmTarget(null);
+                }}
               >
                 <span className="vs-tab__icon">
                   <img src={TAB_ICON[key]} alt="" aria-hidden />

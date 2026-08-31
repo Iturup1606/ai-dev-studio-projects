@@ -2578,6 +2578,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       reply: 'Reply',
       writeDm: 'Send a direct message',
       hide: 'Hide player',
+      hideConfirmTitle: 'Hide this player?',
+      hideConfirmMsg: "Messages from {name} will disappear from your feed.",
       report: 'Report',
       reported: 'Report sent',
       muted: 'Player hidden',

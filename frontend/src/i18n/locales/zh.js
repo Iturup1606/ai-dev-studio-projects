@@ -2576,6 +2576,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       reply: '回复',
       writeDm: '发送私信',
       hide: '屏蔽该玩家',
+      hideConfirmTitle: '要屏蔽该玩家吗？',
+      hideConfirmMsg: '{name} 的消息将从您的消息流中消失。',
       report: '举报',
       reported: '举报已提交',
       muted: '已屏蔽该玩家',
