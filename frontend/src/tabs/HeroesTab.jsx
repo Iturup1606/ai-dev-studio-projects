@@ -35,6 +35,7 @@ import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
 import { skillStatChips, formatSkillStatsLine, skillNextLevelHint } from '../utils/skillStats';
+import { heroSkillText } from '../utils/heroSkillText';
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
 import WalletConnectChip from '../components/WalletConnectChip';
 import BackpackModal from '../components/BackpackModal';
@@ -235,10 +236,10 @@ export function CodexDetail({ hero, onClose, owned = true }) {
               <SkillIcon skill={s} locked={s.unlockLevel > 1} size="md" className="cdx-sdesc-icon-wrap" />
               <div>
                 <p className="cdx-sdesc-name">
-                  {s.name}
+                  {heroSkillText(s, 'name', t)}
                   {s.unlockLevel>1 && <span className="cdx-unlock"> {t('heroes.unlockLevelShort', { n: s.unlockLevel })}</span>}
                 </p>
-                <p className="cdx-sdesc-text">{s.desc}</p>
+                <p className="cdx-sdesc-text">{heroSkillText(s, 'desc', t)}</p>
                 <div className="skill-stat-chips" aria-label={t('heroes.skillParams')}>
                   {skillStatChips(s).map((chip) => (
                     <span
@@ -494,11 +495,14 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
         const locked = hero.level < s.unlockLevel;
         const expanded = expandedSlot === s.slot;
         const chips = skillStatChips(s);
+        // Текст навыка — через i18n (nameKey/descKey из конфига), иконка и
+        // поведение по-прежнему считаются от английских s.name/s.desc.
+        const descText = heroSkillText(s, 'desc', t);
         const preview = locked
           ? t('heroes.skillUnlockAt', { n: s.unlockLevel })
-          : (s.desc || '').length > 72 && !expanded
-            ? `${(s.desc || '').slice(0, 72)}…`
-            : (s.desc || '');
+          : descText.length > 72 && !expanded
+            ? `${descText.slice(0, 72)}…`
+            : descText;
 
         return (
           <div
@@ -513,9 +517,9 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
             >
               <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
               <div className="skill-card-info">
-                <p className="skill-name">{s.name}</p>
+                <p className="skill-name">{heroSkillText(s, 'name', t)}</p>
                 <p className={`skill-sub ${expanded ? 'skill-sub--full' : ''}`}>
-                  {expanded && !locked ? (s.desc || '') : preview}
+                  {expanded && !locked ? descText : preview}
                 </p>
                 {!locked && (
                   <div className="skill-stat-chips skill-stat-chips--compact" aria-label={t('heroes.skillParams')}>
@@ -529,7 +533,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                     ))}
                   </div>
                 )}
-                {!locked && (s.desc || '').length > 72 && (
+                {!locked && descText.length > 72 && (
                   <span className="skill-card__hint">{expanded ? t('heroes.collapse') : t('heroes.expandHint')}</span>
                 )}
               </div>
