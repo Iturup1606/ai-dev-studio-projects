@@ -651,6 +651,8 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
     healPct: s.healPct ?? 0,
     durationTurns: s.durationTurns ?? 0,
     cooldown: s.cooldown ?? 0,
+    nameKey: s.nameKey,
+    descKey: s.descKey,
     ...(s.behavior ? { behavior: s.behavior } : {}),
   })),
   mythicTrait: h.mythicTrait || null,
