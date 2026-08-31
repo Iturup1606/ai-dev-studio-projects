@@ -127,6 +127,33 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     await waitFor(() => expect(onReveal).toHaveBeenCalledWith(item), { timeout: 4000 });
   });
 
+  // БАГ 6: провал ковки (ресурсы и камень сгорели, предмета нет) обязан
+  // сказать об этом игроку — молчание читалось как «игра съела клик».
+  it('провал ковки показывает сообщение и не открывает карточку предмета', async () => {
+    const onCraftRandom = vi.fn(() => Promise.resolve({ item: null, failed: true, chance: 0.75, pickedId: 'w_c2' }));
+    const onReveal = vi.fn();
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} onCraftRandom={onCraftRandom} onReveal={onReveal} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Скрафтить$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Без камня/i }));
+    await waitFor(() => expect(screen.getByText(/Ковка не удалась/)).toBeTruthy(), { timeout: 4000 });
+    expect(onReveal).not.toHaveBeenCalled();
+  });
+
+  // БАГ 6: повтор requestId при вытесненном replay-кэше — сервер отвечает
+  // idempotentReplay без предмета. Раньше фронт молчал, и игрок решал, что
+  // ресурсы сгорели впустую; теперь — явное сообщение.
+  it('idempotentReplay сообщает об уже обработанном запросе, а не молчит', async () => {
+    const onCraftRandom = vi.fn(() => Promise.resolve({ item: null, idempotentReplay: true }));
+    const onReveal = vi.fn();
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} onCraftRandom={onCraftRandom} onReveal={onReveal} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Скрафтить$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Без камня/i }));
+    await waitFor(() => expect(screen.getByText(/уже обработан/i)).toBeTruthy(), { timeout: 4000 });
+    expect(onReveal).not.toHaveBeenCalled();
+  });
+
   // 1.9.71: ограничение «предмет уже есть» снято — наличие предмета больше не
   // сужает пул и не меняет цену.
   it('уже скованный предмет остаётся в пуле, цена не меняется', () => {

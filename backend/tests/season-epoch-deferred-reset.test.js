@@ -92,6 +92,11 @@ test('активность альянса и заявки помощи пере�
   // Симптом «шкала 1/90 обнуляется» — guild.activity затиралась вайпом.
   gameSeason.__setEpochResolvedForTests(false);
   const alliance = require('../alliance');
+  // Ключ недели — ТЕКУЩИЙ, а не зашитый: недельный ролловер активности
+  // (ensureGuildActivity) идёт по календарю и от гейта эпохи не зависит.
+  // С захардкоженным '2026-W35' тест был привязан к дате написания и падал
+  // в первый же понедельник новой недели.
+  const currentWeek = alliance.activityWeekKey();
   const guild = {
     id: 'g_weekly',
     _allianceV2: true,
@@ -102,11 +107,11 @@ test('активность альянса и заявки помощи пере�
     level: 3,
     gloryXp: 400,
     treasury: { gold: 1000, wood: 0, stone: 0, iron: 0 },
-    activity: { weekKey: '2026-W35', stars: 37, target: 90, chestClaimedWeek: '' },
+    activity: { weekKey: currentWeek, stars: 37, target: 90, chestClaimedWeek: '' },
     helpRequests: [{ id: 'h1', userId: 'u1', type: 'building', key: 'constructionQueue' }],
   };
   alliance.ensureAllianceGuild(guild);
   assert.equal(guild.activity.stars, 37, 'звёзды weekly-активности не обнулены');
-  assert.equal(guild.activity.weekKey, '2026-W35');
+  assert.equal(guild.activity.weekKey, currentWeek);
   assert.equal(guild.helpRequests.length, 1, 'заявки помощи не исчезли');
 });
