@@ -346,6 +346,9 @@ export default {
     },
     title: 'Lord Profile',
     kingdom: 'Blood Kingdom · ID {id}',
+    kingdomShort: 'Blood Kingdom',
+    idReveal: 'Show and copy ID',
+    idCopied: 'ID copied',
     vipPrivileges: 'VIP privileges',
     vipMax: 'Maximum VIP',
     vipUntil: '{spent}/{need} crystals to VIP {level}',
@@ -357,6 +360,14 @@ export default {
     friends: 'Friends',
     avatarTitle: 'Lord avatar',
     settingsTitle: 'Settings',
+    stats: {
+      glory: 'Glory',
+      heroes: 'Heroes',
+      days: 'Days played',
+      achievements: 'Achievements',
+    },
+    allianceFind: 'Find an alliance',
+    allianceOpen: 'Open alliance',
     titles: {
       label: 'Title',
       name: {

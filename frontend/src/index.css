@@ -8567,61 +8567,6 @@ html, body, #root {
   letter-spacing: 0.06em;
 }
 
-.profile-rok-vip {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin: 0 16px 12px;
-  padding: 6px 10px;
-  border: none;
-  border-radius: 12px;
-  background: transparent;
-  cursor: pointer;
-  width: calc(100% - 32px);
-  text-align: center;
-  color: inherit;
-  font: inherit;
-  transition: background 0.15s ease;
-}
-.profile-rok-vip:active {
-  background: rgba(246, 205, 95, 0.08);
-}
-.profile-rok-vip--empty {
-  opacity: 0.92;
-}
-
-.profile-rok-vip-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, #5a3a08, #2a1a06);
-  border: 1px solid #f6cd5f;
-  color: #f6cd5f;
-  font-family: 'Cinzel', serif;
-  font-size: 12px;
-  font-weight: 700;
-  box-shadow: 0 0 12px rgba(246, 205, 95, 0.25);
-}
-
-.profile-rok-vip-badge--dim {
-  border-color: rgba(246, 205, 95, 0.35);
-  color: var(--text-dim);
-  box-shadow: none;
-}
-
-.profile-rok-vip-sub {
-  font-size: 10px;
-  color: var(--text-dim);
-}
-.profile-rok-vip-hint {
-  width: 100%;
-  font-size: 9px;
-  color: rgba(246, 205, 95, 0.65);
-  letter-spacing: 0.02em;
-}
 
 .profile-rok-xp {
   margin: 0 16px;

@@ -7,6 +7,7 @@ import { assetUrl } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import ResourceIcon from '../components/ResourceIcon';
 import CombatStatsPanel from '../components/CombatStatsPanel';
+import { AllianceEmblem } from '../components/AllianceEmblem';
 import { InfoTip, useInfo } from '../components/InfoTooltip';
 import DisabledCtaHint from '../components/DisabledCtaHint';
 import { MATERIAL_CRAFT_RECIPES } from '../utils/backpackItems';
@@ -227,6 +228,49 @@ export function InviteFriendSection({ referralCount, referralJoined = 0, userId 
         {copied ? '✓' : t('profileExtra.inviteBtn')}
       </button>
     </div>
+  );
+}
+
+// Карточка альянса в профиле: эмблема + название + роль игрока, тап уводит
+// в альянс. Без гильдии — CTA «Найти альянс». guildId приходит с publicState,
+// сама карточка гильдии (эмблема/роль) тянется отдельным лёгким запросом —
+// тем же /api/guild/mine, что использует вкладка альянса.
+export function AllianceCard({ userId, guildId, onNavigateGuild }) {
+  const { t } = useI18n();
+  const [guild, setGuild] = useState(null);
+
+  useEffect(() => {
+    if (!guildId) { setGuild(null); return undefined; }
+    let alive = true;
+    api(`/api/guild/mine/${encodeURIComponent(userId)}`)
+      .then((d) => { if (alive) setGuild(d?.guild || null); })
+      .catch(() => { if (alive) setGuild(null); });
+    return () => { alive = false; };
+  }, [userId, guildId]);
+
+  if (!guildId) {
+    return (
+      <button type="button" className="profile-alliance-card profile-alliance-card--empty" onClick={onNavigateGuild}>
+        <span className="profile-alliance-card__icon">🛡️</span>
+        <span className="profile-alliance-card__find">{t('profile.allianceFind')}</span>
+        <span className="profile-alliance-card__arrow">›</span>
+      </button>
+    );
+  }
+  // Гильдия ещё грузится или пропала (висячий guildId) — молчим, не мигаем пустой карточкой.
+  if (!guild) return null;
+
+  const myRole = (guild.members || []).find((m) => m.id === userId);
+
+  return (
+    <button type="button" className="profile-alliance-card" onClick={onNavigateGuild} aria-label={t('profile.allianceOpen')}>
+      <AllianceEmblem emblem={guild.emblem} size={44} />
+      <span className="profile-alliance-card__body">
+        <span className="profile-alliance-card__name">[{guild.tag}] {guild.name}</span>
+        <span className="profile-alliance-card__role">{myRole?.roleKey ? t(myRole.roleKey) : t(`alliance.roles.${myRole?.role || 'recruit'}`)}</span>
+      </span>
+      <span className="profile-alliance-card__arrow">›</span>
+    </button>
   );
 }
 
@@ -1141,6 +1185,153 @@ const PROFILE_V2_CSS = `
   line-height: 1;
 }
 .profile-tab .profile-headwrap { position: relative; }
+
+/* ── ID: скрыт по умолчанию, тап показывает и копирует ── */
+.profile-tab .profile-rok-kingdom {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.profile-tab .profile-id-toggle {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(200, 212, 232, 0.2);
+  background: rgba(10, 16, 30, 0.5);
+  color: var(--text-dim);
+  font-size: 10px;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* ── VIP: полноценная прогресс-полоска вместо строки текста ── */
+.profile-tab .profile-vip-bar {
+  display: block;
+  width: calc(100% - 32px);
+  margin: 0 16px 12px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(160, 130, 220, 0.35);
+  background: linear-gradient(135deg, rgba(40, 25, 60, 0.4), rgba(15, 12, 24, 0.4));
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.profile-tab .profile-vip-bar--active {
+  border-color: rgba(246, 205, 95, 0.5);
+  background: linear-gradient(135deg, rgba(40, 32, 14, 0.5), rgba(18, 14, 8, 0.45));
+  box-shadow: 0 0 14px rgba(246, 205, 95, 0.12);
+}
+.profile-tab .profile-vip-bar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.profile-tab .profile-vip-bar__badge {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #5a3a08, #2a1a06);
+  border: 1px solid #f6cd5f;
+  color: #f6cd5f;
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  font-weight: 700;
+}
+.profile-tab .profile-vip-bar__goal {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: right;
+  font-size: 10px;
+  color: var(--text-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-tab .profile-vip-bar__track {
+  height: 7px;
+  border-radius: 5px;
+  background: rgba(8, 12, 24, 0.7);
+  overflow: hidden;
+}
+.profile-tab .profile-vip-bar__fill {
+  height: 100%;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #6a4aa8, #b06cff);
+  transition: width 0.4s ease;
+}
+.profile-tab .profile-vip-bar--active .profile-vip-bar__fill {
+  background: linear-gradient(90deg, #b8781f, #f6cd5f 68%, #fff2c0);
+  box-shadow: 0 0 8px rgba(246, 205, 95, 0.7);
+}
+
+/* ── Сетка статов: слава / герои / дни в игре / достижения ── */
+.profile-tab .profile-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.profile-tab .profile-stats-grid__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border-radius: var(--radius-panel);
+  background: var(--bg-panel);
+  border: 1px solid rgba(232, 185, 77, 0.22);
+}
+.profile-tab .profile-stats-grid__icon { font-size: 18px; line-height: 1; }
+.profile-tab .profile-stats-grid__val {
+  font-family: 'Cinzel', serif;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--gold-bright);
+  line-height: 1.3;
+}
+.profile-tab .profile-stats-grid__label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+
+/* ── Карточка альянса ── */
+.profile-tab .profile-alliance-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-panel);
+  background: var(--bg-panel);
+  border: 1px solid rgba(232, 185, 77, 0.28);
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.profile-tab .profile-alliance-card--empty {
+  justify-content: center;
+  border-style: dashed;
+  color: var(--text-dim);
+}
+.profile-tab .profile-alliance-card__icon { font-size: 20px; }
+.profile-tab .profile-alliance-card__body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.profile-tab .profile-alliance-card__name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile-tab .profile-alliance-card__role { font-size: 10px; color: var(--gold-bright); }
+.profile-tab .profile-alliance-card__find { flex: 1 1 auto; font-size: 12px; font-weight: 700; }
+.profile-tab .profile-alliance-card__arrow { flex: 0 0 auto; color: var(--gold-bright); }
 `;
 
 function ProfileSettingsSection({ userId, user, onUserUpdate, onAvatarChanged }) {
@@ -1471,6 +1662,30 @@ function CollapsibleSection({ icon, title, defaultOpen = false, badge, id, child
  * формулы здесь нет — именно копии формул на клиенте раз за разом заставляли
  * интерфейс врать после правок баланса.
  */
+// Компактная сетка 2×2: слава, герои в коллекции, дни в игре, достижения.
+// Мощь и счёт боёв уже вынесены в profile-pw выше — здесь только то, чему
+// пока не было своего места на экране.
+function ProfileStatsGrid({ glory, heroesCount, daysInGame, achievementsDone, achievementsTotal }) {
+  const { t } = useI18n();
+  const cells = [
+    { key: 'glory', icon: '⭐', value: fmt(glory), label: t('profile.stats.glory') },
+    { key: 'heroes', icon: '🦸', value: fmt(heroesCount), label: t('profile.stats.heroes') },
+    { key: 'days', icon: '📅', value: fmt(daysInGame), label: t('profile.stats.days') },
+    { key: 'achievements', icon: '🏅', value: `${achievementsDone}/${achievementsTotal}`, label: t('profile.stats.achievements') },
+  ];
+  return (
+    <section className="profile-stats-grid">
+      {cells.map((c) => (
+        <div key={c.key} className="profile-stats-grid__cell">
+          <span className="profile-stats-grid__icon">{c.icon}</span>
+          <span className="profile-stats-grid__val">{c.value}</span>
+          <span className="profile-stats-grid__label">{c.label}</span>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function SquadShowcase({ heroes, battleTeam, onOpenHeroes }) {
   const { t } = useI18n();
   const uids = (Array.isArray(battleTeam) ? battleTeam : []).filter(Boolean);
@@ -1699,8 +1914,22 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   })();
   const winRate      = wins + losses > 0 ? Math.round((wins/(wins+losses))*100) : 0;
   const xpPercent    = Math.min(100, Math.round(lord.xp / lord.xpToNext * 100));
+  const vipPct = vip
+    ? (vip.next ? Math.max(0, Math.min(100, Math.round((vip.spent / Math.max(1, vip.next.need)) * 100))) : 100)
+    : 0;
+  const daysInGame = user?.createdAt ? Math.max(1, Math.floor((Date.now() - user.createdAt) / 86400000) + 1) : 1;
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [localeBusy, setLocaleBusy] = useState(false);
+  const [idRevealed, setIdRevealed] = useState(false);
+  const [idCopied, setIdCopied] = useState(false);
+  const revealAndCopyId = useCallback(async () => {
+    setIdRevealed(true);
+    try {
+      await navigator.clipboard.writeText(formatPlayerId(userId));
+      setIdCopied(true);
+      setTimeout(() => setIdCopied(false), 1800);
+    } catch { /* буфер недоступен — ID хотя бы показан */ }
+  }, [userId]);
   const [vipLevels, setVipLevels] = useState(null);
   const equippedFrame = user?.equippedFrame || 'frame_none';
   const equippedCrown = user?.equippedCrown || 'crown_none';
@@ -1723,6 +1952,7 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
   const [renameError, setRenameError] = useState('');
   const achievements = user?.achievements || [];
   const achievementsClaimable = achievements.filter((a) => a.claimable).length;
+  const achievementsDoneCount = achievements.filter((a) => a.maxed).length;
   const [achievementBusy, setAchievementBusy] = useState(null);
   const equippedTitle = user?.equippedTitle || 'novice';
   const unlockedTitleSet = new Set(user?.unlockedTitles || ['novice']);
@@ -2006,7 +2236,12 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               <button type="button" className="profile-rok-name-edit" onClick={() => { setRenameValue(lordNick || ''); setRenameError(''); setRenameOpen(true); }} aria-label={t('profile.rename.button')}>✎</button>
             </h2>
             <p className="profile-nc-title">{t(`profile.titles.name.${equippedTitle}`)}</p>
-            <p className="profile-rok-kingdom">{t('profile.kingdom', { id: formatPlayerId(userId) })}</p>
+            <p className="profile-rok-kingdom">
+              {t('profile.kingdomShort')}
+              <button type="button" className="profile-id-toggle" onClick={revealAndCopyId} aria-label={t('profile.idReveal')}>
+                {idCopied ? `✓ ${t('profile.idCopied')}` : (idRevealed ? formatPlayerId(userId) : '📋')}
+              </button>
+            </p>
           </div>
         </div>
 
@@ -2023,23 +2258,26 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
             {season?.eliteActive && <span className="profile-pass-badge profile-pass-badge--elite">💎 Elite Pass</span>}
           </div>
         )}
-        {vip ? (
-          <button type="button" className="profile-rok-vip" onClick={showVipPrivileges} aria-label={t('profile.vipPrivileges')}>
-            <span className="profile-rok-vip-badge">VIP {vip.level}</span>
-            <span className="profile-rok-vip-sub">
-              {vip.next
-                ? t('profile.vipUntil', { spent: fmt(vip.spent), need: fmt(vip.next.need), level: vip.next.level })
-                : t('profile.vipMax')}
+        <button
+          type="button"
+          className={`profile-vip-bar ${vip?.level > 0 ? 'profile-vip-bar--active' : ''}`}
+          onClick={showVipPrivileges}
+          aria-label={t('profile.vipPrivileges')}
+        >
+          <div className="profile-vip-bar__head">
+            <span className="profile-vip-bar__badge">VIP {vip?.level || 0}</span>
+            <span className="profile-vip-bar__goal">
+              {vip
+                ? (vip.next
+                  ? t('profile.vipUntil', { spent: fmt(vip.spent), need: fmt(vip.next.need), level: vip.next.level })
+                  : t('profile.vipMax'))
+                : t('profile.vipShopHint')}
             </span>
-            <span className="profile-rok-vip-hint">{t('profile.vipHint')}</span>
-          </button>
-        ) : (
-          <button type="button" className="profile-rok-vip profile-rok-vip--empty" onClick={showVipPrivileges} aria-label={t('profile.vipPrivileges')}>
-            <span className="profile-rok-vip-badge profile-rok-vip-badge--dim">VIP 0</span>
-            <span className="profile-rok-vip-sub">{t('profile.vipShopHint')}</span>
-            <span className="profile-rok-vip-hint">{t('profile.vipHint')}</span>
-          </button>
-        )}
+          </div>
+          <div className="profile-vip-bar__track">
+            <div className="profile-vip-bar__fill" style={{ width: `${vipPct}%` }} />
+          </div>
+        </button>
 
         <div className="profile-rok-xp">
           <div className="profile-rok-xp-header">
@@ -2089,6 +2327,16 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
           </div>
         </div>
       </section>
+
+      <ProfileStatsGrid
+        glory={user?.glory || 0}
+        heroesCount={heroes?.length || 0}
+        daysInGame={daysInGame}
+        achievementsDone={achievementsDoneCount}
+        achievementsTotal={achievements.length}
+      />
+
+      <AllianceCard userId={userId} guildId={user?.guildId} onNavigateGuild={onNavigateGuild} />
 
       <SquadShowcase heroes={heroes} battleTeam={user?.battleTeam} onOpenHeroes={onNavigateHeroes} />
 

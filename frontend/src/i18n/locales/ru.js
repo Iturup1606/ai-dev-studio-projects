@@ -350,6 +350,9 @@ export default {
     },
     title: 'Профиль Лорда',
     kingdom: 'Королевство Крови · ID {id}',
+    kingdomShort: 'Королевство Крови',
+    idReveal: 'Показать и скопировать ID',
+    idCopied: 'ID скопирован',
     vipPrivileges: 'VIP привилегии',
     vipMax: 'Максимальный VIP',
     vipUntil: '{spent}/{need} крист. до VIP {level}',
@@ -361,6 +364,14 @@ export default {
     friends: 'Друзья',
     avatarTitle: 'Аватар Лорда',
     settingsTitle: 'Настройки',
+    stats: {
+      glory: 'Слава',
+      heroes: 'Героев',
+      days: 'Дней в игре',
+      achievements: 'Достижений',
+    },
+    allianceFind: 'Найти альянс',
+    allianceOpen: 'Открыть альянс',
     titles: {
       label: 'Титул',
       name: {

@@ -346,6 +346,9 @@ export default {
     },
     title: '领主资料',
     kingdom: '血之王国 · ID {id}',
+    kingdomShort: '血之王国',
+    idReveal: '显示并复制ID',
+    idCopied: 'ID已复制',
     vipPrivileges: 'VIP特权',
     vipMax: '最高VIP',
     vipUntil: '{spent}/{need} 水晶至 VIP {level}',
@@ -357,6 +360,14 @@ export default {
     friends: '好友',
     avatarTitle: '领主头像',
     settingsTitle: '设置',
+    stats: {
+      glory: '荣耀',
+      heroes: '英雄数',
+      days: '游戏天数',
+      achievements: '成就',
+    },
+    allianceFind: '寻找联盟',
+    allianceOpen: '打开联盟',
     titles: {
       label: '称号',
       name: {

@@ -3558,6 +3558,8 @@ function publicState(user, { lite = false } = {}) {
     // Пустой отряд — это ВЫБОР игрока, а не «данных нет». Без явного признака
     // клиент восстанавливал прошлый состав, и снятые герои возвращались сами.
     battleTeamCleared: !!user.battleTeamCleared,
+    // 2.x профиль: «дней в игре» считает фронт по этой метке.
+    createdAt: user.createdAt || user.lastUpdate || Date.now(),
     displaySlots: user.displaySlots || {},
     // 1.9.73: витрину считает сервер (редкость, комплект, лимит) — экран рисует.
     displayInfo: publicDisplayInfo(user),
