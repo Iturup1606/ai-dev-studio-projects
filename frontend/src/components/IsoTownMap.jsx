@@ -121,6 +121,63 @@ function fmtShort(n) {
   return String(v);
 }
 
+function fmtEta(ms) {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
+  const pad = (n) => String(n).padStart(2, '0');
+  return h > 0 ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
+}
+
+/**
+ * Одно здание на карте, вынесено и обёрнуто в React.memo (перф-фикс «карта
+ * дёргается при драге»): раньше все 11 зданий были инлайн-JSX внутри одного
+ * .map() в IsoTownMap, и любой ре-рендер карты — включая секундный тик
+ * таймеров стройки — пересчитывал и сверял DOM всех 11 кнопок разом, даже
+ * если реально изменилось только одно строящееся здание. Memo пропускает
+ * здание, чьи примитивные пропсы не изменились; b (объект) стабилен между
+ * рендерами — ISO_TOWN_BUILDINGS мемоизирован по isPc.
+ */
+const IsoTownBuildingItem = React.memo(function IsoTownBuildingItem({
+  b, active, levelLabel, isBuilding, buildLeft, buildDuration, label, ariaLabel, onOpen, onSpeedup,
+}) {
+  const pct = isBuilding && buildDuration
+    ? Math.min(100, Math.max(2, 100 - (buildLeft / buildDuration) * 100))
+    : 40;
+  return (
+    <button
+      type="button"
+      className={`iso-town__bld${active ? ' iso-town__bld--active' : ''}${isBuilding ? ' iso-town__bld--building' : ''}`}
+      data-bid={b.id}
+      // Порядок наложения по ГЛУБИНЕ: чем ниже здание на карте, тем оно
+      // ближе к зрителю и тем выше слой. Без этого порядок задавался
+      // положением в массиве, и подпись арены уходила ПОД замок —
+      // замок стоит выше по карте, но в разметке идёт первым.
+      style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, zIndex: Math.round(b.y * 10) }}
+      onClick={(e) => onOpen(b, e)}
+      aria-label={ariaLabel}
+    >
+      <img src={b.img} alt="" draggable={false} loading="lazy"
+        style={(b.rot || b.flip)
+          ? { transform: `${b.flip ? 'scaleX(-1) ' : ''}rotate(${b.rot || 0}deg)` }
+          : undefined} />
+      <span className="iso-town__bld-label">
+        {label}
+        {levelLabel != null && <em>{levelLabel}</em>}
+      </span>
+      {isBuilding && (
+        <span
+          className="iso-town__bld-build"
+          role="button"
+          onClick={(e) => { e.stopPropagation(); onSpeedup(b); }}
+        >
+          <span className="iso-town__bld-build-bar"><i style={{ width: `${pct}%` }} /></span>
+          <span className="iso-town__bld-build-eta">⬆ {fmtEta(buildLeft)}</span>
+        </span>
+      )}
+    </button>
+  );
+});
+
 // Подсказка новичку — что даёт здание. Тексты в локалях: isoTown.info.<id>.
 
 // Позиция карточки у здания: под основанием, а если снизу не помещается —
@@ -163,12 +220,6 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
   // молча, и игрок жал ещё раз, считая, что первое нажатие не прошло.
   const [speedupBusy, setSpeedupBusy] = useState(false);
   const [speedupError, setSpeedupError] = useState('');
-  const fmtEta = (ms) => {
-    const sec = Math.max(0, Math.ceil(ms / 1000));
-    const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), ss = sec % 60;
-    const pad = (n) => String(n).padStart(2, '0');
-    return h > 0 ? `${h}:${pad(m)}:${pad(ss)}` : `${m}:${pad(ss)}`;
-  };
   const isPc = usePcLayout();
   const SET = isPc ? PC_SET : MOBILE_SET;
   const BG_W = SET.w;
@@ -197,6 +248,16 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
   const dragRef = useRef(null);
   const movedRef = useRef(false);
   const [dragging, setDragging] = useState(false);
+  // Перф-фикс «карта дёргается при драге»: раньше onPointerMove звал
+  // setOffset на КАЖДОЕ pointermove-событие — это синхронный ре-рендер
+  // всего дерева карты (11 зданий, i18n, очереди стройки) внутри самого
+  // обработчика события, на среднем Android не укладывается в 16мс кадра.
+  // Теперь во время драга transform пишется напрямую в DOM канваса (мимо
+  // React), не чаще раза за кадр через rAF; в стейт финальная позиция
+  // коммитится один раз — на pointerup/cancel.
+  const rafRef = useRef(null);
+  const pendingOffsetRef = useRef(null);
+  useEffect(() => () => { if (rafRef.current != null) cancelAnimationFrame(rafRef.current); }, []);
 
   // Размер канваса: покрываем вьюпорт с запасом ~10% для прокрутки.
   // Больший запас раздувает GPU-слой и провоцирует глитчи тайлов на iPhone.
@@ -289,11 +350,31 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
     const dx = e.clientX - d.sx;
     const dy = e.clientY - d.sy;
     if (Math.abs(dx) + Math.abs(dy) > 8) movedRef.current = true;
-    if (movedRef.current) setOffset(clampOffset(d.ox + dx, d.oy + dy));
+    if (!movedRef.current) return;
+    pendingOffsetRef.current = clampOffset(d.ox + dx, d.oy + dy);
+    if (rafRef.current == null) {
+      rafRef.current = requestAnimationFrame(() => {
+        rafRef.current = null;
+        const next = pendingOffsetRef.current;
+        if (next && canvasRef.current) {
+          canvasRef.current.style.transform = `translate(${next.x}px, ${next.y}px)`;
+        }
+      });
+    }
   };
   const onPointerUp = () => {
     dragRef.current = null;
     setDragging(false);
+    if (rafRef.current != null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
+    // Финальную позицию коммитим в React-стейт один раз здесь — во время
+    // самого драга transform шёл в обход стейта (см. onPointerMove).
+    if (pendingOffsetRef.current) {
+      setOffset(pendingOffsetRef.current);
+      pendingOffsetRef.current = null;
+    }
     // сбрасываем moved на следующий тик — клик-тap успевает проверить флаг
     setTimeout(() => { movedRef.current = false; }, 0);
   };
@@ -306,7 +387,10 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
     closePopup();
   };
 
-  const openBuilding = (b, e) => {
+  // useCallback: пропс для React.memo(IsoTownBuildingItem) — без стабильной
+  // ссылки memo бесполезен, любой ре-рендер карты снова пересоздавал бы
+  // обработчик и заставлял все 11 зданий сверяться заново.
+  const openBuilding = useCallback((b, e) => {
     if (movedRef.current) return;
     setUpgradeError('');
     // Карточка открывается у самого здания, а не листом снизу: запоминаем
@@ -317,7 +401,8 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
       ? { x: r.left + r.width / 2 - vp.left, top: r.top - vp.top, bottom: r.bottom - vp.top }
       : null;
     setSelected({ kind: 'bld', data: b, anchor });
-  };
+  }, []);
+  const handleSpeedupClick = useCallback((b) => { setSpeedupFor(b); }, []);
   const openPlot = (p) => {
     if (movedRef.current) return;
     setSelected({ kind: 'plot', data: p });
@@ -441,43 +526,22 @@ export default function IsoTownMap({ user, userId, resources, buildingUpgrades, 
           const buildQ = queueFor(b);
           const buildLeft = buildQ?.finishAt ? buildQ.finishAt - Date.now() : 0;
           const isBuilding = buildLeft > 0;
+          const level = buildingLevel(b);
+          const label = t(b.nameKey) !== b.nameKey ? t(b.nameKey) : b.name;
           return (
-          <button
-            key={b.id}
-            type="button"
-            className={`iso-town__bld${selBld?.id === b.id ? ' iso-town__bld--active' : ''}${isBuilding ? ' iso-town__bld--building' : ''}`}
-            data-bid={b.id}
-            // Порядок наложения по ГЛУБИНЕ: чем ниже здание на карте, тем оно
-            // ближе к зрителю и тем выше слой. Без этого порядок задавался
-            // положением в массиве, и подпись арены уходила ПОД замок —
-            // замок стоит выше по карте, но в разметке идёт первым.
-            style={{ left: `${b.x}%`, top: `${b.y}%`, width: `${b.w}%`, zIndex: Math.round(b.y * 10) }}
-            onClick={(e) => openBuilding(b, e)}
-            aria-label={t(b.nameKey) !== b.nameKey ? t(b.nameKey) : b.name}
-          >
-            <img src={b.img} alt="" draggable={false} loading="lazy"
-              style={(b.rot || b.flip)
-                ? { transform: `${b.flip ? 'scaleX(-1) ' : ''}rotate(${b.rot || 0}deg)` }
-                : undefined} />
-            <span className="iso-town__bld-label">
-              {t(b.nameKey) !== b.nameKey ? t(b.nameKey) : b.name}
-              {buildingLevel(b) != null && <em>{t('common.lvlShort', { n: buildingLevel(b) })}</em>}
-            </span>
-            {isBuilding && (() => {
-              const total = buildQ.duration ? buildQ.duration * 1000 : null;
-              const pct = total ? Math.min(100, Math.max(2, 100 - (buildLeft / total) * 100)) : 40;
-              return (
-                <span
-                  className="iso-town__bld-build"
-                  role="button"
-                  onClick={(e) => { e.stopPropagation(); setSpeedupFor(b); }}
-                >
-                  <span className="iso-town__bld-build-bar"><i style={{ width: `${pct}%` }} /></span>
-                  <span className="iso-town__bld-build-eta">⬆ {fmtEta(buildLeft)}</span>
-                </span>
-              );
-            })()}
-          </button>
+            <IsoTownBuildingItem
+              key={b.id}
+              b={b}
+              active={selBld?.id === b.id}
+              levelLabel={level != null ? t('common.lvlShort', { n: level }) : null}
+              isBuilding={isBuilding}
+              buildLeft={buildLeft}
+              buildDuration={buildQ?.duration ? buildQ.duration * 1000 : null}
+              label={label}
+              ariaLabel={label}
+              onOpen={openBuilding}
+              onSpeedup={handleSpeedupClick}
+            />
           );
         })}
         {ISO_TOWN_EMPTY_PLOTS.map((p) => (
