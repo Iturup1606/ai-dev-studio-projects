@@ -122,6 +122,7 @@ export default {
   common: {
     soon: '即将推出',
     error: '错误',
+    saved: '已保存',
     backHome: '返回主页',
     close: '关闭',
     power: '战力',
@@ -603,6 +604,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       warIdle: '暂无战争',
       warLeft: '剩余 {time}',
       warPoints: '战争积分：{n}',
+      bossAttempts: '攻击次数：{n}/{max}',
     },
     title: '联盟',
     subtitle: '与领主结盟：总部、战争、首领与科技。',
@@ -986,7 +988,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       headerSub: '👥 {count}/{max} · ⚔️ {power} · 战斗 +{pct}%',
     },
     onboarding: {
-      step1: '捐献荣耀点数以提升联盟等级。',
+      step1: '向金库捐献资源——捐献与建设可提升联盟等级。',
       step2: '攻击联盟首领——全员获得奖励。',
       step3: '协助建造并参与要塞战争。',
       next: '下一步',

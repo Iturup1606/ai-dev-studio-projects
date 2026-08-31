@@ -122,6 +122,7 @@ export default {
   common: {
     soon: 'Soon',
     error: 'Error',
+    saved: 'Saved',
     backHome: 'Home',
     back: 'Back',
     close: 'Close',
@@ -604,6 +605,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       warIdle: 'No active war',
       warLeft: '{time} left',
       warPoints: 'War points: {n}',
+      bossAttempts: 'Attacks: {n}/{max}',
     },
     title: 'Alliances',
     subtitle: 'Unite with Lords: HQ, wars, boss and tech tree.',
@@ -987,7 +989,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       headerSub: '👥 {count}/{max} · ⚔️ {power} · +{pct}% combat',
     },
     onboarding: {
-      step1: 'Donate Glory Points to level up your alliance.',
+      step1: 'Contribute resources to the treasury — donations and building level up your alliance.',
       step2: 'Hit the alliance boss — rewards for everyone.',
       step3: 'Help builds and fight for fortresses in wars.',
       next: 'Next',

@@ -468,7 +468,9 @@ export default function AllianceRedesignStage({
               <button
                 key={chest.id}
                 type="button"
-                className={`al-ov__chest${chest.claimed ? ' is-claimed' : ''}${chest.reached ? ' is-ready' : ''}`}
+                // Свечение «готов» — только у тех, кто может забрать: рядовой
+                // тыкал в яркий сундук и получал молчаливый disabled.
+                className={`al-ov__chest${chest.claimed ? ' is-claimed' : ''}${ready ? ' is-ready' : ''}`}
                 disabled={!ready || Boolean(busy)}
                 onClick={() => claimChest(chest.id)}
               >
@@ -479,6 +481,9 @@ export default function AllianceRedesignStage({
             );
           })}
         </div>
+        {!canManage && chests.some((c) => c.reached && !c.claimed) && (
+          <p className="alrd__chests-hint">{t('alliance.overview.chestsOfficerOnly')}</p>
+        )}
         {chestMsg && <p className="alrd__notice">{chestMsg}</p>}
       </div>
 

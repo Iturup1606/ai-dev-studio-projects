@@ -47,6 +47,12 @@ export default function AllianceTechTree({ guild, config, canManage, busy, error
 
   const techTree = config?.techTree || [];
   const academyLvl = guild.buildings?.academy || 0;
+  // Ближайший реально заблокированный узел — строка-замок показывается только
+  // пока такие есть: раньше «Требуется Академия ур. 5» висела всегда, даже
+  // при Академии 5+ (и захардкоженная пятёрка не знала maxLevel Академии).
+  const nextLock = techTree
+    .filter((x) => (x.requiresAcademy || 0) > academyLvl)
+    .reduce((min, x) => Math.min(min, x.requiresAcademy || 0), Infinity);
   const byCat = (id) => techTree.filter((x) => (x.category || 'combat') === id);
   const learned = CATEGORIES.reduce(
     (sum, c) => sum + byCat(c.id).reduce((s, x) => s + (guild.tech?.[x.id] || 0), 0),
@@ -72,7 +78,9 @@ export default function AllianceTechTree({ guild, config, canManage, busy, error
         </span>
         <span className="al-tech__points-body">
           <b>{t('alliance.dev.techLearned', { n: learned })}</b>
-          <em className="alt-lock">{t('alliance.hq.techRequiresAcademy', { n: Math.min(5, academyLvl + 1) })}</em>
+          {Number.isFinite(nextLock) && (
+            <em className="alt-lock">{t('alliance.hq.techRequiresAcademy', { n: nextLock })}</em>
+          )}
         </span>
       </section>
 

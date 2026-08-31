@@ -633,3 +633,11 @@
   color: var(--alt-gold, #d9b45b);
   text-align: center;
 }
+
+/* Подсказка рядовым: сундуки недели забирают офицеры. */
+.alrd__chests-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--alt-dim, #a89880);
+  text-align: center;
+}

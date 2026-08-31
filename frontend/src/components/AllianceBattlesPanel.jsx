@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import { fmt } from '../utils/gameFormat';
 import { allianceIcon } from '../utils/allianceAssetsV3';
@@ -30,7 +30,13 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
   const boss = guild?.boss || null;
   const war = guild?.activeWar || null;
   const forts = guild?.ownedForts || [];
-  const now = Date.now();
+  // Тикающие часы, как в WarRoom: раньше now считался один раз на рендер,
+  // и «Осталось 07:12:44» не менялось никогда — таймер выглядел сломанным.
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const clock = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(clock);
+  }, []);
 
   const cards = [
     {
@@ -41,7 +47,9 @@ export default function AllianceBattlesPanel({ guild, onOpen }) {
         boss?.active
           ? { img: 'timer-hourglass', text: t('alliance.battles.bossEnds', { time: fmtCountdown((boss.endsAt || 0) - now) || '—' }) }
           : { img: 'timer-hourglass', text: t('alliance.battles.bossStarts', { time: fmtCountdown((boss?.nextStartsAt || 0) - now) || '—' }) },
-        { img: 'technology-combat', text: `${boss?.attacksRemaining ?? 0} / ${boss?.dailyLimit ?? 0}` },
+        // Подписанная строка: голое «3 / 5» с иконкой технологии не читалось
+        // как остаток атак.
+        { img: 'technology-combat', text: t('alliance.battles.bossAttempts', { n: boss?.attacksRemaining ?? 0, max: boss?.dailyLimit ?? 0 }) },
       ],
       cta: t('alliance.battles.open'),
     },
