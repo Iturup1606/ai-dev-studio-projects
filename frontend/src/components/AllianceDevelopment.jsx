@@ -12,8 +12,8 @@ import './AllianceDevelopment.css';
  * Панель «Опыт альянса» (круг уровня, полоса прогресса, «N / M · до уровня K»)
  * и аккордеон-карточки зданий: иконка в круге, название + «Ур. N», краткая
  * строка, в раскрытой — эффект, параметры следующего уровня, чипы стоимости
- * и золотая кнопка «Улучшить». Раскрыта ОДНА карточка — та, что выбрал игрок:
- * она всегда идёт первой, остальные под ней в исходном порядке конфига.
+ * и золотая кнопка «Улучшить». Раскрыта ОДНА карточка — та, что выбрал игрок;
+ * порядок карточек при раскрытии не меняется (раскрывается на месте).
  *
  * Стоимости считаются той же формулой, что на сервере (alliance-config
  * buildingUpgradeCost / buildingCrystalCost): baseCost × costScale^level.
@@ -55,14 +55,16 @@ export default function AllianceDevelopment({
   config,
   canManage,
   busy,
+  error = '',
   onUpgradeBuilding,
 }) {
   const { t } = useI18n();
   const [openId, setOpenId] = useState('council_hall');
 
   const buildings = Object.values(config?.buildings || {});
-  // Раскрытая карточка — всегда первой.
-  const ordered = [...buildings].sort((a, b) => (a.id === openId ? -1 : b.id === openId ? 1 : 0));
+  // Порядок карточек статичный: раскрытие НЕ выносит карточку наверх —
+  // перестановка под пальцем теряла место, где был игрок.
+  const ordered = buildings;
   const level = guild.level || 1;
   const xpPct = guild.gloryXpNext
     ? Math.min(100, Math.round(((guild.gloryXp || 0) / guild.gloryXpNext) * 100))
@@ -182,12 +184,18 @@ export default function AllianceDevelopment({
                   </p>
                   <div className="alt-costs">
                     {COST_ORDER.filter((k) => cost?.[k] > 0).map((k) => (
-                      <span key={k} className={`alt-chip al-dev__cost${k === 'crystals' ? ' al-dev__cost--premium' : ''}`}>
+                      <span
+                        key={k}
+                        className={`alt-chip al-dev__cost${k === 'crystals' ? ' al-dev__cost--premium' : ''}${(guild.treasury?.[k] || 0) < cost[k] ? ' is-lack' : ''}`}
+                      >
                         <ResourceIcon type={k} size="sm" />
                         <b>{fmt(cost[k])}</b>
                       </span>
                     ))}
                   </div>
+                  {/* Ошибка улучшения — в раскрытой карточке, у кнопки: внизу
+                      экрана её никто не видел («тапаю — ничего не происходит»). */}
+                  {error && <p className="al-dev__error sheet-error">{error}</p>}
                   {canManage && (
                     <button
                       type="button"

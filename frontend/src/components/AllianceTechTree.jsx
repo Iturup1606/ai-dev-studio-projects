@@ -146,7 +146,10 @@ export default function AllianceTechTree({ guild, config, canManage, busy, error
                 <div className="al-tech__cost alt-costs">
                   {picked && !pickedMaxed && cost ? (
                     COST_ORDER.filter((k) => cost[k] > 0).map((k) => (
-                      <span key={k} className={`al-tech__cost-cell alt-chip${k === 'crystals' ? ' al-tech__cost-cell--premium' : ''}`}>
+                      <span
+                        key={k}
+                        className={`al-tech__cost-cell alt-chip${k === 'crystals' ? ' al-tech__cost-cell--premium' : ''}${(guild.treasury?.[k] || 0) < cost[k] ? ' is-lack' : ''}`}
+                      >
                         <ResourceIcon type={k} size="sm" />
                         <b>{fmt(cost[k])}</b>
                       </span>

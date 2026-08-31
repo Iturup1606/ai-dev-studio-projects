@@ -308,6 +308,8 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
   const [config, setConfig] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Ошибки сундуков — своя строка в их блоке (общая уехала в карточку здания).
+  const [chestError, setChestError] = useState('');
 
   useEffect(() => {
     api('/api/alliance/config').then(setConfig).catch(() => {});
@@ -343,7 +345,7 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
 
   async function claimAllChests() {
     setBusy(true);
-    setError('');
+    setChestError('');
     let lastAlliance = null;
     let lastUser = null;
     let failed = 0;
@@ -358,7 +360,7 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
     }
     if (lastAlliance) onUpdate(lastAlliance);
     if (lastUser) onUserUpdate?.(lastUser);
-    if (failed && failed === unclaimedChests.length) setError(t('alliance.hq.claimAllFailed'));
+    if (failed && failed === unclaimedChests.length) setChestError(t('alliance.hq.claimAllFailed'));
     setBusy(false);
   }
 
@@ -375,6 +377,7 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
         config={config}
         canManage={canManage}
         busy={busy}
+        error={error}
         onUpgradeBuilding={upgradeBuilding}
         onUpgradeTech={upgradeTech}
         inner={devTab}
@@ -401,6 +404,7 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
           {unclaimedChests.map((c) => (
             <AllianceChestRow key={c.id} chest={c} userId={userId} onClaim={(a, u) => { onUpdate(a); onUserUpdate?.(u); }} />
           ))}
+          {chestError && <p className="sheet-error">{chestError}</p>}
         </div>
       )}
 
@@ -408,7 +412,6 @@ function AllianceHQPanel({ userId, guild, canManage, onUpdate, onUserUpdate, dev
           решение владельца): казна пополняется одной кнопкой «Внести ресурсы»
           на «Обзоре», а настройки открываются из «Участников» → «Управление». */}
 
-      {error && <p className="sheet-error">{error}</p>}
     </div>
   );
 }

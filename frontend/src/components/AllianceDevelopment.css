@@ -155,3 +155,8 @@
 .al-dev__cost--premium { border-color: rgba(120, 150, 220, 0.5); color: #cfe0ff; }
 
 .al-dev__upgrade { margin-top: 14px; }
+
+/* Ошибка улучшения — в раскрытой карточке здания. */
+.al-dev__error {
+  margin: 0 0 10px;
+}
