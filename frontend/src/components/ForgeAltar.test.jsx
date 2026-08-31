@@ -140,6 +140,27 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     expect(onReveal).not.toHaveBeenCalled();
   });
 
+  it('провал ковки — явная карточка с шансом и списанным, а не тишина', async () => {
+    // Жалоба игрока: при неудаче «ничего не пишет» — непонятно, куда делись рубины.
+    const onCraftRandom = vi.fn(() => Promise.resolve({
+      failed: true, chance: 0.65, pickedId: 'w_c2',
+      rubiesPaid: 1763, materialsPaid: { boss_heart: 8 }, usedLuckStone: false,
+    }));
+    const onReveal = vi.fn();
+    wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={1} onCraftRandom={onCraftRandom} onReveal={onReveal} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Скрафтить$/i }));
+    fireEvent.click(await screen.findByRole('button', { name: /Без камня/i }));
+    expect(await screen.findByText('Ковка не удалась', {}, { timeout: 4000 })).toBeTruthy();
+    expect(screen.getByText(/Шанс был 65%/)).toBeTruthy();
+    expect(screen.getByText(/−1\.8/)).toBeTruthy(); // рубины (fmt: 1763 → «1.8К»)
+    expect(screen.getByText('−8')).toBeTruthy(); // материалы
+    expect(onReveal).not.toHaveBeenCalled();
+    // Карточка закрывается — игрок возвращается к алтарю.
+    fireEvent.click(screen.getByRole('button', { name: /^Понятно$/i }));
+    expect(screen.queryByText('Ковка не удалась')).toBeNull();
+  });
+
   // БАГ 6: повтор requestId при вытесненном replay-кэше — сервер отвечает
   // idempotentReplay без предмета. Раньше фронт молчал, и игрок решал, что
   // ресурсы сгорели впустую; теперь — явное сообщение.
@@ -153,6 +174,7 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     await waitFor(() => expect(screen.getByText(/уже обработан/i)).toBeTruthy(), { timeout: 4000 });
     expect(onReveal).not.toHaveBeenCalled();
   });
+
 
   // 1.9.71: ограничение «предмет уже есть» снято — наличие предмета больше не
   // сужает пул и не меняет цену.

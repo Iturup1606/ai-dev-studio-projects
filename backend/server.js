@@ -5039,6 +5039,10 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
             chance: craftChance,
             usedLuckStone: wantStone,
             costPaid: cost,
+            // Что именно сгорело — фронт показывает это в карточке неудачи,
+            // иначе игрок видел пустой экран и не понимал, куда делись рубины.
+            rubiesPaid: rubyCost,
+            materialsPaid: craftMaterials,
           },
         };
         markResult(failResult);
@@ -5174,6 +5178,9 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
             chance: craftChance,
             usedLuckStone: wantStone,
             costPaid: cost,
+            // Что сгорело — для карточки неудачи на фронте (см. точный крафт).
+            rubiesPaid: rubyCost,
+            materialsPaid: craftMaterials,
             candidates: pool.map((r) => r.id),
             pickedId: recipe.id,
           },

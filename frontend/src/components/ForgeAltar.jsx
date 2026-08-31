@@ -111,6 +111,9 @@ export default function ForgeAltar({
   // Окно выбора камня открывается ПЕРЕД ковкой (2.0.22, постановка владельца):
   // решение о камне принимается осознанно, а не галочкой, про которую забыли.
   const [stonePick, setStonePick] = useState(false);
+  // Карточка неудачной ковки: шанс и что именно сгорело (не 2.6-секундная
+  // подсказка — игрок обязан понять исход явно).
+  const [failInfo, setFailInfo] = useState(null);
   const baseChance = CRAFT_CHANCE[rarity] ?? CRAFT_CHANCE.common;
 
   async function craft(withStone = false) {
@@ -137,9 +140,15 @@ export default function ForgeAltar({
       const id = setTimeout(() => {
         setSpinIdx(-1);
         // Ковка может не удаться: ресурсы и материалы сгорают, предмета нет.
-        // Молча вернуть игрока к кнопке нельзя — он решит, что игра съела клик.
+        // Подсказки на 2.6 секунды мало — игрок не понимал, что случилось и
+        // куда делись рубины. Показываем карточку с шансом и списанным.
         if (data?.failed) {
-          flash(t('forge.craftFailed', { chance: Math.round((data.chance || 0) * 100) }));
+          setFailInfo({
+            chance: Math.round((data.chance || 0) * 100),
+            rubies: Math.max(0, Math.floor(Number(data.rubiesPaid) || 0)),
+            materials: data.materialsPaid || {},
+            usedLuckStone: !!data.usedLuckStone,
+          });
           return;
         }
         // Повтор requestId после вытеснения replay-кэша: предмет выдан раньше
@@ -179,6 +188,37 @@ export default function ForgeAltar({
 
   return (
     <div className="forge-altar-wrap">
+      {failInfo && (
+        <div className="fa-stone-modal" role="dialog" aria-modal="true" onClick={() => setFailInfo(null)}>
+          <div className="fa-stone-modal__card fa-fail-card" onClick={(e) => e.stopPropagation()}>
+            <h3>{t('forge.failTitle')}</h3>
+            <p className="fa-stone-modal__hint">{t('forge.failChance', { chance: failInfo.chance })}</p>
+            <div className="fa-cost fa-cost--fail">
+              {failInfo.rubies > 0 && (
+                <span className="fa-cost__item">
+                  <ResourceIcon type="bloodRubies" size="xs" />
+                  <b>−{fmt(failInfo.rubies)}</b>
+                </span>
+              )}
+              {Object.entries(failInfo.materials).map(([mat, amount]) => (
+                <span key={mat} className="fa-cost__item">
+                  <img src={`/images/materials/${mat}.webp`} alt="" className="fa-cost__mat" onError={(e) => { e.target.style.display = 'none'; }} />
+                  <b>−{fmt(amount)}</b>
+                </span>
+              ))}
+              {failInfo.usedLuckStone && (
+                <span className="fa-cost__item">
+                  <img src={materialAsset(LUCK_STONE_ID)} alt="" className="fa-cost__mat" />
+                  <b>−1</b>
+                </span>
+              )}
+            </div>
+            <button type="button" className="fa-stone-opt fa-fail-card__ok" onClick={() => setFailInfo(null)}>
+              {t('forge.failOk')}
+            </button>
+          </div>
+        </div>
+      )}
       {stonePick && (
         <div className="fa-stone-modal" role="dialog" aria-modal="true">
           <div className="fa-stone-modal__card">

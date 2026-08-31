@@ -382,3 +382,8 @@
   text-overflow: ellipsis;
 }
 .fa-stone-chip__count { font: 700 2.9cqw/1 Manrope, sans-serif; color: #f6cd5f; flex: 0 0 auto; }
+
+/* Карточка неудачной ковки: заметная, а не подсказка на 2.6 секунды. */
+.fa-fail-card h3 { color: #ff5d5d; }
+.fa-cost--fail { justify-content: center; margin: 10px 0 14px; }
+.fa-fail-card__ok { width: 100%; justify-content: center; text-align: center; }

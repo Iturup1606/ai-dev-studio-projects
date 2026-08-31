@@ -87,7 +87,7 @@ describe('пул случайного крафта', () => {
 describe('роут /api/equipment/craft-random', () => {
   const SRC = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
   const idx = SRC.indexOf("app.post('/api/equipment/craft-random'");
-  const route = SRC.slice(idx, idx + 4400);
+  const route = SRC.slice(idx, idx + 5400);
 
   it('роут зарегистрирован', () => {
     assert.ok(idx > 0, 'роут должен существовать');
@@ -121,6 +121,13 @@ describe('роут /api/equipment/craft-random', () => {
     const chargeIdx = route.indexOf('ac.chargeResources');
     assert.ok(checkIdx > 0 && chargeIdx > 0, 'обе метки должны быть в роуте');
     assert.ok(checkIdx < chargeIdx, 'проверка камня обязана стоять раньше chargeResources');
+  });
+
+  it('ответ провала ковки несёт, ЧТО сгорело (карточка неудачи на фронте)', () => {
+    // Игрок видел пустой экран и не понимал, куда делись рубины (аудит 31.08).
+    assert.match(route, /failed: true/);
+    assert.match(route, /rubiesPaid: rubyCost/);
+    assert.match(route, /materialsPaid: craftMaterials/);
   });
 
   it('кровавые рубины проверяются ДО списаний и потом снимаются', () => {
