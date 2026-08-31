@@ -182,7 +182,7 @@ function RingStat({ ring, cell, label, onClick, disabled }) {
 /** Место альянса, разрыв до следующего и топ вкладчиков (перенесено из
  *  AllianceOverviewPanel 1.9.40 без изменений логики — только одето в
  *  дизайн-систему; рейтинг по-прежнему живёт в общей вкладке рейтингов). */
-function RivalryStrip({ rivalry, t }) {
+function RivalryStrip({ rivalry, t, userId }) {
   if (!rivalry || !rivalry.standing) return null;
   const { standing, goal, contributions } = rivalry;
   if (!standing.rank) return null;
@@ -218,8 +218,8 @@ function RivalryStrip({ rivalry, t }) {
       {!!(contributions || []).length && (
         <ol className="al-rivalry__top">
           {contributions.slice(0, 3).map((c, i) => (
-            <li key={c.userId}>
-              <b>{i + 1}.</b> <span className="al-rivalry__uid">{c.userId.replace(/^guest_/, '')}</span>
+            <li key={c.userId} className={c.userId === userId ? 'is-me' : ''}>
+              <b>{i + 1}.</b> <span className="al-rivalry__uid">{c.firstName || c.userId.replace(/^guest_/, '')}</span>
               <em>{fmt(c.points)}</em>
             </li>
           ))}
@@ -336,8 +336,9 @@ export default function AllianceRedesignStage({
         />
       )}
 
-      {/* 1. Планка ресурсов: «домой» и казна альянса (свои ресурсы внутри
-          альянса не показываем — там важен общий котёл). */}
+      {/* 1. Планка: «домой». Числа казны здесь НЕ дублируем — они уже в
+          карточке «Казна» рядом с кнопкой DONATE (дубль съедал вертикаль
+          и путал «мои ресурсы или альянса?»). */}
       <div className="alrd__resbar">
         <Diamond />
         <button
@@ -348,12 +349,6 @@ export default function AllianceRedesignStage({
         >
           <span aria-hidden>‹</span> {t('alliance.topBar.home')}
         </button>
-        {TREASURY_RES.map((res) => (
-          <span key={res} className="alrd__res">
-            <ResourceIcon type={res} size="sm" />
-            <b>{fmt(Math.floor(guild?.treasury?.[res] || 0))}</b>
-          </span>
-        ))}
       </div>
 
       {/* 2. Баннер альянса. */}
@@ -443,7 +438,7 @@ export default function AllianceRedesignStage({
 
       {/* ── Живые механики прежнего обзора (их редизайн — следующие этапы) ── */}
 
-      <RivalryStrip rivalry={guild?.rivalry} t={t} />
+      <RivalryStrip rivalry={guild?.rivalry} t={t} userId={userId} />
 
       {/* Недельная шкала активности и три сундука: забирают офицеры и
           Магистр, сундук падает в общие сундуки альянса. */}

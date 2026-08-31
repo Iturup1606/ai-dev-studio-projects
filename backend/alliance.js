@@ -1241,7 +1241,7 @@ function publicAlliance(guild, users, heroPowerFn, { guilds = null, forUserId = 
     // вклад участников за неделю и общая цель. Раньше, чтобы узнать своё
     // место, надо было идти в рейтинг, а узнав — не понять, сколько до
     // следующего. Лидерборд приходит снаружи (его строит роут).
-    rivalry: publicRivalry(guild, guildLeaderboard, Date.now()),
+    rivalry: publicRivalry(guild, guildLeaderboard, Date.now(), users),
     id: guild.id,
     name: guild.name,
     tag: guild.tag,

@@ -754,6 +754,19 @@ function registerGuildRoutes(app, deps) {
     if (!user) return res.status(404).json({ error: 'not found' });
 
     const now = Date.now();
+    // Решённые заявки старше двух недель (и сверх десяти записей) вымываем —
+    // раньше «Отклонена»/«Истекла» висели в списке вечно, и убрать их было
+    // нельзя. Самозалечивание при чтении, миграция не нужна.
+    if (Array.isArray(user.allianceApplications) && user.allianceApplications.length) {
+      const RESOLVED_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+      const kept = user.allianceApplications
+        .filter((r) => now - (r.resolvedAt || r.at || 0) <= RESOLVED_KEEP_MS)
+        .slice(-10);
+      if (kept.length !== user.allianceApplications.length) {
+        user.allianceApplications = kept;
+        saveDataToDisk();
+      }
+    }
     const rows = [];
     for (const g of Object.values(guilds)) {
       const app_ = (g.applications || []).find((a) => a.userId === userId);

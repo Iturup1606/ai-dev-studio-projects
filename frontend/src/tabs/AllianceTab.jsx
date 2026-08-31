@@ -1106,6 +1106,7 @@ export default function AllianceTab({
       <AllianceBrowser
         userId={userId}
         lordLevel={lordLevel}
+        resources={resources}
         onJoined={setGuild}
         onUserUpdate={onUserUpdate}
         onHome={onHome}

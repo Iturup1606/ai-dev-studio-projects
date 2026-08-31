@@ -103,12 +103,17 @@ function weeklyGoalState(guild, now = Date.now()) {
 }
 
 /** Витрина соперничества целиком — то, что видит игрок. */
-function publicRivalry(guild, leaderboard, now = Date.now()) {
+function publicRivalry(guild, leaderboard, now = Date.now(), users = null) {
   if (!guild) return null;
   return {
     week: ensureAllianceWeek(guild, now).week,
     standing: standingFor(leaderboard, guild.id),
-    contributions: weeklyContributions(guild, now),
+    // Имя рядом с userId: голый guest-id в топе вкладчиков не читался
+    // («1. 10000427 — 350» — непонятно, кто это и ты ли это сам).
+    contributions: weeklyContributions(guild, now).map((c) => ({
+      ...c,
+      firstName: users?.[c.userId]?.firstName || null,
+    })),
     goal: weeklyGoalState(guild, now),
   };
 }

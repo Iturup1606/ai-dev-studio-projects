@@ -466,3 +466,14 @@
 .al-br__submit-cost { font-style: normal; font-size: 2.4cqw; color: #e2c99b; display: inline-flex; align-items: center; gap: 0.6cqw; }
 .al-br__preview { padding: 2cqw; }
 .al-br__preview img { width: 100%; height: 100%; object-fit: contain; }
+
+/* Баланс алмазов рядом с ценой создания альянса. */
+.al-br__submit-balance {
+  display: block;
+  font-size: 11px;
+  font-style: normal;
+  color: var(--alt-dim, #a89880);
+}
+.al-br__submit-balance.is-lack {
+  color: #e08a7a;
+}

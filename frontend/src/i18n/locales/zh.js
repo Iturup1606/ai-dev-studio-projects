@@ -815,6 +815,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       applied: '申请已发送',
       needName: '请输入联盟名称',
       freeCreate: ' · 免费（{n}级以上）',
+      youHave: ' · 您有 {n}',
       namePh: '联盟名称…',
       tagPh: '标签 [ABC]（2–4个字符）',
       joinMode: '加入方式',

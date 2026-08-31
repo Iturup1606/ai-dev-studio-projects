@@ -110,14 +110,16 @@ describe('альянс: каркас по макету', () => {
     expect(container.textContent).toContain('24 / 32');
   });
 
-  it('сверху — планка «‹ ДОМОЙ» и пять ячеек казны', async () => {
+  it('сверху — планка «‹ ДОМОЙ», казна — одна, в карточке рядом с DONATE', async () => {
     const { container } = renderTab();
     await screen.findByText(/\[WRTH\] Wrath Vanguard/);
-    // Редизайн (этап 1): планка живёт в новом экране обзора, состав прежний —
-    // «Домой» и пять ресурсов казны (пятая ячейка — алмазы, ими оплачиваются
-    // высокие уровни зданий и сильные технологии).
     expect(container.querySelector('.alrd__home')).toBeTruthy();
-    const values = [...container.querySelectorAll('.alrd__res')].map((n) => n.textContent);
+    // Осознанное изменение поведения (UX-ревизия): дубль казны из верхней
+    // планки убран — числа показываются в одном месте, в карточке «Казна»
+    // рядом с кнопкой «Внести ресурсы» (дубль съедал вертикаль и путал,
+    // чьи это ресурсы).
+    expect(container.querySelectorAll('.alrd__res').length).toBe(0);
+    const values = [...container.querySelectorAll('.alrd__treas-item')].map((n) => n.textContent);
     expect(values.length).toBe(5);
     expect(values[0]).toMatch(/5\.2/); // 5 240 000 золота
   });

@@ -60,6 +60,13 @@
   box-shadow: 0 0 12px rgba(217, 180, 91, 0.18), 0 1px 0 rgba(240, 212, 138, 0.15) inset;
 }
 .al-mems__filter.is-active b { color: var(--alt-gold-hi); }
+.al-mems__filter-label {
+  font-size: 10px;
+  line-height: 1;
+  color: var(--alt-dim);
+  padding-bottom: 4px;
+}
+.al-mems__filter.is-active .al-mems__filter-label { color: var(--alt-gold); }
 
 /* ── Список состава ── */
 .al-mems__list {
@@ -174,8 +181,9 @@
 /* Меню действий Магистра (смена роли / исключение). */
 .al-mems__menu { position: relative; flex: none; }
 .al-mems__menu-btn {
-  width: 34px;
-  height: 34px;
+  /* Минимум 44×44 под палец (визуально круг тот же — растёт hit-area). */
+  width: 44px;
+  height: 44px;
   display: grid;
   place-items: center;
   border-radius: 50%;

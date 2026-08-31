@@ -104,8 +104,8 @@ function AllianceDetails({ guild: g, lordLevel, busy, error = '', onJoin, onClos
   );
 }
 
-export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpdate, onHome }) {
-  const { t } = useI18n();
+export default function AllianceBrowser({ userId, lordLevel, resources, onJoined, onUserUpdate, onHome }) {
+  const { t, locale } = useI18n();
   const [screen, setScreen] = useState('find');
   const [list, setList] = useState(null);
   const [apps, setApps] = useState(null);
@@ -130,7 +130,7 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
   const [tag, setTag] = useState('');
   const [art, setArt] = useState(ALLIANCE_EMBLEMS[0]);
   const [tint, setTint] = useState('steel');
-  const [createLang, setCreateLang] = useState('en');
+  const [createLang, setCreateLang] = useState(() => (['en', 'ru', 'zh'].includes(locale) ? locale : 'en'));
   const [joinMode, setJoinMode] = useState('open');
 
   const L = BROWSER[screen];
@@ -268,6 +268,7 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
   const createCost = config?.createCostCrystals ?? 500;
   const freeLevel = config?.createFreeLordLevel ?? 15;
   const canFreeCreate = lordLevel >= freeLevel;
+  const crystalsHave = Math.floor(resources?.crystals || 0);
 
   const rowStyle = (i, pitch, top) => ({ position: 'absolute', left: 0, right: 0, top: `${(i * pitch) / 1}%`, height: `${pitch}%` });
 
@@ -511,7 +512,7 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
               className="al-stage__box al-stage__hit al-frame al-btn al-btn--primary al-br__submit"
               data-edit-key={`${screen}.submit`}
               style={at('submit', L.submit)}
-              disabled={busy || Boolean(nameError) || Boolean(tagError)}
+              disabled={busy || Boolean(nameError) || Boolean(tagError) || (!canFreeCreate && crystalsHave < createCost)}
               onClick={handleCreate}
             >
               {t('alliance.browser.createBtn')}
@@ -520,6 +521,13 @@ export default function AllianceBrowser({ userId, lordLevel, onJoined, onUserUpd
                   ? t('alliance.browser.freeCreate', { n: freeLevel })
                   : <>{createCost}<ResourceIcon type="crystals" size="xs" /></>}
               </em>
+              {/* Баланс рядом с ценой: нехватка алмазов раньше узнавалась
+                  серверной ошибкой ПОСЛЕ заполнения всей формы. */}
+              {!canFreeCreate && (
+                <em className={`al-br__submit-balance${crystalsHave < createCost ? ' is-lack' : ''}`}>
+                  {t('alliance.browser.youHave', { n: fmt(crystalsHave) })}
+                </em>
+              )}
             </button>
           </>
         )}

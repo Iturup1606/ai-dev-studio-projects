@@ -816,6 +816,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       applied: 'Application sent',
       needName: 'Enter an alliance name',
       freeCreate: ' · free (Lv. {n}+)',
+      youHave: ' · you have {n}',
       namePh: 'Alliance name…',
       tagPh: 'Tag [ABC] (2–4 chars)',
       joinMode: 'Join mode',

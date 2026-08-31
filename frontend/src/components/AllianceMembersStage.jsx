@@ -201,6 +201,9 @@ export default function AllianceMembersStage({ userId, guild, isMagister, canMan
           >
             <img src={allianceIcon(FILTER_ICONS[id])} alt="" aria-hidden />
             <b>{counts[id]}</b>
+            {/* Подпись под значком: три голые иконки с цифрами читались как
+                бейджи непрочитанного (а «в сети» была колокольчиком). */}
+            <span className="al-mems__filter-label">{t(`alliance.members.filter_${id}`)}</span>
           </button>
         ))}
       </div>
@@ -297,12 +300,16 @@ export default function AllianceMembersStage({ userId, guild, isMagister, canMan
       {inviteMsg && <p className="al-mems__invite-msg">{inviteMsg}</p>}
 
       <div className="alt-duo">
-        <button type="button" className="alt-btn alt-btn--outline" onClick={invite}>
+        {/* «Пригласить» — главное действие экрана (primary), красное оставлено
+            только разрушительному «Покинуть»: раньше самой заметной кнопкой
+            был выход из альянса, а у Магистра красным была нейтральная
+            навигация в настройки. */}
+        <button type="button" className="alt-btn alt-btn--gold" onClick={invite}>
           {t('alliance.members.invite')}
         </button>
         <button
           type="button"
-          className="alt-btn alt-btn--red"
+          className={`alt-btn ${isMagister ? 'alt-btn--outline' : 'alt-btn--red'}`}
           onClick={() => (isMagister ? onOpenSettings?.() : setLeaveOpen(true))}
         >
           {isMagister ? t('alliance.members.manage') : t('alliance.leave')}
