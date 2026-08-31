@@ -979,8 +979,19 @@ function mergeFortState(l, r, s) {
   if (l.rosterMaxHp || r.rosterMaxHp) {
     out.rosterMaxHp = Math.max(Number(l.rosterMaxHp) || 0, Number(r.rosterMaxHp) || 0);
   }
-  // Вклады в осаду по игрокам — дельта.
-  out.contributions = mergeMapThreeWay(l.contributions, r.contributions, sb.contributions, deltaCounter);
+  // Вклады в осаду по игрокам — дельта. Значение — ОБЪЕКТ
+  // { hpDamage, successfulAssaults }: голый deltaCounter приводил его к
+  // Number(obj)=NaN→0, и общий вклад альянса, бившего форт с ДВУХ инстансов,
+  // обнулялся (БАГ 8: «урон частично теряется» — HP форта снижен, а вклад 0).
+  out.contributions = mergeMapThreeWay(l.contributions, r.contributions, sb.contributions, (lv, rv, sv) => {
+    if (lv && typeof lv === 'object' && rv && typeof rv === 'object') {
+      return {
+        hpDamage: deltaCounter(lv.hpDamage, rv.hpDamage, sv?.hpDamage),
+        successfulAssaults: deltaCounter(lv.successfulAssaults, rv.successfulAssaults, sv?.successfulAssaults),
+      };
+    }
+    return deltaCounter(lv, rv, sv); // числовая легаси-форма
+  });
   // Владелец/гарнизон/щит — ЗАМЕНА по последнему захвату, а не дельта.
   const capL = Number(l.lastCapture?.at) || 0;
   const capR = Number(r.lastCapture?.at) || 0;
@@ -1178,11 +1189,45 @@ function createGuildBlobStore(redis, { dataKey = GUILDS_KEY, verKey = GUILDS_VER
   // JSON всё ещё равен снимку на момент старта записи (не мутирована другим
   // запросом с тех пор) — иначе более новую мутацию не трогаем.
   function reconcileLiveGuilds(liveGuilds, persisted, startSnapshot) {
+    // _allianceWorld живёт НЕ в liveGuilds, а module-level в alliance.js и в
+    // payload попадает по ссылке. После merge-записи (CAS-конфликт) объединённый
+    // результат обязан вернуться в ЖИВОЙ мир: иначе следующее ЧИСТОЕ сохранение
+    // этого инстанса запишет мир без чужих изменений, которые merge только что
+    // сохранил, — урон по фортам откатывался частично (БАГ 8, прод).
+    if (persisted?._allianceWorld) {
+      try {
+        const alliance = require('./alliance');
+        const live = alliance.getAllianceWorld();
+        const persistedJson = JSON.stringify(persisted._allianceWorld);
+        const liveJson = JSON.stringify(live);
+        if (liveJson !== persistedJson) {
+          const startJson = startSnapshot?._allianceWorld;
+          // Мир мутировал локально за время записи (параллельная атака на этом
+          // же инстансе) — не затираем её, а вливаем в принятое дельтой.
+          const adopted = (startJson && liveJson === startJson)
+            ? persisted._allianceWorld
+            : mergeAllianceWorld(live, persisted._allianceWorld, startJson ? JSON.parse(startJson) : null);
+          // Лог для прода (БАГ 8): какие форты долились в живой мир — по этим
+          // строкам видно урон, который раньше откатывался следующим сохранением.
+          const deltas = [];
+          for (const af of adopted?.forts || []) {
+            const lf = (live?.forts || []).find((f) => f.id === af.id);
+            if (lf && Number(lf.garrisonHp) !== Number(af.garrisonHp)) {
+              deltas.push({ fort: af.id, hp: [Number(lf.garrisonHp) || 0, Number(af.garrisonHp) || 0] });
+            }
+          }
+          alliance.loadAllianceWorld(adopted);
+          if (deltas.length) console.log('[alliance-world][adopt-merged]', JSON.stringify({ forts: deltas }));
+        }
+      } catch (e) {
+        console.warn('⚠️  reconcile _allianceWorld:', e.message);
+      }
+    }
     if (!liveGuilds) return;
     for (const [k, v] of Object.entries(persisted || {})) {
       if (k === '_savedAt') continue;
       const startJson = startSnapshot[k];
-      if (startJson === undefined) continue; // не было при старте (напр. _allianceWorld) — не трогаем
+      if (startJson === undefined) continue; // не было при старте — не трогаем
       let liveJson;
       try { liveJson = JSON.stringify(liveGuilds[k]); } catch { continue; }
       if (liveJson === startJson) liveGuilds[k] = v; // не мутирована локально — берём свежую

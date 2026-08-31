@@ -107,6 +107,31 @@ test('мир осад: урон гарнизону и вклады с двух �
   assert.equal(f.contributions.u2, 250, 'вклад u2 цел');
 });
 
+test('мир осад: вклады одного альянса с двух инстансов — дельта по полям объекта', () => {
+  // Реальная форма вклада — { hpDamage, successfulAssaults } (не число, как в
+  // старом фикстурном тесте выше): голый deltaCounter над объектом давал
+  // Number(obj)=NaN→0, и вклад альянса, бившего форт с двух инстансов,
+  // обнулялся целиком (БАГ 8: «урон частично теряется»).
+  const synced = { _allianceWorld: { seasonId: 's1', forts: [fort('f1')] } };
+  const remote = {
+    _allianceWorld: {
+      seasonId: 's1',
+      forts: [fort('f1', { garrisonHp: 800, contributions: { allyX: { hpDamage: 200, successfulAssaults: 1 } } })],
+    },
+  };
+  const local = {
+    _allianceWorld: {
+      seasonId: 's1',
+      forts: [fort('f1', { garrisonHp: 900, contributions: { allyX: { hpDamage: 100, successfulAssaults: 1 } } })],
+    },
+  };
+  const out = merge(local, remote, synced);
+  const f = out._allianceWorld.forts.find((x) => x.id === 'f1');
+  assert.deepEqual(f.contributions.allyX, { hpDamage: 300, successfulAssaults: 2 },
+    'вклады двух инстансов сложились, а не обнулились');
+  assert.equal(f.garrisonHp, 800 + (900 - 1000), 'HP форта — дельта обеих атак');
+});
+
 test('мир осад: попытки осады — минимальный остаток (больше потрачено)', () => {
   const synced = { _allianceWorld: { seasonId: 's1', forts: [fort('f1')] } };
   const remote = { _allianceWorld: { seasonId: 's1', forts: [fort('f1', { attackerAttempts: { u1: { count: 5, regenAt: 9000 } } })] } };

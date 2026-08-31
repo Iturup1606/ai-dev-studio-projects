@@ -609,6 +609,15 @@ function registerAllianceRoutes(app, deps) {
     };
     markResult(response);
     await saveDataToDisk();
+    // Наблюдаемость БАГ 8 (прод): какой урон засчитан бою и что осталось форту.
+    // Расхождение этой строки со следующим GET/со [alliance-world][adopt-merged]
+    // показывает, где именно урон теряется по пути в blob.
+    console.log('[fort-attack]', JSON.stringify({
+      userId, fortId,
+      damage: fortResult.damage || 0,
+      hpLeft: fortResult.hpLeft ?? null,
+      captured: Boolean(fortResult.captured),
+    }));
     return response;
   }
 
