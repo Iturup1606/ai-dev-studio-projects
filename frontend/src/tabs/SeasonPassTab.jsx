@@ -23,6 +23,7 @@ const TRACKS = [
 const RES_SLOTS = [
   { key: 'gold', icon: '01_coins' },
   { key: 'stone', icon: '08_stone_reward' },
+  { key: 'iron', icon: '02_stone_resource' },
   { key: 'wood', icon: '03_logs' },
   { key: 'crystals', icon: '04_blue_gem' },
 ];
@@ -267,7 +268,6 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
         className="sp-tab__inner"
         style={{
           '--sp-resbar-bg': `url(${SP('25_top_resource_bar_large')})`,
-          '--sp-progress-fill': `url(${SP('32_progress_bar')})`,
         }}
       >
         {/* ── Верхняя панель: домой + ресурсы ── */}

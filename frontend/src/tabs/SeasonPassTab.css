@@ -6,16 +6,37 @@
   position: fixed;
   inset: 0;
   z-index: 3200;
-  /* Небо с макета художника (светло-голубое → пергамент к низу); отдельного
-     ассета фона в пакете нет, силуэт замка не воспроизводим градиентом. */
+  /* Небо с макета художника (светло-голубое → пергамент к низу). */
   background: linear-gradient(180deg, #b7d3e8 0%, #d8e2e4 18%, #eee6cd 38%, #f5e6c8 55%, #f5e6c8 100%);
   color: #3a2a1a;
   font-family: 'Manrope', sans-serif;
   overflow: hidden;
 }
 
+/* Силуэт замка на горизонте, как на макете: приглушённые башни поверх неба,
+   к низу растворяются в пергаменте (отдельного ассета фона в пакете нет). */
+.sp-tab::before {
+  content: '';
+  position: absolute;
+  top: 56px;
+  left: 0;
+  right: 0;
+  height: 190px;
+  background: linear-gradient(180deg, rgba(110, 138, 168, 0.38) 0%, rgba(110, 138, 168, 0.16) 70%, rgba(110, 138, 168, 0) 100%);
+  clip-path: polygon(
+    0 100%, 0 62%, 5% 62%, 5% 44%, 7% 44%, 7% 34%, 9% 44%, 11% 44%, 11% 62%,
+    18% 62%, 18% 48%, 22% 48%, 22% 28%, 24% 28%, 24% 16%, 26% 28%, 28% 28%, 28% 48%,
+    36% 48%, 36% 66%, 46% 66%, 46% 42%, 51% 42%, 51% 22%, 53% 22%, 53% 10%,
+    55% 22%, 57% 22%, 57% 42%, 66% 42%, 66% 60%, 76% 60%, 76% 38%, 80% 38%,
+    80% 24%, 82% 24%, 82% 14%, 84% 24%, 86% 24%, 86% 38%, 92% 38%, 92% 62%,
+    100% 62%, 100% 100%
+  );
+  pointer-events: none;
+}
+
 .sp-tab__inner {
   position: relative;
+  z-index: 1; /* поверх силуэта замка (.sp-tab::before) */
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -58,9 +79,10 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   height: 44px;
-  padding: 0 6px;
+  /* Орнаментальные крышки панели по краям — контент кладём с отступом. */
+  padding: 0 10px 0 12px;
   background-image: var(--sp-resbar-bg);
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -72,20 +94,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  /* Панель узкая — здесь компактный fmt (183K), кегль можно вернуть. */
-  font-size: 11px;
+  gap: 2px;
+  /* Панель узкая — здесь компактный fmt (183K); кегль/иконки меньше,
+     чтобы значения вида «829.5K» не вылезали за рамку. */
+  font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
 }
-.sp-tab__res-icon { width: 18px; height: 18px; flex: 0 0 auto; }
+.sp-tab__res-icon { width: 16px; height: 16px; flex: 0 0 auto; }
 .sp-tab__res b { overflow: hidden; text-overflow: ellipsis; }
 
 .sp-tab__plus {
-  flex: 0 0 26px;
-  width: 26px;
-  height: 26px;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
 }
 .sp-tab__plus img { width: 100%; height: 100%; display: block; }
 .sp-tab__plus:active { transform: scale(0.9); }
@@ -105,24 +128,28 @@
 
 .sp-tab__title-panel {
   position: relative;
-  width: 82%;
-  max-width: 310px;
+  width: 92%;
+  max-width: 340px;
   margin: -6px auto 0;
 }
 .sp-tab__title-bg { width: 100%; display: block; }
 .sp-tab__title-text {
   position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: calc(100% - 20px); /* запас 10px по бокам от рамки */
+  overflow: hidden;
   font-family: 'Cinzel', serif;
   font-weight: 700;
-  font-size: 19px;
-  letter-spacing: 0.14em;
+  /* Кегль подобран под самую длинную локаль (RU «СЕЗОННЫЙ ПРОПУСК») —
+     текст не залезает на орнамент по краям и рубин сверху. */
+  font-size: 15px;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: #3a2a1a;
-  padding-bottom: 4px; /* оптический центр плашки */
+  white-space: nowrap;
+  text-align: center;
 }
 
 .sp-tab__season {
@@ -195,7 +222,8 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  /* Отступы макета: капсула таймера, «День X / Y» и прогресс не слипаются. */
+  gap: 8px;
 }
 
 .sp-tab__timer {
@@ -229,7 +257,7 @@
   text-align: center;
   font-size: 11.5px;
   font-weight: 700;
-  margin-bottom: 3px;
+  margin-bottom: 6px; /* отступ от прогресс-бара — подпись не налезает */
 }
 .sp-tab__progress-track {
   height: 14px;
@@ -241,9 +269,12 @@
 .sp-tab__progress-track i {
   display: block;
   height: 100%;
-  background-image: var(--sp-progress-fill);
-  background-size: 100% 100%;
-  background-repeat: no-repeat;
+  /* PNG 32 как заливка не подходит: его синий сегмент впечатан на ~45%
+     ширины, и при сжатии картинки в полоску X% видимая заливка почти
+     исчезала (баг «на дне 8/30 полоска пустая»). Заливка — CSS-градиент
+     в цвет синего сегмента ассета, ширина = точный процент. */
+  background: linear-gradient(180deg, #2b7de0 0%, #1557b5 100%);
+  border-radius: 7px;
   transition: width 0.4s ease;
 }
 
@@ -520,16 +551,21 @@
    впечатанного текста с запасом. */
 .sp-tab__btn-text {
   position: absolute;
-  inset: 14% 5%;
+  /* Широкая подложка с запасом перекрывает впечатанный RU-текст
+     (bbox ~x 18–90%, y 30–67%), текст не выходит за её края. */
+  inset: 10% 4%;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 9px;
+  padding: 2px 8px;
+  box-sizing: border-box;
+  border-radius: 10px;
   font-family: 'Cinzel', serif;
   font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.06em;
+  font-size: 15px;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
+  text-align: center;
   pointer-events: none;
 }
 .sp-tab__btn-text--light {
