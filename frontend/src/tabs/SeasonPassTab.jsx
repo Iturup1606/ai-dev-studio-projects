@@ -265,7 +265,7 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
   const body = (
     <div
       className="sp-tab"
-      style={{ '--sp-sky-bg': `url(${SP('43_warm_sky')})` }}
+      style={{ '--sp-sky-bg': `url(${SP('44_gold_hall')})` }}
     >
       <div
         className="sp-tab__inner"

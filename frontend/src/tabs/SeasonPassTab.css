@@ -14,15 +14,12 @@
   overflow: hidden;
 }
 
-/* Тёплая фоновая картинка с золотыми бликами (43_castle_sky.png),
-   низ картинки прозрачный и растворяется в пергаментном градиенте .sp-tab. */
+/* Тёплая фоновая картинка (43_warm_sky.png), низ картинки прозрачный
+   и растворяется в пергаментном градиенте .sp-tab. Слой на весь экран. */
 .sp-tab::before {
   content: '';
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 190px; /* пропорция ассета 720×360 при ширине 380px */
+  inset: 0;
   background-image: var(--sp-sky-bg);
   background-size: 100% 100%;
   background-repeat: no-repeat;
