@@ -214,6 +214,18 @@ const MATERIALS_BY_RARITY = {
   epic: ['ancient_seal', 'dragon_shard', 'dark_relic'],
 };
 
+/**
+ * Цели переплавки «редкий → эпический» (reforgeRareToEpic) — ОТДЕЛЬНО от пула
+ * сундуков выше. MATERIALS_BY_RARITY.epic задаёт, что ПАДАЕТ из сундуков, и
+ * Сердце босса оттуда убрано намеренно (2.0.22): добывается только с мирового
+ * босса. Но переплавка — не дроп: экран обмена предлагает Сердце босса целью,
+ * и использование сундукового пула как whitelist молча сломало этот обмен
+ * («Выберите эпический материал назначения» при выбранном Сердце).
+ * Валютные эпики (temper_core, reforge_rune, crimson_lot) сюда не входят:
+ * переплавлять редкое в валюту заточки/перековки не задумано.
+ */
+const EPIC_REFORGE_TARGETS = Object.freeze([...MATERIALS_BY_RARITY.epic, 'boss_heart']);
+
 const BOSS_CHEST_TYPES = {
   boss_common_chest: {
     id: 'boss_common_chest',
@@ -426,6 +438,7 @@ module.exports = {
   MATERIALS,
   MATERIAL_KEYS,
   MATERIALS_BY_RARITY,
+  EPIC_REFORGE_TARGETS,
   SEASON_PERSISTENT_MATERIALS,
   BOSS_CHEST_TYPES,
   BOSS_DROP_RATES,

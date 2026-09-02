@@ -65,6 +65,29 @@ test('reforgeRareToEpic: мусорный times → ok:false, оба матер�
   assert.equal(ok.ok, true);
 });
 
+// Регрессия: Сердце босса убрали из пула дропа сундуков (MATERIALS_BY_RARITY.epic,
+// 2.0.22), а reforgeRareToEpic использовал тот же массив как whitelist целей —
+// обмен «редкие осколки → Сердце босса» отбивался «Выберите эпический материал
+// назначения», хотя экран обмена предлагает Сердце целью. Цели переплавки живут
+// отдельным списком EPIC_REFORGE_TARGETS.
+test('reforgeRareToEpic: Сердце босса — валидная цель переплавки', () => {
+  const { MATERIALS_BY_RARITY, EPIC_REFORGE_TARGETS } = require('../craft-config');
+  assert.ok(EPIC_REFORGE_TARGETS.includes('boss_heart'), 'Сердце босса в списке целей');
+  const rare = MATERIALS_BY_RARITY.rare[0]; // silver_shard
+  const user = materialsUser();
+  user.materials = { [rare]: 59, boss_heart: 0 };
+  const r = reforgeRareToEpic(user, rare, 'boss_heart', 1);
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.materialId, 'boss_heart');
+  assert.equal(user.materials[rare], 59 - 8, 'списано REFORGE_EPIC_COST');
+  assert.equal(user.materials.boss_heart, 1, 'Сердце начислено');
+  // Валютные эпики целями не становятся.
+  const cur = materialsUser();
+  cur.materials = { [rare]: 100 };
+  assert.equal(reforgeRareToEpic(cur, rare, 'temper_core', 1).ok, false);
+  assert.equal(reforgeRareToEpic(cur, rare, 'reforge_rune', 1).ok, false);
+});
+
 test('sellMaterials: мусорный amount → ok:false, материал и золото целы', () => {
   const { MATERIAL_SELL_GOLD } = require('../economy-features');
   const sellable = Object.keys(MATERIAL_SELL_GOLD)[0];

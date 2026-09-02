@@ -6,6 +6,7 @@ const {
   MATERIALS,
   MATERIAL_KEYS,
   MATERIALS_BY_RARITY,
+  EPIC_REFORGE_TARGETS,
   MATERIAL_CRAFT_RECIPES,
 } = require('./craft-config');
 const {
@@ -245,7 +246,10 @@ function reforgeRareToEpic(user, materialId, targetMaterialId, times = 1) {
   if (!MATERIALS_BY_RARITY.rare.includes(materialId)) {
     return { ok: false, error: 'Для перековки нужен редкий материал' };
   }
-  if (!MATERIALS_BY_RARITY.epic.includes(targetMaterialId)) {
+  // Цели — из EPIC_REFORGE_TARGETS, а НЕ из MATERIALS_BY_RARITY.epic: второй —
+  // пул дропа сундуков, откуда Сердце босса убрано в 2.0.22, и тот список как
+  // whitelist молча ломал обмен «осколки → Сердце босса».
+  if (!EPIC_REFORGE_TARGETS.includes(targetMaterialId)) {
     return { ok: false, error: 'Выберите эпический материал назначения' };
   }
   const have = user.materials?.[materialId] || 0;
