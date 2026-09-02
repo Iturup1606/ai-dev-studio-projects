@@ -81,9 +81,31 @@ test('легендарка платится только материалами 
   assert.equal(leg.bloodRubies, GEAR_BLOOD_RUBIES.legendary);
   assert.equal(leg.materials.boss_heart, 8);
   // Именные трофеи — по 9 штук, три штуки разных.
-  const named = Object.entries(leg.materials).filter(([m]) => m !== 'boss_heart');
+  const EPIC_TROPHIES = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
+  const named = Object.entries(leg.materials).filter(([m]) => EPIC_TROPHIES.includes(m));
   assert.equal(named.length, 3);
   for (const [, qty] of named) assert.equal(qty, 9);
+  // Базовый ярус легендарки — выше эпического (лесенка материалов, 31.08).
+  assert.equal(leg.materials.blood_crystal, 18);
+  assert.equal(leg.materials.magic_essence, 15);
+});
+
+test('лесенка материалов строго растёт с редкостью (эпик < легендарка везде)', () => {
+  // Жалоба игроков 31.08: «у эпических больше камней, чем у легендарных» —
+  // было правдой (49 предметов против 35). Теперь легендарка дороже эпика по
+  // КАЖДОЙ строке материалов и по сумме.
+  const EPIC_TROPHIES = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
+  const total = (mats) => Object.values(mats).reduce((s, v) => s + v, 0);
+  const epicSample = CRAFT_RECIPES.find((r) => r.rarity === 'epic').materials;
+  const legSample = CRAFT_RECIPES.find((r) => r.rarity === 'legendary').materials;
+  assert.ok(total(legSample) > total(epicSample),
+    `сумма: легендарка ${total(legSample)} > эпик ${total(epicSample)}`);
+  assert.ok(legSample.boss_heart > epicSample.boss_heart, 'сердец больше');
+  assert.ok(legSample.blood_crystal > epicSample.blood_crystal, 'кровавых кристаллов больше');
+  assert.ok(legSample.magic_essence > epicSample.magic_essence, 'эссенции больше');
+  const legNamed = Object.entries(legSample).filter(([m]) => EPIC_TROPHIES.includes(m)).map(([, q]) => q);
+  const epicNamed = Object.entries(epicSample).filter(([m]) => EPIC_TROPHIES.includes(m)).map(([, q]) => q);
+  assert.ok(Math.min(...legNamed) > Math.max(...epicNamed), 'именных трофеев больше');
 });
 
 test('сердце босса — от редкой вещи и выше: 3/5/8, осколков босса нет (2.0.24)', () => {

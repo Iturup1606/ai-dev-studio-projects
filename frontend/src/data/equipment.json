@@ -675,6 +675,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "ancient_seal": 9,
@@ -749,6 +751,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -823,6 +827,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -1565,6 +1571,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "dragon_shard": 9,
@@ -1639,6 +1647,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "ancient_seal": 9,
@@ -1713,6 +1723,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "dragon_shard": 9,
@@ -2455,6 +2467,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "dark_relic": 9,
@@ -2529,6 +2543,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -2603,6 +2619,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "ancient_seal": 9,
@@ -3344,6 +3362,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -3418,6 +3438,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "ancient_seal": 9,
@@ -3492,6 +3514,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -4234,6 +4258,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "dark_relic": 9,
@@ -4308,6 +4334,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dark_relic": 9,
@@ -4382,6 +4410,8 @@
     "bonus": {},
     "cost": {},
     "materials": {
+      "blood_crystal": 18,
+      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "dark_relic": 9,
