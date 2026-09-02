@@ -6,16 +6,16 @@
   position: fixed;
   inset: 0;
   z-index: 3200;
-  /* Небо с макета художника (светло-голубое → пергамент к низу). */
-  background: linear-gradient(180deg, #b7d3e8 0%, #d8e2e4 18%, #eee6cd 38%, #f5e6c8 55%, #f5e6c8 100%);
+  /* Тёплый фон (золотисто-персиковый → пергамент) под фоновую картинку
+     с бликами 43_castle_sky. */
+  background: linear-gradient(180deg, #f8deae 0%, #f6e4ba 25%, #f5e6c8 55%, #f5e6c8 100%);
   color: #3a2a1a;
   font-family: 'Manrope', sans-serif;
   overflow: hidden;
 }
 
-/* Фон с макета художника: иллюстрированные башни замка и облака
-   (43_castle_sky.png, собран из арта макета), низ картинки прозрачный
-   и растворяется в пергаментном градиенте .sp-tab. */
+/* Тёплая фоновая картинка с золотыми бликами (43_castle_sky.png),
+   низ картинки прозрачный и растворяется в пергаментном градиенте .sp-tab. */
 .sp-tab::before {
   content: '';
   position: absolute;
@@ -74,10 +74,10 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 1px;
   height: 44px;
   /* Орнаментальные крышки панели по краям — контент кладём с отступом. */
-  padding: 0 10px 0 12px;
+  padding: 0 8px 0 10px;
   background-image: var(--sp-resbar-bg);
   background-size: 100% 100%;
   background-repeat: no-repeat;
@@ -95,10 +95,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  /* Панель узкая, ресурсов пять — компактный fmt (85.0K), мелкий кегль
-     и иконки, чтобы всё оставалось строго внутри рамки. */
-  font-size: 9px;
+  gap: 1px;
+  /* Панель узкая, ресурсов пять — компактный fmt (85.0K), кегль 8px:
+     всё строго внутри рамки, ничего не торчит по краям. */
+  font-size: 8px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -331,10 +331,32 @@
 .sp-tab__colhead {
   position: relative;
   min-width: 0;
+  border-radius: 12px;
+  border: 2px solid transparent;
+  box-sizing: border-box;
+}
+/* Цвета колонок читаются с первого взгляда: насыщенная CSS-подложка
+   проступает сквозь прозрачные края PNG-вкладки + сатурация картинки. */
+.sp-tab__colhead--free {
+  background: #b9d4ec;
+  border-color: #6a92bd;
+}
+.sp-tab__colhead--gold {
+  background: #f5d76e;
+  border-color: #d9a41c;
+}
+.sp-tab__colhead--diamond {
+  background: #f0b0c0;
+  border-color: #d0586a;
+}
+.sp-tab__colhead--gold > img:first-child,
+.sp-tab__colhead--diamond > img:first-child {
+  filter: saturate(1.7) contrast(1.06);
 }
 .sp-tab__colhead > img:first-child {
   width: 100%;
   display: block;
+  border-radius: 10px;
 }
 .sp-tab__colprice {
   position: absolute;
@@ -435,15 +457,18 @@
   width: 18px;
   height: 18px;
 }
-/* Замочек некупленного тира — маленький, правый нижний угол. */
+/* Замочек некупленного тира — аккуратный золотой, полупрозрачный,
+   строго правый нижний угол ячейки, мягкая тень. */
 .sp-tab__cell-lock {
   position: absolute;
   right: 3px;
   bottom: 3px;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1;
+  opacity: 0.7;
   pointer-events: none;
-  filter: drop-shadow(0 1px 0 rgba(255, 248, 230, 0.85));
+  /* Эмодзи тонируем в золото. */
+  filter: sepia(1) saturate(2.6) hue-rotate(-12deg) drop-shadow(0 1px 1px rgba(90, 60, 10, 0.45));
 }
 
 /* ── Полоса кнопок покупки платных дорожек (под списком, по колонкам) ── */
@@ -536,8 +561,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px 10px;
-  border-radius: 12px;
+  padding: 10px 16px;
+  border-radius: 10px;
   font-family: 'Cinzel', serif;
   font-weight: 700;
   font-size: 14px;
@@ -545,20 +570,19 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   text-align: center;
-  border: 1px solid;
+  /* Одинаковая золотая обводка у обеих — различие только в заливке. */
+  border: 2px solid #c9ab72;
   box-shadow: 0 2px 6px rgba(58, 42, 26, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 .sp-tab button.sp-tab__claimall {
   color: #fdf6e3;
   text-shadow: 0 1px 2px rgba(20, 40, 90, 0.6);
   background: linear-gradient(180deg, #0171d2 0%, #0057b4 100%);
-  border-color: #0b4f96;
 }
 .sp-tab button.sp-tab__upgrade {
   color: #4a3208;
   text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
   background: linear-gradient(180deg, #fbb82c 0%, #e9930d 100%);
-  border-color: #b97a12;
 }
 .sp-tab__claimall:active:not(:disabled),
 .sp-tab__upgrade:active:not(:disabled) { transform: scale(0.97); }
