@@ -146,16 +146,17 @@ describe('SeasonPassTab — светлый экран пропуска', () => {
     expect(res).toContain('120');
   });
 
-  it('(д) нижние кнопки: «Забрать всё» — PNG 39, «Улучшить пропуск» — CSS с текстом локали', async () => {
+  it('(д) нижние кнопки: обе CSS, единый формат, текст локали, без PNG', async () => {
     await renderTab();
-    // PNG 40 не используется: кнопка апгрейда — чистый CSS, текст через t()
-    // на всех локалях, без img и без подложки.
+    // «Забрать всё» и «Улучшить пропуск» — одинаковые CSS-кнопки (текст
+    // через t() на всех локалях), без img и без впечатанного текста.
+    const claimAll = document.body.querySelector('.sp-tab__claimall');
+    expect(claimAll).toBeTruthy();
+    expect(claimAll.querySelector('img')).toBeNull();
+    expect(claimAll.textContent).toContain('Claim all');
     const upgrade = document.body.querySelector('.sp-tab__upgrade');
     expect(upgrade).toBeTruthy();
     expect(upgrade.querySelector('img')).toBeNull();
     expect(upgrade.textContent).toContain('Upgrade pass');
-    const claimAll = document.body.querySelector('.sp-tab__claimall');
-    expect(claimAll.querySelector('img').getAttribute('src')).toContain('39_claim_all_button');
-    expect(claimAll.querySelector('.sp-tab__btn-text--light')).toBeTruthy();
   });
 });

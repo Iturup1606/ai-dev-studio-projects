@@ -447,7 +447,8 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
               <img className="sp-tab__scrollhint-diamond" src={SP('20_small_gold_diamond')} alt="" aria-hidden />
             </div>
 
-            {/* ── Нижние кнопки ── */}
+            {/* ── Нижние кнопки: обе CSS, одинаковый формат,
+                разный цвет (синяя / золотая) ── */}
             <footer className="sp-tab__footer">
               <button
                 type="button"
@@ -455,14 +456,7 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                 disabled={busy || sp.unclaimedCount === 0}
                 onClick={claimAll}
               >
-                <img src={SP('39_claim_all_button')} alt="" aria-hidden />
-                {/* У PNG русский текст впечатан — для EN/ZH рисуем свой поверх
-                    на непрозрачной подложке в цвет кнопки (см. CSS). */}
-                {locale !== 'ru' && (
-                  <span className="sp-tab__btn-text sp-tab__btn-text--light">
-                    {t('seasonPass.claimAll')}{sp.unclaimedCount > 0 ? ` (${sp.unclaimedCount})` : ''}
-                  </span>
-                )}
+                {t('seasonPass.claimAll')}{sp.unclaimedCount > 0 ? ` (${sp.unclaimedCount})` : ''}
               </button>
               {diamondOwned ? (
                 <div className="sp-tab__maxpass">
