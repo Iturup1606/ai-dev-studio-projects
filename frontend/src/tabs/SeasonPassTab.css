@@ -6,7 +6,9 @@
   position: fixed;
   inset: 0;
   z-index: 3200;
-  background: #f5e6c8;
+  /* Небо с макета художника (светло-голубое → пергамент к низу); отдельного
+     ассета фона в пакете нет, силуэт замка не воспроизводим градиентом. */
+  background: linear-gradient(180deg, #b7d3e8 0%, #d8e2e4 18%, #eee6cd 38%, #f5e6c8 55%, #f5e6c8 100%);
   color: #3a2a1a;
   font-family: 'Manrope', sans-serif;
   overflow: hidden;
@@ -124,64 +126,95 @@
 }
 
 .sp-tab__season {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   font-family: 'Cinzel', serif;
   font-weight: 700;
   font-size: 14px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   margin-top: 2px;
+  /* На макете подзаголовок сезона — тёмно-рубиновый. */
+  color: #8e2f23;
 }
+.sp-tab__season img { width: 12px; height: 12px; }
 .sp-tab__hint {
+  flex: 0 0 auto;
+  text-align: center;
   font-size: 11.5px;
   opacity: 0.75;
-  margin-top: 1px;
+  margin-top: 4px;
 }
 
-/* ── День и таймер ── */
-.sp-tab__dayrow {
+/* ── День и таймер (макет: круг слева, справа таймер + прогресс) ── */
+.sp-tab__dayblock {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 12px;
+  gap: 10px;
   margin-top: 6px;
 }
 
 .sp-tab__daycircle {
   position: relative;
-  width: 62px;
-  height: 62px;
+  width: 86px;
+  height: 86px;
   flex: 0 0 auto;
 }
 .sp-tab__daycircle img { width: 100%; height: 100%; display: block; }
+.sp-tab__daycircle-label {
+  position: absolute;
+  top: 22%;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: #3a2a1a;
+}
 .sp-tab__daycircle b {
   position: absolute;
   inset: 0;
+  padding-top: 12px; /* номер под подписью «ДЕНЬ» — оптический центр диска */
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: 'Cinzel', serif;
-  font-size: 22px;
+  font-size: 30px;
   font-weight: 700;
+  line-height: 1;
   color: #3a2a1a;
+}
+
+.sp-tab__dayinfo {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .sp-tab__timer {
   position: relative;
-  width: 190px;
-  max-width: 56%;
-  height: 44px;
+  width: 148px;
+  max-width: 100%;
+  height: 38px;
+  align-self: center;
 }
 .sp-tab__timer-bg { width: 100%; height: 100%; display: block; }
 .sp-tab__timer-text {
   position: absolute;
   inset: 0;
   /* Песочные часы впечатаны в панель слева — текст смещаем правее. */
-  left: 34px;
+  left: 30px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #3a2a1a;
@@ -190,7 +223,6 @@
 /* ── Прогресс сезона ── */
 .sp-tab__progress {
   flex: 0 0 auto;
-  margin-top: 6px;
 }
 .sp-tab__progress-label {
   display: block;
@@ -200,8 +232,8 @@
   margin-bottom: 3px;
 }
 .sp-tab__progress-track {
-  height: 12px;
-  border-radius: 7px;
+  height: 14px;
+  border-radius: 8px;
   background: #e2cda4;
   border: 1px solid #c9ab72;
   overflow: hidden;
@@ -235,10 +267,25 @@
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   /* Нативный скроллбар прячем: мобильный экран, желоб только съедает ширину
-     колонок на десктопе. */
+     колонок на десктопе. Справа место под декоративный скроллбар с макета. */
   scrollbar-width: none;
+  padding-right: 12px;
+  box-sizing: border-box;
 }
 .sp-tab__list::-webkit-scrollbar { display: none; }
+
+/* Декоративный золотой скроллбар (38_vertical_scrollbar) у правого края
+   списка — визуальный индикатор с макета, скролл остаётся нативным. */
+.sp-tab__scrollbar {
+  position: absolute;
+  top: 64px; /* ниже заголовков колонок */
+  right: 0;
+  width: 10px;
+  /* img — replaced element: top/bottom его не растянут, высоту задаём явно. */
+  height: calc(100% - 68px);
+  object-fit: fill;
+  pointer-events: none;
+}
 
 .sp-tab__row {
   display: grid;
@@ -311,41 +358,39 @@
 }
 .sp-tab__daymark.is-future { opacity: 0.45; }
 
-/* Ячейка награды */
+/* Ячейка награды (макет: иконка слева, количество справа от неё,
+   галочка у правого края по вертикальному центру) */
 .sp-tab__cell {
   position: relative;
   min-width: 0;
-  min-height: 62px;
+  min-height: 48px;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  gap: 1px;
-  padding: 4px 2px;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 8px;
   border-radius: 10px;
   background: rgba(255, 248, 230, 0.6);
   border: 1px solid #dcc391;
 }
 .sp-tab__cell-bg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 10px;
+  display: none; /* не используется — см. комментарий в JSX */
 }
 .sp-tab__cell-icon {
   position: relative;
-  width: 30px;
-  height: 30px;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
   object-fit: contain;
 }
 .sp-tab__cell-amount {
   position: relative;
-  font-size: 10.5px;
+  min-width: 0;
+  font-size: 11px;
   font-weight: 800;
   line-height: 1.1;
-  text-align: center;
-  max-width: 100%;
+  text-align: left;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -359,14 +404,14 @@
   color: #6b4f23;
 }
 .sp-tab__cell-empty { opacity: 0.4; font-size: 12px; }
-/* Галочка «забрано» — маленькая, правый верхний угол, не перекрывает
-   иконку награды и число. */
+/* Галочка «забрано» — справа по вертикальному центру, как на макете. */
 .sp-tab__cell-check {
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 16px;
-  height: 16px;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  width: 18px;
+  height: 18px;
 }
 /* Замочек некупленного тира — маленький, правый нижний угол. */
 .sp-tab__cell-lock {
@@ -386,6 +431,9 @@
   grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
   gap: 5px;
   margin-top: 2px;
+  /* Как у списка — место под декоративный скроллбар, колонки выровнены. */
+  padding-right: 12px;
+  box-sizing: border-box;
 }
 .sp-tab__colcta-btn {
   min-width: 0;
@@ -412,7 +460,7 @@
 }
 .sp-tab__cell.is-future { opacity: 0.45; }
 .sp-tab__cell.is-track-locked { opacity: 0.5; }
-.sp-tab__cell.is-claimed { border-color: #8fae5c; }
+.sp-tab__cell.is-claimed { border-color: #8fae5c; padding-right: 26px; }
 .sp-tab__cell:disabled { opacity: inherit; }
 .sp-tab__cell.is-future:disabled,
 .sp-tab__cell.is-track-locked:disabled { opacity: inherit; }
@@ -422,19 +470,27 @@
   50% { transform: scale(1.045); opacity: 0.88; }
 }
 
-/* ── Подсказка про скролл ── */
+/* ── Разделитель + подсказка про скролл ── */
+.sp-tab__divider {
+  flex: 0 0 auto;
+  width: 72%;
+  max-width: 270px;
+  display: block;
+  margin: 4px auto 0;
+}
 .sp-tab__scrollhint {
   flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  margin-top: 4px;
+  margin-top: 2px;
   font-size: 11px;
   font-weight: 600;
   opacity: 0.8;
 }
-.sp-tab__scrollhint img { width: 16px; height: 16px; }
+.sp-tab__scrollhint-diamond { width: 10px; height: 10px; }
+.sp-tab__scrollhint-arrow { width: 14px; height: 14px; }
 
 /* ── Нижние кнопки ── */
 .sp-tab__footer {
@@ -449,20 +505,22 @@
   flex: 1 1 0;
   min-width: 0;
 }
-.sp-tab__claimall > img {
+.sp-tab__claimall > img,
+.sp-tab__upgrade > img {
   width: 100%;
   display: block;
 }
 .sp-tab__claimall:active:not(:disabled),
 .sp-tab__upgrade:active:not(:disabled) { transform: scale(0.97); }
 .sp-tab__claimall:disabled { opacity: 0.5; }
-/* У PNG кнопки 39 русский текст впечатан в центр — для EN/ZH поверх рисуется
-   локализованный текст. Подложка обязана быть НЕПРОЗРАЧНОЙ и в цвет центра
-   кнопки, иначе впечатанный текст просвечивает и получается двойная надпись
-   (баг: EN+RU одновременно). inset перекрывает всю зону впечатанного текста. */
+/* У PNG кнопок 39/40 русский текст впечатан в центр — для EN/ZH поверх
+   рисуется локализованный текст. Подложка обязана быть НЕПРОЗРАЧНОЙ и в цвет
+   центра кнопки, иначе впечатанный текст просвечивает и получается двойная
+   надпись (баг: EN+RU одновременно). inset перекрывает всю зону
+   впечатанного текста с запасом. */
 .sp-tab__btn-text {
   position: absolute;
-  inset: 16% 6%;
+  inset: 14% 5%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -479,30 +537,8 @@
   color: #fdf6e3;
   text-shadow: 0 1px 2px rgba(20, 40, 90, 0.6);
 }
-
-/* Кнопка «Улучшить пропуск» — чистый CSS (PNG 40 с впечатанным RU-текстом
-   не используется): золотой градиент, рамка и тень в стиле экрана. */
-.sp-tab__upgrade {
-  min-height: 44px;
-  border-radius: 12px;
+.sp-tab__btn-text--gold {
   background: linear-gradient(180deg, #fbb82c 0%, #e9930d 100%);
-  border: 1px solid #b97a12;
-  box-shadow: 0 2px 6px rgba(58, 42, 26, 0.3), inset 0 1px 0 rgba(255, 240, 200, 0.65);
-}
-.sp-tab__upgrade:disabled { opacity: 0.6; }
-.sp-tab__upgrade-text {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 100%;
-  padding: 10px 6px;
-  box-sizing: border-box;
-  font-family: 'Cinzel', serif;
-  font-weight: 700;
-  font-size: 13px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  text-align: center;
   color: #4a3208;
   text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
 }
@@ -641,19 +677,19 @@
 @media (max-width: 380px) {
   .sp-tab__inner { padding-left: 6px; padding-right: 6px; }
   .sp-tab__title-text { font-size: 16px; }
-  .sp-tab__timer { width: 168px; height: 40px; }
-  .sp-tab__timer-text { font-size: 12.5px; }
-  .sp-tab__daycircle { width: 54px; height: 54px; }
-  .sp-tab__daycircle b { font-size: 19px; }
+  .sp-tab__daycircle { width: 74px; height: 74px; }
+  .sp-tab__daycircle-label { font-size: 8.5px; }
+  .sp-tab__daycircle b { font-size: 25px; padding-top: 10px; }
+  .sp-tab__timer { width: 128px; height: 34px; }
+  .sp-tab__timer-text { font-size: 11.5px; left: 26px; }
   .sp-tab__row { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
   .sp-tab__colcta { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
   .sp-tab__colcta-btn { font-size: 9.5px; padding: 6px 3px; }
   .sp-tab__daymark { width: 30px; height: 30px; }
   .sp-tab__daymark b { font-size: 11px; }
-  .sp-tab__cell { min-height: 56px; }
-  .sp-tab__cell-icon { width: 26px; height: 26px; }
+  .sp-tab__cell { min-height: 44px; padding: 3px 6px; gap: 4px; }
+  .sp-tab__cell-icon { width: 24px; height: 24px; }
   .sp-tab__cell-amount { font-size: 9.5px; }
   .sp-tab__colprice { font-size: 9.5px; }
   .sp-tab__btn-text { font-size: 11px; }
-  .sp-tab__upgrade-text { font-size: 11px; }
 }

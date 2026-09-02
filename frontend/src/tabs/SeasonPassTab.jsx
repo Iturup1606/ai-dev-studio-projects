@@ -56,14 +56,15 @@ const BUY_OPTION_UPGRADE = { productId: 'season_pass_diamond', labelKey: 'season
 // инвойса (тот же паттерн, что в RealShopPanel.handleBuyStars).
 const RECONCILE_DELAYS_MS = [2000, 3000, 5000, 8000, 12000];
 
-function pad2(n) { return String(n).padStart(2, '0'); }
-
-/** «12д 04:31:08», а если осталось меньше суток — «04:31:08». */
+/** «22д 11ч» как на макете; без дней — «11ч», без часов — «45м». */
 function formatCountdown(ms, t) {
   const totalSec = Math.max(0, Math.floor(ms / 1000));
   const d = Math.floor(totalSec / 86400);
-  const hms = `${pad2(Math.floor((totalSec % 86400) / 3600))}:${pad2(Math.floor((totalSec % 3600) / 60))}:${pad2(totalSec % 60)}`;
-  return d > 0 ? t('seasonPass.timerLong', { d, time: hms }) : hms;
+  const h = Math.floor((totalSec % 86400) / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  if (d > 0) return t('seasonPass.timeDH', { d, h });
+  if (h > 0) return t('seasonPass.timeH', { h });
+  return t('seasonPass.timeM', { m });
 }
 
 /** t() с фолбэком на сырое значение, если ключа редкости нет в словаре. */
@@ -296,8 +297,11 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
             <img className="sp-tab__title-bg" src={SP('28_title_panel')} alt="" aria-hidden />
             <span className="sp-tab__title-text">{t('seasonPass.title')}</span>
           </div>
-          <div className="sp-tab__season">{t('seasonPass.seasonName')}</div>
-          <div className="sp-tab__hint">{t('seasonPass.hint')}</div>
+          <div className="sp-tab__season">
+            <img src={SP('20_small_gold_diamond')} alt="" aria-hidden />
+            <span>{t('seasonPass.seasonName')}</span>
+            <img src={SP('20_small_gold_diamond')} alt="" aria-hidden />
+          </div>
         </div>
 
         {!sp ? (
@@ -308,23 +312,31 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
           )
         ) : (
           <>
-            {/* ── День сезона и таймер ── */}
-            <div className="sp-tab__dayrow">
+            {/* ── День сезона и таймер — как на макете: слева большой круг
+                «ДЕНЬ + номер», справа капсула таймера, «День X / Y»
+                и прогресс-бар; хинт под всем блоком ── */}
+            <div className="sp-tab__dayblock">
               <div className="sp-tab__daycircle">
                 <img src={SP('30_day_circle_frame')} alt="" aria-hidden />
+                <span className="sp-tab__daycircle-label">
+                  {tr(t, 'seasonPass.dayLabel', locale === 'zh' ? '天' : (locale === 'en' ? 'DAY' : 'ДЕНЬ'))}
+                </span>
                 <b>{sp.currentDay}</b>
               </div>
-              <div className="sp-tab__timer">
-                <img className="sp-tab__timer-bg" src={SP('31_timer_panel')} alt="" aria-hidden />
-                <span className="sp-tab__timer-text">{formatCountdown(remaining, t)}</span>
+              <div className="sp-tab__dayinfo">
+                <div className="sp-tab__timer">
+                  <img className="sp-tab__timer-bg" src={SP('31_timer_panel')} alt="" aria-hidden />
+                  <span className="sp-tab__timer-text">{formatCountdown(remaining, t)}</span>
+                </div>
+                <div className="sp-tab__progress">
+                  <span className="sp-tab__progress-label">{t('seasonPass.dayOf', { current: sp.currentDay, total: totalDays })}</span>
+                  <div className="sp-tab__progress-track">
+                    <i style={{ width: `${progressPct}%` }} />
+                  </div>
+                </div>
               </div>
             </div>
-            <div className="sp-tab__progress">
-              <span className="sp-tab__progress-label">{t('seasonPass.dayOf', { current: sp.currentDay, total: totalDays })}</span>
-              <div className="sp-tab__progress-track">
-                <i style={{ width: `${progressPct}%` }} />
-              </div>
-            </div>
+            <div className="sp-tab__hint">{t('seasonPass.hint')}</div>
 
             {/* ── Таблица наград: строка = день, колонки = дорожки ── */}
             <div className="sp-tab__listwrap">
@@ -376,7 +388,11 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                           else if (trackLocked) setBuyOpen(true);
                         }}
                       >
-                        {cell.claimed && <img className="sp-tab__cell-bg" src={SP('36_reward_cell_checked')} alt="" aria-hidden />}
+                        {/* Фон 36_reward_cell_checked НЕ используем: его
+                            впечатанные красный кристалл и вторая галочка
+                            конфликтуют с контентом ячейки и расходятся с
+                            макетом (там забранная ячейка — пергамент + галочка
+                            14 справа по центру). */}
                         <CellContent reward={cell.reward} t={t} />
                         {cell.claimed && <img className="sp-tab__cell-check" src={SP('14_green_checkmark')} alt="✓" />}
                         {trackLocked && <span className="sp-tab__cell-lock" aria-hidden>🔒</span>}
@@ -386,6 +402,9 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                 </div>
               ))}
               </div>
+              {/* Декоративный золотой скроллбар у правого края (как на макете);
+                  реальный скролл — нативный, скрытый. */}
+              <img className="sp-tab__scrollbar" src={SP('38_vertical_scrollbar')} alt="" aria-hidden />
             </div>
 
             {/* ── Кнопки покупки платных дорожек: полоса под списком,
@@ -417,10 +436,14 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
               </div>
             )}
 
-            {/* ── Подсказка про скролл ── */}
+            {/* ── Разделитель + подсказка про скролл (ромбы по бокам,
+                как на макете) ── */}
+            <img className="sp-tab__divider" src={SP('19_ornament_divider_long')} alt="" aria-hidden />
             <div className="sp-tab__scrollhint">
-              <img src={SP('22_down_arrow_gold')} alt="" aria-hidden />
+              <img className="sp-tab__scrollhint-diamond" src={SP('20_small_gold_diamond')} alt="" aria-hidden />
+              <img className="sp-tab__scrollhint-arrow" src={SP('22_down_arrow_gold')} alt="" aria-hidden />
               <span>{t('seasonPass.scrollHint', { from: Math.min(sp.currentDay + 3, totalDays) })}</span>
+              <img className="sp-tab__scrollhint-diamond" src={SP('20_small_gold_diamond')} alt="" aria-hidden />
             </div>
 
             {/* ── Нижние кнопки ── */}
@@ -446,16 +469,18 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                   <span>{t('seasonPass.maxPass')}</span>
                 </div>
               ) : (
-                /* Чистый CSS вместо PNG 40: у PNG русский текст впечатан и
-                   конфликтует с локализованным поверх. Градиент/рамка/тень —
-                   в стиле экрана, текст через t() для всех локалей. */
                 <button
                   type="button"
                   className="sp-tab__upgrade"
                   disabled={busy}
                   onClick={() => setBuyOpen(true)}
                 >
-                  <span className="sp-tab__upgrade-text">{t('seasonPass.upgradePass')}</span>
+                  <img src={SP('40_get_pass_button')} alt="" aria-hidden />
+                  {/* Как и у кнопки 39: для EN/ZH — свой текст поверх
+                      на непрозрачной подложке в цвет кнопки (см. CSS). */}
+                  {locale !== 'ru' && (
+                    <span className="sp-tab__btn-text sp-tab__btn-text--gold">{t('seasonPass.upgradePass')}</span>
+                  )}
                 </button>
               )}
             </footer>

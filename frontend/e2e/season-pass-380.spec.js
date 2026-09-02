@@ -51,7 +51,14 @@ test('season pass на 380px: вёрстка, замочки ячеек, кно�
   await page.locator('.castle-hub__season-pass').click();
 
   await expect(page.locator('.sp-tab')).toBeVisible({ timeout: 10000 });
-  // Оверлея колонки больше нет — замочки маленькие в углах приглушённых ячеек.
+  // Блок дня по макету: большой круг с подписью «DAY» + номер, капсула таймера.
+  await expect(page.locator('.sp-tab__daycircle-label')).toHaveText('DAY');
+  await expect(page.locator('.sp-tab__daycircle b')).toHaveText('8');
+  // Декоративный золотой скроллбар у правого края списка.
+  await expect(page.locator('.sp-tab__scrollbar')).toHaveCount(1);
+  // Нижние кнопки — PNG-ассеты.
+  await expect(page.locator('.sp-tab__upgrade img[src*="40_get_pass_button"]')).toBeVisible();
+  // Оверлея колонки нет — замочки маленькие в углах приглушённых ячеек.
   await expect(page.locator('.sp-tab__coloverlay')).toHaveCount(0);
   await expect(page.locator('.sp-tab__cell.is-track-locked .sp-tab__cell-lock').first()).toBeVisible();
   // Кнопки покупки колонок под списком.
