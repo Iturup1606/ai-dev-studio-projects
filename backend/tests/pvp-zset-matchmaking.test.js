@@ -179,8 +179,9 @@ test('ZSET-топ арены совпадает по составу с legacy-с
     fromZset.map((r) => r.id),
     Object.values(users).sort((a, b) => b.arenaRating - a.arenaRating).slice(0, 10).map((u) => u.id),
   );
-  // Форма записи не разъехалась с legacy: те же поля.
+  // Форма записи не разъехалась с legacy: те же поля. frame — рамка портрета,
+  // добавлена осознанно (ui(rating): рамки в рейтингах, equippedFrame → борт).
   assert.deepEqual(Object.keys(fromZset[0]).sort(), [
-    'arenaRating', 'firstName', 'id', 'lordAvatarTemplateId', 'losses', 'power', 'rank', 'seasonPoints', 'wins',
+    'arenaRating', 'firstName', 'frame', 'id', 'lordAvatarTemplateId', 'losses', 'power', 'rank', 'seasonPoints', 'wins',
   ]);
 });
