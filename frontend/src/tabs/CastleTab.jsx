@@ -417,6 +417,12 @@ export function QueueTimer({ finishAt, label, onSpeedup, resources }) {
 // Здания, которые улучшаются прямо на карте города.
 const MOVED_TO_TOWN_MAP = new Set(['gold_mine', 'sawmill', 'quarry', 'iron_mine', 'arena', 'kuznitsa']);
 
+// Улучшения БЕЗ здания на карте города (запрос игроков: «Казарму и Сокровищницу
+// убрали с карты?»). Они работают как пассивные бонусы и спрайта не имеют —
+// помечаем бейджем, чтобы их не искали на карте. Академия здесь не числится:
+// её визуал на карте — Институт.
+const NO_MAP_VISUAL = new Set(['kazarma', 'sokrovischnitsa', 'laboratoriya']);
+
 // speedupCostFor переехала в app/gameUiShared (2.0.28) — единственная клиентская
 // копия серверной формулы ускорения, общая с IsoTownMap; паритет с сервером
 // стережёт backend/tests/speedup-cost-mirror.test.js.
@@ -491,7 +497,14 @@ export function CastleUpgradesSection({ buildings, resources, onUpgrade, castleL
                 <span className="cu-lvl-badge">{t('common.lvlShort', { n: lvl })}</span>
               </div>
               <div className="cu-info">
-                <p className="cu-name">{upg.nameKey ? t(upg.nameKey) : upg.name}</p>
+                <p className="cu-name">
+                  {upg.nameKey ? t(upg.nameKey) : upg.name}
+                  {NO_MAP_VISUAL.has(upg.id) && (
+                    <span className="cu-internal-badge" title={t('castle.build.internalHint')}>
+                      {t('castle.build.internalBadge')}
+                    </span>
+                  )}
+                </p>
                 <p className="cu-desc">{upg.descKey ? t(upg.descKey) : upg.desc}</p>
                 <p className="cu-bonus">{bonusParams ? t(upg.bonusKey, bonusParams) : t('common.loading')}</p>
               </div>

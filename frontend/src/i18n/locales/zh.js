@@ -1161,6 +1161,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       constructing: '建造：{name}',
       castleBusy: '🏰 城堡正在升级——建筑建造不可用',
       needCastle: '🔒 城堡{n}级 →',
+      internalBadge: '内部升级',
+      internalHint: '此升级自动生效，不会显示在城堡地图上',
     },
     display: {
       hint: '将英雄放入展示位——为整座城堡提供永久加成',

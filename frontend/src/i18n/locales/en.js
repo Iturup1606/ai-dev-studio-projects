@@ -1162,6 +1162,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       constructing: 'Building: {name}',
       castleBusy: '🏰 The castle is upgrading — building construction is unavailable',
       needCastle: '🔒 Castle Lv. {n} →',
+      internalBadge: 'Internal upgrade',
+      internalHint: 'This upgrade works automatically and is not shown on the castle map',
     },
     display: {
       hint: 'Place heroes into slots — they grant permanent bonuses to the whole castle',

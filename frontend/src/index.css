@@ -7453,6 +7453,14 @@ html, body, #root {
 }
 .cu-info { min-width: 0; }
 .cu-name  { margin: 0 0 1px; font-size: 13px; font-weight: 700; color: var(--text-main); }
+/* Бейдж «внутреннее улучшение» — у зданий без спрайта на карте города,
+   чтобы их не искали на карте (запрос игроков про Казарму/Сокровищницу). */
+.cu-internal-badge {
+  display: inline-block; margin-left: 6px; padding: 1px 6px;
+  font-size: 9px; font-weight: 700; vertical-align: 2px;
+  color: var(--text-dim); border: 1px solid rgba(200,212,232,0.3);
+  border-radius: 999px; cursor: help;
+}
 .cu-desc  { margin: 0 0 2px; font-size: 10px; color: var(--text-dim); }
 .cu-bonus { margin: 0; font-size: 10px; color: var(--cu-color, var(--gold)); font-weight: 700; }
 
