@@ -311,8 +311,9 @@ const RARE_SIGNATURE_POOL = ['rune_shard', 'blood_crystal', 'magic_essence', 'si
  * 2.0.23 (решение владельца): «начиная с эпических — 3 эпических материала,
  * для каждого шмота разные, количество зависит от редкости».
  *
- * Эпик поднят с 2 материалов до 3, легендарка уже брала 3. Количество по-прежнему
- * растёт с редкостью: 6 штук у эпика, 9 у легендарки.
+ * Эпик поднят с 2 материалов до 3, легендарка уже брала 3. Количество растёт
+ * с редкостью: 5 штук у эпика (было 6 — игроки: «слишком много», 02.09),
+ * 9 у легендарки. Лесенка монотонна: редкое 4 < эпическое 5 < легендарное 9.
  *
  * Эпических трофеев в игре ровно четыре (boss_heart идёт отдельным обязательным
  * материалом, temper_core и reforge_rune заняты заточкой и перековкой), поэтому
@@ -321,7 +322,7 @@ const RARE_SIGNATURE_POOL = ['rune_shard', 'blood_crystal', 'magic_essence', 'si
  */
 const GEAR_SIGNATURE = {
   rare:      { pool: RARE_SIGNATURE_POOL, pick: 1, qty: 4 },
-  epic:      { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 6 },
+  epic:      { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 5 },
   legendary: { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 9 },
 };
 

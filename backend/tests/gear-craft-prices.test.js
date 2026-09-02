@@ -130,7 +130,7 @@ test('начиная с эпических — три РАЗНЫХ именны�
   // для каждого шмота разные, количество зависит от редкости». Эпик поднят
   // с двух материалов до трёх, легендарка уже брала три.
   const EPIC = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
-  const qtyByRarity = { epic: 6, legendary: 9 };
+  const qtyByRarity = { epic: 5, legendary: 9 }; // эпик снижен 6→5 (02.09, «слишком много»)
   for (const rarity of ['epic', 'legendary']) {
     for (const r of CRAFT_RECIPES.filter((x) => x.rarity === rarity)) {
       const named = Object.keys(r.materials).filter((m) => EPIC.includes(m));
