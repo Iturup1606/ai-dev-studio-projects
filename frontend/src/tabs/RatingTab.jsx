@@ -3,7 +3,8 @@ import { createPortal } from 'react-dom';
 import { api } from '../utils/api';
 import { heroCardInsertSrc, resolveLordAvatarTemplateId } from '../data/heroesCatalog';
 import TabTitleRow from '../components/TabTitleRow';
-import { fmt } from '../utils/gameFormat';
+import { fmtFull } from '../utils/gameFormat';
+import { frameArtSrc } from '../utils/avatarFrames';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { useI18n } from '../i18n';
 import './RatingTab.css';
@@ -103,14 +104,22 @@ function rankBadgeClass(rank) {
   return '';
 }
 
-function LordAvatar({ templateId, className = 'rt-row__avatar' }) {
+function LordAvatar({ templateId, frame, className = 'rt-row__avatar' }) {
   const tid = resolveLordAvatarTemplateId({ lordAvatarTemplateId: templateId });
   // 1.9.83: тот же арт, что в профиле и внутри карточки героя (card-insert).
   // Кодексный портрет — поясной кроп, и аватарка в рейтинге не совпадала с той,
   // что игрок видит у себя в профиле.
+  // Рамка портрета (запрос игроков): CSS-свечение по id рамки + арт-оверлей у
+  // founder/season/beta (тот же класс .profile-cosmetic-frame, что в профиле).
+  // Обертка нужна, потому что у круга overflow:hidden — оверлей кладём сиблингом.
+  const frameId = frame && frame !== 'frame_none' ? frame : null;
+  const art = frameArtSrc(frameId);
   return (
-    <div className={className}>
-      <img key={tid} src={heroCardInsertSrc(tid)} alt="" loading="lazy" decoding="async" />
+    <div className={`${className}-wrap`}>
+      <div className={`${className} ${frameId ? `rt-avatar-frame--${frameId}` : ''}`}>
+        <img key={tid} src={heroCardInsertSrc(tid)} alt="" loading="lazy" decoding="async" />
+      </div>
+      {art && <img className="profile-cosmetic-frame" src={art} alt="" aria-hidden />}
     </div>
   );
 }
@@ -124,7 +133,7 @@ function EntryAvatar({ isGuild, entry, className }) {
       </div>
     );
   }
-  return <LordAvatar templateId={entry.lordAvatarTemplateId} className={className} />;
+  return <LordAvatar templateId={entry.lordAvatarTemplateId} frame={entry.frame} className={className} />;
 }
 
 /** Карточка подиума (макет rating-v2: 1 место по центру, 2 слева, 3 справа). */
@@ -170,7 +179,9 @@ function metricValue(mode, entry) {
 
 function metricFor(mode, entry) {
   const icon = MODES.find((item) => item.id === mode)?.icon;
-  return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmt(metricValue(mode, entry))}</>;
+  // Полные числа (запрос игроков): в доске места решают десятки очков, и «1.5K»
+  // скрывало реальное отставание. Compact fmt остаётся для казны и цен.
+  return <><RatingIcon src={icon} className="rt-row__metric-icon" /> {fmtFull(metricValue(mode, entry))}</>;
 }
 
 /**
@@ -539,7 +550,7 @@ export default function RatingTab({
                   <em className="rt-row__name-sub">
                     {/* Мощь альянса — строкой под названием (просьба владельца). */}
                     {isGuild
-                      ? <>{t('alliance.overview.power')}: {fmt(entry.totalPower ?? 0)}</>
+                      ? <>{t('alliance.overview.power')}: {fmtFull(entry.totalPower ?? 0)}</>
                       : metricFor(mode, entry)}
                   </em>
                 </span>
@@ -570,7 +581,7 @@ export default function RatingTab({
               {metricFor(mode, myEntry)}
               {myTarget?.gap != null && (
                 <em className="rt-myrow__gap">
-                  {t('rating.gapToPlace', { place: myTarget.place, n: fmt(myTarget.gap) })}
+                  {t('rating.gapToPlace', { place: myTarget.place, n: fmtFull(myTarget.gap) })}
                 </em>
               )}
             </span>

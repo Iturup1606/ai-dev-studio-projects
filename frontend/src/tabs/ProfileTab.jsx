@@ -20,6 +20,7 @@ import AccountUpgrade from '../components/AccountUpgrade';
 import PurchaseHistorySection from '../components/PurchaseHistorySection';
 import { estimateHeroPower } from '../components/HeroCard';
 import { fmt } from '../app/gameUiShared';
+import { FRAME_ART } from '../utils/avatarFrames';
 
 const LazyWeb3TokenPanel = lazy(() => import('../components/Web3TokenPanel'));
 
@@ -1583,12 +1584,7 @@ function crownNode(crownId) {
   return <span className={`profile-cosmetic-crown profile-cosmetic-crown--css profile-crown--${crownId}`} aria-hidden>♛</span>;
 }
 // Art-backed frames render their own webp over the avatar; the rest are CSS-only
-// glows. Keys must match visual-catalog.json → cosmetics.
-const FRAME_ART = {
-  founder_frame: '/images/ui/cosmetics/exclusive-frame.webp',
-  season_elite_frame: '/images/ui/cosmetics/season-elite-frame.webp',
-  beta_winner_frame: '/images/rating/icons/reward-beta-frame.webp',
-};
+// glows. Пути — из utils/avatarFrames.js (единый источник, его же читает рейтинг).
 
 function frameOverlayNode(frameId) {
   const src = FRAME_ART[frameId];

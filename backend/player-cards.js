@@ -35,7 +35,9 @@ const { playerGlory } = require('./glory');
  */
 // v5: + glory (слава игрока) — гильдейский лидерборд сортируется по сумме славы
 // участников и теперь читается из карточек без полного loadAllUsers.
-const CARD_VERSION = 5;
+// v6: + frame (equippedFrame) — рейтинги рисуют рамку портрета; без поля в
+// карточке читателю пришлось бы грузить профиль ради одной строки.
+const CARD_VERSION = 6;
 
 /**
  * Причина бана в карточке урезается: setAdminBan разрешает 300 символов, а в
@@ -130,6 +132,8 @@ function buildPlayerCard(user, heroPowerFn) {
     username: user.username || null,
     emailLower: user.emailLower || (user.email ? String(user.email).toLowerCase() : null),
     avatar: user.lordAvatarTemplateId || user.heroes?.[0]?.templateId || DEFAULT_LORD_AVATAR,
+    // Рамка портрета — рейтинги рисуют её из карточки (2.x, запрос игроков).
+    frame: user.equippedFrame || 'frame_none',
     gender: user.gender || 'male',
     lordLevel: user.lordLevel ?? user.level ?? 1,
     heroesCount: Array.isArray(user.heroes) ? user.heroes.length : 0,

@@ -313,8 +313,28 @@ describe('паритет гидрации: карточка === профиль',
     assert.ok(size < 1024, `карточка ${size} Б — превысила бюджет 1 КБ`);
     // И все поля, нужные мапперам, на месте.
     for (const key of ['heroesCount', 'power', 'prosperity', 'mapStages', 'topBuildings',
-      'winsPvp', 'seasonPvpWins', 'seasonPvpLosses', 'arenaRating', 'castleLevel', 'gender']) {
+      'winsPvp', 'seasonPvpWins', 'seasonPvpLosses', 'arenaRating', 'castleLevel', 'gender', 'frame']) {
       assert.ok(card[key] !== undefined, `в карточке нет поля ${key}`);
     }
+  });
+
+  // Рамка портрета в рейтингах (запрос игроков): карточка несёт equippedFrame,
+  // записи борта — поле frame; без рамки у игрока читается 'frame_none'.
+  it('рамка портрета проходит из профиля в карточку и в записи борта', async () => {
+    const framed = makeProfile(201, { equippedFrame: 'frame_gold' });
+    const plain = makeProfile(202);
+    const profiles = { [framed.id]: framed, [plain.id]: plain };
+    const card = buildPlayerCard(framed, heroPower);
+    assert.equal(card.frame, 'frame_gold');
+    assert.equal(buildPlayerCard(plain, heroPower).frame, 'frame_none');
+
+    await fillBoards(profiles);
+    const counters = { profileBatches: 0, profileIds: 0, cardBatches: 0, cardIds: 0 };
+    const rows = await LB.getZsetLeaderboard('power', {
+      users: {}, loadAllUsers: async () => profiles, heroPowerFn: heroPower,
+      storage: cardStorage(cardsOf(profiles), counters), limit: 50,
+    });
+    assert.equal(rows.find((r) => r.id === framed.id)?.frame, 'frame_gold');
+    assert.equal(rows.find((r) => r.id === plain.id)?.frame, 'frame_none');
   });
 });

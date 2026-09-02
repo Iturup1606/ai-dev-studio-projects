@@ -27,6 +27,18 @@ export function fmt(n) {
   return Math.floor(n).toString();
 }
 
+const FULL_LOCALE = { ru: 'ru-RU', en: 'en-US', zh: 'zh-CN' };
+
+/**
+ * Полное число с разделителями разрядов («1 528» вместо «1.5K»). Для таблиц
+ * рейтингов (запрос игроков): compact-формат обещает порядок, но в доске,
+ * где места решают десятки очков, игроку нужна точная цифра.
+ */
+export function fmtFull(n) {
+  const tag = FULL_LOCALE[currentLocale()] || FULL_LOCALE.en;
+  return Math.floor(Number(n) || 0).toLocaleString(tag);
+}
+
 /**
  * Каноничная нормализация ошибок API (2.x, дедуп WAVE 4).
  *

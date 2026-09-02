@@ -80,6 +80,12 @@ function avatarOf(u) {
   return isCardShape(u) ? (u.avatar || DEFAULT_LORD_AVATAR) : effectiveLordAvatarId(u);
 }
 
+// Рамка портрета: у профиля — equippedFrame, у карточки — готовое поле frame.
+// Старые записи без поля читаются как frame_none (без рамки, как раньше).
+function frameOf(u) {
+  return isCardShape(u) ? (u.frame || 'frame_none') : (u.equippedFrame || 'frame_none');
+}
+
 function topBuildingsOf(u) {
   if (isCardShape(u)) return Array.isArray(u.topBuildings) ? u.topBuildings : [];
   const BP = require('./buildings-progression');
@@ -128,6 +134,7 @@ function powerEntry(u, heroPowerFn) {
     id: u.id,
     firstName: displayLordName(u),
     lordAvatarTemplateId: avatarOf(u),
+    frame: frameOf(u),
     power: powerOf(u, heroPowerFn),
     heroCount: heroCountOf(u),
     wins: u.wins || 0,
@@ -141,6 +148,7 @@ function prosperityEntry(u) {
     id: u.id,
     firstName: displayLordName(u),
     lordAvatarTemplateId: avatarOf(u),
+    frame: frameOf(u),
     prosperity: prosperityOf(u),
     castleLevel: u.castleLevel || 1,
     topBuildings: topBuildingsOf(u),
@@ -153,6 +161,7 @@ function floorEntry(u) {
     id: u.id,
     firstName: displayLordName(u),
     lordAvatarTemplateId: avatarOf(u),
+    frame: frameOf(u),
     towerFloor: u.towerFloor || 0,
     pveTier: u.pveTier || 0,
     mapStages: mapStagesOf(u),
@@ -166,6 +175,7 @@ function winsEntry(u) {
     id: u.id,
     firstName: displayLordName(u),
     lordAvatarTemplateId: avatarOf(u),
+    frame: frameOf(u),
     wins: pvpWinsOf(u),           // «Чемпионы» ранжируются по PvP-победам
     gender: u.gender || 'male',
   };
@@ -299,6 +309,7 @@ function pvpEntry(u, heroPowerFn) {
     id: u.id,
     firstName: displayLordName(u),
     lordAvatarTemplateId: avatarOf(u),
+    frame: frameOf(u),
     arenaRating: u.arenaRating ?? 1000,
     seasonPoints: u.seasonPoints || 0,
     power: powerOf(u, heroPowerFn),

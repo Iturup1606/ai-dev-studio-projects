@@ -530,6 +530,7 @@ function buildPvpLeaderboard(users, heroPowerFn, limit = 50) {
         id: u.id,
         firstName: displayLordName(u),
         lordAvatarTemplateId: effectiveLordAvatarId(u),
+        frame: u.equippedFrame || 'frame_none',
         arenaRating: u.arenaRating || DEFAULT_RATING,
         seasonPoints: u.seasonPoints || 0,
         power: heroPowerFn(u),

@@ -753,3 +753,37 @@
   text-align: right;
   line-height: 1.1;
 }
+
+/* ── Рамки портретов в рейтинге (запрос игроков) ──
+   Обертка несёт внешние размеры: у круга overflow:hidden, и арт-оверлей
+   рамки (.profile-cosmetic-frame из index.css) кладётся сиблингом, как в
+   профиле. Значения свечения повторяют profile-rok-avatar-frame--*. */
+.rt-row__avatar-wrap {
+  position: relative;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+}
+.rt-podium__avatar-wrap {
+  position: relative;
+  width: 56px;
+  height: 56px;
+}
+.rt-podium__card--1 .rt-podium__avatar-wrap { width: 62px; height: 62px; }
+.rt-myrow__avatar-wrap {
+  position: relative;
+  flex: 0 0 40px;
+  width: 40px;
+  height: 40px;
+}
+.rt-avatar-frame--frame_bronze { box-shadow: 0 0 0 3px #c77b3a, 0 0 14px rgba(199,123,58,0.6); }
+.rt-avatar-frame--frame_silver { box-shadow: 0 0 0 3px #cfd6de, 0 0 14px rgba(207,214,222,0.6); }
+.rt-avatar-frame--frame_gold { box-shadow: 0 0 0 3px #e8b94d, 0 0 16px rgba(232,185,77,0.7); }
+.rt-avatar-frame--frame_mythic { box-shadow: 0 0 0 3px #7ce0ff, 0 0 20px rgba(124,224,255,0.85); animation: rtMythicPulse 2.4s ease-in-out infinite; }
+.rt-avatar-frame--season_elite_frame { box-shadow: 0 0 0 3px #b06cff, 0 0 16px rgba(176,108,255,0.7); }
+.rt-avatar-frame--founder_frame { box-shadow: 0 0 0 3px #e8b94d, 0 0 14px rgba(232,185,77,0.65); }
+.rt-avatar-frame--beta_winner_frame { box-shadow: 0 0 0 3px #d4323e, 0 0 22px rgba(218,54,63,0.82); }
+@keyframes rtMythicPulse {
+  0%,100% { box-shadow: 0 0 0 3px #7ce0ff, 0 0 14px rgba(124,224,255,0.55); }
+  50% { box-shadow: 0 0 0 3px #a8ecff, 0 0 26px rgba(124,224,255,0.95); }
+}
