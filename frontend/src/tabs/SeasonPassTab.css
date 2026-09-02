@@ -71,9 +71,8 @@
   align-items: center;
   justify-content: center;
   gap: 3px;
-  /* Полные числа (fmtFull) длиннее compact-формы — кегль и трекинг меньше. */
-  font-size: 10px;
-  letter-spacing: -0.3px;
+  /* Панель узкая — здесь компактный fmt (183K), кегль можно вернуть. */
+  font-size: 11px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
@@ -217,8 +216,8 @@
 }
 
 /* ── Таблица наград ──
-   listwrap — относительный контейнер: оверлеи колонок позиционируются по
-   видимой области и не зависят от прокрутки самого списка. */
+   listwrap — flex-обёртка списка: даёт margin-top и позволяет списку
+   занимать остаток высоты экрана (flex: 1 + min-height: 0). */
 .sp-tab__listwrap {
   position: relative;
   flex: 1 1 auto;
@@ -233,9 +232,10 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
-  /* Нативный скроллбар прячем: его желоб (до 17px на десктопе) ломал бы
-     совмещение оверлеев колонок с сеткой — они считаются от ширины listwrap. */
+  /* Нативный скроллбар прячем: мобильный экран, желоб только съедает ширину
+     колонок на десктопе. */
   scrollbar-width: none;
 }
 .sp-tab__list::-webkit-scrollbar { display: none; }
@@ -243,9 +243,9 @@
 .sp-tab__row {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 4px;
+  gap: 5px;
   align-items: stretch;
-  margin-bottom: 4px;
+  margin-bottom: 5px;
 }
 .sp-tab__row.is-current .sp-tab__cell {
   box-shadow: 0 0 0 2px #c9ab72 inset;
@@ -304,6 +304,7 @@
   justify-content: center;
   font-size: 13px;
   font-weight: 800;
+  line-height: 1;
   color: #3a2a1a;
   /* Светлый ореол — номер строки читается поверх пергаментного диска. */
   text-shadow: 0 1px 0 rgba(255, 248, 230, 0.9), 0 0 4px rgba(255, 248, 230, 0.85);
@@ -358,57 +359,51 @@
   color: #6b4f23;
 }
 .sp-tab__cell-empty { opacity: 0.4; font-size: 12px; }
+/* Галочка «забрано» — маленькая, правый верхний угол, не перекрывает
+   иконку награды и число. */
 .sp-tab__cell-check {
   position: absolute;
+  top: 3px;
   right: 3px;
-  bottom: 3px;
   width: 16px;
   height: 16px;
 }
-
-/* ── Оверлей неприобретённой платной колонки ──
-   Один на колонку (замки из ячеек убраны). Позиция повторяет сетку строки:
-   36px маркер + 3 равные колонки. Пергамент полупрозрачный, pointer-events
-   только у CTA — фон пропускает вертикальный скролл списка. */
-.sp-tab__coloverlay {
+/* Замочек некупленного тира — маленький, правый нижний угол. */
+.sp-tab__cell-lock {
   position: absolute;
-  top: 0;
-  bottom: 0;
-  z-index: 3; /* выше sticky-заголовка колонок (z-index: 2) */
-  width: calc((100% - 36px) / 3);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  right: 3px;
+  bottom: 3px;
+  font-size: 10px;
+  line-height: 1;
   pointer-events: none;
-  background: rgba(243, 226, 188, 0.72);
-  border-left: 1px solid rgba(201, 171, 114, 0.55);
-  border-right: 1px solid rgba(201, 171, 114, 0.55);
-  box-sizing: border-box;
+  filter: drop-shadow(0 1px 0 rgba(255, 248, 230, 0.85));
 }
-.sp-tab__coloverlay--gold { left: calc(36px + (100% - 36px) / 3); }
-.sp-tab__coloverlay--diamond { left: calc(36px + 2 * (100% - 36px) / 3); }
 
-.sp-tab__coloverlay-cta {
-  pointer-events: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  max-width: 92%;
-  padding: 10px 8px;
-  background: #fdf3da;
-  border: 1px solid #c9ab72;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(58, 42, 26, 0.25);
+/* ── Полоса кнопок покупки платных дорожек (под списком, по колонкам) ── */
+.sp-tab__colcta {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 5px;
+  margin-top: 2px;
+}
+.sp-tab__colcta-btn {
+  min-width: 0;
+  padding: 7px 4px;
+  border-radius: 10px;
+  font-size: 10.5px;
   font-weight: 800;
-  font-size: 11.5px;
   line-height: 1.15;
   text-align: center;
   color: #3a2a1a;
+  background: linear-gradient(180deg, #fdf3da, #f3e2bc);
+  border: 1px solid #c9ab72;
+  box-shadow: 0 1px 3px rgba(58, 42, 26, 0.18);
 }
-.sp-tab__coloverlay-cta:active:not(:disabled) { transform: scale(0.96); }
-.sp-tab__coloverlay-lock { font-size: 17px; line-height: 1; }
-.sp-tab__coloverlay-price { color: #6b4f23; font-size: 12px; }
+.sp-tab__colcta-btn--gold { border-color: #b98a2e; }
+.sp-tab__colcta-btn--diamond { border-color: #c25e4e; }
+.sp-tab__colcta-btn:active:not(:disabled) { transform: scale(0.97); }
+.sp-tab__colcta-btn:disabled { opacity: 0.6; }
 
 /* Состояния ячейки */
 .sp-tab__cell.is-claimable {
@@ -416,7 +411,7 @@
   animation: spTabPulse 1.6s ease-in-out infinite;
 }
 .sp-tab__cell.is-future { opacity: 0.45; }
-.sp-tab__cell.is-track-locked { opacity: 0.55; }
+.sp-tab__cell.is-track-locked { opacity: 0.5; }
 .sp-tab__cell.is-claimed { border-color: #8fae5c; }
 .sp-tab__cell:disabled { opacity: inherit; }
 .sp-tab__cell.is-future:disabled,
@@ -454,15 +449,14 @@
   flex: 1 1 0;
   min-width: 0;
 }
-.sp-tab__claimall > img,
-.sp-tab__upgrade > img {
+.sp-tab__claimall > img {
   width: 100%;
   display: block;
 }
 .sp-tab__claimall:active:not(:disabled),
 .sp-tab__upgrade:active:not(:disabled) { transform: scale(0.97); }
 .sp-tab__claimall:disabled { opacity: 0.5; }
-/* У PNG кнопок русский текст впечатан в центр — для EN/ZH поверх рисуется
+/* У PNG кнопки 39 русский текст впечатан в центр — для EN/ZH поверх рисуется
    локализованный текст. Подложка обязана быть НЕПРОЗРАЧНОЙ и в цвет центра
    кнопки, иначе впечатанный текст просвечивает и получается двойная надпись
    (баг: EN+RU одновременно). inset перекрывает всю зону впечатанного текста. */
@@ -485,8 +479,30 @@
   color: #fdf6e3;
   text-shadow: 0 1px 2px rgba(20, 40, 90, 0.6);
 }
-.sp-tab__btn-text--gold {
+
+/* Кнопка «Улучшить пропуск» — чистый CSS (PNG 40 с впечатанным RU-текстом
+   не используется): золотой градиент, рамка и тень в стиле экрана. */
+.sp-tab__upgrade {
+  min-height: 44px;
+  border-radius: 12px;
   background: linear-gradient(180deg, #fbb82c 0%, #e9930d 100%);
+  border: 1px solid #b97a12;
+  box-shadow: 0 2px 6px rgba(58, 42, 26, 0.3), inset 0 1px 0 rgba(255, 240, 200, 0.65);
+}
+.sp-tab__upgrade:disabled { opacity: 0.6; }
+.sp-tab__upgrade-text {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 10px 6px;
+  box-sizing: border-box;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
   color: #4a3208;
   text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
 }
@@ -630,11 +646,8 @@
   .sp-tab__daycircle { width: 54px; height: 54px; }
   .sp-tab__daycircle b { font-size: 19px; }
   .sp-tab__row { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
-  .sp-tab__coloverlay { width: calc((100% - 30px) / 3); }
-  .sp-tab__coloverlay--gold { left: calc(30px + (100% - 30px) / 3); }
-  .sp-tab__coloverlay--diamond { left: calc(30px + 2 * (100% - 30px) / 3); }
-  .sp-tab__coloverlay-cta { font-size: 10px; padding: 8px 5px; }
-  .sp-tab__coloverlay-lock { font-size: 14px; }
+  .sp-tab__colcta { grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
+  .sp-tab__colcta-btn { font-size: 9.5px; padding: 6px 3px; }
   .sp-tab__daymark { width: 30px; height: 30px; }
   .sp-tab__daymark b { font-size: 11px; }
   .sp-tab__cell { min-height: 56px; }
@@ -642,4 +655,5 @@
   .sp-tab__cell-amount { font-size: 9.5px; }
   .sp-tab__colprice { font-size: 9.5px; }
   .sp-tab__btn-text { font-size: 11px; }
+  .sp-tab__upgrade-text { font-size: 11px; }
 }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { api } from '../utils/api';
 import { openStarsInvoice } from '../platform';
 import { useI18n } from '../i18n';
-import { fmtFull } from '../utils/gameFormat';
+import { fmt, fmtFull } from '../utils/gameFormat';
 import { assetUrl } from '../utils/imageAssets';
 import { useBodyScrollLock } from '../components/GameButton';
 import { trackGameEvent } from '../utils/gameAnalytics';
@@ -278,7 +278,9 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
             {RES_SLOTS.map((slot) => (
               <span key={slot.key} className="sp-tab__res">
                 <img className="sp-tab__res-icon" src={SP(slot.icon)} alt="" aria-hidden />
-                <b>{fmtFull(resources?.[slot.key] || 0)}</b>
+                {/* Панель узкая: здесь компактный fmt (183K), полные числа —
+                    только в ячейках наград. */}
+                <b>{fmt(Math.floor(resources?.[slot.key] || 0))}</b>
               </span>
             ))}
             <button type="button" className="sp-tab__plus" onClick={() => onNavigate?.('shop')} aria-label="+">
@@ -324,10 +326,7 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
               </div>
             </div>
 
-            {/* ── Таблица наград: строка = день, колонки = дорожки ──
-                Обертка listwrap — относительный контейнер для оверлеев колонок:
-                сами оверлеи лежат СНАРУЖИ скроллера, поэтому всегда покрывают
-                видимую часть колонки и не зависят от прокрутки. */}
+            {/* ── Таблица наград: строка = день, колонки = дорожки ── */}
             <div className="sp-tab__listwrap">
               <div className="sp-tab__list" ref={listRef}>
               <div className="sp-tab__row sp-tab__row--head">
@@ -356,8 +355,8 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                   {TRACKS.map((tr) => {
                     const cell = row[tr.key] || {};
                     const owned = ownedTrack(tr.key);
-                    // Тир не куплен: награда видна сквозь приглушение, но ячейка
-                    // некликабельна — покупка идёт через оверлей всей колонки.
+                    // Тир не куплен: награда видна сквозь приглушение, маленький
+                    // замочек в углу, тап по ячейке ведёт в панель покупки.
                     const trackLocked = !owned && !!cell.reward;
                     const canClaim = !!cell.claimable && owned;
                     let cls = 'sp-tab__cell';
@@ -370,37 +369,53 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                         key={tr.key}
                         type="button"
                         className={cls}
-                        disabled={busy || !canClaim}
+                        disabled={busy || (!canClaim && !trackLocked)}
                         title={trackLocked ? t('seasonPass.locked') : undefined}
-                        onClick={() => { if (canClaim) claim(row.level, tr.key); }}
+                        onClick={() => {
+                          if (canClaim) claim(row.level, tr.key);
+                          else if (trackLocked) setBuyOpen(true);
+                        }}
                       >
                         {cell.claimed && <img className="sp-tab__cell-bg" src={SP('36_reward_cell_checked')} alt="" aria-hidden />}
                         <CellContent reward={cell.reward} t={t} />
                         {cell.claimed && <img className="sp-tab__cell-check" src={SP('14_green_checkmark')} alt="✓" />}
+                        {trackLocked && <span className="sp-tab__cell-lock" aria-hidden>🔒</span>}
                       </button>
                     );
                   })}
                 </div>
               ))}
               </div>
-              {/* Один оверлей на всю колонку неприобретённой платной дорожки
-                  (вместо замка в каждой ячейке). pointer-events только у CTA,
-                  чтобы пергамент не блокировал вертикальный скролл списка. */}
-              {TRACKS.filter((tr) => tr.key !== 'free' && !ownedTrack(tr.key)).map((tr) => (
-                <div key={tr.key} className={`sp-tab__coloverlay sp-tab__coloverlay--${tr.key}`}>
+            </div>
+
+            {/* ── Кнопки покупки платных дорожек: полоса под списком,
+                выровнена по колонкам сетки (не перекрывает награды) ── */}
+            {(!goldOwned || !diamondOwned) && (
+              <div className="sp-tab__colcta">
+                <span aria-hidden />
+                <span aria-hidden />
+                {!goldOwned ? (
                   <button
                     type="button"
-                    className="sp-tab__coloverlay-cta"
+                    className="sp-tab__colcta-btn sp-tab__colcta-btn--gold"
                     disabled={busy}
                     onClick={() => setBuyOpen(true)}
                   >
-                    <span className="sp-tab__coloverlay-lock" aria-hidden>🔒</span>
-                    <span className="sp-tab__coloverlay-label">{t(tr.key === 'gold' ? 'seasonPass.buyGold' : 'seasonPass.buyDiamond')}</span>
-                    <span className="sp-tab__coloverlay-price">${tr.usd}</span>
+                    {t('seasonPass.buyGold')} · $10
                   </button>
-                </div>
-              ))}
-            </div>
+                ) : <span aria-hidden />}
+                {!diamondOwned ? (
+                  <button
+                    type="button"
+                    className="sp-tab__colcta-btn sp-tab__colcta-btn--diamond"
+                    disabled={busy}
+                    onClick={() => setBuyOpen(true)}
+                  >
+                    {t('seasonPass.buyDiamond')} · $30
+                  </button>
+                ) : <span aria-hidden />}
+              </div>
+            )}
 
             {/* ── Подсказка про скролл ── */}
             <div className="sp-tab__scrollhint">
@@ -431,16 +446,16 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                   <span>{t('seasonPass.maxPass')}</span>
                 </div>
               ) : (
+                /* Чистый CSS вместо PNG 40: у PNG русский текст впечатан и
+                   конфликтует с локализованным поверх. Градиент/рамка/тень —
+                   в стиле экрана, текст через t() для всех локалей. */
                 <button
                   type="button"
                   className="sp-tab__upgrade"
                   disabled={busy}
                   onClick={() => setBuyOpen(true)}
                 >
-                  <img src={SP('40_get_pass_button')} alt="" aria-hidden />
-                  {locale !== 'ru' && (
-                    <span className="sp-tab__btn-text sp-tab__btn-text--gold">{t('seasonPass.upgradePass')}</span>
-                  )}
+                  <span className="sp-tab__upgrade-text">{t('seasonPass.upgradePass')}</span>
                 </button>
               )}
             </footer>
