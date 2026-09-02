@@ -65,8 +65,9 @@ describe('гидрация бортов — один батч вместо N ч�
     assert.equal(rows.length, 50, 'борт отдал топ-50');
     assert.equal(batchCalls, 1, 'ровно один батч-запрос профилей');
     assert.equal(singleCalls, 0, 'поштучных loadUser нет');
-    // Записи те же, что и раньше: форма не поменялась.
-    assert.deepEqual(Object.keys(rows[0]).sort(), ['firstName', 'heroCount', 'id', 'lordAvatarTemplateId', 'losses', 'power', 'rank', 'wins']);
+    // Записи те же, что и раньше + frame: рамка портрета добавлена осознанно
+    // (ui(rating): рамки в рейтингах, equippedFrame → борт).
+    assert.deepEqual(Object.keys(rows[0]).sort(), ['firstName', 'frame', 'heroCount', 'id', 'lordAvatarTemplateId', 'losses', 'power', 'rank', 'wins']);
   });
 
   it('соседи арены тоже гидрируются батчем', async () => {
