@@ -370,6 +370,26 @@ function gearCraftChance(recipe, { luckStones = 0 } = {}) {
   return Math.min(0.99, base + bonus);
 }
 
+/**
+ * «Мастерская легенд» (02.09, решение владельца): ПЕРВАЯ легендарная ковка
+ * каждой недели — гарантированный успех (100%). Легендарный ярус и так
+ * заперт ценой (2000 рубинов + 8 сердец + материалы ≈ две недели фарма), а
+ * серия фейлов на 65% превращала эти недели в дым без прогресса — жалобы
+ * «легендарки не крафтятся». Гарантия даёт предсказуемый темп 1 лега/неделю
+ * тем, кто докачал кузницу до 15 (гейт легендарного яруса).
+ */
+function legendaryWeeklyGuaranteeAvailable(user, now = Date.now()) {
+  const { weekKey } = require('./weekly-goals');
+  return user?.legendaryCraftWeek !== weekKey(now);
+}
+
+/** Отметить использование недельной гарантии (при попытке ковки легендарной). */
+function markLegendaryWeeklyCraft(user, now = Date.now()) {
+  const { weekKey } = require('./weekly-goals');
+  user.legendaryCraftWeek = weekKey(now);
+  return user.legendaryCraftWeek;
+}
+
 function gearMaterialCost(recipe) {
   const rarity = recipe?.rarity || 'common';
   const base = { ...(GEAR_MATERIAL_BASE[rarity] || GEAR_MATERIAL_BASE.common) };
@@ -691,6 +711,8 @@ module.exports = {
   RARE_SIGNATURE_POOL,
   attachGearCosts,
   gearCraftChance,
+  legendaryWeeklyGuaranteeAvailable,
+  markLegendaryWeeklyCraft,
   gearMaterialCost,
   GEAR_BOSS_HEART,
   GEAR_CRAFT_CHANCE,

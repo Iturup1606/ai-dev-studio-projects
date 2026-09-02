@@ -154,6 +154,9 @@ const {
   publicCastleTreasury,
   // Ковка с шансом (2.0.22): вероятность по редкости и «камень верной руки».
   gearCraftChance,
+  // «Мастерская легенд» (02.09): первая легендарная ковка недели — 100%.
+  legendaryWeeklyGuaranteeAvailable,
+  markLegendaryWeeklyCraft,
   canPayRubies,
   payRubies,
   LUCK_STONE_ID,
@@ -553,7 +556,7 @@ const { MAX_BUILDING_LEVEL, buildingDiscount, publicCastleBonuses } = require('.
 const MAX_CASTLE_LEVEL = 20;
 // Крафт по редкости открывается уровнем ЗДАНИЯ КУЗНИЦЫ (user.buildings.kuznitsa),
 // не замка (1.5.8): common@1, uncommon@3, rare@5, epic@7, legendary@10, mythic@13.
-const CRAFT_RARITY_FORGE_LVL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 10, mythic: 13 };
+const CRAFT_RARITY_FORGE_LVL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15, mythic: 18 };
 // 1.5.8: мягкий пороговый гейт зданий по замку. До 5 уровня — свободно; чтобы
 // поднять здание выше 5 (до 10) — нужен Замок 5; выше 10 — нужен Замок 10, после
 // чего лимитов нет. buildingLevel — текущий уровень здания (апаем до +1).
@@ -3734,6 +3737,9 @@ function publicState(user, { lite = false } = {}) {
     seasonPass: seasonPassSummary(user),
     seasonFinale: publicSeasonFinale(user, battleTeamPower(user)),
     bloodRubies: user.bloodRubies || 0,
+    // «Мастерская легенд»: доступна ли гарантированная (100%) легендарная
+    // ковка на этой неделе — алтарь показывает бейдж и шанс 100%.
+    weeklyLegendaryFree: legendaryWeeklyGuaranteeAvailable(user),
     bossTrophies: user.bossTrophies || 0,
     // Слава (1.9.32) — рейтинг игрока: копится за победы в PvP, тратить её
     // нельзя. Старой «славы прокачки» (allianceGlory) больше нет: улучшения
@@ -5031,7 +5037,11 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
        * материалы сгорают при провале — предмета ещё нет, терять нечего, а без
        * платы за попытку шанс не был бы риском.
        */
-      const craftChance = gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
+      // «Мастерская легенд»: первая легендарная ковка недели — гарантия 100%.
+      // Отметка — при попытке (списание уже прошло): неделя засчитана.
+      const weeklyGuaranteed = recipe.rarity === 'legendary' && legendaryWeeklyGuaranteeAvailable(user);
+      if (weeklyGuaranteed) markLegendaryWeeklyCraft(user);
+      const craftChance = weeklyGuaranteed ? 1 : gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
       if (Math.random() >= craftChance) {
         questProgress(user, 'crafts');
         const failResult = {
@@ -5072,6 +5082,7 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
           user: publicState(user),
           item,
           failed: false,
+          weeklyGuaranteed,
           chance: craftChance,
           usedLuckStone: wantStone,
           costPaid: cost,
@@ -5170,7 +5181,10 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       // Шанс крафта — тот же, что на экране рецептов: алтарь «1 из 3» это тот
       // же крафт экипировки, только предмет выбирается случайно.
       if (wantStone) payMaterials(user, { [LUCK_STONE_ID]: 1 });
-      const craftChance = gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
+      // «Мастерская легенд»: первая легендарная ковка недели — гарантия 100%.
+      const weeklyGuaranteed = rarity === 'legendary' && legendaryWeeklyGuaranteeAvailable(user);
+      if (weeklyGuaranteed) markLegendaryWeeklyCraft(user);
+      const craftChance = weeklyGuaranteed ? 1 : gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
       if (Math.random() >= craftChance) {
         questProgress(user, 'crafts');
         const failResult = {
@@ -5212,6 +5226,7 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
           user: publicState(user),
           item,
           failed: false,
+          weeklyGuaranteed,
           chance: craftChance,
           usedLuckStone: wantStone,
           costPaid: cost,

@@ -1710,6 +1710,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     failTitle: '打造失败',
     failChance: '成功率为 {chance}%。已消耗：',
     failOk: '知道了',
+    weeklyFree: '本周首次传奇打造——100%成功！',
     craftAlreadyProcessed: '该请求已处理——物品已在背包中。',
     altarForging: '锻造中…',
     altarRandomOf: '随机装备 — 三选一（{n}）',

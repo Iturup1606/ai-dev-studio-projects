@@ -56,10 +56,10 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     expect(screen.queryByTitle('Меч 1')).toBeNull();
   });
 
-  it('легендарка закрыта, пока кузница ниже 10 уровня', () => {
+  it('легендарка закрыта, пока кузница ниже 15 уровня', () => {
     wrap(<ForgeAltar recipes={RECIPES} resources={{ gold: 10_000_000 }} kuznitsaLevel={5} />);
     fireEvent.click(screen.getByText('Легендарное'));
-    const cta = screen.getByRole('button', { name: /Кузница 10 ур/ });
+    const cta = screen.getByRole('button', { name: /Кузница 15 ур/ });
     expect(cta.disabled).toBe(true);
   });
 
@@ -175,6 +175,22 @@ describe('ForgeAltar — алтарь случайного крафта', () => 
     expect(onReveal).not.toHaveBeenCalled();
   });
 
+
+  it('недельная гарантия легендарной: бейдж 100% при доступной бесплатной ковке', async () => {
+    // «Мастерская легенд» (02.09): первая легендарная ковка недели — 100%.
+    // Сервер отдаёт weeklyLegendaryFree; алтарь обязан показать гарантию,
+    // иначе игрок про неё не узнает.
+    wrap(<ForgeAltar
+      recipes={RECIPES} resources={{ gold: 10_000_000 }} bloodRubies={100_000}
+      kuznitsaLevel={15} weeklyLegendaryFree
+    />);
+    // Легендарный ярус с кузницы 15 — кнопка редкости без замка.
+    fireEvent.click(screen.getByRole('button', { name: /^Легендарное$/i }));
+    expect(await screen.findByText(/Первая легендарная ковка недели/)).toBeTruthy();
+    // В окне выбора камня шанс — 100%, и камень не предлагается тратить зря.
+    fireEvent.click(screen.getByRole('button', { name: /^Скрафтить$/i }));
+    expect((await screen.findAllByText('100%')).length).toBeGreaterThan(0);
+  });
 
   // 1.9.71: ограничение «предмет уже есть» снято — наличие предмета больше не
   // сужает пул и не меняет цену.

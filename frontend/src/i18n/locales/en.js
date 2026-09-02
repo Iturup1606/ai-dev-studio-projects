@@ -1712,6 +1712,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     failTitle: 'Craft failed',
     failChance: 'The chance was {chance}%. Spent:',
     failOk: 'Got it',
+    weeklyFree: 'First legendary craft of the week — 100% success!',
     craftAlreadyProcessed: 'This request was already processed — the item is waiting in your backpack.',
     altarForging: 'Forging…',
     altarRandomOf: 'Random item — 1 of {n}',

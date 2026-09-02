@@ -387,3 +387,6 @@
 .fa-fail-card h3 { color: #ff5d5d; }
 .fa-cost--fail { justify-content: center; margin: 10px 0 14px; }
 .fa-fail-card__ok { width: 100%; justify-content: center; text-align: center; }
+
+/* Бейдж недельной гарантии легендарной ковки (100%). */
+.fa-weekly-free { color: #ffd166; font-weight: 600; margin: 6px 0 10px; text-align: center; }

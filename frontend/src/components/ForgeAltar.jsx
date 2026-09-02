@@ -21,8 +21,9 @@ import EquipItemDetail from './EquipCraftReveal';
 import './ForgeAltar.css';
 
 // Требуемый уровень ЗДАНИЯ КУЗНИЦЫ по редкости — зеркало backend
-// CRAFT_RARITY_FORGE_LVL.
-const FORGE_RARITY_LEVEL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 10, mythic: 13 };
+// CRAFT_RARITY_FORGE_LVL. Легендарка с 15 (02.09): ярус 11–20 кузницы получил
+// смысл — доступ к легендарным и недельная гарантия 100% на первую ковку.
+const FORGE_RARITY_LEVEL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15, mythic: 18 };
 
 const SLOT_ICON = {
   weapon: 'slot-weapon', armor: 'slot-armor', helm: 'slot-helm', boots: 'slot-boots', ring: 'slot-ring',
@@ -51,6 +52,7 @@ export default function ForgeAltar({
   bloodRubies = 0,
   ownedIds = [],
   kuznitsaLevel = 1,
+  weeklyLegendaryFree = false,
   onCraftRandom,
   onReveal,
 }) {
@@ -115,6 +117,10 @@ export default function ForgeAltar({
   // подсказка — игрок обязан понять исход явно).
   const [failInfo, setFailInfo] = useState(null);
   const baseChance = CRAFT_CHANCE[rarity] ?? CRAFT_CHANCE.common;
+  // «Мастерская легенд»: первая легендарная ковка недели — гарантия 100%
+  // (флаг считает сервер, см. publicState.weeklyLegendaryFree).
+  const weeklyFree = rarity === 'legendary' && weeklyLegendaryFree;
+  const displayChance = weeklyFree ? 1 : baseChance;
 
   async function craft(withStone = false) {
     if (!canCraft || typeof onCraftRandom !== 'function') return;
@@ -224,6 +230,9 @@ export default function ForgeAltar({
           <div className="fa-stone-modal__card">
             <h3>{t('forge.stonePickTitle')}</h3>
             <p className="fa-stone-modal__hint">{t('forge.stoneHint')}</p>
+            {weeklyFree && (
+              <p className="fa-weekly-free">{t('forge.weeklyFree')}</p>
+            )}
             <div className="fa-stone-modal__options">
               <button
                 type="button"
@@ -231,19 +240,20 @@ export default function ForgeAltar({
                 onClick={() => { setUseStone(false); setStonePick(false); craft(false); }}
               >
                 <span className="fa-stone-opt__name">{t('forge.stoneNone')}</span>
-                <b className="fa-stone-opt__chance">{Math.round(baseChance * 100)}%</b>
+                <b className="fa-stone-opt__chance">{Math.round(displayChance * 100)}%</b>
               </button>
               <button
                 type="button"
                 className={`fa-stone-opt is-stone${stoneCount ? '' : ' is-empty'}`}
-                disabled={!stoneCount}
+                disabled={!stoneCount || weeklyFree}
+                title={weeklyFree ? t('forge.weeklyFree') : undefined}
                 onClick={() => { setUseStone(true); setStonePick(false); craft(true); }}
               >
                 <span className="fa-stone-opt__name">
                   <img className="fa-stone-opt__icon" src={materialAsset(LUCK_STONE_ID)} alt="" />
                   <span>{t('material.name.steady_hand_stone')} · {stoneCount}</span>
                 </span>
-                <b className="fa-stone-opt__chance">{Math.min(99, Math.round(baseChance * 100) + 10)}%</b>
+                <b className="fa-stone-opt__chance">{weeklyFree ? '100%' : `${Math.min(99, Math.round(baseChance * 100) + 10)}%`}</b>
               </button>
             </div>
             <button type="button" className="fa-stone-modal__cancel" onClick={() => setStonePick(false)}>
@@ -380,7 +390,7 @@ export default function ForgeAltar({
         </div>
       </div>
 
-      <p className="fa-hint">{msg || t('forge.altarHint')}</p>
+      <p className="fa-hint">{msg || (weeklyFree ? t('forge.weeklyFree') : t('forge.altarHint'))}</p>
 
       {preview && (
         <EquipItemDetail
