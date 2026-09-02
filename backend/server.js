@@ -4979,12 +4979,7 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       // 2.0.23: кровавые рубины нужны КАЖДОМУ рецепту. Проверяем до списания
       // ресурсов и материалов — иначе те сгорели бы, а ковка всё равно не
       // прошла бы. Рубины живут в user.bloodRubies, вне ресурсного реестра.
-      // 2.0.23: кровавые рубины нужны КАЖДОМУ рецепту. Проверяем до списания
-      // ресурсов и материалов — иначе те сгорели бы, а ковка всё равно не
-      // прошла бы. Рубины живут в user.bloodRubies, вне ресурсного реестра.
-      // Решение владельца 02.09: скидка кузницы на рубины НЕ действует —
-      // цена полная по таблице редкости.
-      const rubyCost = Math.max(0, Math.floor(recipe.bloodRubies || 0));
+      const rubyCost = Math.max(0, Math.round((recipe.bloodRubies || 0) * (1 - discount)));
       if (!canPayRubies(user, rubyCost)) {
         return {
           status: 400,
@@ -5137,9 +5132,10 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       if (!canPayCost(user, cost)) return { status: 400, body: { error: insufficientCostError(user, cost) } };
       // 2.0.23: рубины за ковку — как в /api/equipment/craft, проверка до любых
       // списаний. По пулу берём максимум (poolRubies), чтобы случайный исход не
-      // оказался дороже уплаченного. Решение владельца 02.09: скидка кузницы
-      // на рубины НЕ действует — цена полная.
-      const rubyCost = poolRubies(pool);
+      // оказался дороже уплаченного. Скидка кузницы действует и на рубины:
+      // раньше она применялась только к GEAR_FLAT_COST, который с 2.0.23 пуст,
+      // и баннер «−12%» врал — рубины списывались полностью.
+      const rubyCost = Math.max(0, Math.round(poolRubies(pool) * (1 - discount)));
       if (!canPayRubies(user, rubyCost)) {
         return {
           status: 400,
