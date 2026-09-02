@@ -353,11 +353,9 @@ export default function ForgeTab({ heroes = [], resources, recipes, onCraftRando
         />
       ) : (
       <>
-      {discount > 0 && (
-        <div className="forge-discount-banner">
-          {t('forge.discount', { level: kuznitsaLevel, pct: Math.round(discount * 100) })}
-        </div>
-      )}
+      {/* Баннер скидки скрыт (02.09, решение владельца): скидка кузницы на
+          рубины отменена, а мягких ресурсов в цене ковки нет — показывать
+          «−N%» значило бы снова врать игроку про цену (БАГ 5 наоборот). */}
 
       {/* Главный экран крафта — алтарь «случайный предмет 1 из 3». */}
       <ForgeAltar

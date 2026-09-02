@@ -134,9 +134,8 @@ describe('роут /api/equipment/craft-random', () => {
     // 2.0.23: рубины нужны каждой ковке. Проверка обязана стоять раньше
     // chargeResources и payMaterials — иначе при нехватке рубинов ресурсы и
     // материалы уже сгорели бы, а предмета игрок не получил.
-    // Цена — со скидкой кузницы (BUG-5): раньше скидка применялась только к
-    // пустому GEAR_FLAT_COST, и рубины списывались полностью.
-    assert.match(route, /const rubyCost = Math\.max\(0, Math\.round\(poolRubies\(pool\) \* \(1 - discount\)\)\)/);
+    // Цена ПОЛНАЯ (02.09, решение владельца): скидка кузницы на рубины отменена.
+    assert.match(route, /const rubyCost = poolRubies\(pool\)/);
     assert.match(route, /CRAFT_NEED_RUBIES/);
     assert.match(route, /payRubies\(user, rubyCost\)/);
     assert.ok(
