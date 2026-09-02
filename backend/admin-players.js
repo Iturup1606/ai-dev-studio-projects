@@ -1289,6 +1289,65 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
       heroesTotal: user.heroes.length,
     });
   });
+
+  app.get('/api/admin/hero-snapshot', adminAuth, gate('owner'), async (_req, res) => {
+    const src = await loadAdminUsers(storage, users, 'hero-snapshot');
+    const map = src.map || src;
+    const snapshot = {};
+    let totalHeroes = 0;
+    for (const [userId, user] of Object.entries(map)) {
+      const heroes = Array.isArray(user.heroes) ? user.heroes : [];
+      if (!heroes.length) continue;
+      snapshot[userId] = {
+        lordName: displayLordName(user),
+        battleTeam: Array.isArray(user.battleTeam) ? [...user.battleTeam] : [],
+        activeSquad: Array.isArray(user.activeSquad) ? [...user.activeSquad] : [],
+        squads: Array.isArray(user.squads) ? JSON.parse(JSON.stringify(user.squads)) : [],
+        activeHeroId: user.activeHeroId || null,
+        lordAvatarTemplateId: user.lordAvatarTemplateId || null,
+        heroShards: { ...(user.heroShards || {}) },
+        heroDust: Number(user.heroDust || 0),
+        equipped: user.equipped ? JSON.parse(JSON.stringify(user.equipped)) : {},
+        heroes: heroes.map((h) => ({
+          uid: h.uid,
+          templateId: h.templateId,
+          name: h.name,
+          rarity: h.rarity,
+          tier: h.tier,
+          element: h.element || null,
+          level: h.level,
+          stars: h.stars,
+          maxStars: h.maxStars,
+          hp: h.hp,
+          base: h.base ? { ...h.base } : null,
+          expertise: h.expertise ? { ...h.expertise } : {},
+          statLevels: h.statLevels ? { ...h.statLevels } : {},
+          skills: (h.skills || []).map((s) => ({
+            slot: s.slot,
+            name: s.name,
+            level: Number(s.level || 0),
+            unlockLevel: s.unlockLevel,
+            damagePct: s.damagePct,
+            healPct: s.healPct,
+            cooldown: s.cooldown,
+            durationTurns: s.durationTurns,
+            behavior: s.behavior ? { ...s.behavior } : {},
+          })),
+          gear: h.gear ? { ...h.gear } : {},
+          skillCrystalsSpent: Number(h.skillCrystalsSpent || 0),
+        })),
+      };
+      totalHeroes += heroes.length;
+    }
+    res.json({
+      ok: true,
+      snapshotAt: new Date().toISOString(),
+      playersWithHeroes: Object.keys(snapshot).length,
+      totalHeroes,
+      source: src.source || 'memory',
+      snapshot,
+    });
+  });
 }
 
 module.exports = { registerAdminPlayerRoutes, playerReport, resourceSnapshot };
