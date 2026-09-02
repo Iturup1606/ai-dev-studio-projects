@@ -449,10 +449,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dark_relic": 5,
-      "dragon_shard": 5,
-      "ancient_seal": 5
+      "boss_heart": 5
     },
     "color": "red",
     "nameKey": "equip.name.chaos_axe",
@@ -525,10 +522,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "ancient_seal": 5,
-      "dragon_shard": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_fang",
@@ -601,10 +595,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "ancient_seal": 5,
-      "dragon_shard": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "violet",
     "nameKey": "equip.name.soul_reaper",
@@ -675,8 +666,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "ancient_seal": 9,
@@ -751,8 +740,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -827,8 +814,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -1345,10 +1330,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dragon_shard": 5,
-      "ancient_seal": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "violet",
     "nameKey": "equip.name.plate_armor",
@@ -1421,10 +1403,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dragon_shard": 5,
-      "dark_relic": 5,
-      "ancient_seal": 5
+      "boss_heart": 5
     },
     "color": "red",
     "nameKey": "equip.name.demon_plate",
@@ -1497,10 +1476,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "ancient_seal": 5,
-      "dragon_shard": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "gold",
     "nameKey": "equip.name.dragon_scale",
@@ -1571,8 +1547,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "dragon_shard": 9,
@@ -1647,8 +1621,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "ancient_seal": 9,
@@ -1723,8 +1695,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "dragon_shard": 9,
@@ -2241,10 +2211,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dragon_shard": 5,
-      "ancient_seal": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "violet",
     "nameKey": "equip.name.crown_shadows",
@@ -2317,10 +2284,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "ancient_seal": 5,
-      "dragon_shard": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "red",
     "nameKey": "equip.name.skull_crown",
@@ -2393,10 +2357,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dark_relic": 5,
-      "ancient_seal": 5,
-      "dragon_shard": 5
+      "boss_heart": 5
     },
     "color": "gold",
     "nameKey": "equip.name.arcane_visage",
@@ -2467,8 +2428,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "dark_relic": 9,
@@ -2543,8 +2502,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -2619,8 +2576,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "ancient_seal": 9,
@@ -3136,10 +3091,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "ancient_seal": 5,
-      "dragon_shard": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "red",
     "nameKey": "equip.name.shadow_boots",
@@ -3212,10 +3164,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dark_relic": 5,
-      "dragon_shard": 5,
-      "ancient_seal": 5
+      "boss_heart": 5
     },
     "color": "violet",
     "nameKey": "equip.name.phantom_boots",
@@ -3288,10 +3237,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "ancient_seal": 5,
-      "dark_relic": 5,
-      "dragon_shard": 5
+      "boss_heart": 5
     },
     "color": "gold",
     "nameKey": "equip.name.thunder_steps",
@@ -3362,8 +3308,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -3438,8 +3382,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dark_relic": 9,
       "ancient_seal": 9,
@@ -3514,8 +3456,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dragon_shard": 9,
@@ -4032,10 +3972,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dragon_shard": 5,
-      "ancient_seal": 5,
-      "dark_relic": 5
+      "boss_heart": 5
     },
     "color": "violet",
     "nameKey": "equip.name.arcane_ring",
@@ -4108,10 +4045,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dragon_shard": 5,
-      "dark_relic": 5,
-      "ancient_seal": 5
+      "boss_heart": 5
     },
     "color": "red",
     "nameKey": "equip.name.ring_of_souls",
@@ -4184,10 +4118,7 @@
     "materials": {
       "blood_crystal": 14,
       "magic_essence": 12,
-      "boss_heart": 5,
-      "dark_relic": 5,
-      "ancient_seal": 5,
-      "dragon_shard": 5
+      "boss_heart": 5
     },
     "color": "gold",
     "nameKey": "equip.name.star_ring",
@@ -4258,8 +4189,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "dark_relic": 9,
@@ -4334,8 +4263,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "ancient_seal": 9,
       "dark_relic": 9,
@@ -4410,8 +4337,6 @@
     "bonus": {},
     "cost": {},
     "materials": {
-      "blood_crystal": 18,
-      "magic_essence": 15,
       "boss_heart": 8,
       "dragon_shard": 9,
       "dark_relic": 9,

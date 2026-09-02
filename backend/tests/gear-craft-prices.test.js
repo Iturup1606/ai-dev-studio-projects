@@ -80,32 +80,25 @@ test('легендарка платится только материалами 
   assert.deepEqual(leg.cost, {}, 'ресурсов быть не должно');
   assert.equal(leg.bloodRubies, GEAR_BLOOD_RUBIES.legendary);
   assert.equal(leg.materials.boss_heart, 8);
-  // Именные трофеи — по 9 штук, три штуки разных.
+  // Именные трофеи — по 9 штук, три штуки разных; больше ничего (4 вида всего).
   const EPIC_TROPHIES = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
   const named = Object.entries(leg.materials).filter(([m]) => EPIC_TROPHIES.includes(m));
   assert.equal(named.length, 3);
   for (const [, qty] of named) assert.equal(qty, 9);
-  // Базовый ярус легендарки — выше эпического (лесенка материалов, 31.08).
-  assert.equal(leg.materials.blood_crystal, 18);
-  assert.equal(leg.materials.magic_essence, 15);
+  assert.equal(Object.keys(leg.materials).length, 4, 'у легендарки ровно 4 вида материалов (02.09)');
 });
 
-test('лесенка материалов строго растёт с редкостью (эпик < легендарка везде)', () => {
-  // Жалоба игроков 31.08: «у эпических больше камней, чем у легендарных» —
-  // было правдой (49 предметов против 35). Теперь легендарка дороже эпика по
-  // КАЖДОЙ строке материалов и по сумме.
-  const EPIC_TROPHIES = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
+test('лесенка по видам материалов: эпик 3, легендарка 4 (02.09)', () => {
+  // Решение владельца: эпик — сердце + базовый ярус (3 вида), легендарка —
+  // сердце + три именных трофея (4 вида). Монотонность по всем осям:
+  // виды 3 < 4, штуки 31 < 35, сердца 5 < 8, рубины 1000 < 2000.
   const total = (mats) => Object.values(mats).reduce((s, v) => s + v, 0);
   const epicSample = CRAFT_RECIPES.find((r) => r.rarity === 'epic').materials;
   const legSample = CRAFT_RECIPES.find((r) => r.rarity === 'legendary').materials;
-  assert.ok(total(legSample) > total(epicSample),
-    `сумма: легендарка ${total(legSample)} > эпик ${total(epicSample)}`);
+  assert.equal(Object.keys(epicSample).length, 3, 'у эпика ровно 3 вида материалов');
+  assert.equal(Object.keys(legSample).length, 4, 'у легендарки ровно 4 вида материалов');
+  assert.ok(total(legSample) > total(epicSample), `штуки: ${total(legSample)} > ${total(epicSample)}`);
   assert.ok(legSample.boss_heart > epicSample.boss_heart, 'сердец больше');
-  assert.ok(legSample.blood_crystal > epicSample.blood_crystal, 'кровавых кристаллов больше');
-  assert.ok(legSample.magic_essence > epicSample.magic_essence, 'эссенции больше');
-  const legNamed = Object.entries(legSample).filter(([m]) => EPIC_TROPHIES.includes(m)).map(([, q]) => q);
-  const epicNamed = Object.entries(epicSample).filter(([m]) => EPIC_TROPHIES.includes(m)).map(([, q]) => q);
-  assert.ok(Math.min(...legNamed) > Math.max(...epicNamed), 'именных трофеев больше');
 });
 
 test('сердце босса — от редкой вещи и выше: 3/5/8, осколков босса нет (2.0.24)', () => {
@@ -125,21 +118,21 @@ test('сердце босса — от редкой вещи и выше: 3/5/8,
   }
 });
 
-test('начиная с эпических — три РАЗНЫХ именных эпических материала', () => {
-  // 2.0.23 (решение владельца): «начиная с эпических — 3 эпических материала,
-  // для каждого шмота разные, количество зависит от редкости». Эпик поднят
-  // с двух материалов до трёх, легендарка уже брала три.
+test('именные эпические трофеи — только легендарному ярусу (02.09)', () => {
+  // Ранее требовались и эпику (решение 2.0.23) — отменено: эпик упрощён
+  // до базового яруса, «3 именных разных» осталось только легендарке.
   const EPIC = ['dark_relic', 'dragon_shard', 'ancient_seal', 'crimson_lot'];
-  const qtyByRarity = { epic: 5, legendary: 9 }; // эпик снижен 6→5 (02.09, «слишком много»)
-  for (const rarity of ['epic', 'legendary']) {
-    for (const r of CRAFT_RECIPES.filter((x) => x.rarity === rarity)) {
-      const named = Object.keys(r.materials).filter((m) => EPIC.includes(m));
-      assert.equal(named.length, 3, `${r.id}: должно быть 3 именных материала, а не ${named.length}`);
-      assert.equal(new Set(named).size, 3, `${r.id}: материалы должны быть разными`);
-      for (const m of named) {
-        assert.equal(r.materials[m], qtyByRarity[rarity], `${r.id}/${m}: количество по редкости`);
-      }
+  for (const r of CRAFT_RECIPES.filter((x) => x.rarity === 'legendary')) {
+    const named = Object.keys(r.materials).filter((m) => EPIC.includes(m));
+    assert.equal(named.length, 3, `${r.id}: должно быть 3 именных материала, а не ${named.length}`);
+    assert.equal(new Set(named).size, 3, `${r.id}: материалы должны быть разными`);
+    for (const m of named) {
+      assert.equal(r.materials[m], 9, `${r.id}/${m}: по 9 штук`);
     }
+  }
+  for (const r of CRAFT_RECIPES.filter((x) => x.rarity === 'epic')) {
+    const named = Object.keys(r.materials).filter((m) => EPIC.includes(m));
+    assert.equal(named.length, 0, `${r.id}: у эпика именных трофеев больше нет`);
   }
 });
 
@@ -251,7 +244,9 @@ test('именные материалы — только «чистые» тро
   }
 
   // Каждый трофей востребован — иначе добыча делится на нужную и мусор.
-  for (const rarity of ['epic', 'legendary']) {
+  // С 02.09 именные трофеи требует только легендарный ярус (эпик упрощён
+  // до базового набора), поэтому и проверка востребованности — по нему.
+  for (const rarity of ['legendary']) {
     const items = CRAFT_RECIPES.filter((r) => r.rarity === rarity);
     const used = new Set(items.flatMap((r) => Object.keys(r.materials)
       .filter((m) => EPIC_SIGNATURE_POOL.includes(m))));

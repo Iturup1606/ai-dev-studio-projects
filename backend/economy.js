@@ -240,13 +240,12 @@ const GEAR_MATERIAL_BASE = {
   common:    { iron_ore: 12, wood_mat: 8 },
   uncommon:  { iron_ore: 20, wood_mat: 14, beast_leather: 10 },
   rare:      { iron_ore: 30, stone_dust: 20, silver_shard: 6 },
+  // 02.09 (решение владельца): эпик — ТРИ вида материалов (сердце + базовый
+  // ярус), легендарка — ЧЕТЫРЕ (сердце + три именных трофея, см. GEAR_SIGNATURE).
+  // Базовый ярус остаётся только эпику: лесенка по видам 3 < 4, по штукам
+  // 31 < 35, по рубинам 1000 < 2000.
   epic:      { blood_crystal: 14, magic_essence: 12 },
-  // Лесенка обязана расти с редкостью по КАЖДОЙ строке (жалоба игроков 31.08:
-  // «у эпика материалов больше, чем у легендарки» — и это было правдой:
-  // эпик тратил 26 базовых + 5 сердец + 18 именных = 49 предметов, легендарка
-  // 8 + 27 = 35). Легендарка получает базовый ярус СТРОГО выше эпического:
-  // итог 18+15+8+27 = 68 против 49 — дороже по каждому материалу.
-  legendary: { blood_crystal: 18, magic_essence: 15 },
+  legendary: {},
 };
 
 /**
@@ -322,7 +321,8 @@ const RARE_SIGNATURE_POOL = ['rune_shard', 'blood_crystal', 'magic_essence', 'si
  */
 const GEAR_SIGNATURE = {
   rare:      { pool: RARE_SIGNATURE_POOL, pick: 1, qty: 4 },
-  epic:      { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 5 },
+  // Именные трофеи — только легендарному ярусу (02.09, решение владельца):
+  // эпик упрощён до трёх видов материалов, легендарка — четыре (сердце + 3×9).
   legendary: { pool: EPIC_SIGNATURE_POOL, pick: 3, qty: 9 },
 };
 
