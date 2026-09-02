@@ -63,9 +63,8 @@ test('season pass на 380px: вёрстка, замочки ячеек, кно�
   // Оверлея колонки нет — замочки маленькие в углах приглушённых ячеек.
   await expect(page.locator('.sp-tab__coloverlay')).toHaveCount(0);
   await expect(page.locator('.sp-tab__cell.is-track-locked .sp-tab__cell-lock').first()).toBeVisible();
-  // Кнопки покупки колонок под списком.
-  await expect(page.locator('.sp-tab__colcta-btn--gold')).toBeVisible();
-  await expect(page.locator('.sp-tab__colcta-btn--diamond')).toBeVisible();
+  // Плавающих кнопок колонок нет — покупка через нижнюю «Улучшить пропуск».
+  await expect(page.locator('.sp-tab__colcta')).toHaveCount(0);
   await page.waitForTimeout(600); // ассеты + автоскролл к текущему дню
 
   const overflow = await page.evaluate(() =>
@@ -91,7 +90,7 @@ test('season pass на 380px: вёрстка, замочки ячеек, кно�
   await page.locator('.sp-tab__buy-close').click();
   await expect(page.locator('.sp-tab__buy')).toHaveCount(0);
 
-  // Кнопка колонки под списком тоже открывает панель покупки.
-  await page.locator('.sp-tab__colcta-btn--gold').click();
+  // Нижняя «Улучшить пропуск» тоже открывает панель покупки.
+  await page.locator('.sp-tab__upgrade').click();
   await expect(page.locator('.sp-tab__buy')).toBeVisible();
 });

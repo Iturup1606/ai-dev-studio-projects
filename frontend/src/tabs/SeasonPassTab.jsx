@@ -265,7 +265,7 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
   const body = (
     <div
       className="sp-tab"
-      style={{ '--sp-sky-bg': `url(${SP('43_castle_sky')})` }}
+      style={{ '--sp-sky-bg': `url(${SP('43_warm_sky')})` }}
     >
       <div
         className="sp-tab__inner"
@@ -407,35 +407,6 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                   реальный скролл — нативный, скрытый. */}
               <img className="sp-tab__scrollbar" src={SP('38_vertical_scrollbar')} alt="" aria-hidden />
             </div>
-
-            {/* ── Кнопки покупки платных дорожек: полоса под списком,
-                выровнена по колонкам сетки (не перекрывает награды) ── */}
-            {(!goldOwned || !diamondOwned) && (
-              <div className="sp-tab__colcta">
-                <span aria-hidden />
-                <span aria-hidden />
-                {!goldOwned ? (
-                  <button
-                    type="button"
-                    className="sp-tab__colcta-btn sp-tab__colcta-btn--gold"
-                    disabled={busy}
-                    onClick={() => setBuyOpen(true)}
-                  >
-                    {t('seasonPass.buyGold')} · $10
-                  </button>
-                ) : <span aria-hidden />}
-                {!diamondOwned ? (
-                  <button
-                    type="button"
-                    className="sp-tab__colcta-btn sp-tab__colcta-btn--diamond"
-                    disabled={busy}
-                    onClick={() => setBuyOpen(true)}
-                  >
-                    {t('seasonPass.buyDiamond')} · $30
-                  </button>
-                ) : <span aria-hidden />}
-              </div>
-            )}
 
             {/* ── Разделитель + подсказка про скролл (ромбы по бокам,
                 как на макете) ── */}

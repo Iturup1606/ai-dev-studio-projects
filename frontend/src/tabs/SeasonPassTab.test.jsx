@@ -89,19 +89,17 @@ describe('SeasonPassTab — светлый экран пропуска', () => {
     expect(document.body.querySelector('.sp-tab__buy')).toBeTruthy();
   });
 
-  it('(б) под списком — кнопки покупки неприобретённых колонок с ценой', async () => {
+  it('(б) плавающих кнопок колонок нет — покупка через «Улучшить пропуск» и тап по залоченной ячейке', async () => {
     await renderTab();
-    const strip = document.body.querySelector('.sp-tab__colcta');
-    expect(strip).toBeTruthy();
-    const gold = strip.querySelector('.sp-tab__colcta-btn--gold');
-    const diamond = strip.querySelector('.sp-tab__colcta-btn--diamond');
-    expect(gold.textContent).toContain('$10');
-    expect(diamond.textContent).toContain('$30');
-    fireEvent.click(gold);
+    // Полоса colcta удалена: функцию дублировала нижняя кнопка апгрейда.
+    expect(document.body.querySelector('.sp-tab__colcta')).toBeNull();
+    const upgrade = document.body.querySelector('.sp-tab__upgrade');
+    expect(upgrade).toBeTruthy();
+    fireEvent.click(upgrade);
     expect(document.body.querySelector('.sp-tab__buy')).toBeTruthy();
   });
 
-  it('(б) купленная колонка — без замочков в ячейках и без кнопки покупки', async () => {
+  it('(б) купленная колонка — без замочков в ячейках', async () => {
     await renderTab({ ...SEASON_PASS, goldOwned: true });
     const rows = document.body.querySelectorAll('.sp-tab__row:not(.sp-tab__row--head)');
     rows.forEach((row) => {
@@ -112,9 +110,6 @@ describe('SeasonPassTab — светлый экран пропуска', () => {
       // diamond остаётся залоченной.
       expect(colCell(row, 2).querySelectorAll('.sp-tab__cell-lock').length).toBe(1);
     });
-    const strip = document.body.querySelector('.sp-tab__colcta');
-    expect(strip.querySelector('.sp-tab__colcta-btn--gold')).toBeNull();
-    expect(strip.querySelector('.sp-tab__colcta-btn--diamond')).toBeTruthy();
   });
 
   it('(в) маркеры дней показывают номера строк 1..30, а не впечатанную «8»', async () => {
