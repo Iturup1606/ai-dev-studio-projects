@@ -75,8 +75,8 @@ function tr(t, path, fallback) {
 }
 
 /**
- * Куски награды ячейки: иконка + количество (или подпись редкости для
- * героя/снаряжения/сундука). Порядок — по REWARD_ORDER.
+ * Куски награды ячейки: иконка + количество. Текстовых подписей редкости
+ * нет — на макете художника только иконка и число.
  */
 function rewardBits(reward, t) {
   if (!reward) return [];
@@ -86,12 +86,12 @@ function rewardBits(reward, t) {
     if (!val) continue;
     if (key === 'hero' || key === 'heroChoice') {
       if (bits.some((b) => b.key === 'hero')) continue;
-      bits.push({ key: 'hero', icon: '18_gift_box', label: tr(t, `seasonPass.rarityHero.${val}`, val) });
+      bits.push({ key: 'hero', icon: '18_gift_box', label: null });
     } else if (key === 'gear' || key === 'gearChoice') {
       if (bits.some((b) => b.key === 'gear')) continue;
-      bits.push({ key: 'gear', icon: '10_blue_shield_emblem', label: tr(t, `seasonPass.rarityGear.${val}`, val) });
+      bits.push({ key: 'gear', icon: '10_blue_shield_emblem', label: null });
     } else if (key === 'chest') {
-      bits.push({ key, icon: CHEST_ICON[val] || CHEST_ICON.rare, label: tr(t, `seasonPass.rarity_${val}`, val) });
+      bits.push({ key, icon: CHEST_ICON[val] || CHEST_ICON.rare, label: null });
     } else if (key === 'cosmetic') {
       bits.push({ key, icon: '16_crown', label: null });
     } else {
@@ -263,7 +263,10 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
   const buyOptions = goldOwned && !diamondOwned ? [BUY_OPTION_UPGRADE] : BUY_OPTIONS_FREE;
 
   const body = (
-    <div className="sp-tab">
+    <div
+      className="sp-tab"
+      style={{ '--sp-sky-bg': `url(${SP('43_castle_sky')})` }}
+    >
       <div
         className="sp-tab__inner"
         style={{
@@ -290,13 +293,11 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
           </div>
         </header>
 
-        {/* ── Заголовок ── */}
+        {/* ── Заголовок: как на макете — текст прямо на фоне неба,
+            без рамки; орнамент сверху, сезон с ромбами снизу ── */}
         <div className="sp-tab__head">
           <img className="sp-tab__ornament" src={SP('29_ornament_divider_top')} alt="" aria-hidden />
-          <div className="sp-tab__title-panel">
-            <img className="sp-tab__title-bg" src={SP('28_title_panel')} alt="" aria-hidden />
-            <span className="sp-tab__title-text">{t('seasonPass.title')}</span>
-          </div>
+          <h1 className="sp-tab__title">{t('seasonPass.title')}</h1>
           <div className="sp-tab__season">
             <img src={SP('20_small_gold_diamond')} alt="" aria-hidden />
             <span>{t('seasonPass.seasonName')}</span>
@@ -469,18 +470,16 @@ export default function SeasonPassTab({ userId, resources, onClose, onUserUpdate
                   <span>{t('seasonPass.maxPass')}</span>
                 </div>
               ) : (
+                /* PNG 40 больше не используется: CSS-кнопка с золотым
+                   градиентом, того же размера, что «Забрать всё»,
+                   текст через t() на всех локалях. */
                 <button
                   type="button"
                   className="sp-tab__upgrade"
                   disabled={busy}
                   onClick={() => setBuyOpen(true)}
                 >
-                  <img src={SP('40_get_pass_button')} alt="" aria-hidden />
-                  {/* Как и у кнопки 39: для EN/ZH — свой текст поверх
-                      на непрозрачной подложке в цвет кнопки (см. CSS). */}
-                  {locale !== 'ru' && (
-                    <span className="sp-tab__btn-text sp-tab__btn-text--gold">{t('seasonPass.upgradePass')}</span>
-                  )}
+                  {t('seasonPass.upgradePass')}
                 </button>
               )}
             </footer>

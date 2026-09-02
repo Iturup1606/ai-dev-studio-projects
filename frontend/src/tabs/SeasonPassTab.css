@@ -13,24 +13,19 @@
   overflow: hidden;
 }
 
-/* Силуэт замка на горизонте, как на макете: приглушённые башни поверх неба,
-   к низу растворяются в пергаменте (отдельного ассета фона в пакете нет). */
+/* Фон с макета художника: иллюстрированные башни замка и облака
+   (43_castle_sky.png, собран из арта макета), низ картинки прозрачный
+   и растворяется в пергаментном градиенте .sp-tab. */
 .sp-tab::before {
   content: '';
   position: absolute;
-  top: 56px;
+  top: 0;
   left: 0;
   right: 0;
-  height: 190px;
-  background: linear-gradient(180deg, rgba(110, 138, 168, 0.38) 0%, rgba(110, 138, 168, 0.16) 70%, rgba(110, 138, 168, 0) 100%);
-  clip-path: polygon(
-    0 100%, 0 62%, 5% 62%, 5% 44%, 7% 44%, 7% 34%, 9% 44%, 11% 44%, 11% 62%,
-    18% 62%, 18% 48%, 22% 48%, 22% 28%, 24% 28%, 24% 16%, 26% 28%, 28% 28%, 28% 48%,
-    36% 48%, 36% 66%, 46% 66%, 46% 42%, 51% 42%, 51% 22%, 53% 22%, 53% 10%,
-    55% 22%, 57% 22%, 57% 42%, 66% 42%, 66% 60%, 76% 60%, 76% 38%, 80% 38%,
-    80% 24%, 82% 24%, 82% 14%, 84% 24%, 86% 24%, 86% 38%, 92% 38%, 92% 62%,
-    100% 62%, 100% 100%
-  );
+  height: 190px; /* пропорция ассета 720×360 при ширине 380px */
+  background-image: var(--sp-sky-bg);
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
   pointer-events: none;
 }
 
@@ -95,14 +90,14 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  /* Панель узкая — здесь компактный fmt (183K); кегль/иконки меньше,
-     чтобы значения вида «829.5K» не вылезали за рамку. */
-  font-size: 10px;
+  /* Панель узкая, ресурсов пять — компактный fmt (85.0K), мелкий кегль
+     и иконки, чтобы всё оставалось строго внутри рамки. */
+  font-size: 9px;
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
 }
-.sp-tab__res-icon { width: 16px; height: 16px; flex: 0 0 auto; }
+.sp-tab__res-icon { width: 14px; height: 14px; flex: 0 0 auto; }
 .sp-tab__res b { overflow: hidden; text-overflow: ellipsis; }
 
 .sp-tab__plus {
@@ -126,30 +121,17 @@
   margin: 0 auto;
 }
 
-.sp-tab__title-panel {
-  position: relative;
-  width: 92%;
-  max-width: 340px;
-  margin: -6px auto 0;
-}
-.sp-tab__title-bg { width: 100%; display: block; }
-.sp-tab__title-text {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  max-width: calc(100% - 20px); /* запас 10px по бокам от рамки */
-  overflow: hidden;
+/* Заголовок — прямо на фоне неба, без рамки (макет художника):
+   крупный золотой Cinzel с тенью для читаемости на небе. */
+.sp-tab__title {
+  margin: 0;
   font-family: 'Cinzel', serif;
-  font-weight: 700;
-  /* Кегль подобран под самую длинную локаль (RU «СЕЗОННЫЙ ПРОПУСК») —
-     текст не залезает на орнамент по краям и рубин сверху. */
-  font-size: 15px;
-  letter-spacing: 0.1em;
+  font-weight: 900;
+  font-size: 26px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #3a2a1a;
-  white-space: nowrap;
-  text-align: center;
+  color: #8a651f;
+  text-shadow: 0 1px 0 rgba(255, 248, 220, 0.95), 0 2px 8px rgba(90, 60, 10, 0.35);
 }
 
 .sp-tab__season {
@@ -390,8 +372,10 @@
 .sp-tab__daymark.is-future { opacity: 0.45; }
 
 /* Ячейка награды (макет: иконка слева, количество справа от неё,
-   галочка у правого края по вертикальному центру) */
-.sp-tab__cell {
+   галочка у правого края по вертикальному центру).
+   Специфичность button.sp-tab__cell — иначе общий сброс .sp-tab button
+   { background: none; border: none; padding: 0 } съедает рамку и фон. */
+.sp-tab button.sp-tab__cell {
   position: relative;
   min-width: 0;
   min-height: 48px;
@@ -460,13 +444,15 @@
   flex: 0 0 auto;
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
-  gap: 5px;
+  /* Кнопки колонок разнесены: зазор между ними не меньше 12px, не сливаются. */
+  gap: 5px 12px;
   margin-top: 2px;
   /* Как у списка — место под декоративный скроллбар, колонки выровнены. */
   padding-right: 12px;
   box-sizing: border-box;
 }
-.sp-tab__colcta-btn {
+/* Та же защита от сброса .sp-tab button — button.sp-tab__colcta-btn. */
+.sp-tab button.sp-tab__colcta-btn {
   min-width: 0;
   padding: 7px 4px;
   border-radius: 10px;
@@ -504,8 +490,7 @@
 /* ── Разделитель + подсказка про скролл ── */
 .sp-tab__divider {
   flex: 0 0 auto;
-  width: 72%;
-  max-width: 270px;
+  width: 100%; /* орнамент на всю ширину, как на макете */
   display: block;
   margin: 4px auto 0;
 }
@@ -536,15 +521,37 @@
   flex: 1 1 0;
   min-width: 0;
 }
-.sp-tab__claimall > img,
-.sp-tab__upgrade > img {
+.sp-tab__claimall > img {
   width: 100%;
   display: block;
+}
+/* CSS-кнопка «Улучшить пропуск» (PNG 40 не используется): золотой
+   градиент в цвет кнопки с макета, одного размера с «Забрать всё».
+   Специфичность поднята (button.sp-tab__upgrade), иначе общий сброс
+   .sp-tab button { background: none } перекрывает градиент. */
+.sp-tab button.sp-tab__upgrade {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 10px;
+  border-radius: 12px;
+  font-family: 'Cinzel', serif;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
+  color: #4a3208;
+  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
+  background: linear-gradient(180deg, #fbb82c 0%, #e9930d 100%);
+  border: 1px solid #b97a12;
+  box-shadow: 0 2px 6px rgba(58, 42, 26, 0.3), inset 0 1px 0 rgba(255, 236, 180, 0.8);
 }
 .sp-tab__claimall:active:not(:disabled),
 .sp-tab__upgrade:active:not(:disabled) { transform: scale(0.97); }
 .sp-tab__claimall:disabled { opacity: 0.5; }
-/* У PNG кнопок 39/40 русский текст впечатан в центр — для EN/ZH поверх
+/* У PNG-кнопки 39 русский текст впечатан в центр — для EN/ZH поверх
    рисуется локализованный текст. Подложка обязана быть НЕПРОЗРАЧНОЙ и в цвет
    центра кнопки, иначе впечатанный текст просвечивает и получается двойная
    надпись (баг: EN+RU одновременно). inset перекрывает всю зону
@@ -572,11 +579,6 @@
   background: linear-gradient(180deg, #0171d2 0%, #0057b4 100%);
   color: #fdf6e3;
   text-shadow: 0 1px 2px rgba(20, 40, 90, 0.6);
-}
-.sp-tab__btn-text--gold {
-  background: linear-gradient(180deg, #fbb82c 0%, #e9930d 100%);
-  color: #4a3208;
-  text-shadow: 0 1px 0 rgba(255, 240, 200, 0.7);
 }
 
 .sp-tab__maxpass {
@@ -627,7 +629,7 @@
   margin: -4px auto 0;
   display: block;
 }
-.sp-tab__buy-opt {
+.sp-tab button.sp-tab__buy-opt {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -657,7 +659,7 @@
   white-space: nowrap;
 }
 .sp-tab__buy-opt-price img { width: 16px; height: 16px; }
-.sp-tab__buy-close {
+.sp-tab button.sp-tab__buy-close {
   align-self: center;
   padding: 8px 22px;
   font-weight: 700;

@@ -56,8 +56,10 @@ test('season pass на 380px: вёрстка, замочки ячеек, кно�
   await expect(page.locator('.sp-tab__daycircle b')).toHaveText('8');
   // Декоративный золотой скроллбар у правого края списка.
   await expect(page.locator('.sp-tab__scrollbar')).toHaveCount(1);
-  // Нижние кнопки — PNG-ассеты.
-  await expect(page.locator('.sp-tab__upgrade img[src*="40_get_pass_button"]')).toBeVisible();
+  // Нижние кнопки: «Забрать всё» — PNG 39, апгрейд — CSS-кнопка (PNG 40 нет).
+  await expect(page.locator('.sp-tab__claimall img[src*="39_claim_all_button"]')).toBeVisible();
+  await expect(page.locator('.sp-tab__upgrade')).toBeVisible();
+  await expect(page.locator('.sp-tab__upgrade img')).toHaveCount(0);
   // Оверлея колонки нет — замочки маленькие в углах приглушённых ячеек.
   await expect(page.locator('.sp-tab__coloverlay')).toHaveCount(0);
   await expect(page.locator('.sp-tab__cell.is-track-locked .sp-tab__cell-lock').first()).toBeVisible();
