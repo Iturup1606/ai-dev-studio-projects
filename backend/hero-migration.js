@@ -292,6 +292,17 @@ function migrateV2(user, ctx) {
     changed = true;
   }
 
+  // Отложенные награды с картой героя (ранги, админка): id ремапим, иначе при
+  // замене ростера игрок заберёт карту НЕСУЩЕСТВУЮЩЕГО героя.
+  if (Array.isArray(user.pendingRewards)) {
+    for (const entry of user.pendingRewards) {
+      if (entry?.type === 'heroCard' && entry.id) {
+        const newId = resolveHeroTemplateId(entry.id, validIds);
+        if (newId !== entry.id) { entry.id = newId; changed = true; }
+      }
+    }
+  }
+
   return changed;
 }
 
