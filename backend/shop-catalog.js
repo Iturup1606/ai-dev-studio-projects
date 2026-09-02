@@ -217,6 +217,9 @@ const REAL_SHOP_CATALOG = {
     starsPrice: 2300,
     // Владельцы Gold доплачивают только разницу.
     upgradePriceUsd: 20,
+    // Разница $20 в Stars (~75 Stars/$1, соразмерно 750→$10 и 2300→$30) —
+    // для апгрейда через Telegram Stars (см. createStarsOrder).
+    upgradeStarsPrice: 1500,
     upgradeFrom: 'season_pass_gold',
     reward: { seasonPassTier: 'diamond', vipCredit: 1500 },
     oneTime: true,

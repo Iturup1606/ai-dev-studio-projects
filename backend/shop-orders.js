@@ -13,6 +13,7 @@ const {
 } = require('./storage');
 const { buildQuote, computeFinalPriceUsd, getStarsPrice } = require('./shop-pricing');
 const { getSolUsdPrice } = require('./sol-price-service');
+const { isPassUpgrade } = require('./shop-fulfillment');
 
 const ORDERS_FILE = path.join(__dirname, 'shop-orders-data.json');
 const ordersById = new Map();
@@ -366,15 +367,23 @@ async function createOrder({ userId, productId, currency, lordLevel, isUpgrade =
  * successful_payment.invoice_payload. The Stars amount is taken from the
  * catalog (starsPrice), never from the client. XTR has no decimals.
  */
-async function createStarsOrder({ userId, productId, now = Date.now() }) {
+async function createStarsOrder({ userId, productId, user = null, now = Date.now() }) {
   loadOrdersFromDisk();
   const cfg = getRealShopConfig();
   const product = getRealShopProduct(productId);
   if (!product) return { ok: false, error: 'Товар не найден' };
-  const starsPrice = getStarsPrice(product);
-  if (!supportsStars(product) || !starsPrice) {
+  const fullStarsPrice = getStarsPrice(product);
+  if (!supportsStars(product) || !fullStarsPrice) {
     return { ok: false, error: 'Товар не продаётся за Telegram Stars', code: 'NOT_STARS_PRODUCT' };
   }
+  // Апгрейд пасса (Gold→Diamond): владелец Gold доплачивает только разницу,
+  // как и в крипто-контуре (priceUsdOverride). Решение — только на сервере,
+  // по профилю игрока; клиент цену не присылает. Без user (старые вызовы)
+  // считаем по полной цене.
+  const isUpgrade = user ? isPassUpgrade(user, product) : false;
+  const starsPrice = isUpgrade && Number(product.upgradeStarsPrice) > 0
+    ? Math.round(Number(product.upgradeStarsPrice))
+    : fullStarsPrice;
   const { priceUsd, finalPriceUsd, discountPercent } = computeFinalPriceUsd(product);
   const orderId = createOrderId();
   const order = {
@@ -419,7 +428,7 @@ async function createStarsOrder({ userId, productId, now = Date.now() }) {
     // Immutable snapshot of what was SOLD (same contract as crypto orders).
     catalogVersion: CATALOG_VERSION,
     rewardSnapshot: JSON.parse(JSON.stringify(product.reward || {})),
-    isUpgrade: false,
+    isUpgrade: !!isUpgrade,
     reward: product.reward,
     oneTime: !!product.oneTime,
   };

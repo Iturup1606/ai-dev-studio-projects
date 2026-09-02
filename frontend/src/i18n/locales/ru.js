@@ -2180,6 +2180,17 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     showAll: 'Показать все {total} дней',
     claimAll: 'Забрать всё',
     free: 'Бесплатно',
+    // Светлый экран Season Pass (SeasonPassTab)
+    hint: 'Получайте награды каждый день!',
+    upgradePass: 'Улучшить пропуск',
+    maxPass: 'Максимальный пропуск',
+    scrollHint: 'Награды с {from} по 30 день',
+    locked: 'Нужен пропуск',
+    buyGold: 'Gold Pass',
+    buyDiamond: 'Diamond Pass',
+    upgradeToDiamond: 'Апгрейд до Diamond',
+    timerLong: '{d}д {time}',
+    buyPending: 'Платёж обрабатывается — пропуск активируется в ближайшие минуты',
   },
   leaderboards: {
     mode: {

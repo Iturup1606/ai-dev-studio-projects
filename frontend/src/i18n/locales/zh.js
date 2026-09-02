@@ -2171,6 +2171,17 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     showAll: '显示全部 {total} 天',
     claimAll: '全部领取',
     free: '免费',
+    // 浅色赛季通行证界面（SeasonPassTab）
+    hint: '每天领取奖励！',
+    upgradePass: '升级通行证',
+    maxPass: '最高通行证',
+    scrollHint: '第{from}至30天的奖励',
+    locked: '需要通行证',
+    buyGold: '黄金通行证',
+    buyDiamond: '钻石通行证',
+    upgradeToDiamond: '升级至钻石通行证',
+    timerLong: '{d}天 {time}',
+    buyPending: '支付处理中——通行证将很快激活',
   },
   leaderboards: {
     mode: {

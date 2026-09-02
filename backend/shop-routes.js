@@ -975,7 +975,7 @@ function registerRealShopRoutes(app, deps) {
         return res.status(503).json({ error: 'Telegram Stars не настроены на сервере', code: 'STARS_NOT_CONFIGURED' });
       }
 
-      const created = await createStarsOrder({ userId, productId });
+      const created = await createStarsOrder({ userId, productId, user });
       if (!created.ok) return res.status(400).json(created);
       const order = created.order;
 

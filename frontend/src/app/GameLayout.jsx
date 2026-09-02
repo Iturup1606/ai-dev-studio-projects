@@ -25,9 +25,11 @@ import { lazyTab } from './lazyWithRetry';
 // lazyTab (не голый lazy()): тот же класс риска, что у вкладок — тихий
 // resolve() без default (старый WebView/service-worker) валил экран пропуска
 // с "Cannot read properties of undefined (reading 'default')" мимо всех
-// перехватчиков. У пропуска УЖЕ был похожий краш (см. комментарий у
-// LazySeasonPassModal ниже про displayResources) — тот же класс защиты сюда.
-const LazySeasonPassModal = lazyTab(() => import('../components/SeasonPassModal'), 'SeasonPassModal');
+// перехватчиков. У пропуска УЖЕ был похожий краш (см. комментарий у рендера
+// ниже про displayResources) — тот же класс защиты сюда.
+// Светлый редизайн экрана пропуска: рендерим tabs/SeasonPassTab, тёмная
+// components/SeasonPassModal сохранена, но больше не подключается.
+const LazySeasonPassTab = lazyTab(() => import('../tabs/SeasonPassTab'), 'SeasonPassTab');
 const LazyOnboardingGuide = lazy(() => import('../components/OnboardingGuide'));
 // Вестник (почта/соц.) открывается редко и по кнопке — отдельным чанком,
 // по тем же причинам, что и SeasonPassModal выше.
@@ -122,12 +124,12 @@ export default function GameLayout(props) {
         <Suspense fallback={null}>
           {/* Ресурсы берём из displayResources: пропса `resources` у layout нет,
               и обращение к нему роняло весь экран при открытии пропуска. */}
-          <LazySeasonPassModal
+          <LazySeasonPassTab
             userId={userId}
             resources={displayResources || user?.resources || {}}
             onClose={() => setShowSeasonPass(false)}
             onUserUpdate={setUser}
-            navigate={navigate}
+            onNavigate={navigate}
           />
         </Suspense>
       )}

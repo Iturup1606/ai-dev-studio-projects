@@ -2173,6 +2173,17 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     showAll: 'Show all {total} days',
     claimAll: 'Claim all',
     free: 'Free',
+    // Light Season Pass screen (SeasonPassTab)
+    hint: 'Claim rewards every day!',
+    upgradePass: 'Upgrade pass',
+    maxPass: 'Max pass',
+    scrollHint: 'Rewards for days {from}–30',
+    locked: 'Pass required',
+    buyGold: 'Gold Pass',
+    buyDiamond: 'Diamond Pass',
+    upgradeToDiamond: 'Upgrade to Diamond',
+    timerLong: '{d}d {time}',
+    buyPending: 'Payment is being processed — the pass will activate shortly',
   },
   leaderboards: {
     mode: {
