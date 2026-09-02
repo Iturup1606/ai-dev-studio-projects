@@ -38,15 +38,15 @@ describe('недельная гарантия легендарной ковки'
   });
 });
 
-describe('гейты кузницы: легендарка с 15, мифик с 18', () => {
+describe('гейты кузницы: легендарка с 15 — максимальная редкость (мифического яруса нет)', () => {
   it('backend CRAFT_RARITY_FORGE_LVL', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-    assert.match(src, /CRAFT_RARITY_FORGE_LVL = \{ common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15, mythic: 18 \}/);
+    assert.match(src, /CRAFT_RARITY_FORGE_LVL = \{ common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15 \}/);
   });
 
   it('frontend FORGE_RARITY_LEVEL — то же самое (паритет)', () => {
     const src = fs.readFileSync(path.join(__dirname, '..', '..', 'frontend', 'src', 'components', 'ForgeAltar.jsx'), 'utf8');
-    assert.match(src, /FORGE_RARITY_LEVEL = \{ common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15, mythic: 18 \}/);
+    assert.match(src, /FORGE_RARITY_LEVEL = \{ common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15 \}/);
   });
 });
 

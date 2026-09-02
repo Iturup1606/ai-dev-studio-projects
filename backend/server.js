@@ -556,7 +556,10 @@ const { MAX_BUILDING_LEVEL, buildingDiscount, publicCastleBonuses } = require('.
 const MAX_CASTLE_LEVEL = 20;
 // Крафт по редкости открывается уровнем ЗДАНИЯ КУЗНИЦЫ (user.buildings.kuznitsa),
 // не замка (1.5.8): common@1, uncommon@3, rare@5, epic@7, legendary@10, mythic@13.
-const CRAFT_RARITY_FORGE_LVL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15, mythic: 18 };
+// Мифического яруса снаряжения НЕТ (02.09, подтверждено владельцем):
+// легендарное — максимальная редкость в игре, мифик из гейтов убран,
+// чтобы не обещать игроку несуществующий ярус.
+const CRAFT_RARITY_FORGE_LVL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15 };
 // 1.5.8: мягкий пороговый гейт зданий по замку. До 5 уровня — свободно; чтобы
 // поднять здание выше 5 (до 10) — нужен Замок 5; выше 10 — нужен Замок 10, после
 // чего лимитов нет. buildingLevel — текущий уровень здания (апаем до +1).

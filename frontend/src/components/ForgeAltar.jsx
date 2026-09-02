@@ -21,9 +21,9 @@ import EquipItemDetail from './EquipCraftReveal';
 import './ForgeAltar.css';
 
 // Требуемый уровень ЗДАНИЯ КУЗНИЦЫ по редкости — зеркало backend
-// CRAFT_RARITY_FORGE_LVL. Легендарка с 15 (02.09): ярус 11–20 кузницы получил
-// смысл — доступ к легендарным и недельная гарантия 100% на первую ковку.
-const FORGE_RARITY_LEVEL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15, mythic: 18 };
+// CRAFT_RARITY_FORGE_LVL. Легендарка с 15 (02.09) — максимальная редкость
+// в игре; мифического яруса снаряжения нет, из гейтов убран.
+const FORGE_RARITY_LEVEL = { common: 1, uncommon: 3, rare: 5, epic: 7, legendary: 15 };
 
 const SLOT_ICON = {
   weapon: 'slot-weapon', armor: 'slot-armor', helm: 'slot-helm', boots: 'slot-boots', ring: 'slot-ring',
