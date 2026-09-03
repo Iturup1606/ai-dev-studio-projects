@@ -78,6 +78,48 @@ function pickMaterialByRarity(rarity) {
 }
 
 /**
+ * Pity-таймер эпик-редкости (вариант A, порог N=12): убирает «нулевые недели»
+ * в дропе эпик-материалов, не трогая базовые веса и соотношение 1/1/1 внутри
+ * эпик-пула. Счётчик — user.epicMatPity { sinceEpic } — живёт в профиле и
+ * переживает сезонный ролловер (rolloverUserSeason мутирует поля поимённо,
+ * материалы в resetPolicy.preserved — см. game-season.js).
+ *
+ * Ходит только по ЭПИК-ELIGIBLE сундукам: всем боссовым (в их weights есть
+ * epic) и золотому обычному. wood/iron обычные сундуки эпик не роллят —
+ * счётчик не трогают ни инкрементом, ни сбросом. У обычного сундука тик
+ * происходит только когда 20%-гейт материала пройден (пустое открытие gold
+ * счётчик не двигает — гарантия считается по «материальным» открытиям).
+ */
+const EPIC_PITY_MAX = 12;
+
+/** Ленивая инициализация (§17): у старых профилей поля нет — трактуем как 0. */
+function ensureEpicMatPity(user) {
+  if (!user.epicMatPity || typeof user.epicMatPity !== 'object') {
+    user.epicMatPity = { sinceEpic: 0 };
+  }
+  user.epicMatPity.sinceEpic = Math.max(0, Math.floor(Number(user.epicMatPity.sinceEpic) || 0));
+  return user.epicMatPity;
+}
+
+/**
+ * Редкость с учётом pity: если sinceEpic >= N-1 — принудительный epic и сброс;
+ * иначе обычный pickWeighted, инкремент при не-эпике / сброс при эпике.
+ * Вызывать ТОЛЬКО для эпик-eligible сундуков (в weights есть ключ epic).
+ */
+function rollRarityWithPity(user, weights) {
+  const pity = ensureEpicMatPity(user);
+  let rarity;
+  if (pity.sinceEpic >= EPIC_PITY_MAX - 1) {
+    rarity = 'epic'; // гарантия: N-й сундук без эпика — принудительный эпик
+  } else {
+    rarity = pickWeighted(weights);
+  }
+  if (rarity === 'epic') pity.sinceEpic = 0;
+  else pity.sinceEpic += 1;
+  return rarity;
+}
+
+/**
  * Добыча боссового сундука — ОДИН материал стопкой (2.0.27, решение владельца:
  * «не все материалы должны падать, а один материал»).
  *
@@ -90,11 +132,14 @@ function pickMaterialByRarity(rarity) {
  * Объём сохранён прежним (dropCount), чтобы ценность сундука не поехала —
  * изменилась только его форма.
  */
-function rollBossChestLoot(chestId) {
+function rollBossChestLoot(chestId, user = null) {
   const chest = BOSS_CHEST_TYPES[chestId];
   if (!chest) return [];
 
-  const rarity = pickWeighted(chest.rarityWeights);
+  // С user — редкость через pity-таймер (у боссовых сундуков epic в weights
+  // есть всегда, все они eligible). Без user — бит-в-бит прежнее поведение
+  // (прямые вызовы из тестов и Монте-Карло-аудитов не меняются).
+  const rarity = user ? rollRarityWithPity(user, chest.rarityWeights) : pickWeighted(chest.rarityWeights);
   const materialId = pickMaterialByRarity(rarity);
   if (!materialId) return [];
 
@@ -123,11 +168,13 @@ const PLAIN_CHEST_RARITY = {
 };
 
 /** @returns {{materialId:string,count:number}|null} null — в этот раз не повезло. */
-function rollPlainChestMaterial(chestId, rng = Math.random) {
+function rollPlainChestMaterial(chestId, rng = Math.random, user = null) {
   const weights = PLAIN_CHEST_RARITY[chestId];
   if (!weights) return null;
   if (rng() >= PLAIN_CHEST_MATERIAL_CHANCE) return null;
-  const rarity = pickWeighted(weights);
+  // Pity — только у gold (единственного обычного сундука с epic в weights);
+  // wood/iron счётчик не трогают. Без user — прежнее поведение.
+  const rarity = (user && weights.epic) ? rollRarityWithPity(user, weights) : pickWeighted(weights);
   const materialId = pickMaterialByRarity(rarity);
   if (!materialId) return null;
   // Эпик — строго по одному: он и с боссов идёт штучно.
@@ -172,7 +219,7 @@ function openBossChest(user, chestId) {
   const have = backpackCount(user, 'chest', chestId);
   if (have < 1) return { ok: false, error: 'Нет такого сундука в рюкзаке' };
 
-  const rawDrops = rollBossChestLoot(chestId);
+  const rawDrops = rollBossChestLoot(chestId, user);
   const drops = mergeMaterialDrops(rawDrops);
   backpackRemoveItem(user, 'chest', chestId, 1);
   const materials = applyMaterialDrops(user, drops);
@@ -200,7 +247,7 @@ function openBossChests(user, chestId, count = 1) {
 
   const toOpen = Math.max(1, Math.min(Math.floor(Number(count) || 1), have));
   const raw = [];
-  for (let i = 0; i < toOpen; i += 1) raw.push(...rollBossChestLoot(chestId));
+  for (let i = 0; i < toOpen; i += 1) raw.push(...rollBossChestLoot(chestId, user));
 
   backpackRemoveItem(user, 'chest', chestId, toOpen);
   const materials = applyMaterialDrops(user, mergeMaterialDrops(raw));
@@ -224,4 +271,7 @@ module.exports = {
   getRecipeById,
   isBossChestId,
   openBossChest,
+  rollRarityWithPity,
+  ensureEpicMatPity,
+  EPIC_PITY_MAX,
 };

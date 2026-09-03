@@ -6551,7 +6551,9 @@ app.post('/api/chest/open', guardAsync(async (req, res) => {
        */
       const materialDrops = [];
       for (let i = 0; i < toOpen; i++) {
-        const drop = rollPlainChestMaterial(chestId);
+        // user пробрасываем для pity-таймера: внутри он срабатывает только на
+        // gold-сундуках (wood/iron эпик не роллят и счётчик не трогают).
+        const drop = rollPlainChestMaterial(chestId, Math.random, user);
         if (drop) materialDrops.push(drop);
       }
       const materialsGained = materialDrops.length
