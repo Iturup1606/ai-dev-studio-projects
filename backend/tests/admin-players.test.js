@@ -237,3 +237,58 @@ describe('приватность referredBy — публичный профил�
     }
   });
 });
+
+// 2026-09-03: device-поля для развязки «какие приглашённые оплачены»
+// (read-only, за adminAuth; в публичные роуты не отдаём — это чувствительно).
+describe('admin players — referralDevices/guestDeviceId в отчёте', () => {
+  const DEV_ID = 'guest_90000015';
+
+  it('отчёт содержит referralDevices и guestDeviceId', async () => {
+    users[DEV_ID] = makeTestUser(DEV_ID, {
+      referralDevices: ['dev-alpha', 'dev-beta'],
+      guestDeviceId: 'dev-self',
+    });
+    const { status, body } = await get(`/api/admin/players/${DEV_ID}`);
+    assert.equal(status, 200);
+    assert.deepEqual(body.referralDevices, ['dev-alpha', 'dev-beta']);
+    assert.equal(body.guestDeviceId, 'dev-self');
+  });
+
+  it('дефолты для профиля без полей: [] и null', async () => {
+    const { status, body } = await get(`/api/admin/players/${TEST_ID}`);
+    assert.equal(status, 200);
+    assert.deepEqual(body.referralDevices, []);
+    assert.equal(body.guestDeviceId, null);
+  });
+});
+
+describe('приватность: device-поля в публичный профиль не утекают', () => {
+  const { registerSocialRoutes } = require('../routes/social');
+
+  it('GET /api/players/profile/:id без referralDevices/guestDeviceId', async () => {
+    const app = express();
+    app.use(express.json());
+    const target = makeTestUser('guest_90000016', {
+      referralDevices: ['dev-x'],
+      guestDeviceId: 'dev-y',
+    });
+    const socialUsers = { [target.id]: target };
+    registerSocialRoutes(app, {
+      users: socialUsers,
+      publicState: (u) => ({ id: u.id }),
+      saveDataToDisk: () => {},
+      storage: { loadUser: async () => null, loadAllUsers: async () => socialUsers },
+      heroPower: () => 1000,
+    });
+    const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    try {
+      const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/players/profile/${target.id}`);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.ok(!('referralDevices' in body), 'referralDevices не утекает');
+      assert.ok(!('guestDeviceId' in body), 'guestDeviceId не утекает');
+    } finally {
+      srv.close();
+    }
+  });
+});

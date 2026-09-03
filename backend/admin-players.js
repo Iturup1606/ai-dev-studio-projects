@@ -182,6 +182,12 @@ function playerReport(user, helpers = {}) {
     // роуты (social/players) referredBy не отдаём нарочно.
     referredBy: user.referredBy || null,
     referralCount: user.referralCount || 0,
+    // Device-развязка «какие приглашённые оплачены» (read-only, приватное):
+    // referralDevices — guestDeviceId, по которым settle реально персистировался
+    // у ЭТОГО реферера; guestDeviceId — девайс самого игрока (для сопоставления
+    // приглашённого с записями в referralDevices его реферера).
+    referralDevices: Array.isArray(user.referralDevices) ? [...user.referralDevices] : [],
+    guestDeviceId: user.guestDeviceId || null,
     resources: resourceSnapshot(user),
     heroesCount: heroes.length,
     /**
