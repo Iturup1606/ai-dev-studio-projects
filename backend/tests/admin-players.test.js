@@ -237,3 +237,90 @@ describe('приватность referredBy — публичный профил�
     }
   });
 });
+
+// 2026-09-03: read-only поля диагностики реферальных наград + фильтр
+// ?referredBy=<id> в списке игроков. Только чтение, только за adminAuth.
+describe('admin players — диагностика реферальных наград (read-only поля)', () => {
+  const DIAG_ID = 'guest_90000005';
+
+  it('отчёт содержит rewardedReferralIds/referralRewardCount/referralCrystalDay/referralPending', async () => {
+    users[DIAG_ID] = makeTestUser(DIAG_ID, {
+      rewardedReferralIds: ['guest_90000001', 'guest_90000002'],
+      referralRewardCount: 2,
+      referralCrystalDay: { day: '2026-09-03', amount: 100 },
+      referralPending: true,
+    });
+    const { status, body } = await get(`/api/admin/players/${DIAG_ID}`);
+    assert.equal(status, 200);
+    assert.deepEqual(body.rewardedReferralIds, ['guest_90000001', 'guest_90000002']);
+    assert.equal(body.referralRewardCount, 2);
+    assert.deepEqual(body.referralCrystalDay, { day: '2026-09-03', amount: 100 });
+    assert.equal(body.referralPending, true);
+  });
+
+  it('профиль без этих полей: дефолты (пустой журнал, 0, null, false)', async () => {
+    const { status, body } = await get(`/api/admin/players/${TEST_ID}`);
+    assert.equal(status, 200);
+    assert.deepEqual(body.rewardedReferralIds, []);
+    assert.equal(body.referralRewardCount, 0);
+    assert.equal(body.referralCrystalDay, null);
+    assert.equal(body.referralPending, false);
+  });
+});
+
+describe('admin players — фильтр ?referredBy=<id>', () => {
+  const REF_X = 'guest_90000010';
+
+  it('возвращает ровно приглашённых X, без чужих', async () => {
+    users.guest_90000011 = makeTestUser('guest_90000011', { referredBy: REF_X, firstName: 'Invitee One' });
+    users.guest_90000012 = makeTestUser('guest_90000012', { referredBy: REF_X, firstName: 'Invitee Two' });
+    users.guest_90000013 = makeTestUser('guest_90000013', { referredBy: 'guest_90000099', firstName: 'Stranger' });
+    const { status, body } = await get(`/api/admin/players?referredBy=${REF_X}`);
+    assert.equal(status, 200);
+    const ids = body.players.map((p) => p.id).sort();
+    assert.deepEqual(ids, ['guest_90000011', 'guest_90000012'], 'ровно два приглашённых X');
+    assert.equal(body.total, 2);
+  });
+
+  it('реферер без приглашённых → пустой список, не ошибка', async () => {
+    const { status, body } = await get('/api/admin/players?referredBy=guest_00000000');
+    assert.equal(status, 200);
+    assert.equal(body.total, 0);
+    assert.deepEqual(body.players, []);
+  });
+});
+
+describe('приватность: новые реф-поля в публичный профиль не утекают', () => {
+  const { registerSocialRoutes } = require('../routes/social');
+
+  it('GET /api/players/profile/:id без rewardedReferralIds/referralPending и прочих', async () => {
+    const app = express();
+    app.use(express.json());
+    const target = makeTestUser('guest_90000014', {
+      referredBy: 'guest_90000010',
+      rewardedReferralIds: ['guest_90000001'],
+      referralRewardCount: 1,
+      referralCrystalDay: { day: '2026-09-03', amount: 50 },
+      referralPending: true,
+    });
+    const socialUsers = { [target.id]: target };
+    registerSocialRoutes(app, {
+      users: socialUsers,
+      publicState: (u) => ({ id: u.id }),
+      saveDataToDisk: () => {},
+      storage: { loadUser: async () => null, loadAllUsers: async () => socialUsers },
+      heroPower: () => 1000,
+    });
+    const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    try {
+      const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/players/profile/${target.id}`);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      for (const f of ['referredBy', 'referralCount', 'rewardedReferralIds', 'referralRewardCount', 'referralCrystalDay', 'referralPending']) {
+        assert.ok(!(f in body), `${f} не утекает в публичный роут`);
+      }
+    } finally {
+      srv.close();
+    }
+  });
+});
