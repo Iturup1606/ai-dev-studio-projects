@@ -7,6 +7,16 @@
  * награду: referralPending гасился первой строкой qualifyReferral, а
  * `users[newUser.referredBy]` был undefined. Здесь pending не сбрасывается,
  * пока реферер не разрешён (догружен из KV или подтверждено его отсутствие).
+ *
+ * Гонка награды (фикс 2026-09-03): несколько рефералов одного реферера
+ * квалифицируются одновременно на РАЗНЫХ инстансах. Plain-сейв реферера
+ * (read-modify-write + CAS без retry) записывал только первую квалификацию,
+ * остальные конфликтовали и глотались в console.warn — 3 друга, 1 награда
+ * (tests/referral-reward-race.test.js). Теперь сейв — только через
+ * saveSecondaryUser(referrerId, reapply): конфликт перечитывает свежую копию
+ * и накладывает ТУ ЖЕ мутацию заново. Мутация идемпотентна по referralId
+ * (журнал rewardedReferralIds — образец applyReferralCommission в
+ * shop-routes.js с журналом по orderId), поэтому replay не задваивает выдачу.
  */
 const { capReferralCrystals } = require('./economy-limits');
 const { checkReferralMilestones } = require('./economy-features');
@@ -16,7 +26,8 @@ function createReferralQualifier(deps) {
     users,              // in-memory карта игроков инстанса
     findUser,           // async (userId) => user | null — догрузка из хранилища
     useKv,              // () => bool — true, если память инстанса разрежена (KV)
-    saveDataToDisk,     // async (...userIds) — персист после асинхронной выдачи
+    saveDataToDisk,     // async (...userIds) — персист профиля приглашённого
+    saveSecondaryUser,  // async (userId, reapply) => {ok} — CAS-запись чужого
     deliverRewardMail,  // (user, mail) => void
     bumpContestReferral, // (referrer) => void — конкурс «Кровавый Призыв»
     REFERRAL_REWARD_CRYSTALS,
@@ -25,18 +36,25 @@ function createReferralQualifier(deps) {
     todayStr,           // () => 'YYYY-MM-DD' (UTC)
   } = deps;
 
-  // Синхронная часть: реферер в памяти — засчитываем и выдаём награду.
-  // Срабатывает один раз, независимо от исхода (дедуп/кап тоже «срабатывание»).
-  function settleReferral(newUser, referrer) {
-    newUser.referralPending = false;
-    if (!referrer || referrer.id === newUser.id) return;
+  /**
+   * Идемпотентная мутация награды рефереру за квалифицировавшегося newUser.
+   * Вызывается и на in-memory копии, и (как reapply) на свежей копии после
+   * CAS-конфликта — поэтому ВСЯ мутация строго внутри, ничего снаружи, а
+   * журнал rewardedReferralIds отсекает повторное применение.
+   * true — награда применена; false — отказ (сам/девайс/дубль по журналу).
+   */
+  function applyReferralReward(referrer, newUser) {
+    if (!referrer || referrer.id === newUser.id) return false;
 
     const dev = String(newUser.guestDeviceId || '').trim();
     if (!Array.isArray(referrer.referralDevices)) referrer.referralDevices = [];
     if (dev) {
-      if (dev === String(referrer.guestDeviceId || '').trim()) return; // сам себя со своего девайса
-      if (referrer.referralDevices.includes(dev)) return;              // это устройство уже засчитано
+      if (dev === String(referrer.guestDeviceId || '').trim()) return false; // сам себя со своего девайса
+      if (referrer.referralDevices.includes(dev)) return false;              // это устройство уже засчитано
     }
+
+    if (!Array.isArray(referrer.rewardedReferralIds)) referrer.rewardedReferralIds = [];
+    if (referrer.rewardedReferralIds.includes(newUser.id)) return false;   // за этого друга уже платили
 
     // Устройство прошло проверки — реферал НАСТОЯЩИЙ. Дальше он обязан быть
     // учтён везде, кроме собственно награды.
@@ -70,6 +88,31 @@ function createReferralQualifier(deps) {
       if (reward.summonCards) refRewards.summonCards += reward.summonCards;
     });
     deliverRewardMail(referrer, { title: 'Награда за приглашённого друга', body: 'Ваш друг достиг нужного уровня — заберите награду!', rewards: refRewards, source: 'referral' });
+
+    referrer.rewardedReferralIds.push(newUser.id);
+    // Журнал — с потолком (как referralCommissionLedger, 200 записей).
+    if (referrer.rewardedReferralIds.length > 200) {
+      referrer.rewardedReferralIds = referrer.rewardedReferralIds.slice(-200);
+    }
+    return true;
+  }
+
+  // Срабатывает один раз, независимо от исхода (дедуп/кап тоже «срабатывание»).
+  async function settleReferral(newUser, referrer) {
+    newUser.referralPending = false;
+    if (!referrer || referrer.id === newUser.id) return;
+
+    applyReferralReward(referrer, newUser);
+    // Сейв реферера — ТОЛЬКО через saveSecondaryUser: при CAS-конфликте свежая
+    // копия перечитывается и та же идемпотентная мутация накладывается через
+    // reapply (§18). Plain saveDataToDisk(referredBy) затирал параллельные
+    // квалификации других инстансов, а ошибка глоталась console.warn'ом.
+    if (typeof saveSecondaryUser === 'function') {
+      const saved = await saveSecondaryUser(newUser.referredBy, (fresh) => applyReferralReward(fresh, newUser));
+      if (saved && saved.ok === false) {
+        console.warn('⚠️  qualifyReferral: реферер не сохранился даже после retry', newUser.referredBy);
+      }
+    }
   }
 
   /**
@@ -82,12 +125,10 @@ function createReferralQualifier(deps) {
     if (!newUser?.referralPending) return;
     const referrer = users[newUser.referredBy];
     if (referrer) {
-      settleReferral(newUser, referrer);
-      // Реферер — не автор запроса: сейв текущего роута персистит только
-      // acting user, поэтому mailbox/счётчики реферера сохраняем явно. Иначе
-      // на KV награда жила лишь в памяти инстанса и терялась на cold start.
-      Promise.resolve(saveDataToDisk(newUser.id, newUser.referredBy))
-        .catch((e) => console.warn('⚠️  qualifyReferral: сохранение реферера:', e.message));
+      // settleReferral — async (сейв реферера внутри), игровой путь не ждём.
+      settleReferral(newUser, referrer)
+        .then(() => saveDataToDisk(newUser.id))
+        .catch((e) => console.warn('⚠️  qualifyReferral:', e.message));
       return;
     }
     if (!useKv()) {
@@ -96,10 +137,10 @@ function createReferralQualifier(deps) {
       return;
     }
     findUser(newUser.referredBy)
-      .then((loaded) => {
-        if (loaded && newUser.referralPending) settleReferral(newUser, loaded);
+      .then(async (loaded) => {
+        if (loaded && newUser.referralPending) await settleReferral(newUser, loaded);
         else newUser.referralPending = false; // реферер удалён — гасим связь
-        return saveDataToDisk(newUser.id, newUser.referredBy);
+        return saveDataToDisk(newUser.id);
       })
       .catch((e) => console.warn('⚠️  qualifyReferral: загрузка реферера:', e.message));
   }

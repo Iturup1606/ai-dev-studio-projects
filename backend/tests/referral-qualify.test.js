@@ -33,12 +33,15 @@ function makeNewbie() {
   };
 }
 
-function makeDeps({ users, findUser, useKv = true, saves = [] }) {
+function makeDeps({ users, findUser, useKv = true, saves = [], secondarySaves = [] }) {
   return {
     users,
     findUser,
     useKv: () => useKv,
     saveDataToDisk: async (...ids) => { saves.push(ids); },
+    // 2026-09-03: чужой профиль (реферер) сохраняется ТОЛЬКО через
+    // saveSecondaryUser с идемпотентным reapply (CAS-retry), а не plain-сейвом.
+    saveSecondaryUser: async (id, reapply) => { secondarySaves.push([id, reapply]); return { ok: true }; },
     deliverRewardMail: (user, mail) => { user.mailbox.push(mail); },
     bumpContestReferral: () => {},
     REFERRAL_DAILY_QUALIFIED_CAP: 10,
@@ -50,26 +53,40 @@ function makeDeps({ users, findUser, useKv = true, saves = [] }) {
 }
 
 describe('qualifyReferral — реферер в памяти инстанса', () => {
-  it('выдаёт награду письмом, гасит pending и персистит реферера', () => {
+  it('выдаёт награду письмом, гасит pending и персистит реферера через saveSecondaryUser', async () => {
     const referrer = makeReferrer();
     const newbie = makeNewbie();
     const saves = [];
+    const secondarySaves = [];
     const { qualifyReferral } = createReferralQualifier(makeDeps({
       users: { [referrer.id]: referrer },
       findUser: async () => null,
       saves,
+      secondarySaves,
     }));
 
     qualifyReferral(newbie);
+    await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
 
     assert.equal(newbie.referralPending, false);
     assert.equal(referrer.referralCount, 1);
     assert.equal(referrer.mailbox.length, 1);
     assert.equal(referrer.mailbox[0].source, 'referral');
     assert.ok(referrer.mailbox[0].rewards.gold > 0);
-    // Реферер — не автор запроса: без явного сейва его награда на KV жила бы
-    // только в памяти инстанса и терялась на cold start.
-    assert.deepEqual(saves, [[newbie.id, referrer.id]], 'профиль реферера сохранён явно');
+    assert.ok(referrer.rewardedReferralIds.includes(newbie.id), 'журнал идемпотентности пополнен');
+    // Реферер — не автор запроса: его профиль персистится через
+    // saveSecondaryUser (CAS-retry + reapply), acting user — как раньше.
+    assert.deepEqual(saves, [[newbie.id]], 'acting user сохранён общим сейвом');
+    assert.equal(secondarySaves.length, 1, 'реферер сохранён через saveSecondaryUser');
+    assert.equal(secondarySaves[0][0], referrer.id);
+    // reapply идемпотентен: повторное наложение на свежую копию не задваивает.
+    const fresh = makeReferrer();
+    secondarySaves[0][1](fresh);
+    assert.equal(fresh.referralCount, 1);
+    secondarySaves[0][1](fresh);
+    assert.equal(fresh.referralCount, 1, 'reapply не задваивает награду');
+    assert.equal(fresh.mailbox.length, 1);
   });
 
   it('дедуп по устройству сохранён: свой девайс — без награды', () => {
@@ -94,15 +111,18 @@ describe('qualifyReferral — реферер НЕ в памяти (KV/serverless
     const referrer = makeReferrer();
     const newbie = makeNewbie();
     const saves = [];
+    const secondarySaves = [];
     let loadCalls = 0;
     const { qualifyReferral } = createReferralQualifier(makeDeps({
       users: {}, // холодный инстанс — память пуста
       findUser: async (id) => { loadCalls += 1; return id === referrer.id ? referrer : null; },
       saves,
+      secondarySaves,
     }));
 
     qualifyReferral(newbie);
     // pending НЕ гасится синхронно — ждём разрешения догрузки
+    await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
     await new Promise((r) => setImmediate(r));
 
@@ -110,7 +130,9 @@ describe('qualifyReferral — реферер НЕ в памяти (KV/serverless
     assert.equal(newbie.referralPending, false);
     assert.equal(referrer.referralCount, 1);
     assert.equal(referrer.mailbox.length, 1, 'награда дошла письмом');
-    assert.deepEqual(saves, [[newbie.id, referrer.id]], 'оба профиля сохранены');
+    assert.deepEqual(saves, [[newbie.id]], 'acting user сохранён общим сейвом');
+    assert.equal(secondarySaves.length, 1, 'реферер сохранён через saveSecondaryUser');
+    assert.equal(secondarySaves[0][0], referrer.id);
   });
 
   it('сбой загрузки: pending остаётся — квалификация повторится позже', async () => {
