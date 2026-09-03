@@ -1745,6 +1745,16 @@ async function preloadUserMiddleware(req, res, next) {
     || req.query?.userId;
   if (!uid) return next();
 
+  // Сквозное чтение guild blob на игровых роутах игрока (фикс «мигания»
+  // альянс-бонуса дохода между serverless-инстансами): calcIncome и
+  // getAllianceIncomeMult читают guild из in-memory guildsRef, а устаревший
+  // инстанс не видит чужие прокачки tech/уровня альянса — множитель дохода
+  // прыгал 1.15 ↔ 1.0 от запроса к запросу. Троттл 12с и «ver-GET сначала,
+  // payload только при смене версии» — в storage.refreshGuildsBlob, поэтому
+  // в окне троттла это 0 KV-чтений. Гильдии нет и в KV → множитель 1.0 (§18);
+  // refresh best-effort, ошибка чтения не роняет запрос.
+  await refreshGuilds();
+
   try {
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     // Battle previews write their short-lived session directly to KV. They do
