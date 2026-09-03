@@ -231,7 +231,18 @@ describe('технологии альянса — реальные эффект�
     assert.equal(alliance.allianceIncomeBonusPct(guild), 14);
   });
 
-  it('applyPassiveIncome применяет альянс-бонус к доходу', () => {
+  it('альянс-бонус живёт внутри calcIncome, тик не домножает повторно', () => {
+    // calcIncome — единственная точка: и тик, и превью читают её, поэтому
+    // множитель внутри = экран совпадает с начислением.
+    const ciStart = SERVER_SRC.indexOf('function calcIncome(buildings');
+    assert.ok(ciStart > 0);
+    const ciRest = SERVER_SRC.slice(ciStart + 1);
+    const ciNext = ciRest.indexOf('\nfunction ');
+    const ci = SERVER_SRC.slice(ciStart, ciNext > 0 ? ciStart + 1 + ciNext : ciStart + 3000);
+    assert.ok(ci.includes('allianceIncomeMultFor'), 'calcIncome применяет альянс-множитель');
+    // Тик: calcIncome уже вернул доход с бонусом — повторного домножения
+    // быть не должно (двойное применение), а ensureAllianceGuild и
+    // touchAllianceActivity обязаны остаться (сезонный rollover, активность).
     const fnStart = SERVER_SRC.indexOf('function applyPassiveIncome(user)');
     assert.ok(fnStart > 0);
     // Окно берём до следующей функции, а не фиксированной длиной: прежние 2200
@@ -240,9 +251,14 @@ describe('технологии альянса — реальные эффект�
     const rest = SERVER_SRC.slice(fnStart + 1);
     const nextFn = rest.indexOf('\nfunction ');
     const fn = SERVER_SRC.slice(fnStart, nextFn > 0 ? fnStart + 1 + nextFn : fnStart + 4000);
-    assert.ok(fn.includes('allianceIncomeBonusPct'), 'harvest_rite применяется к пассивному доходу');
-    // 1.9.44: потолков хранилища больше нет, начисление называется credit().
-    assert.ok(fn.indexOf('allianceIncomeBonusPct') < fn.indexOf("credit('gold'"), 'бонус применяется до начисления');
+    assert.ok(!fn.includes('allianceIncomeBonusPct'), 'тик не домножает поверх calcIncome (двойное применение)');
+    assert.ok(fn.includes('ensureAllianceGuild'), 'сезонный rollover в тике сохранён');
+    assert.ok(fn.includes('touchAllianceActivity'), 'активность альянса в тике сохранена');
+    // Превью читают ту же calcIncome с user — три потребителя (тик,
+    // publicState.income, incomePerSec) считают одинаково.
+    const calls = SERVER_SRC.split('calcIncome(user.buildings, user)').length - 1;
+    assert.ok(calls >= 3, `calcIncome(user.buildings, user) зовут тик + оба превью (найдено ${calls})`);
+    assert.ok(SERVER_SRC.includes('getAllianceIncomeMult'), 'territoryHelpers несут альянс-множитель в добычу шахт');
   });
 
   it('forge_pact снижает стоимость апгрейда зданий игрока', async () => {
@@ -783,5 +799,162 @@ describe('бонусы уровня альянса (1.6.0)', () => {
     assert.equal(pub.benefits.find((b) => b.current).level, 3);
     const row = pub.benefits[0];
     assert.deepEqual(Object.keys(row).sort(), ['combatPct', 'current', 'incomePct', 'level', 'maxMembers']);
+  });
+});
+
+// ── harvest_rite: единый множитель дохода (экран == начисление) ──
+
+describe('allianceIncomeMultFor — единая точка альянс-бонуса к доходу', () => {
+  it('уровни harvest_rite 1/3/5 дают ×1.03/×1.09/×1.15', () => {
+    const guild = alliance.ensureAllianceGuild(mockGuild());
+    guild.level = 1; // изолируем tech от бонуса уровня (level 1 → +0%)
+    const guilds = { g1: guild };
+    const user = mockUser();
+    user.guildId = 'g1';
+    guild.tech.harvest_rite = 1;
+    assert.ok(Math.abs(alliance.allianceIncomeMultFor(user, guilds) - 1.03) < 1e-9);
+    guild.tech.harvest_rite = 3;
+    assert.ok(Math.abs(alliance.allianceIncomeMultFor(user, guilds) - 1.09) < 1e-9);
+    guild.tech.harvest_rite = 5;
+    assert.ok(Math.abs(alliance.allianceIncomeMultFor(user, guilds) - 1.15) < 1e-9);
+  });
+
+  it('гильдия не в памяти / нет гильдии / нет user → 1.0 без throw', () => {
+    const user = mockUser();
+    assert.equal(alliance.allianceIncomeMultFor(user, {}), 1, 'без guildId');
+    user.guildId = 'missing';
+    assert.equal(alliance.allianceIncomeMultFor(user, {}), 1, 'гильдия не загружена');
+    assert.equal(alliance.allianceIncomeMultFor(user, null), 1, 'guilds = null');
+    assert.equal(alliance.allianceIncomeMultFor(null, { g1: {} }), 1, 'user = null');
+  });
+
+  it('чистый читатель: не мутирует guild blob на read-пути', () => {
+    const guild = mockGuild();
+    delete guild.tech; // «сырая» гильдия без ленивых полей
+    const user = mockUser();
+    user.guildId = 'g1';
+    const mult = alliance.allianceIncomeMultFor(user, { g1: guild });
+    assert.equal(mult, 1);
+    assert.equal(guild.tech, undefined, 'ensureAllianceGuild на read-пути не зовётся');
+  });
+});
+
+describe('territory — альянс-бонус к добыче шахт', () => {
+  const { settleTerritory, calcTerritoryPassivePerSec } = require('../territory');
+  const HOUR = 3600e3;
+  const RATE_T1 = 10000; // шахта ур.1: 40000 за 4ч → 10000/час
+
+  function makeHelpers(allianceMult) {
+    return {
+      getVipTier: () => ({ bonusIncome: 0 }),
+      getResearchEffect: () => 0,
+      woodCapFor: () => 1e9,
+      stoneCapFor: () => 1e9,
+      normalizeUserResources: (u) => { u.resources = u.resources || {}; },
+      normalizeResourceKey: (k) => k,
+      ...(allianceMult != null ? { getAllianceIncomeMult: () => allianceMult } : {}),
+    };
+  }
+
+  function mkMineUser(now) {
+    return {
+      id: 'u1',
+      castleLevel: 2, // autoPct 0.22
+      createdAt: now - 30 * 24 * HOUR,
+      resources: { gold: 0, wood: 1e9, stone: 1e9, iron: 0 },
+      territory: { gold_0: { claimed: true, claimedAt: now - 2 * HOUR, resType: 'gold' } },
+      territorySlots: { gold: 2, wood: 2, stone: 2, iron: 2 },
+    };
+  }
+
+  it('settleTerritory: автосбор ×1.03 при harvest_rite=1', () => {
+    const now = Date.now();
+    const r = settleTerritory(mkMineUser(now), now, makeHelpers(1.03));
+    // gross = 2ч × 10000 × 1.03 = 20600; auto = floor(20600 × 0.22) = 4532.
+    assert.equal(r.autoTotal, 4532);
+    const base = settleTerritory(mkMineUser(now), now, makeHelpers());
+    assert.equal(base.autoTotal, 4400, 'база без множителя: 20000 × 0.22');
+  });
+
+  it('calcTerritoryPassivePerSec: превью ×1.03, совпадает с начислением', () => {
+    const now = Date.now();
+    const withBonus = calcTerritoryPassivePerSec(mkMineUser(now), makeHelpers(1.03));
+    const base = calcTerritoryPassivePerSec(mkMineUser(now), makeHelpers());
+    assert.ok(Math.abs(withBonus.gold / base.gold - 1.03) < 1e-9, 'превью = база × 1.03');
+  });
+
+  it('helpers без getAllianceIncomeMult (старые фикстуры) → множитель 1.0', () => {
+    const now = Date.now();
+    const r = settleTerritory(mkMineUser(now), now, makeHelpers());
+    assert.equal(r.autoTotal, 4400, 'поведение прежнее, без throw');
+  });
+});
+
+describe('harvest_rite: прокачка сразу видна в доходе (один инстанс)', () => {
+  async function makeIncomeServer() {
+    const owner = mockUser('owner');
+    owner.guildId = 'g1';
+    const guild = alliance.ensureAllianceGuild(mockGuild('owner'));
+    guild.level = 1;
+    guild.treasury = { gold: 9e8, wood: 9e8, stone: 9e8, iron: 9e8 };
+    const users = { owner };
+    const guilds = { g1: guild };
+    // publicState мимикрирует серверную композицию: базовый доход зданий
+    // (здесь фиксированная база — настоящий calcIncome живёт в неподнимаемом
+    // в тестах server.js) × тот же allianceIncomeMultFor поверх того же
+    // in-memory guilds, который мутирует роут прокачки.
+    const BASE_INCOME = { gold: 1000, wood: 800, stone: 600, iron: 200 };
+    const publicIncome = () => {
+      const mult = alliance.allianceIncomeMultFor(owner, guilds);
+      return Object.fromEntries(Object.entries(BASE_INCOME).map(([k, v]) => [k, v * mult]));
+    };
+    const publicState = (u) => ({ id: u.id });
+    const withConflictRetry = async (id, fn) => fn(users[id]);
+    const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => {
+      req.securityContext = { requestId: req.headers['x-request-id'] || null };
+      next();
+    });
+    registerAllianceRoutes(app, {
+      users,
+      guilds,
+      heroPower: () => 0,
+      publicState,
+      saveDataToDisk: () => {},
+      withIdempotentResult,
+      respondPersistError: (res, e) => res.status(500).json({ error: String((e && e.message) || e) }),
+      BUILDINGS: alliance.BUILDINGS,
+      TECH_TREE: alliance.TECH_TREE,
+    });
+    const server = await listen(app);
+    return { server, guild, publicIncome };
+  }
+
+  it('прокачал harvest_rite → доход сразу ×1.03 (экран == начисление)', async () => {
+    const { server, guild, publicIncome } = await makeIncomeServer();
+    try {
+      const before = publicIncome();
+      assert.equal(before.gold, 1000, 'до прокачки бонуса нет');
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/api/alliance/tech/upgrade`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-request-id': 'hr-1' },
+        body: JSON.stringify({ userId: 'owner', techId: 'harvest_rite' }),
+      });
+      assert.equal(res.status, 200);
+      assert.equal(guild.tech.harvest_rite, 1);
+      // Роут ещё и начисляет альянсу XP за улучшение (уровень растёт, а с ним
+      // и incomePct уровня) — поэтому эталон считаем через независимо
+      // проверенный allianceIncomeBonusPct, а не жёсткие 1.03.
+      const pct = alliance.allianceIncomeBonusPct(guild);
+      assert.ok(pct >= 3, `минимум +3% от harvest_rite=1 (сейчас ${pct}%, уровень ${guild.level})`);
+      const after = publicIncome();
+      assert.ok(Math.abs(after.gold - 1000 * (1 + pct / 100)) < 1e-9,
+        'доход сразу отражает прокачку на том же in-memory guilds');
+      assert.ok(after.gold > before.gold, 'доход вырос');
+    } finally {
+      server.close();
+    }
   });
 });

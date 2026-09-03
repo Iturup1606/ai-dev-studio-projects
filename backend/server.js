@@ -1745,6 +1745,16 @@ async function preloadUserMiddleware(req, res, next) {
     || req.query?.userId;
   if (!uid) return next();
 
+  // Сквозное чтение guild blob на игровых роутах игрока (фикс «мигания»
+  // альянс-бонуса дохода между serverless-инстансами): calcIncome и
+  // getAllianceIncomeMult читают guild из in-memory guildsRef, а устаревший
+  // инстанс не видит чужие прокачки tech/уровня альянса — множитель дохода
+  // прыгал 1.15 ↔ 1.0 от запроса к запросу. Троттл 12с и «ver-GET сначала,
+  // payload только при смене версии» — в storage.refreshGuildsBlob, поэтому
+  // в окне троттла это 0 KV-чтений. Гильдии нет и в KV → множитель 1.0 (§18);
+  // refresh best-effort, ошибка чтения не роняет запрос.
+  await refreshGuilds();
+
   try {
     const mutating = !['GET', 'HEAD', 'OPTIONS'].includes(req.method);
     // Battle previews write their short-lived session directly to KV. They do
@@ -1973,13 +1983,17 @@ function calcIncome(buildings, user = null) {
   const talentGain = user ? accountResourceGainMultiplier(user.expertise) : 1;
   const investBonus = user ? castleInvestmentBonus(user) : 0;
   const bonus = (1 + researchBonus + vipBonus + investBonus) * resourceBoost * talentGain * BUILDING_INCOME_MULT;
+  // Альянс-бонус (тех harvest_rite + уровень альянса) — внутри единственной
+  // точки расчёта дохода, чтобы превью на экране и начисление в тике
+  // совпадали. Гильдии нет в памяти инстанса → множитель 1.0 (allianceIncomeMultFor).
+  const allianceMult = user ? alliance.allianceIncomeMultFor(user, guildsRef) : 1;
   const production = resourceProductionIncome(buildings);
   const treasuryGoldBonus = 1 + Math.max(0, (buildings.sokrovischnitsa?.level || 1) - 1) * 0.03;
   return {
-    gold:     production.gold * bonus * treasuryGoldBonus,
-    wood:     production.wood * bonus,
-    stone:    production.stone * bonus,
-    iron:     production.iron * bonus * (1 + metallurgyBonus),
+    gold:     production.gold * bonus * treasuryGoldBonus * allianceMult,
+    wood:     production.wood * bonus * allianceMult,
+    stone:    production.stone * bonus * allianceMult,
+    iron:     production.iron * bonus * (1 + metallurgyBonus) * allianceMult,
     // Пассивной добычи алмазов нет — ключ оставлен нулём для формы объекта дохода.
     crystals: 0,
   };
@@ -2031,6 +2045,8 @@ const territoryHelpers = () => ({
   ironCapFor,
   normalizeUserResources,
   normalizeResourceKey,
+  // Альянс-бонус к добыче шахт — тот же множитель, что и у зданий (calcIncome).
+  getAllianceIncomeMult: (user) => alliance.allianceIncomeMultFor(user, guildsRef),
 });
 
 function applyPassiveIncome(user) {
@@ -2052,18 +2068,13 @@ function applyPassiveIncome(user) {
     iron: user.resources.iron || 0,
   };
   const income = calcIncome(user.buildings, user);
-  // 1.6.0: альянс-бонус к пассивному доходу — тех harvest_rite (incomePct)
-  // + бонус уровня альянса (ALLIANCE_LEVEL_BENEFITS). Раньше incomePct
-  // начислялся в techBonuses, но ни на что не влиял.
   if (user.guildId && guildsRef?.[user.guildId]) {
-    const ag = alliance.ensureAllianceGuild(guildsRef[user.guildId]);
-    const incomePct = alliance.allianceIncomeBonusPct(ag);
-    if (incomePct > 0) {
-      const mult = 1 + incomePct / 100;
-      for (const key of Object.keys(income)) {
-        if (typeof income[key] === 'number') income[key] = Math.round(income[key] * mult);
-      }
-    }
+    // Альянс-множитель (тех harvest_rite + уровень альянса) уже применён
+    // ВНУТРИ calcIncome — домножать income здесь повторно нельзя (это было
+    // бы двойное применение, а превью на экране бонус по-прежнему не видел).
+    // ensureAllianceGuild остаётся: тик — законное место сезонного rollover
+    // и ленивых полей гильдии.
+    alliance.ensureAllianceGuild(guildsRef[user.guildId]);
     // «Был онлайн» для списка активности альянса.
     alliance.touchAllianceActivity(user, now);
   }
