@@ -615,6 +615,20 @@ function allianceIncomeBonusPct(guild) {
   return (tech.incomePct || 0) + levelBenefitsFor(guild.level).incomePct;
 }
 
+// Единый множитель дохода члена альянса: 1 + incomePct/100. Единственная
+// точка, через которую альянс-бонус попадает в calcIncome (здания) и в
+// добычу территорий — экран и начисление считают одинаково.
+// Чистый читатель: ensureAllianceGuild здесь НЕ зовём — read-пути
+// (publicState/incomePerSec) не должны мутировать guild blob и триггерить
+// сезонный reset на каждом чтении профиля (AGENTS.md §19/§20).
+// Гильдии нет в памяти инстанса / игрок без гильдии → 1.0, без исключений
+// (AGENTS.md §18: деградация, а не падение).
+function allianceIncomeMultFor(user, guilds) {
+  const guild = user?.guildId ? guilds?.[user.guildId] : null;
+  if (!guild) return 1;
+  return 1 + allianceIncomeBonusPct(guild) / 100;
+}
+
 function addAllianceXp(guild, amount) {
   if (!amount || amount <= 0) return { leveled: false };
   guild.gloryXp = (guild.gloryXp || 0) + amount;
@@ -1530,6 +1544,7 @@ module.exports = {
   allianceCombatBonus,
   allianceTechBonuses,
   allianceIncomeBonusPct,
+  allianceIncomeMultFor,
   addAllianceXp,
   CONTRIBUTION_POINTS,
   awardAllianceActivity,

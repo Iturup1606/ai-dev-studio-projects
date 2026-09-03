@@ -1973,13 +1973,17 @@ function calcIncome(buildings, user = null) {
   const talentGain = user ? accountResourceGainMultiplier(user.expertise) : 1;
   const investBonus = user ? castleInvestmentBonus(user) : 0;
   const bonus = (1 + researchBonus + vipBonus + investBonus) * resourceBoost * talentGain * BUILDING_INCOME_MULT;
+  // Альянс-бонус (тех harvest_rite + уровень альянса) — внутри единственной
+  // точки расчёта дохода, чтобы превью на экране и начисление в тике
+  // совпадали. Гильдии нет в памяти инстанса → множитель 1.0 (allianceIncomeMultFor).
+  const allianceMult = user ? alliance.allianceIncomeMultFor(user, guildsRef) : 1;
   const production = resourceProductionIncome(buildings);
   const treasuryGoldBonus = 1 + Math.max(0, (buildings.sokrovischnitsa?.level || 1) - 1) * 0.03;
   return {
-    gold:     production.gold * bonus * treasuryGoldBonus,
-    wood:     production.wood * bonus,
-    stone:    production.stone * bonus,
-    iron:     production.iron * bonus * (1 + metallurgyBonus),
+    gold:     production.gold * bonus * treasuryGoldBonus * allianceMult,
+    wood:     production.wood * bonus * allianceMult,
+    stone:    production.stone * bonus * allianceMult,
+    iron:     production.iron * bonus * (1 + metallurgyBonus) * allianceMult,
     // Пассивной добычи алмазов нет — ключ оставлен нулём для формы объекта дохода.
     crystals: 0,
   };
@@ -2031,6 +2035,8 @@ const territoryHelpers = () => ({
   ironCapFor,
   normalizeUserResources,
   normalizeResourceKey,
+  // Альянс-бонус к добыче шахт — тот же множитель, что и у зданий (calcIncome).
+  getAllianceIncomeMult: (user) => alliance.allianceIncomeMultFor(user, guildsRef),
 });
 
 function applyPassiveIncome(user) {
@@ -2052,18 +2058,13 @@ function applyPassiveIncome(user) {
     iron: user.resources.iron || 0,
   };
   const income = calcIncome(user.buildings, user);
-  // 1.6.0: альянс-бонус к пассивному доходу — тех harvest_rite (incomePct)
-  // + бонус уровня альянса (ALLIANCE_LEVEL_BENEFITS). Раньше incomePct
-  // начислялся в techBonuses, но ни на что не влиял.
   if (user.guildId && guildsRef?.[user.guildId]) {
-    const ag = alliance.ensureAllianceGuild(guildsRef[user.guildId]);
-    const incomePct = alliance.allianceIncomeBonusPct(ag);
-    if (incomePct > 0) {
-      const mult = 1 + incomePct / 100;
-      for (const key of Object.keys(income)) {
-        if (typeof income[key] === 'number') income[key] = Math.round(income[key] * mult);
-      }
-    }
+    // Альянс-множитель (тех harvest_rite + уровень альянса) уже применён
+    // ВНУТРИ calcIncome — домножать income здесь повторно нельзя (это было
+    // бы двойное применение, а превью на экране бонус по-прежнему не видел).
+    // ensureAllianceGuild остаётся: тик — законное место сезонного rollover
+    // и ленивых полей гильдии.
+    alliance.ensureAllianceGuild(guildsRef[user.guildId]);
     // «Был онлайн» для списка активности альянса.
     alliance.touchAllianceActivity(user, now);
   }

@@ -136,7 +136,10 @@ function calcTerritoryPassivePerSec(user, helpers) {
     wood: helpers.woodCapFor(user),
     stone: helpers.stoneCapFor(user),
   };
-  const mult = territoryMultiplier(user, caps, helpers.getResearchEffect);
+  // Альянс-бонус (harvest_rite + уровень альянса) — тот же множитель, что в
+  // calcIncome; у helpers без getAllianceIncomeMult (фикстуры тестов) — 1.0.
+  const mult = territoryMultiplier(user, caps, helpers.getResearchEffect)
+    * (helpers.getAllianceIncomeMult?.(user) || 1);
 
   for (const [slotKey, slot] of Object.entries(user.territory || {})) {
     if (!slot?.claimed) continue;
@@ -164,7 +167,10 @@ function settleTerritory(user, now = Date.now(), helpers = {}) {
     wood: helpers.woodCapFor(user),
     stone: helpers.stoneCapFor(user),
   };
-  const mult = territoryMultiplier(user, caps, helpers.getResearchEffect);
+  // Альянс-бонус (harvest_rite + уровень альянса) — тот же множитель, что в
+  // calcIncome; у helpers без getAllianceIncomeMult (фикстуры тестов) — 1.0.
+  const mult = territoryMultiplier(user, caps, helpers.getResearchEffect)
+    * (helpers.getAllianceIncomeMult?.(user) || 1);
 
   for (const [slotKey, slot] of Object.entries(user.territory || {})) {
     if (!slot?.claimed || !slot.claimedAt) continue;
@@ -219,7 +225,10 @@ function publicTerritoryState(user, helpers) {
     wood: helpers.woodCapFor(user),
     stone: helpers.stoneCapFor(user),
   };
-  const mult = territoryMultiplier(user, caps, helpers.getResearchEffect);
+  // Альянс-бонус (harvest_rite + уровень альянса) — тот же множитель, что в
+  // calcIncome; у helpers без getAllianceIncomeMult (фикстуры тестов) — 1.0.
+  const mult = territoryMultiplier(user, caps, helpers.getResearchEffect)
+    * (helpers.getAllianceIncomeMult?.(user) || 1);
 
   let pendingManual = 0;
   let fullSlots = 0;
