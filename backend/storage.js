@@ -926,13 +926,22 @@ function mergeWorldBossDay(l, r, s) {
   if (out.closed) {
     const merged = Object.entries(out.damage || {})
       .filter(([, dmg]) => Number(dmg) > 0)
-      .sort((a, b) => Number(b[1]) - Number(a[1]))
+      // Тот же тай-брейк, что в world-boss.js (byDamageRank): рейтинг обязан
+      // собираться одинаково на любом инстансе — иначе равные по урону строки
+      // тасуются между устройствами и после merge.
+      .sort((a, b) => {
+        const d = Number(b[1]) - Number(a[1]);
+        return d !== 0 ? d : String(a[0]).localeCompare(String(b[0]));
+      })
       .map(([userId, damage], i) => ({ userId, damage: Number(damage) || 0, rank: i + 1 }));
     out.ranking = merged.length ? merged : ((r.ranking && r.ranking.length) ? r.ranking : (l.ranking || null));
   } else {
     out.ranking = (r.ranking && r.ranking.length) ? r.ranking : (l.ranking || null);
   }
-  out.championId = out.closed ? (r.championId || l.championId || null) : null;
+  // Чемпион — ПЕРВАЯ строка пересобранного рейтинга: если rebuild сменил
+  // вершину (добор позднего урона), прежний championId обязан смениться,
+  // а не остаться от старого снимка.
+  out.championId = out.closed ? (out.ranking?.[0]?.userId || r.championId || l.championId || null) : null;
 
   // Монотонные счётчики капа DoT — та же трёхсторонняя дельта, что у damage:
   // локальная ещё не записанная порция не теряется при слиянии.

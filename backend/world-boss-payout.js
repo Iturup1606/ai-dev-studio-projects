@@ -68,7 +68,7 @@ const PAYOUT_BATCH = 300;
 /** Сколько профилей сохраняем параллельно одной пачкой. */
 const SAVE_CHUNK = 25;
 /** Версия записи чекпоинта (§17: чужая версия = записи нет). */
-const CHECKPOINT_VERSION = 1;
+const CHECKPOINT_VERSION = 2;
 /** Чекпоинт нужен, пока идёт добор рейтинга; две недели — с запасом. */
 const CHECKPOINT_TTL_SEC = 14 * 86400;
 const CHECKPOINT_PREFIX = 'aob:world-boss:payout-checkpoint:';
@@ -163,15 +163,21 @@ async function checkpointLoad(store, date) {
   if (!store) return null;
   try {
     const cp = await store.load(date);
-    if (cp && cp.version === CHECKPOINT_VERSION && Array.isArray(cp.processed)) return cp.processed;
+    if (cp && cp.version === CHECKPOINT_VERSION && Array.isArray(cp.processed)) return cp;
   } catch { /* ошибка чтения чекпоинта = полный заход, это безопасно */ }
   return null;
 }
 
-async function checkpointSave(store, date, processed, now) {
+async function checkpointSave(store, date, processed, now, frozenRanking = null) {
   if (!store) return;
   try {
-    await store.save(date, { version: CHECKPOINT_VERSION, date, processed: [...processed], updatedAt: now });
+    await store.save(date, {
+      version: CHECKPOINT_VERSION, date, processed: [...processed], updatedAt: now,
+      // Замороженный снапшот рейтинга: все заходы и пачки суток платят СТРОГО
+      // по нему. Без заморозки rebuild рейтинга merge'ом между пачками давал
+      // разные места разным игрокам за один и тот же день (аудит 03.09).
+      ...(frozenRanking ? { frozenRanking } : {}),
+    });
   } catch { /* потеря чекпоинта безопасна: истина — профильные отметки */ }
 }
 
@@ -204,7 +210,7 @@ async function saveProfileCasDefault(userId, user, reapply) {
  * при разном времени ответа KV. Чекпоинт пишется после КАЖДОЙ пачки: обрыв
  * теряет не больше одной пачки прогресса.
  */
-async function flushSaveTasks(tasks, { casSave, cpStore, out, processed, now }) {
+async function flushSaveTasks(tasks, { casSave, cpStore, out, processed, now, frozenRanking = null }) {
   const date = tasks[0].state.date;
   for (let i = 0; i < tasks.length; i += SAVE_CHUNK) {
     const chunk = tasks.slice(i, i + SAVE_CHUNK);
@@ -235,7 +241,7 @@ async function flushSaveTasks(tasks, { casSave, cpStore, out, processed, now }) 
       out.paid.push(rec);
       if (t.orphan) out.orphanRepaid.push(rec);
     }
-    await checkpointSave(cpStore, date, processed, now);
+    await checkpointSave(cpStore, date, processed, now, frozenRanking);
   }
 }
 
@@ -282,8 +288,15 @@ async function payoutClosedRankings(world, {
     state.rankClaimed = state.rankClaimed || {};
 
     // Прогресс прошлых заходов: разобранных пропускаем, не читая профиль.
-    const processed = new Set((await checkpointLoad(cpStore, state.date)) || []);
-    const rows = state.ranking.filter((row) => {
+    const cp = await checkpointLoad(cpStore, state.date);
+    const processed = new Set(cp?.processed || []);
+    // Снапшот рейтинга для ВСЕХ выплат суток: первый заход замораживает
+    // список в чекпоинте, дальше платим строго по нему — поздний merge,
+    // пересобравший state.ranking, не должен менять места между пачками.
+    const frozenRanking = (Array.isArray(cp?.frozenRanking) && cp.frozenRanking.length)
+      ? cp.frozenRanking
+      : state.ranking;
+    const rows = frozenRanking.filter((row) => {
       // Стадия после разового добора — дешёвый пропуск по state-флагу.
       if (state.rankClaimed[row.userId] && state.orphanSweepDone) return false;
       return !processed.has(row.userId);
@@ -399,10 +412,10 @@ async function payoutClosedRankings(world, {
       tasks.push(task);
     }
 
-    if (tasks.length) await flushSaveTasks(tasks, { casSave, cpStore, out, processed, now });
+    if (tasks.length) await flushSaveTasks(tasks, { casSave, cpStore, out, processed, now, frozenRanking });
     // Финальный снимок: фиксируем и пропущенные строки (user_gone, manual_claim
     // и т.п.) — без этого следующий заход перечитывал бы их профили заново.
-    await checkpointSave(cpStore, state.date, processed, now);
+    await checkpointSave(cpStore, state.date, processed, now, frozenRanking);
 
     // Sweep пройден целиком (без обрезки по батчу) — дальше дешёвый пропуск.
     if (out.truncated === 0) state.orphanSweepDone = true;

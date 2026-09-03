@@ -217,6 +217,9 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
   // Момент получения состояния: остатки окна сервер отдаёт НА ЭТУ МЕТКУ, от неё
   // и отсчитываем (см. utils/windowClock).
   const [receivedAt, setReceivedAt] = useState(0);
+  // Дельта личного места за сегодня (аудит «рейтинг меняется», 03.09):
+  // показываем игроку, что движение места — норма живого рейтинга, а не баг.
+  const [rankDelta, setRankDelta] = useState(null);
   // Режим правки положения арта босса (2.0.22): владелец двигает фигуру мышью,
   // смещение хранится локально — это подгонка вида, а не игровое состояние.
   const [editBoss, setEditBoss] = useState(false);
@@ -294,6 +297,25 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
   }, [userId, locked, t, applyState]);
 
   useEffect(() => { load(); }, [load]);
+  // Дельта места: сверяем с последним показанным игроку местом этого дня
+  // (localStorage — дёшево и не трогает профиль на GET).
+  useEffect(() => {
+    const rank = state?.personal?.rank;
+    if (!rank || !userId) { setRankDelta(null); return; }
+    try {
+      const key = `wb:lastRank:${userId}`;
+      const today = new Date().toISOString().slice(0, 10);
+      const prev = JSON.parse(localStorage.getItem(key) || 'null');
+      if (!prev || prev.date !== today) {
+        localStorage.setItem(key, JSON.stringify({ date: today, rank }));
+        setRankDelta(null);
+        return;
+      }
+      // >0 — место улучшилось (было 12, стало 6), <0 — ухудшилось.
+      setRankDelta(prev.rank === rank ? 0 : prev.rank - rank);
+      if (prev.rank !== rank) localStorage.setItem(key, JSON.stringify({ date: today, rank }));
+    } catch { setRankDelta(null); }
+  }, [state?.personal?.rank, userId]);
   // Тик раз в секунду перерисовывает ЖИВОЙ остаток (liveWindow), а не константу
   // из ответа. Состояние переспрашиваем раз в минуту — запас HP общий и меняется
   // от чужих атак — и НЕМЕДЛЕННО, когда отсчёт добежал до нуля: окно открылось
@@ -378,6 +400,7 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
   }
 
   const { boss, personal, milestones, ranking } = state;
+  const previous = state.previous || null;
   // Окно — ЖИВОЕ: остаток с поправкой на время, прошедшее с ответа сервера.
   const win = liveWindow(state.window, receivedAt);
   // Фолбэк: старый сервер мог не прислать агрегаты — считаем из запаса HP,
@@ -499,7 +522,19 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
             <div className="wb-stats">
               <span className="wb-stat"><small>{t('worldBoss.myDamage')}</small><b>{fmt(personal.damage)}</b></span>
               <span className="wb-stat"><small>{t('worldBoss.bestHit')}</small><b>{fmt(personal.best)}</b></span>
-              <span className="wb-stat"><small>{t('worldBoss.myRank')}</small><b>{personal.rank ? `#${personal.rank}` : '—'}</b></span>
+              <span className="wb-stat">
+                <small>{t('worldBoss.myRank')}</small>
+                <b>
+                  {personal.rank ? `#${personal.rank}` : '—'}
+                  {/* Дельта места за сегодня (localStorage): игрок видит, что
+                      движение в живом рейтинге — норма, а не поломка. */}
+                  {rankDelta !== null && rankDelta !== 0 && (
+                    <small className={`wb-rank-delta ${rankDelta > 0 ? 'is-up' : 'is-down'}`}>
+                      {rankDelta > 0 ? `▲${rankDelta}` : `▼${-rankDelta}`}
+                    </small>
+                  )}
+                </b>
+              </span>
             </div>
 
             {/* Медальоны попыток: сколько атак осталось в текущем окне */}
@@ -569,6 +604,28 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
 
         {section === 'ranking' && (
           <div className="wb-panel wb-panel--ranking">
+            {/* Итоги прошлых суток — игрок обязан сверить письмо с экраном,
+                иначе «вечером был #6, утром письмо про #12» не объяснить
+                (аудит «рейтинг меняется», 03.09). */}
+            {previous && (
+              <div className="wb-previous">
+                <p className="wb-panel__hint">
+                  {t('worldBoss.previousTitle', { date: previous.date })}
+                  {previous.myRank
+                    ? <> · {t('worldBoss.yourFinalRank', { rank: previous.myRank, n: previous.participants, dmg: fmt(previous.myDamage) })}</>
+                    : <> · {t('worldBoss.rankTotal', { n: previous.participants })}</>}
+                </p>
+                <ol className="wb-ranking wb-ranking--previous">
+                  {previous.top.map((row) => (
+                    <li key={row.rank} className={row.isMe ? 'is-me' : ''}>
+                      <span className="wb-ranking__place">#{row.rank}</span>
+                      <span className="wb-ranking__name">{row.isMe ? t('worldBoss.you') : (row.name || t('hub.lordDefault'))}</span>
+                      <span className="wb-ranking__dmg">{fmt(row.damage)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            )}
             <p className="wb-panel__hint">
               {ranking.closed ? t('worldBoss.rankClosed') : t('worldBoss.rankLive')}
               {/* Сколько всего било босса: без этого «17-е место» ни о чём не

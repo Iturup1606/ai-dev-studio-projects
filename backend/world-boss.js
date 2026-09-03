@@ -468,12 +468,21 @@ function ensureWorldBossState(world, now = Date.now(), { isQa = () => false } = 
   return w;
 }
 
+/** Сортировка рейтинга: урон по убыванию, при ничьей — по userId (детерминизм). */
+function byDamageRank(a, b) {
+  const d = Number(b[1]) - Number(a[1]);
+  return d !== 0 ? d : String(a[0]).localeCompare(String(b[0]));
+}
+
 /** Фиксация суточного рейтинга — ровно один раз (идемпотентно по closed). */
 function closeRanking(state, now = Date.now()) {
   if (!state || state.closed) return state;
   state.ranking = Object.entries(state.damage || {})
     .filter(([, dmg]) => Number(dmg) > 0)
-    .sort((a, b) => b[1] - a[1])
+    // Тай-брейк по userId: порядок вставки ключей у инстансов разный, и без
+    // детерминированного тай-брейка равные по урону строки тасовались #5↔#6
+    // между устройствами и после merge (аудит 03.09 «рейтинг меняется»).
+    .sort(byDamageRank)
     .map(([userId, damage], i) => ({ userId, damage, rank: i + 1 }));
   state.closed = true;
   state.closedAt = now;
@@ -587,9 +596,12 @@ function rankOf(state, userId) {
     const row = state.ranking.find((r) => r.userId === userId);
     return row ? row.rank : null;
   }
-  const damage = state?.damage?.[userId] || 0;
-  if (damage <= 0) return null;
-  return Object.values(state.damage || {}).filter((d) => d > damage).length + 1;
+  // Место — из ТОГО ЖЕ списка, что видит игрок (rankingPreview): прежняя
+  // формула «сколько строго больше + 1» давала при ничьей ОДИНАКОВОЕ место
+  // обоим, а список — разные последовательные. Игрок видел «Место #5»
+  // над списком, где он был #6 (аудит «рейтинг меняется», 03.09).
+  const row = rankingPreview(state).find((r) => r.userId === userId);
+  return row ? row.rank : null;
 }
 
 /** Публичное состояние для клиента. */
@@ -658,7 +670,10 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
       norm,
       pct: norm > 0 ? Math.round((damage / norm) * 1000) / 10 : 0,
       rank: rankOf(state, userId),
-      participants: Object.keys(state.damage || {}).length,
+      // Участников — с тем же фильтром >0, что и строки рейтинга: атака в
+      // полный промах создаёт запись с damage 0, и «34 участника» против 33
+      // строк в списке выглядело как расхождение рейтинга.
+      participants: Object.values(state.damage || {}).filter((v) => Number(v) > 0).length,
     },
     milestones: MILESTONES.map((m) => ({
       pct: m.pct,
@@ -709,6 +724,31 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
         res: r.res || 0,
       })),
     },
+    // Итоги ПРОШЛЫХ суток (аудит «рейтинг меняется», 03.09): финал игрок до
+    // сих пор видел только в тексте письма и не мог сверить его с экраном —
+    // отсюда вывод «рейтинг сломан». Отдаём дату, своё финальное место/урон
+    // и топ-10 прошлых суток.
+    previous: (() => {
+      const prev = world?.previous;
+      if (!prev || !prev.date) return null;
+      const full = prev.ranking || rankingPreview(prev);
+      const mineIdx = full.findIndex((r) => r.userId === userId);
+      const rows = full.slice(0, 10);
+      if (mineIdx >= 10) rows.push(full[mineIdx]);
+      return {
+        date: prev.date,
+        closed: !!prev.closed,
+        myRank: mineIdx >= 0 ? full[mineIdx].rank : null,
+        myDamage: Number(prev.damage?.[userId]) || 0,
+        participants: full.length,
+        top: rows.map((row) => ({
+          rank: row.rank,
+          damage: row.damage,
+          name: nameOf(row.userId) || null,
+          isMe: row.userId === userId,
+        })),
+      };
+    })(),
   };
 }
 
@@ -721,7 +761,7 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
 function rankingPreview(state) {
   return Object.entries(state?.damage || {})
     .filter(([, dmg]) => Number(dmg) > 0)
-    .sort((a, b) => Number(b[1]) - Number(a[1]))
+    .sort(byDamageRank)
     .map(([userId, damage], i) => ({ userId, damage: Number(damage) || 0, rank: i + 1 }));
 }
 
@@ -763,6 +803,7 @@ module.exports = {
   markMilestoneClaimed,
   rankOf,
   publicWorldBoss,
+  byDamageRank,
   rankingPreview,
   emptyState,
   // Расчёт суточного потолка: участники вчерашних суток → запас HP.
