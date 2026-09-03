@@ -188,3 +188,52 @@ describe('playerReport — pure function guards', () => {
     assert.ok(!('vip' in r), 'vip omitted when no helper passed');
   });
 });
+
+// 2026-09-03: referredBy/referralCount в админ-выдаче по игроку (read-only,
+// аддитивно). Приватное: в публичные роуты связь аккаунтов не отдаём.
+describe('admin players — referredBy/referralCount в отчёте по игроку', () => {
+  const INVITED_ID = 'guest_90000003';
+
+  it('приглашённый игрок: referredBy и referralCount отдаются', async () => {
+    users[INVITED_ID] = makeTestUser(INVITED_ID, { referredBy: OTHER_ID, referralCount: 3 });
+    const { status, body } = await get(`/api/admin/players/${INVITED_ID}`);
+    assert.equal(status, 200);
+    assert.equal(body.referredBy, OTHER_ID, 'кто пригласил этого игрока');
+    assert.equal(body.referralCount, 3, 'скольких пригласил он сам');
+  });
+
+  it('игрок без приглашения: referredBy=null, referralCount=0', async () => {
+    const { status, body } = await get(`/api/admin/players/${TEST_ID}`);
+    assert.equal(status, 200);
+    assert.equal(body.referredBy, null);
+    assert.equal(body.referralCount, 0);
+  });
+});
+
+describe('приватность referredBy — публичный профиль игрока поле НЕ содержит', () => {
+  const { registerSocialRoutes } = require('../routes/social');
+
+  it('GET /api/players/profile/:id без referredBy', async () => {
+    const app = express();
+    app.use(express.json());
+    const target = makeTestUser('guest_90000004', { referredBy: OTHER_ID, referralCount: 5 });
+    const socialUsers = { [target.id]: target };
+    registerSocialRoutes(app, {
+      users: socialUsers,
+      publicState: (u) => ({ id: u.id }),
+      saveDataToDisk: () => {},
+      storage: { loadUser: async () => null, loadAllUsers: async () => socialUsers },
+      heroPower: () => 1000,
+    });
+    const srv = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+    try {
+      const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/players/profile/${target.id}`);
+      assert.equal(res.status, 200);
+      const body = await res.json();
+      assert.ok(!('referredBy' in body), 'referredBy не утекает в публичный роут');
+      assert.ok(!('referralCount' in body), 'referralCount не утекает в публичный роут');
+    } finally {
+      srv.close();
+    }
+  });
+});
