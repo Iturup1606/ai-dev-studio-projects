@@ -182,6 +182,13 @@ function playerReport(user, helpers = {}) {
     // роуты (social/players) referredBy не отдаём нарочно.
     referredBy: user.referredBy || null,
     referralCount: user.referralCount || 0,
+    // Диагностика реферальных наград (read-only, из профиля): журнал выданных
+    // (фикс реф-гонки), учётный счётчик выплат за день, учётный дневной
+    // счётчик реф-кристаллов и флаг ожидания квалификации приглашённого.
+    rewardedReferralIds: Array.isArray(user.rewardedReferralIds) ? [...user.rewardedReferralIds] : [],
+    referralRewardCount: user.referralRewardCount || 0,
+    referralCrystalDay: user.referralCrystalDay || null,
+    referralPending: !!user.referralPending,
     // Device-развязка «какие приглашённые оплачены» (read-only, приватное):
     // referralDevices — guestDeviceId, по которым settle реально персистировался
     // у ЭТОГО реферера; guestDeviceId — девайс самого игрока (для сопоставления
@@ -486,6 +493,9 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
 
   app.get('/api/admin/players', adminAuth, async (req, res) => {
     const q = String(req.query.q || '').toLowerCase().trim();
+    // Фильтр «все приглашённые конкретного реферера»: поле referredBy есть и в
+    // карточке (player-cards.js), и в профиле — скан read-only, пагинация та же.
+    const refBy = String(req.query.referredBy || '').trim();
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
     const offset = Math.max(0, Number(req.query.offset) || 0);
     // Списку и поиску нужны только id/ник/почта/уровень/мощь/деньги — читаем
@@ -493,6 +503,7 @@ function registerAdminPlayerRoutes(app, { users, adminAuth, requireRole = null, 
     const src = await loadAdminCards(storage, users, 'players.list');
     const all = Object.values(src.map);
     const matches = all.filter((u) => {
+      if (refBy) return String(u.referredBy || '') === refBy;
       if (!q) return true;
       const id = String(u.id || '').toLowerCase();
       const name = String(playerRowName(u) || '').toLowerCase();
