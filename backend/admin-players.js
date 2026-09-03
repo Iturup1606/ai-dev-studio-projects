@@ -177,6 +177,11 @@ function playerReport(user, helpers = {}) {
     lordName: displayLordName(user),
     isTestAccount: isTestAccount(user.id),
     guildId: user.guildId || null,
+    // Реферальные связи аккаунта — ТОЛЬКО для админ-выдачи (приватное):
+    // кто пригласил этого игрока и скольких пригласил он сам. В публичные
+    // роуты (social/players) referredBy не отдаём нарочно.
+    referredBy: user.referredBy || null,
+    referralCount: user.referralCount || 0,
     resources: resourceSnapshot(user),
     heroesCount: heroes.length,
     /**
