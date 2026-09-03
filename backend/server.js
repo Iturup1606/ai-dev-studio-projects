@@ -2602,6 +2602,7 @@ const { qualifyReferral } = createReferralQualifier({
   findUser,
   useKv: () => storage.useKv,
   saveDataToDisk,
+  saveSecondaryUser: (...args) => saveSecondaryUser(...args),
   deliverRewardMail,
   bumpContestReferral: (referrer) => limitedOffer.bumpContestReferral(referrer),
   REFERRAL_DAILY_QUALIFIED_CAP,
