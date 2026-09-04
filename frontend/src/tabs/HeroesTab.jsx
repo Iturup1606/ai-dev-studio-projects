@@ -34,7 +34,10 @@ import {
 import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
-import { skillStatChips, formatSkillStatsLine, skillNextLevelHint } from '../utils/skillStats';
+import {
+  skillStatChips, formatSkillStatsLine, skillNextLevelHint,
+  SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL,
+} from '../utils/skillStats';
 import { heroSkillText } from '../utils/heroSkillText';
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
 import WalletConnectChip from '../components/WalletConnectChip';
@@ -533,6 +536,66 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                     ))}
                   </div>
                 )}
+                {expanded && !locked && (() => {
+                  // Превью роста навыка: что даст каждый уровень 1–5 ДО апгрейда.
+                  // Числа считает skillStatChips с подменённым level — формулы
+                  // здесь не дублируются. Перки 3 (КД −1) и 5 (вторая цель) —
+                  // константы из skillStats.js, зеркала боевого движка.
+                  const curLevel = Math.max(0, Number(s.level) || 0);
+                  const maxed = curLevel >= SKILL_MAX_LEVEL;
+                  return (
+                    <div className="skill-levels" aria-label={t('heroes.skillLevelsTitle')}>
+                      <p className="skill-levels__title">{t('heroes.skillLevelsTitle')}</p>
+                      {Array.from({ length: SKILL_MAX_LEVEL }, (_, i) => i + 1).map((lv) => {
+                        const lvChips = skillStatChips({ ...s, level: lv });
+                        const isCurrent = curLevel === lv;
+                        const isNext = !maxed && lv === curLevel + 1;
+                        return (
+                          <div
+                            key={lv}
+                            className={`skill-levels__row${isCurrent ? ' skill-levels__row--current' : ''}${isNext ? ' skill-levels__row--next' : ''}`}
+                          >
+                            <div className="skill-levels__head">
+                              <span className="skill-levels__lvl">{t('heroes.skillLevelRow', { n: lv })}</span>
+                              {lv === SKILL_COOLDOWN_LEVEL && (() => {
+                                // Бейдж согласован с чипом КД: показываем базовый КД → КД после
+                                // перка (−1 ход в боевом движке), а не голую дельту.
+                                const baseCd = Math.max(0, Math.round(Number(s.cooldown) || 0));
+                                return (
+                                  <span className="skill-levels__badge skill-levels__badge--perk">
+                                    {t('heroes.skillPerkCooldown', { from: baseCd, to: Math.max(0, baseCd - 1) })}
+                                  </span>
+                                );
+                              })()}
+                              {lv === SKILL_SPLASH_LEVEL && (
+                                <span className="skill-levels__badge skill-levels__badge--perk">{t('heroes.skillPerkSplash')}</span>
+                              )}
+                              {isCurrent && (
+                                <span className="skill-levels__badge skill-levels__badge--current">{t('heroes.skillLevelCurrent')}</span>
+                              )}
+                              {isNext && (
+                                <span className="skill-levels__badge skill-levels__badge--next">{t('heroes.skillLevelNext')}</span>
+                              )}
+                            </div>
+                            <div className="skill-stat-chips skill-stat-chips--compact skill-levels__chips">
+                              {lvChips.map((chip) => (
+                                <span
+                                  key={chip.key}
+                                  className={`skill-stat-chip skill-stat-chip--${chip.key}${chip.dim ? ' skill-stat-chip--dim' : ''}`}
+                                >
+                                  <span aria-hidden>{chip.icon}</span> {chip.labelKey ? t(chip.labelKey, chip.labelParams) : chip.label}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {maxed && (
+                        <p className="skill-levels__maxed">{t('heroes.skillLevelsMaxed')}</p>
+                      )}
+                    </div>
+                  );
+                })()}
                 {!locked && descText.length > 72 && (
                   <span className="skill-card__hint">{expanded ? t('heroes.collapse') : t('heroes.expandHint')}</span>
                 )}
