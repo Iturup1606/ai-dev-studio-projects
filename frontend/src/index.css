@@ -3444,6 +3444,86 @@ html, body, #root {
   opacity: 0.85;
 }
 
+/* Таблица роста навыка по уровням — в раскрытой карточке, под описанием.
+   Превью «что даст каждый уровень» до апгрейда. */
+.skill-levels {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.skill-levels__title {
+  margin: 0 0 2px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.skill-levels__row {
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+}
+/* Текущий уровень героя — золото, как у раскрытой карточки. */
+.skill-levels__row--current {
+  border-color: rgba(246, 205, 95, 0.4);
+  background: rgba(246, 205, 95, 0.08);
+}
+/* Следующий уровень — зелёный, «что получу за апгрейд». */
+.skill-levels__row--next {
+  border-color: rgba(111, 207, 151, 0.4);
+  background: rgba(111, 207, 151, 0.07);
+}
+.skill-levels__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.skill-levels__lvl {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--text-main);
+}
+.skill-levels__badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-dim);
+  background: rgba(255, 255, 255, 0.05);
+}
+.skill-levels__badge--perk {
+  border-color: rgba(120, 170, 255, 0.4);
+  color: #a8c8ff;
+  background: rgba(30, 50, 100, 0.35);
+}
+.skill-levels__badge--current {
+  border-color: rgba(246, 205, 95, 0.5);
+  color: var(--gold);
+  background: rgba(246, 205, 95, 0.12);
+}
+.skill-levels__badge--next {
+  border-color: rgba(111, 207, 151, 0.5);
+  color: #6fcf97;
+  background: rgba(20, 80, 42, 0.35);
+}
+.skill-levels__chips { margin-top: 3px; }
+.skill-levels__maxed {
+  margin: 2px 0 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--gold);
+  text-align: center;
+}
+
 .section-title {
   font-family: 'Cinzel', serif;
   color: var(--gold);
