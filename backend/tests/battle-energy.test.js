@@ -15,14 +15,24 @@ const { simulateBattle } = require('../combat-engine');
 const USER_ID = 'u1';
 
 // Подмена Date.now на время теста: advance(ms) двигает «текущее» время.
-function withMockedNow(fn) {
+// startMs — опциональный фиксированный старт (например середина суток UTC,
+// чтобы дневные пулы не зависели от реальной полуночи). Async fn поддерживается:
+// мок снимается только после её завершения.
+function withMockedNow(fn, startMs) {
   const realNow = Date.now;
-  let current = realNow();
+  let current = startMs === undefined ? realNow() : startMs;
   Date.now = () => current;
+  const restore = () => { Date.now = realNow; };
   try {
-    return fn({ advance: (ms) => { current += ms; }, now: () => current });
-  } finally {
-    Date.now = realNow;
+    const out = fn({ advance: (ms) => { current += ms; }, now: () => current });
+    if (out && typeof out.then === 'function') {
+      return out.then((v) => { restore(); return v; }, (e) => { restore(); throw e; });
+    }
+    restore();
+    return out;
+  } catch (err) {
+    restore();
+    throw err;
   }
 }
 
@@ -322,26 +332,32 @@ test('/api/battle/pve: пустая энергия подземелья — 400,
 // --- 1.5.2: PvP — энергия проверяется ДО consume сессии ---
 
 test('/api/battle/pvp: пустая дневная энергия — 400, сессия НЕ сгорает', async () => {
-  const h = makeHarness();
-  const user = h.users[USER_ID];
-  user.arenaEnergy = 0;
-  user.arenaEnergyDay = Math.floor(Date.now() / 86400000);
-  const session = await createPvpSession(user, {
-    opponentId: null, opponentName: 'Бот', opponentRating: 1000, userRating: 1000, power: 100,
-  });
+  // Время заморожено в середине суток UTC: дневной пул арены сбрасывается в
+  // полночь UTC, и с реальным Date.now полночь могла проскочить между сетапом
+  // и обработкой запроса — пул восстанавливался, тест ловил 200 вместо 400
+  // (флак в CI, лечился ретраем).
+  await withMockedNow(async ({ now }) => {
+    const h = makeHarness();
+    const user = h.users[USER_ID];
+    user.arenaEnergy = 0;
+    user.arenaEnergyDay = Math.floor(now() / 86400000);
+    const session = await createPvpSession(user, {
+      opponentId: null, opponentName: 'Бот', opponentRating: 1000, userRating: 1000, power: 100,
+    });
 
-  const res = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
+    const res = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
 
-  assert.equal(res.statusCode, 400);
-  assert.equal(res.body.code, 'PVP_ENERGY_EMPTY');
-  assert.equal(user.security.pvpSessions[session.pvpSessionId].consumed, false, 'сессия не поглощена');
+    assert.equal(res.statusCode, 400);
+    assert.equal(res.body.code, 'PVP_ENERGY_EMPTY');
+    assert.equal(user.security.pvpSessions[session.pvpSessionId].consumed, false, 'сессия не поглощена');
 
-  // На новые сутки пул восстановлен — та же сессия доигрывается нормально.
-  pvpEnergy.refill(user);
-  const retry = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
-  assert.equal(retry.statusCode, 200);
-  assert.equal(retry.body.result.winner, 'A');
-  assert.equal(pvpEnergy.get(user), pvpEnergy.max - 1, 'списана одна попытка');
+    // На новые сутки пул восстановлен — та же сессия доигрывается нормально.
+    pvpEnergy.refill(user);
+    const retry = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
+    assert.equal(retry.statusCode, 200);
+    assert.equal(retry.body.result.winner, 'A');
+    assert.equal(pvpEnergy.get(user), pvpEnergy.max - 1, 'списана одна попытка');
+  }, Date.UTC(2026, 5, 15, 12, 0, 0)); // полдень UTC — далеко от границы суток
 });
 
 // --- 1.5.2: buy-energy — повтор requestId не выдаёт бои повторно ---
