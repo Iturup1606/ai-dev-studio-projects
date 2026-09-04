@@ -620,6 +620,9 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
   return {
     boss: {
       id: boss.id,
+      // Дата суток события: клиент сбрасывает локальные append-only кэши
+      // (дельта места, max-merge урона) при смене дня.
+      date: state.date,
       name: boss.name,
       nameKey: `worldBoss.name.${boss.id}`,
       role: boss.role,

@@ -904,17 +904,27 @@ function mergeWorldBossDay(l, r, s) {
     (lv, rv) => Math.max(Number(lv) || 0, Number(rv) || 0));
   out.attacks = mergeMapThreeWay(l.attacks, r.attacks, sb.attacks, (lv, rv, sv) => {
     if (lv && typeof lv === 'object' && rv && typeof rv === 'object') {
-      // Счётчики по окнам: { windowKey: использовано }
-      return mergeMapThreeWay(lv, rv, sv, (a, b) => Math.max(Number(a) || 0, Number(b) || 0));
+      // Счётчики по окнам { windowKey: использовано } — ДЕЛЬТА с клампом
+      // «не ниже remote» (аудит 04.09): MAX терял встречные атаки одного
+      // игрока с двух инстансов (1+1 → 1: «попытка не засчиталась» и врущий
+      // индикатор). Дубль одной и той же атаки ретраем режет Lua-дедуп по
+      // requestId, поэтому складывать здесь безопасно.
+      return mergeMapThreeWay(lv, rv, sv, (a, b, c) => Math.max(Number(b) || 0, deltaCounter(a, b, c)));
     }
     return Math.max(Number(lv) || 0, Number(rv) || 0);
   });
   out.claimed = mergeMapThreeWay(l.claimed, r.claimed, sb.claimed,
     (lv, rv) => [...new Set([...(rv || []), ...(lv || [])])]);
   // Купленные за алмазы попытки — оплаченный товар, слияние не должно его
-  // терять. Дельта, а не max: два инстанса могут честно провести по РАЗНОЙ
-  // покупке одного игрока, и обе обязаны зачесться (см. §20: инкремент).
+  // терять. Дельта: два инстанса могут честно провести по РАЗНОЙ покупке
+  // одного игрока (каждая оплачена), и обе обязаны зачесться (§20: инкремент).
+  // Побочка — зеркало одной покупки может сложиться в два (известный минор,
+  // кламп PURCHASABLE_ATTACKS на чтении); обратное (потерянная оплата) хуже.
   out.purchased = mergeMapThreeWay(l.purchased, r.purchased, sb.purchased, deltaCounter);
+  // Журнал requestId атак (дедуп в Lua): значения равны по смыслу, любая
+  // сторона годится — дубль здесь безвреден, потеря — нет.
+  out.attackRequests = mergeMapThreeWay(l.attackRequests, r.attackRequests, sb.attackRequests,
+    (lv, rv) => (rv !== undefined ? rv : lv));
   out.rankClaimed = mergeMapThreeWay(l.rankClaimed, r.rankClaimed, sb.rankClaimed,
     (lv, rv) => !!(lv || rv));
   out.closed = !!(l.closed || r.closed);
@@ -1490,8 +1500,16 @@ const WORLD_BOSS_VER_KEY = 'aob:world_boss:ver';
  * Атомарная атака по мировому боссу.
  * KEYS: [состояние, версия]
  * ARGV: [userId, урон, дата суток, индекс окна, лимит атак на окно,
- *        DoT-тиков урезано капом, DoT-тиков всего]
+ *        DoT-тиков урезано капом, DoT-тиков всего, requestId]
  * Возвращает JSON нового состояния либо ошибку (её обрабатывает вызывающий).
+ *
+ * ДЕДУП по requestId (аудит 04.09: «урон бегает / попытка не засчитывается»).
+ * Побочный эффект атаки живёт в world-ключе, а replay-запись — в профиле
+ * игрока: любой сбой сохранения профиля ПОСЛЕ успешной Lua-атаки (конфликт
+ * версии, KV-ошибка, клиентский авторетрай на 503) заново исполнял attackOp
+ * целиком — второй инкремент spent и damage за один клик. Скрипт записывает
+ * requestId атаки: повтор с тем же id возвращает уже записанный урон БЕЗ
+ * инкремента, мир не двигается.
  */
 const WORLD_BOSS_ATTACK_LUA = `local dataKey = KEYS[1]
 local verKey = KEYS[2]
@@ -1502,6 +1520,7 @@ local win = ARGV[4]
 local limit = tonumber(ARGV[5])
 local dotCapped = tonumber(ARGV[6]) or 0
 local dotTotal = tonumber(ARGV[7]) or 0
+local reqId = tostring(ARGV[8] or '')
 local raw = redis.call('GET', dataKey)
 if not raw then return redis.error_reply('WB_NO_STATE') end
 local ok, st = pcall(cjson.decode, raw)
@@ -1509,6 +1528,12 @@ if not ok or type(st) ~= 'table' then return redis.error_reply('WB_BAD_STATE') e
 local cur = st.current
 if type(cur) ~= 'table' then return redis.error_reply('WB_NO_CURRENT') end
 if tostring(cur.date) ~= date then return redis.error_reply('WB_DATE_MISMATCH') end
+if type(cur.attackRequests) ~= 'table' then cur.attackRequests = {} end
+local prevReq = cur.attackRequests[userId]
+if reqId ~= '' and type(prevReq) == 'table' and tostring(prevReq.requestId or '') == reqId then
+  local verDup = tonumber(redis.call('GET', verKey) or '0')
+  return cjson.encode({ state = raw, dealt = tonumber(prevReq.dealt) or 0, version = verDup, replay = true })
+end
 if type(cur.attacks) ~= 'table' then cur.attacks = {} end
 if type(cur.damage) ~= 'table' then cur.damage = {} end
 if type(cur.best) ~= 'table' then cur.best = {} end
@@ -1530,6 +1555,7 @@ if applied > hp then applied = hp end
 cur.hp = hp - applied
 cur.damage[userId] = (tonumber(cur.damage[userId]) or 0) + dealt
 if (tonumber(cur.best[userId]) or 0) < dealt then cur.best[userId] = dealt end
+if reqId ~= '' then cur.attackRequests[userId] = { requestId = reqId, dealt = dealt } end
 -- Агрегат наблюдаемости капа DoT за сутки: «кап применился N раз» читается
 -- одним GET статуса босса, без реконструкции из симуляций.
 cur.dotTicksCapped = (tonumber(cur.dotTicksCapped) or 0) + dotCapped
@@ -1551,7 +1577,7 @@ return cjson.encode({ state = out, dealt = dealt, version = ver + 1 })`;
  * выдача. Пустой `ranking` наоборот обязан остаться массивом или null — иначе
  * publicWorldBoss позовёт .slice у объекта и уронит экран события.
  */
-const WORLD_BOSS_MAPS = ['damage', 'best', 'attacks', 'claimed', 'rankClaimed', 'purchased'];
+const WORLD_BOSS_MAPS = ['damage', 'best', 'attacks', 'claimed', 'rankClaimed', 'purchased', 'attackRequests'];
 function normalizeWorldBossShape(state) {
   if (!state || typeof state !== 'object') return state;
   for (const day of [state.current, state.previous]) {
@@ -1657,7 +1683,7 @@ function createWorldBossStore(redis, {
    * (`reason === 'unsupported'`) или отвечать игроку отказом.
    */
   let luaUnsupported = false;
-  async function applyAttack({ userId, damage, date, windowIndex, attacksPerWindow, dotTicksCapped = 0, dotTicksTotal = 0 }) {
+  async function applyAttack({ userId, damage, date, windowIndex, attacksPerWindow, dotTicksCapped = 0, dotTicksTotal = 0, requestId = '' }) {
     // Скрипт не поддержан этим Redis — второй раз не пробуем: каждая атака
     // платила бы лишним неудачным round-trip'ом.
     if (luaUnsupported) return { ok: false, reason: 'unsupported' };
@@ -1669,7 +1695,8 @@ function createWorldBossStore(redis, {
         [String(userId), String(Math.max(0, Math.round(Number(damage) || 0))),
           String(date), String(windowIndex), String(attacksPerWindow),
           String(Math.max(0, Math.round(Number(dotTicksCapped) || 0))),
-          String(Math.max(0, Math.round(Number(dotTicksTotal) || 0)))],
+          String(Math.max(0, Math.round(Number(dotTicksTotal) || 0))),
+          String(requestId || '')],
       );
     } catch (e) {
       const msg = String(e?.message || e);
@@ -1702,7 +1729,7 @@ function createWorldBossStore(redis, {
     if (!state || !state.current) return { ok: false, reason: 'unsupported', message: 'пустой ответ скрипта' };
     version = Number(parsed.version) || version + 1;
     syncedJson = JSON.stringify(state);
-    return { ok: true, state, dealt: Number(parsed.dealt) || 0 };
+    return { ok: true, state, dealt: Number(parsed.dealt) || 0, replay: parsed.replay === true };
   }
 
   return { refresh, save, readRemote, applyAttack };

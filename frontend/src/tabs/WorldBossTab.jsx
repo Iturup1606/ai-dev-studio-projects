@@ -283,7 +283,24 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
 
   /** Любой свежий ответ обновляет и состояние, и метку — иначе часы «замрут». */
   const applyState = useCallback((data) => {
-    setState(data);
+    // Личные поля append-only (урон, лучший удар): полл с чужого инстанса
+    // может на пару секунд отстать от своей только что показанной атаки
+    // (троттл refresh'а) — не опускаем их ниже уже показанного в сессии,
+    // иначе «мой урон бегает» на глазах у игрока (аудит 04.09).
+    setState((prev) => {
+      if (!prev?.personal || !data?.personal) return data;
+      const merged = { ...data };
+      merged.personal = {
+        ...data.personal,
+        damage: Math.max(Number(data.personal.damage) || 0, Number(prev.personal.damage) || 0),
+        best: Math.max(Number(data.personal.best) || 0, Number(prev.personal.best) || 0),
+      };
+      // Но не старше суток: дата сменилась (новые сутки) — личное обнуляем.
+      if (prev.boss?.date && data.boss?.date && prev.boss.date !== data.boss.date) {
+        merged.personal = data.personal;
+      }
+      return merged;
+    });
     setReceivedAt(Date.now());
   }, []);
 
@@ -372,6 +389,11 @@ export default function WorldBossTab({ userId, lordLevel = 1, onUserUpdate, onHo
       if (data.user) onUserUpdate?.(data.user);
     } catch (e) {
       setMsg(normalizeAppError(e, t));
+      // Экран обязан сойтись с сервером даже при ошибке/таймауте: атака могла
+      // УЖЕ примениться (урон и попытка в KV), а клиент показывает старые
+      // попытки — игрок жмёт ещё раз и делает вторую атаку (аудит 04.09
+      // «попытка не засчитывается»). load() не ждём: сообщение уже показано.
+      load().catch(() => {});
     }
     setBusy(false);
   }

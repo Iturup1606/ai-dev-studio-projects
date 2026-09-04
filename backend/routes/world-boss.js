@@ -545,6 +545,10 @@ function registerWorldBossRoutes(app, deps) {
       attacksPerWindow: wb.attackCap(state, user.id),
       dotTicksCapped: result.dotTicksCapped || 0,
       dotTicksTotal: result.dotTicksTotal || 0,
+      // Дедуп атаки в world-ключе: повтор attackOp (конфликт профиля,
+      // авторетрай на 503) с тем же requestId вернёт записанный урон БЕЗ
+      // второго инкремента spent/damage (аудит 04.09).
+      requestId,
     });
     // Рекорд ДО удара: applyDamage сразу поднимает best, и сравнение с ним
     // после вызова всегда давало бы «личный рекорд» на каждой атаке.
@@ -553,6 +557,10 @@ function registerWorldBossRoutes(app, deps) {
     if (applied.ok) {
       dealt = applied.dealt;
     } else if (applied.reason === 'no_attacks') {
+      // Форс-свежесть перед отказом: holder мог отстать от KV (атака игрока
+      // прошла на другом инстансе секунды назад, троттл refresh'а ещё не
+      // дал перечитать). Экран обязан сойтись с KV сразу, а не через полл.
+      if (refreshWorldBoss) await refreshWorldBoss({ force: true });
       return {
         status: 429,
         body: { error: 'Атаки в этом окне закончились', code: 'WORLD_BOSS_NO_ATTACKS', msUntilNext: win.msLeft },
@@ -566,7 +574,16 @@ function registerWorldBossRoutes(app, deps) {
       // и запись урона в старую копию ушла бы в осиротевший объект: игрок видел
       // урон в ответе, а в KV его не было («урон откатился»).
       const live = stateFor(Date.now());
-      wb.spendAttack(live, user.id, now);
+      // Снапшот до мутаций: если saveWorld упадёт, фантомные попытка/урон не
+      // должны жить в памяти инстанса — они доезжали бы до KV ЛЮБЫМ поздним
+      // сейвом, давая «урон всплыл сам» (аудит 04.09).
+      const backup = JSON.parse(JSON.stringify(live));
+      if (!wb.spendAttack(live, user.id, now)) {
+        return {
+          status: 429,
+          body: { error: 'Атаки в этом окне закончились', code: 'WORLD_BOSS_NO_ATTACKS', msUntilNext: win.msLeft },
+        };
+      }
       dealt = wb.applyDamage(live, user.id, rawDamage, now);
       wb.addDotTickCounters(live, {
         capped: result.dotTicksCapped || 0,
@@ -574,7 +591,13 @@ function registerWorldBossRoutes(app, deps) {
       });
       // Запись ДО ответа: не прошла — честный 503 и повтор, а не урон,
       // которого нет в общем запасе.
-      await saveWorld();
+      try {
+        await saveWorld();
+      } catch (e) {
+        for (const k of Object.keys(live)) delete live[k];
+        Object.assign(live, backup);
+        throw e;
+      }
     }
 
     /**
