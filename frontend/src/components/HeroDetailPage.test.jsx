@@ -49,7 +49,7 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
     wrap(<HeroDetailPage hero={makeOwnedHero()} rarity="rare" />);
     const image = screen.getByTestId('hero-card-insert');
     expect(image.getAttribute('src')).toContain(
-      `/images/heroes/card-inserts/${catalogHero.templateId}_v1.webp`,
+      `/images/battle-arena/heroes/${catalogHero.templateId}/card.webp`,
     );
     expect(image.getAttribute('src')).not.toContain('/battle-stance/');
     expect(document.querySelector('.hdp').style.getPropertyValue('--hdp-stage-bg'))

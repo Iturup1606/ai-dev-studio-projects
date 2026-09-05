@@ -71,7 +71,9 @@ export function heroPortraitUrl(templateId) {
   return PLACEHOLDER;
 }
 
-/** Полнофигурная вырезка для страницы героя — без рамки и фона. */
+/** Полнофигурная карточка героя (аватар профиля, бюст рейтинга, лот рынка,
+ *  страница героя). Берём карточку нового ростера battle-arena — старые
+ *  card-inserts_v1 были только у 5 из 54 и 404-ились для всех ba_-героев. */
 export function heroCardInsertSrc(templateIdOrHero) {
   const templateId = typeof templateIdOrHero === 'string'
     ? templateIdOrHero
@@ -80,7 +82,7 @@ export function heroCardInsertSrc(templateIdOrHero) {
     warnMissingAsset(templateId, 'card-insert');
     return PLACEHOLDER;
   }
-  return assetUrl(`/images/heroes/card-inserts/${templateId}_v1.webp`);
+  return assetUrl(`/images/battle-arena/heroes/${templateId}/card.webp`);
 }
 
 /** Lightweight card thumbnail — same portrait webp as codex (single source in /images/heroes/). */
@@ -93,11 +95,8 @@ export function heroBattleSpriteUrl(templateId, heroAssets = {}) {
   if (!templateId) return PLACEHOLDER;
   const local = heroAssets[templateId] || HERO_LOCAL[templateId] || {};
   if (local.battleStance) return local.battleStance;
-  const direct = assetUrl(`/images/heroes/battle-stance/${templateId}.webp`);
-  if (HERO_LOCAL[templateId]) {
-    warnMissingAsset(templateId, 'battleSide');
-  }
-  return direct;
+  if (HERO_LOCAL[templateId]) warnMissingAsset(templateId, 'battleSide');
+  return PLACEHOLDER;
 }
 
 export function isBattleArtUrl(url) {
@@ -122,8 +121,7 @@ const NON_BATTLE_RE = /\/(portraits?|cards?|thumbs?|thumb|codex|avatars?)\/|fram
 export function getStrictBattleSprite(templateId, heroAssets = {}) {
   if (!templateId) return BATTLE_STANCE_PLACEHOLDER;
   const local = heroAssets[templateId] || HERO_LOCAL[templateId] || {};
-  const candidate = local.battleStance
-    || assetUrl(`/images/heroes/battle-stance/${templateId}.webp`);
+  const candidate = local.battleStance;
   if (typeof candidate === 'string'
     && STRICT_BATTLE_RE.test(candidate)
     && !NON_BATTLE_RE.test(candidate)) {

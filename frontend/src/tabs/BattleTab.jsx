@@ -106,15 +106,14 @@ function formatEnemyPreviewList(enemies, t = null) {
 
 export function BattleAnimationView(props) {
   const { t } = useI18n();
-  // Бой ВШИТ в игру: нативный рендер (BattleScene) с нашими героями, навыками,
-  // эффектами и ba_-спрайтами — ПО УМОЛЧАНИЮ. iframe чужого движка battle-arena
-  // больше не открывается (между боями данжа мелькала его главная страница).
-  // Опт-ин на старый iframe (пиксель-в-пиксель): ?arenaEngine=1 или
-  // localStorage aob_arena_engine='1'.
-  let useArena = false;
+  // Единый рендер на движке battle-arena (точь-в-точь) — ПО УМОЛЧАНИЮ.
+  // Опт-аут (нативный рендер): ?arenaEngine=0 или localStorage aob_arena_engine='0'.
+  // Бои с монстрами/боссами без пары в battle-arena сами уходят в фолбэк
+  // (canRenderInArena === false).
+  let useArena = true;
   try {
     const qp = new URLSearchParams(window.location.search);
-    if (qp.get('arenaEngine') === '1' || window.localStorage.getItem('aob_arena_engine') === '1') useArena = true;
+    if (qp.get('arenaEngine') === '0' || window.localStorage.getItem('aob_arena_engine') === '0') useArena = false;
   } catch (_) { /* no-op */ }
   if (useArena && canRenderInArena(props.battleResult)) {
     return (

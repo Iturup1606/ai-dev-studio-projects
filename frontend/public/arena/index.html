@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
 <title>Battle Arena</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<!-- Встраивание в Age of Blood (?embedded=1): бой открывается в iframe, а эта
+     игра при загрузке показывает СВОЙ главный экран (город/home) до прихода
+     реплея от родителя — из-за чего между боями данжа мелькала «главная другой
+     игры». Прячем весь чужой интерфейс сразу, до первой отрисовки; боевой вид
+     покажет showView('battle') по приходу реплея. -->
+<script>try{if(new URLSearchParams(location.search).has('embedded'))document.documentElement.classList.add('ba-embedded');}catch(e){}</script>
+<style>
+  html.ba-embedded #topbar,
+  html.ba-embedded #resbar,
+  html.ba-embedded #bottomnav,
+  html.ba-embedded #homeView,
+  html.ba-embedded #cityMap { display: none !important; }
+  html.ba-embedded, html.ba-embedded body, html.ba-embedded #app { background: #0d0a08 !important; }
+</style>
 <style>
   :root{
     --gold:#c9a15a; --gold2:#f0d78a; --ink:#0d0a08; --panel:#16110b; --panel2:#211812;
