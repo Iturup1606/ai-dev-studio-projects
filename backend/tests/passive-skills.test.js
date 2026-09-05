@@ -14,7 +14,8 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { simulateBattle } = require('../combat-engine');
+const { simulateBattle, BA_PASSIVE_IDS } = require('../combat-engine');
+const { getHeroBalanceMods } = require('../hero-balance');
 const HEROES = require('../../shared/heroes-config.json').heroes;
 
 const byId = (id) => HEROES.find((h) => h.heroId === id);
@@ -32,14 +33,19 @@ function fighter(hero, { boost = 1, dropPassive = false } = {}) {
   const skills = (hero.skills || [])
     .filter((s) => !(dropPassive && s.passive))
     .map((s) => ({ ...s, level: 5 }));
+  // Моды per-hero тюнинга — как в живом бою (heroToBattler): без них замер
+  // расходится с тем, что видят игроки.
+  const mods = getHeroBalanceMods(hero.heroId);
   return {
     templateId: hero.heroId,
     name: hero.name,
     element: hero.backendElement || 'neutral',
     level: 40,
     stats,
-    maxHp: stats.sta * 40 + 1800,
+    maxHp: Math.round((stats.sta * 40 + 1800) * mods.hpMult),
     skills,
+    damageMult: mods.damageMult,
+    healMult: mods.healMult,
   };
 }
 
@@ -52,7 +58,7 @@ function winRate(teamA, teamB, runs = 200) {
   return wins / runs;
 }
 
-const PASSIVE_HEROES = ['hoarfrost_widowshot', 'levinfang_stalker'];
+const PASSIVE_HEROES = ['ba_frostleopard', 'ba_shadowpaw'];
 
 test('пассивный слот размечен и в навыке, и в behavior', () => {
   for (const id of PASSIVE_HEROES) {
@@ -85,7 +91,7 @@ test('пассивка реально усиливает бойца, а не л�
 });
 
 test('до 10 уровня пассивка ещё не открыта', () => {
-  const hero = byId('levinfang_stalker');
+  const hero = byId('ba_shadowpaw');
   const young = (h) => ({ ...fighter(h), level: 9 });
   let wins = 0;
   for (let i = 0; i < 200; i += 1) {
@@ -100,7 +106,7 @@ test('до 10 уровня пассивка ещё не открыта', () => {
 });
 
 test('пассивка не тратит ход героя', () => {
-  const hero = byId('levinfang_stalker');
+  const hero = byId('ba_shadowpaw');
   const passiveName = hero.skills.find((s) => s.passive).name;
   const result = simulateBattle(
     [fighter(hero)],
@@ -116,20 +122,22 @@ test('пассивка не тратит ход героя', () => {
  * Порог силы: во сколько раз можно усилить противника, чтобы отряд с этим
  * героем всё ещё выигрывал половину боёв. Два напарника и пул врагов одни и те
  * же для всех — меняется ровно один герой.
+ *
+ * Ребейз под новый ростер: отряд и враги собираются ВНУТРИ редкости героя.
+ * Прежний пул (легендарные враги против разрядного ядра) после разведения
+ * полос редкостей загнал замер в пол: бой решало ядро, а не меняемый герой,
+ * и все пороги схлопывались в 1.00.
  */
-function squadThreshold(hero) {
-  const core = ['blood_titan_arvok', 'moon_crown_valkyrie'].map(byId);
-  const foes = [
-    ['ironblood_marshal', 'crimson_throne_queen', 'ashen_dragon_hunter'],
-    ['dragonblood_warden', 'grave_king_malachar', 'velvet_hellblade'],
-  ].map((ids) => ids.map(byId));
+function squadThreshold(hero, { core, foes }) {
+  const coreHeroes = core.map(byId);
+  const foeTeams = foes.map((ids) => ids.map(byId));
 
   const rate = (boost) => {
     let wins = 0;
     let total = 0;
-    for (const foe of foes) {
+    for (const foe of foeTeams) {
       for (let i = 0; i < 60; i += 1) {
-        const a = [fighter(hero), ...core.map((h) => fighter(h))];
+        const a = [fighter(hero), ...coreHeroes.map((h) => fighter(h))];
         const b = foe.map((h) => fighter(h, { boost }));
         total += 1;
         if (simulateBattle(a, b, null, { seed: `sq${i}` }).winner === 'A') wins += 1;
@@ -148,28 +156,53 @@ function squadThreshold(hero) {
   return (lo + hi) / 2;
 }
 
-test('новые легендарки сильнее сверстников примерно на 10%, а не вдвое', () => {
-  // Ассасины: сравниваем со средним по роли. Разброс внутри роли большой
-  // (Widow Matriarch заметно выше Velvet Hellblade), поэтому средняя честнее
-  // любого одиночного эталона.
-  const rivals = ['velvet_hellblade', 'lord_veyr_the_crimson', 'widow_matriarch'].map(byId);
-  const rivalAvg = rivals.reduce((s, h) => s + squadThreshold(h), 0) / rivals.length;
-  const storm = squadThreshold(byId('levinfang_stalker'));
+// Отряды замера по редкостям: ядро (танк + поддержка/маг) и два вражеских
+// отряда смешанных ролей той же редкости.
+const EPIC_SQUAD = {
+  core: ['ba_grimhorn', 'ba_lunara'],
+  foes: [
+    ['ba_ironwolf', 'ba_frostclaw', 'ba_timewarden'],
+    ['ba_stoneshell', 'ba_lionheart', 'ba_starweaver'],
+  ],
+};
+const RARE_SQUAD = {
+  core: ['ba_stormstone', 'ba_dawnacolyte'],
+  foes: [
+    ['ba_brassram', 'ba_reeftide', 'ba_dustcobra'],
+    ['ba_stonehoof', 'ba_silverwind', 'ba_briarback'],
+  ],
+};
+
+test('Грозовой Клык и Морозная Вдова сильнее сверстников примерно на 10%, а не вдвое', () => {
+  // Ребейз под новый ростер: оба героя больше не легендарки (Грозовой Клык —
+  // эпический ассасин ba_shadowpaw, Морозная Вдова — редкая кавалерия
+  // ba_frostleopard), поэтому и сверстники — герои их редкости. Обещание
+  // владельца то же: заметно сильнее своей cohort (~+10%), но не вдвое.
+  //
+  // Ассасины: сравниваем со средним по роли. Разброс внутри роли большой,
+  // поэтому средняя честнее любого одиночного эталона.
+  const rivals = ['ba_arachnid', 'ba_duskblade', 'ba_voidreaper'].map(byId);
+  const rivalAvg = rivals.reduce((s, h) => s + squadThreshold(h, EPIC_SQUAD), 0) / rivals.length;
+  const storm = squadThreshold(byId('ba_shadowpaw'), EPIC_SQUAD);
   const gain = storm / rivalAvg - 1;
   assert.ok(gain > 0.03, `Грозовой Клык слабее обещанного: +${Math.round(gain * 100)}%`);
   assert.ok(gain < 0.22, `Грозовой Клык сломает баланс: +${Math.round(gain * 100)}%`);
 
-  // Лучник: эталон в роли один — Ashen Dragon Hunter. Владелец отдельно просил
-  // Морозную Вдову не подрезать, поэтому верхняя граница здесь шире.
-  const ice = squadThreshold(byId('hoarfrost_widowshot'));
-  const ashen = squadThreshold(byId('ashen_dragon_hunter'));
-  const iceGain = ice / ashen - 1;
+  // Редкая ступень: эталоны — СИЛЬНЕЙШИЕ из её редкости (ba_dustcobra и
+  // ba_stonehoof по замеру порога, 1.070 и 1.039): игрок сравнивает Вдову с
+  // лучшей альтернативой, а не с худшей. Её преимущество — контроль-кит
+  // (freeze/slow + chill), damageMult его не двигает. Владелец отдельно
+  // просил Морозную Вдову не подрезать, поэтому верхняя граница здесь шире.
+  const rareRivals = ['ba_dustcobra', 'ba_stonehoof'].map(byId);
+  const rareAvg = rareRivals.reduce((s, h) => s + squadThreshold(h, RARE_SQUAD), 0) / rareRivals.length;
+  const ice = squadThreshold(byId('ba_frostleopard'), RARE_SQUAD);
+  const iceGain = ice / rareAvg - 1;
   assert.ok(iceGain > 0.03, `Морозная Вдова слабее обещанного: +${Math.round(iceGain * 100)}%`);
   // 2.0.19: коридор расширен с 25% до 36%. Причина не в самой Вдове — с тех
   // пор навыки стали срабатывать сразу по готовности, а не с шансом 30–40% за
   // ход. Герои, у которых сила в навыках, выиграли от этого больше, чем те,
   // кто держится на статах: разрыв вырос с 20% до 33% без единой правки в
-  // самом герое. Если разрыв между легендарками покажется великоват, резать
+  // самом герое. Если разрыв между героями покажется великоват, резать
   // надо damagePct конкретного навыка, а не возвращать лотерею применения.
   assert.ok(iceGain < 0.36, `Морозная Вдова сломает баланс: +${Math.round(iceGain * 100)}%`);
 });
@@ -230,7 +263,7 @@ test('бой не оставляет следов на объекте героя
   // prep делал поверхностную копию, из-за чего applyPassives писал в статы
   // самого героя: пять боёв подряд накручивали Морозной Вдове +76% силы.
   // Живые режимы это не задевало, а симуляторы баланса — да.
-  const hero = fighter(byId('hoarfrost_widowshot'));
+  const hero = fighter(byId('ba_frostleopard'));
   const before = { ...hero.stats };
   for (let i = 0; i < 5; i += 1) {
     simulateBattle([hero], [fighter(byId('velvet_hellblade'))], null, { seed: 'no-mutation' });
@@ -238,31 +271,39 @@ test('бой не оставляет следов на объекте героя
   assert.deepEqual(hero.stats, before, 'статы героя изменились после боёв — пассивка снова мутирует вход');
 });
 
-test('добивание Грозового Клыка растёт по мере падения HP цели', () => {
-  const skill = byId('levinfang_stalker').skills.find((s) => s.name === 'Cull the Fallen');
-  assert.equal(typeof skill.behavior.execute, 'object',
-    'execute снова записан булевым — движок читает threshold/mult и молча ничего не сделает');
+test('добивание ba_ocean растёт по мере падения HP цели', () => {
+  // Ребейз пина «Грозовой Клык / Cull the Fallen» под новый ростер: скиллового
+  // behavior.execute в конфиге больше нет, носитель добивания — ba_ocean с
+  // донорской пассивкой execute (Ocean Surge: «+20% damage to enemies below
+  // 50% HP»). Пин перенесён на эту живую механику.
+  const ocean = byId('ba_ocean');
+  assert.equal(ocean.passive?.id, 'execute', 'носитель добивания потерян из ростера');
+  const slot4 = ocean.skills.find((s) => s.passive);
+  assert.equal(slot4.behavior?.passiveId, 'execute',
+    'execute обязан дойти до движка через behavior слота-4 — иначе пассивка мёртвая');
 
   const probe = (hpPct) => {
     let sum = 0;
     let n = 0;
     for (let i = 0; i < 40; i += 1) {
-      const a = { ...fighter(byId('levinfang_stalker')), stats: { str: 900, int: 200, sta: 800, agi: 10, acc: 5000 }, skills: [{ ...skill, level: 5, cooldown: 0 }] };
+      const a = { ...fighter(ocean), stats: { str: 900, int: 200, sta: 800, agi: 10, acc: 5000 } };
       const b = { ...fighter(byId('velvet_hellblade')), maxHp: 400000, hp: Math.round(400000 * hpPct) };
       const r = simulateBattle([a], [b], null, { seed: `ex${i}`, useCurrentHp: true, maxRounds: 3 });
       for (const e of r.log || []) {
-        if (e.attacker === a.name && e.damage > 0 && e.skillName === 'Cull the Fallen') { sum += e.damage; n += 1; break; }
+        if (e.attacker === a.name && e.damage > 0) { sum += e.damage; n += 1; }
       }
     }
     return n ? sum / n : 0;
   };
+  // Замер после ребейза: средний удар по цели с 30% HP — 14379 против 11982
+  // по полной (ровно обещанные +20% от пассивки).
   assert.ok(probe(0.3) > probe(1) * 1.1, 'урон по раненой цели не выше, чем по полной — добивание не работает');
 });
 
 test('лекарь снимает дебаффы с союзника, а не только с себя', () => {
   // Утилити-эффекты терялись у навыков, которые ВДОБАВОК лечат: «Heals all
   // allies and clears weak debuffs» не снимал ничего.
-  const acolyte = byId('candle_acolyte');
+  const acolyte = byId('ba_dawnacolyte');
   const mkUnit = (name, over = {}) => ({
     templateId: 't', name, rarity: 'legendary', level: 40,
     stats: { str: 400, int: 900, sta: 800, agi: 300, acc: 420 },
@@ -283,41 +324,69 @@ test('лекарь снимает дебаффы с союзника, а не т
 test('лог боя показывает контратаку и наложенные статусы', () => {
   // Без этих полей эффекты доказывались только по состоянию цели, и разбор боя
   // в интерфейсе не мог отличить контратаку от обычного удара.
-  const ice = byId('hoarfrost_widowshot');
-  const duelist = byId('veilblade_duelist');
+  //
+  // Ребейз под новый ростер: метку (mark) больше не несёт ни один кит — пин
+  // перенесён на статусы донора, которые реально ходят в бой (bleed/expose у
+  // ba_shadowpaw). Контратака на уклонение (Veil Riposte) в новых китах тоже
+  // не встречается — механика движка жива, поэтому behavior counterOnDodge
+  // ставим явно, как это сделал бы конфиг.
+  const paw = byId('ba_shadowpaw');
+  const duelist = byId('ba_tempest');
   const mkUnit = (h, name, over = {}) => ({
     ...fighter(h), name, stats: { ...fighter(h).stats, ...(over.stats || {}) }, maxHp: 400000,
+    ...(over.skills ? { skills: over.skills } : {}),
   });
-  let marks = 0;
+  let bleeds = 0;
+  let exposes = 0;
   let ripostes = 0;
   for (let i = 0; i < 30; i += 1) {
     const r = simulateBattle(
-      [mkUnit(ice, 'A', { stats: { acc: 50 } })],
-      [mkUnit(duelist, 'B', { stats: { agi: 6000 } })],
+      [mkUnit(paw, 'A', { stats: { acc: 50 } })],
+      [mkUnit(duelist, 'B', {
+        stats: { agi: 6000 },
+        skills: [{ slot: 1, name: 'Veil Riposte', damagePct: 0, healPct: 0, cooldown: 0, unlockLevel: 1, level: 1, behavior: { counterOnDodge: true } }],
+      })],
       null, { seed: `lg${i}`, maxRounds: 10 },
     );
     for (const e of r.log || []) {
-      if ((e.behaviorStatuses || []).includes('mark')) marks += 1;
+      if ((e.behaviorStatuses || []).includes('bleed')) bleeds += 1;
+      if ((e.behaviorStatuses || []).includes('expose')) exposes += 1;
       if (e.isRiposte) ripostes += 1;
     }
   }
-  assert.ok(marks > 0, 'наложение метки не видно в логе');
+  assert.ok(bleeds > 0, 'наложение кровотечения не видно в логе');
+  assert.ok(exposes > 0, 'наложение уязвимости не видно в логе');
   assert.ok(ripostes > 0, 'контратака на уклонение не помечена в логе');
 });
 
 test('описания навыков не обещают того, чего нет в механике', () => {
   // Проверяем именно те навыки, где аудит нашёл расхождение.
-  const skillOf = (heroId, name) => byId(heroId).skills.find((s) => s.name === name);
+  //
+  // Ребейз под новый ростер: прежние пять пинов держались за киты, которых
+  // больше нет (Martyr's Blade, Crimson Tide, Frozen Aria, Rusty Counter).
+  // У новых активных навыков desc генерируется ИЗ behavior (генератор
+  // конфига), поэтому разъехаться они не могут. Живой риск расхождения —
+  // донорские пассивки: их desc — свободный текст донора, а механика
+  // включается по passiveId в движке. Пиним носителей тех же обещаний:
+  // вампиризм, добивание, отражение, командный бафф урона.
+  const passiveIdOf = (heroId) => {
+    const hero = byId(heroId);
+    const slot4 = hero.skills.find((s) => s.passive);
+    return { heroPassive: hero.passive?.id, slotPassive: slot4?.behavior?.passiveId };
+  };
   const cases = [
-    ['red_grail_saint', "Martyr's Blade", 'lifesteal'],
-    ['bloodtide_corsair', 'Crimson Tide', 'lifesteal'],
-    ['icebound_siren', 'Frozen Aria', 'freeze'],
-    ['icebound_siren', 'Frozen Aria', 'aoe'],
-    ['rust_guard_recruit', 'Rusty Counter', 'reflect'],
+    // [герой, passiveId, что обещает desc]
+    ['velvet_hellblade', 'lifesteal', 'Heals 15% of damage dealt'],
+    ['ba_duskblade', 'soulreap', 'Heals 5% of damage dealt'],
+    ['ba_ocean', 'execute', '+20% damage to enemies below 50% HP'],
+    ['ba_crusher', 'thorns', 'Reflects 18% of damage taken'],
+    ['ba_warlord', 'warbanner', 'team deals +12% damage'],
   ];
-  for (const [heroId, name, flag] of cases) {
-    const s = skillOf(heroId, name);
-    assert.ok(s?.behavior?.[flag], `${name}: описание обещает ${flag}, а флага нет`);
+  for (const [heroId, passiveId, promise] of cases) {
+    const { heroPassive, slotPassive } = passiveIdOf(heroId);
+    assert.equal(heroPassive, passiveId, `${heroId}: описание обещает «${promise}», а passiveId=${heroPassive}`);
+    assert.equal(slotPassive, passiveId, `${heroId}: passiveId не дошёл до слота-4 — движок его не включит`);
+    assert.ok(BA_PASSIVE_IDS.has(passiveId), `${passiveId}: движок не знает такой пассивки — обещание мёртвое`);
   }
   // И обратно: слово «piercing» без механики пробития больше не встречается.
   for (const hero of HEROES) {

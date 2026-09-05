@@ -39,7 +39,11 @@ for (const hero of heroes) {
     errors.push(`${id}: missing battleSide in catalog`);
     continue;
   }
-  if (!hero.battleSide.includes('/battle-stance/')) {
+  // Герои нового ростера battle-arena: их боевые листы лежат в
+  // /images/battle-arena/heroes/<id>/ (idle/attack/super), а не в battle-stance/.
+  // Для них конвенция пути другая — проверяем только существование и формат.
+  const isBattleArenaHero = hero.battleSide.includes('/battle-arena/');
+  if (!isBattleArenaHero && !hero.battleSide.includes('/battle-stance/')) {
     errors.push(`${id}: battleSide not in battle-stance/: ${hero.battleSide}`);
   }
   if (!battlePath || !fs.existsSync(battlePath)) {
@@ -74,6 +78,9 @@ const onDisk = fs.existsSync(stanceDir)
 // а с реальными battleSide-путями из каталога.
 const referenced = new Set(
   heroes
+    // Сверка диска идёт по каталогу battle-stance — battle-arena листы туда
+    // не входят (у них свой каталог, сверяется инвариант-тестом замены).
+    .filter((h) => !(h.battleSide || '').includes('/battle-arena/'))
     .map((h) => (h.battleSide || '').split('?')[0].split('/').pop().replace(/\.webp$/, ''))
     .filter(Boolean),
 );

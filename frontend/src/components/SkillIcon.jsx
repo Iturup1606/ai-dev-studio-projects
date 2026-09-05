@@ -16,7 +16,9 @@ export default function SkillIcon({
   const { t } = useI18n();
   const [imgFailed, setImgFailed] = useState(false);
   const [usePng, setUsePng] = useState(false);
-  const src = skill?.name ? (usePng ? skillIconFallback(skill.name) : skillIconSrc(skill.name)) : null;
+  // Приоритет — реальный путь иконки из конфига (battle-arena), затем name-конвенция.
+  const iconPath = (typeof skill?.icon === 'string' && /^(\/|https?:)/.test(skill.icon)) ? skill.icon : null;
+  const src = iconPath || (skill?.name ? (usePng ? skillIconFallback(skill.name) : skillIconSrc(skill.name)) : null);
   const useImg = src && !imgFailed;
 
   return (
@@ -44,7 +46,7 @@ export default function SkillIcon({
           }}
         />
       ) : (
-        <span className="skill-icon__emoji" aria-hidden>{skill?.icon || '✦'}</span>
+        <span className="skill-icon__emoji" aria-hidden>{(typeof skill?.icon === 'string' && !/^(\/|https?:)/.test(skill.icon)) ? skill.icon : '✦'}</span>
       )}
       {locked && <span className="skill-icon__lock" aria-hidden>🔒</span>}
       {showLevel != null && !locked && (

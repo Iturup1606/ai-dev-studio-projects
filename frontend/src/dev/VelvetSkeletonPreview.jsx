@@ -66,7 +66,7 @@ function Preview() {
           </div>
 
           <div className={`skeletal-preview__enemy${enemyHit ? ' skeletal-preview__enemy--hit' : ''}`}>
-            <img src="/images/monsters/battle-stance/bone-berserker.webp" alt="Bone Berserker" />
+            <img src="/images/battle-arena/heroes/ba_arachnid/idle.webp" alt="Voidweaver Arachnid" />
           </div>
         </div>
 

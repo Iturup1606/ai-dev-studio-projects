@@ -88,7 +88,7 @@ export function inferSkillBehavior(skill) {
 
 // Зеркало backend/combat-engine.js (skillLevelScale + шаги). Правки — в оба файла:
 // расхождение означало бы, что на карточке одно число, а в бою другое.
-export const SKILL_MAX_LEVEL = 5;
+export const SKILL_MAX_LEVEL = 10;
 export const SKILL_STEP_HERO = 0.40; // сила эффекта и урон, за СИЛОВУЮ ступень
 export const SKILL_STEP_SOFT = 0.05; // хил и длительность
 export const SKILL_STEP_DEEP = 0.03; // «уровни» монстров выше пятого

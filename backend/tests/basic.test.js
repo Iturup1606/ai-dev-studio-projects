@@ -19,19 +19,27 @@ describe('telegram initData validation', () => {
 });
 
 describe('PvE monster catalog', () => {
-  const { PVE_MONSTER_STANCES, MONSTER_BASE_STATS, pveMonsterBattleImage, pveMonsterSkills } = require('../pve-monsters');
+  const { PVE_MONSTER_STANCES, MONSTER_BASE_STATS, pveMonsterBattleImage } = require('../pve-monsters');
+  const HEROES_CFG = require('../../shared/heroes-config.json');
+  const heroById = new Map(HEROES_CFG.heroes.map((h) => [h.heroId, h]));
 
-  it('uses only the eight non-humanoid production monsters', () => {
+  it('пул подземелья — шесть героев battle-arena (2.1.x: монстры удалены)', () => {
+    // Ростер 8 → 6 (2.1.x): ba_celestial и ba_magma убраны — их AoE-наборы
+    // складывались в единственное непроходимое трио пула (стены F23/F33,
+    // 1–7% побед стартера при 96–100% у соседей). Подробности — в
+    // pve-monsters.js у PVE_MONSTER_STANCES.
     assert.deepEqual(PVE_MONSTER_STANCES, [
-      'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
-      'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
+      'ba_inferno', 'ba_arachnid', 'ba_timewarden', 'ba_shadowpaw',
+      'ba_duskblade', 'ba_lich',
     ]);
     for (const id of PVE_MONSTER_STANCES) {
-      assert.ok(MONSTER_BASE_STATS[id]);
-      assert.ok(pveMonsterSkills(id).length >= 4);
-      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', `${id}.webp`);
+      assert.ok(MONSTER_BASE_STATS[id], `${id}: нет базовых статов`);
+      const hero = heroById.get(id);
+      assert.ok(hero, `${id}: нет шаблона в heroes-config`);
+      assert.ok(hero.skills.length >= 4, `${id}: меньше четырёх навыков`);
+      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', hero.battleSide);
       assert.equal(fs.existsSync(asset), true, `${id} battle sprite missing`);
-      assert.match(pveMonsterBattleImage(PVE_MONSTER_STANCES.indexOf(id), 0), new RegExp(`/monsters/battle-stance/${id}\\.webp`));
+      assert.match(pveMonsterBattleImage(PVE_MONSTER_STANCES.indexOf(id), 0), new RegExp(`/battle-arena/heroes/${id}/`));
     }
   });
 });
@@ -265,14 +273,27 @@ describe('combat mechanics', () => {
   it('applies skill damagePct and cooldown from config', () => {
     const attacker = baseFighter('Attacker');
     attacker.level = 30;
+    // Потолок навыков поднят 5 → 10 (WIP 04.09, SKILL_MAX_LEVEL = 10): уровень
+    // 10 попадает в окно перков hasSkillPerk, поэтому этот навык уже получил
+    // «−1 ход перезарядки» за 3-й уровень (SKILL_COOLDOWN_LEVEL) — от него ждём
+    // разрыв 4, а контрольный навык 1 уровня с тем же cooldown 5 — разрыв 5.
     attacker.skills = [{ slot: 1, name: 'Heavy Slash', unlockLevel: 1, damagePct: 250, cooldown: 5, level: 10 }];
+    const rookie = baseFighter('Rookie');
+    rookie.level = 30;
+    rookie.skills = [{ slot: 1, name: 'Rookie Slash', unlockLevel: 1, damagePct: 250, cooldown: 5, level: 1 }];
     const defender = { ...baseFighter('Defender', 'B'), skills: [] };
-    const result = simulateBattle([attacker], [defender], null, { seed: 'damage-cooldown' });
+    const result = simulateBattle([attacker, rookie], [defender], null, { seed: 'damage-cooldown' });
     const uses = result.log.filter((e) => e.attacker === 'Attacker' && e.skillName === 'Heavy Slash');
     assert.ok(uses.length > 0);
     if (uses.length > 1) {
       const roundsGap = uses[1].round - uses[0].round;
-      assert.ok(roundsGap >= 5);
+      assert.ok(roundsGap >= 4, `навык 10 уровня с перком «−1 ход»: разрыв ${roundsGap} < 4`);
+    }
+    const rookieUses = result.log.filter((e) => e.attacker === 'Rookie' && e.skillName === 'Rookie Slash');
+    assert.ok(rookieUses.length > 0);
+    if (rookieUses.length > 1) {
+      const rookieGap = rookieUses[1].round - rookieUses[0].round;
+      assert.ok(rookieGap >= 5, `навык 1 уровня без перков держит cooldown из конфига: разрыв ${rookieGap} < 5`);
     }
   });
 
@@ -832,9 +853,9 @@ describe('hero balance mods', () => {
   });
 
   it('applies targeted outlier tuning', () => {
-    const archer = getHeroBalanceMods('ash_village_archer');
-    const chrono = getHeroBalanceMods('bloodglass_chronomancer');
-    const warden = getHeroBalanceMods('dragonblood_warden');
+    const archer = getHeroBalanceMods('ba_silverwind');
+    const chrono = getHeroBalanceMods('ba_timewarden');
+    const warden = getHeroBalanceMods('ba_grimhorn');
     assert.ok(archer.damageMult > 1);
     assert.ok(chrono.damageMult > 1);
     assert.ok(warden.healMult < 1);
@@ -920,9 +941,9 @@ describe('starter heroes', () => {
 
   function mockDeps() {
     const templates = [
-      { id: 'bloodline_militia_spearman', name: 'A', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
-      { id: 'ash_village_archer', name: 'B', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
-      { id: 'candle_acolyte', name: 'C', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'ba_dawnguard', name: 'A', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'ba_silverwind', name: 'B', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
+      { id: 'ba_dawnacolyte', name: 'C', maxStars: 5, tier: 2, base: { str: 10, int: 10, sta: 10, agi: 10, acc: 10 } },
     ];
     const byId = Object.fromEntries(templates.map((t) => [t.id, t]));
     return {
@@ -1050,17 +1071,22 @@ describe('tower win-rate simulator', () => {
   // Elimination-перекалибровка (BOSS_DIFF f10 1.78→1.37): под боем до уничтожения
   // HP-бюджет босса снижен, иначе референс-отряд 10 уровня не добивал F10 никогда
   // (0% побед). Замер на нейтральной неделе: 23016.
-  it('F10 boss HP is in target band (~5× общей шкалы)', () => {
+  it('F10 boss HP is in target band (~шкала × боевой множитель)', () => {
     // 2.0.19: коридор задан относительно общей шкалы боевых чисел, а не числом.
     // Прежние 20k–26k были записаны для ×3 и разъезжались при каждом подъёме.
     // 2.0.20: коридор 200k–360k. Характеристики героев остались прежними
-    // (решение владельца), а живучесть добавлена в формуле боя — боевой запас
+    // (решение владельца), а живучесть добавлена в формулу боя — боевой запас
     // умножается на BATTLE_HP_MULT, и у босса тоже. Сам босс от этого не стал
     // толще относительно игрока: вырос масштаб обеих сторон. Замер: 1063434.
-    const SCALE = require('../combat-scale').MONSTER_STAT_SCALE / 3;
+    // 2.1.x: коридор пересчитан от боевого множителя напрямую — он и есть
+    // масштаб боевого запаса (0.3 вместо 8, конец таймаут-меты, см.
+    // combat-scale). Сложность рубежа держится СИЛОЙ босса (BOSS_STAT_DIFF),
+    // запас лишь следует шкале. Замер после перекалибровки: 12488.
+    const { MONSTER_STAT_SCALE, BATTLE_HP_MULT } = require('../combat-scale');
+    const SCALE = MONSTER_STAT_SCALE / 3;
     const boss = buildSuperMonsterTeam(10, 10, NEUTRAL_BOSS_WEEK_NOW)[0];
-    assert.ok(boss.maxHp >= 700000 * SCALE, `boss HP too low: ${boss.maxHp}`);
-    assert.ok(boss.maxHp <= 1400000 * SCALE, `boss HP too high: ${boss.maxHp}`);
+    assert.ok(boss.maxHp >= 30000 * BATTLE_HP_MULT * SCALE, `boss HP too low: ${boss.maxHp}`);
+    assert.ok(boss.maxHp <= 60000 * BATTLE_HP_MULT * SCALE, `boss HP too high: ${boss.maxHp}`);
     assert.ok(boss.weeklyModifier?.id);
   });
 
@@ -1203,14 +1229,14 @@ describe('hero catalog migration', () => {
       activeHeroId: 'old_1',
     };
     migrateUserHeroData(user, { validIds, heroNameById, portraitById, templatesById });
-    assert.equal(user.heroes[0].templateId, 'bloodline_militia_spearman');
-    assert.equal(user.heroShards.bloodline_militia_spearman, 5);
-    assert.equal(user.heroShards.ash_village_archer, 2);
-    assert.equal(user.backpackItems['card:candle_acolyte'], 1);
-    assert.equal(user.lordAvatarTemplateId, 'grave_mist_adept');
-    assert.equal(user.heroMigrationVersion, 4);
+    assert.equal(user.heroes[0].templateId, 'ba_dawnguard');
+    assert.equal(user.heroShards.ba_dawnguard, 5);
+    assert.equal(user.heroShards.ba_silverwind, 2);
+    assert.equal(user.backpackItems['card:ba_dawnacolyte'], 1);
+    assert.equal(user.lordAvatarTemplateId, 'ba_duskthorn');
+    assert.equal(user.heroMigrationVersion, 5);
     assert.ok(user.heroes[0].skills?.length >= 1);
-    assert.match(user.heroes[0].skills[0].name, /Village Guard|Spear|Hold/i);
+    assert.match(user.heroes[0].skills[0].name, /Dawn|Crescent|Smite|Light/i);
   });
 
   it('v4 remaps legacy templateIds without deleting roster', () => {
@@ -1233,14 +1259,14 @@ describe('hero catalog migration', () => {
       heroMigrationVersion: 2,
       heroes: [
         { uid: 'x1', templateId: 'bronislav', name: 'Old', skills: [{ slot: 1, name: 'Legacy', level: 2 }] },
-        { uid: 'x2', templateId: 'bloodline_militia_spearman', name: 'Old name', skills: [{ slot: 1, name: 'Legacy', level: 1 }] },
+        { uid: 'x2', templateId: 'ba_dawnguard', name: 'Old name', skills: [{ slot: 1, name: 'Legacy', level: 1 }] },
       ],
     };
     migrateUserHeroData(user, { validIds, heroNameById, portraitById, templatesById });
-    assert.equal(user.heroMigrationVersion, 4);
+    assert.equal(user.heroMigrationVersion, 5);
     assert.equal(user.heroes.length, 2);
-    assert.equal(user.heroes[0].templateId, 'bloodline_militia_spearman');
-    assert.equal(user.heroes[1].templateId, 'bloodline_militia_spearman');
+    assert.equal(user.heroes[0].templateId, 'ba_dawnguard');
+    assert.equal(user.heroes[1].templateId, 'ba_dawnguard');
     const spear = user.heroes.find((h) => h.uid === 'x2');
     assert.ok(spear);
     assert.notEqual(spear.skills[0].name, 'Legacy');
@@ -1264,7 +1290,7 @@ describe('hero catalog migration', () => {
       heroMigrationVersion: 4,
       heroes: [
         { uid: 'keep1', templateId: 'future_hero_xyz', name: 'Future', skills: [] },
-        { uid: 'keep2', templateId: 'bloodline_militia_spearman', name: 'Spear', skills: [] },
+        { uid: 'keep2', templateId: 'ba_dawnguard', name: 'Spear', skills: [] },
       ],
     };
     reconcileHeroRoster(user, ctx);
@@ -2030,10 +2056,10 @@ describe('combat v2 mechanics', () => {
   it('early heroes have slot-4 ultimates and utility skills have behavior', () => {
     const heroesConfig = require('../../shared/heroes-config.json');
     const early = [
-      'bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte',
-      'graveyard_brawler', 'rust_guard_recruit', 'iron_chapel_guard',
-      'blackwood_crossbowman', 'blood_candle_sister', 'grave_mist_adept',
-      'alley_bloodknife', 'red_anvil_veteran',
+      'ba_dawnguard', 'ba_silverwind', 'ba_dawnacolyte',
+      'ba_briarback', 'ba_brassram', 'ba_stoneshell',
+      'ba_blade', 'ba_lunara', 'ba_duskthorn',
+      'ba_duskblade', 'ba_cinderhorn',
     ];
     for (const id of early) {
       const hero = heroesConfig.heroes.find((h) => h.heroId === id);
@@ -2049,9 +2075,10 @@ describe('combat v2 mechanics', () => {
 
   it('HERO template load preserves catalog skill behavior', () => {
     const heroesConfig = require('../../shared/heroes-config.json');
-    const spearman = heroesConfig.heroes.find((h) => h.heroId === 'bloodline_militia_spearman');
-    const hold = spearman.skills.find((s) => s.name === 'Hold the Line');
-    assert.ok(hold?.behavior?.taunt || hold?.behavior?.buffDef);
+    const spearman = heroesConfig.heroes.find((h) => h.heroId === 'ba_dawnguard');
+    // ba_dawnguard: Sunrise — союзное лечение с regen (kit battle-arena).
+    const hold = spearman.skills.find((s) => s.name === 'Sunrise');
+    assert.ok(hold && (hold.healPct > 0 || hold.behavior?.regen));
   });
 
   it('season combat modifier is exposed', () => {
@@ -2061,9 +2088,11 @@ describe('combat v2 mechanics', () => {
   });
 
   it('monster type mods differ by species', () => {
-    const wolf = getMonsterTypeMods('wolf');
-    const slime = getMonsterTypeMods('slime');
-    assert.ok(wolf.damageMult > slime.damageMult);
+    // 2.1.x: рядовых монстров не осталось — type mods заданы мировым боссам
+    // (характер, а не лишняя сила, см. MONSTER_TYPE_MODS в pve-monsters).
+    const morvella = getMonsterTypeMods('morvella_blood_eclipse');
+    const gravemaw = getMonsterTypeMods('gravemaw_colossus_prime');
+    assert.ok(morvella.damageMult > gravemaw.damageMult);
   });
 
   it('uses stable side-aware combatant ids for mirrored PvP teams', () => {

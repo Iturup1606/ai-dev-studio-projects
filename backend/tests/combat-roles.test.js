@@ -7,48 +7,57 @@ const { simulateBattle, pickTarget, createSeededRng } = require('../combat-engin
 
 const CLASS_COMBAT_ROLE = { танк: 'tank', маг: 'mage', лучник: 'archer', ассасин: 'assassin', конница: 'cavalry' };
 const VALID_ROLES = new Set(['tank', 'mage', 'archer', 'assassin', 'cavalry', 'support']);
-// Универсалы без combatRole — задокументированный flexible DPS (stat-inferred)
-const FLEXIBLE_UNIVERSAL = new Set(['candle_acolyte', 'blood_candle_sister', 'ember_battle_priest']);
 
 // Та же цепочка разрешения роли, что в server.js HERO_TEMPLATES / heroToBattler
 const resolveCombatRole = (h) => h.combatRole || CLASS_COMBAT_ROLE[h.class] || undefined;
 const heroById = (id) => heroesConfig.heroes.find((h) => h.heroId === id);
 
 describe('combat roles — config invariants', () => {
-  it('every hero except flexible универсал has a valid combatRole', () => {
+  it('every hero has a valid combatRole', () => {
+    // Новый ростер (49 героев донора battle-arena): генератор
+    // build-new-heroes-config.mjs проставляет combatRole явно каждому герою,
+    // flexible-универсалов без роли больше нет — stat-inferred fallback
+    // остаётся лишь страховкой для героев вне каталога.
     for (const h of heroesConfig.heroes) {
-      if (FLEXIBLE_UNIVERSAL.has(h.heroId)) {
-        assert.equal(h.combatRole, undefined, `${h.heroId} must stay stat-inferred (flexible DPS)`);
-        continue;
-      }
       assert.ok(h.combatRole, `${h.heroId} (${h.class}) is missing combatRole`);
       assert.ok(VALID_ROLES.has(h.combatRole), `${h.heroId} has invalid combatRole ${h.combatRole}`);
     }
   });
 
-  it('атакер never resolves to tank (front-line DPS: cavalry or assassin)', () => {
+  it('атакер never resolves to tank (front-line DPS: cavalry, assassin or archer)', () => {
+    // Решение владельца прежнее: класс «атакер» не должен становиться танком.
+    // В новом ростере у атакеров три DPS-разрешения: cavalry/assassin и
+    // archer (ba_silverwind — лучник донора, класс «атакер» сохранён).
     for (const h of heroesConfig.heroes.filter((x) => x.class === 'атакер')) {
-      assert.ok(['cavalry', 'assassin'].includes(resolveCombatRole(h)),
-        `${h.heroId} атакер must be cavalry/assassin, got ${resolveCombatRole(h)}`);
+      assert.ok(['cavalry', 'assassin', 'archer'].includes(resolveCombatRole(h)),
+        `${h.heroId} атакер must be cavalry/assassin/archer, got ${resolveCombatRole(h)}`);
     }
   });
 
   it('audit-confirmed reassignments are pinned', () => {
-    // STR/STA-тяжёлые атакеры больше не танки
-    for (const id of ['graveyard_brawler', 'red_anvil_veteran', 'mawborn_executioner',
-      'infernal_war_god', 'seraph_of_judgment', 'ravager_king_tharn',
-      'cinder_axe_marauder', 'bloodtide_corsair']) {
-      assert.equal(resolveCombatRole(heroById(id)), 'cavalry', `${id} → cavalry`);
+    // Ребейз пина под новый ростер: прежний список держался на старых
+    // stat-inferred раскладках. Теперь донор сам раздаёт классы, и инвариант
+    // переносится на эквивалент: STR-тяжёлые танки НЕ улетают в ассасины —
+    // класс «танк» авторитетен (та самая ошибка inferRole, ради которой
+    // пин и появился: Dragonblood Warden / Blood Titan читались ассасинами).
+    for (const id of ['ba_magma', 'ba_crusher', 'ba_lionheart', 'ba_inferno']) {
+      const h = heroById(id);
+      assert.equal(h.class, 'танк', `${id} должен оставаться танком по классу`);
+      assert.equal(resolveCombatRole(h), 'tank', `${id} → tank (STR-тяжёлый танк не ассасин)`);
     }
-    // Саппорты, которых inferRole делал танками
-    assert.equal(resolveCombatRole(heroById('red_grail_saint')), 'support');
-    assert.equal(resolveCombatRole(heroById('moon_crown_valkyrie')), 'support');
-    // Bruiser — явный танк
-    assert.equal(resolveCombatRole(heroById('ironblood_marshal')), 'tank');
+    // Саппорты с танковыми статами остаются саппортами (старый кейс
+    // ba_celestial/ba_starweaver: inferRole делал их танками).
+    assert.equal(resolveCombatRole(heroById('ba_dawnacolyte')), 'support');
+    assert.equal(resolveCombatRole(heroById('ba_lunara')), 'support');
+    // STR-тяжёлые атакеры — кавалерия, а не танк (смысл прежнего пина).
+    assert.equal(resolveCombatRole(heroById('infernal_war_god')), 'cavalry');
+    assert.equal(resolveCombatRole(heroById('ba_naga')), 'cavalry');
+    // Лучник донора: класс «атакер», разрешается в archer, а не в tank.
+    assert.equal(resolveCombatRole(heroById('ba_silverwind')), 'archer');
     // Однозначные классы совпадают с CLASS_COMBAT_ROLE (поведение не изменилось)
-    assert.equal(resolveCombatRole(heroById('blood_titan_arvok')), 'tank');
-    assert.equal(resolveCombatRole(heroById('ashen_dragon_hunter')), 'archer');
-    assert.equal(resolveCombatRole(heroById('veilblade_duelist')), 'assassin');
+    assert.equal(resolveCombatRole(heroById('ba_stonehoof')), 'tank');
+    assert.equal(resolveCombatRole(heroById('ba_tempest')), 'cavalry');
+    assert.equal(resolveCombatRole(heroById('ba_voidreaper')), 'assassin');
   });
 });
 
@@ -78,11 +87,11 @@ describe('combat roles — engine behavior after reassignment', () => {
   };
 
   it('mage no longer gets the anti-tank counter bonus vs ex-tank attackers', () => {
-    const mage = battlerFromConfig('grave_mist_adept', {
+    const mage = battlerFromConfig('ba_duskthorn', {
       role: 'mage',
       stats: { str: 50, int: 900, sta: 50, agi: 50, acc: 500 },
     });
-    const brawler = battlerFromConfig('graveyard_brawler'); // combatRole: cavalry
+    const brawler = battlerFromConfig('ba_briarback'); // combatRole: cavalry
     assert.equal(brawler.role, 'cavalry');
     const result = simulateBattle([mage], [brawler], null, { seed: 'roles-counter', maxRounds: 3 });
     const hits = result.log.filter((e) => e.attacker === mage.name && e.target === brawler.name && e.damage > 0);
@@ -91,9 +100,9 @@ describe('combat roles — engine behavior after reassignment', () => {
       'cavalry brawler must not be countered as a tank by mages');
 
     // Контраст: настоящий танк по-прежнему контрится магом
-    const titan = battlerFromConfig('blood_titan_arvok'); // combatRole: tank
+    const titan = battlerFromConfig('ba_stonehoof'); // combatRole: tank
     const vsTank = simulateBattle(
-      [battlerFromConfig('grave_mist_adept', { role: 'mage', stats: { str: 50, int: 900, sta: 50, agi: 50, acc: 500 } })],
+      [battlerFromConfig('ba_duskthorn', { role: 'mage', stats: { str: 50, int: 900, sta: 50, agi: 50, acc: 500 } })],
       [titan], null, { seed: 'roles-counter', maxRounds: 3 },
     );
     assert.ok(vsTank.log.some((e) => e.attacker !== titan.name && e.roleCounter === true),
@@ -104,9 +113,9 @@ describe('combat roles — engine behavior after reassignment', () => {
     // 1.9.21: правило владельца «бьют того, кто в центре». Танка в отряде нет,
     // поэтому центр занимает средний живой боец, а cavalry-боец (бывший танк)
     // ударов на себя не собирает.
-    const brawler = battlerFromConfig('graveyard_brawler'); // cavalry
-    const squishy = battlerFromConfig('grave_mist_adept', { role: 'mage' });
-    const melee = battlerFromConfig('dusk_lancer', { role: 'cavalry', side: 'A' });
+    const brawler = battlerFromConfig('ba_briarback'); // cavalry
+    const squishy = battlerFromConfig('ba_duskthorn', { role: 'mage' });
+    const melee = battlerFromConfig('ba_voidreaper', { role: 'cavalry', side: 'A' });
     brawler.side = 'B';
     squishy.side = 'B';
     brawler.curHp = brawler.maxHp;
@@ -121,7 +130,7 @@ describe('combat roles — engine behavior after reassignment', () => {
     assert.equal(brawlerHits, 0, 'cavalry-боец не должен собирать удары как танк');
 
     // Контраст: поставь в тот же отряд танка — и весь урон уходит в него.
-    const titan = battlerFromConfig('blood_titan_arvok'); // combatRole: tank
+    const titan = battlerFromConfig('ba_stonehoof'); // combatRole: tank
     titan.side = 'B';
     titan.curHp = titan.maxHp;
     const withTank = [brawler, squishy, titan];

@@ -18,6 +18,7 @@ import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import BattleEnergyBadge, { formatLeft, useCountdown } from '../components/BattleEnergyBadge';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
+import ArenaBattleView, { canRenderInArena } from '../components/ArenaBattleView';
 import PvpOpponentList from '../components/PvpOpponentList';
 import DisabledCtaHint, {
   pveFightDisabledReason,
@@ -105,6 +106,23 @@ function formatEnemyPreviewList(enemies, t = null) {
 
 export function BattleAnimationView(props) {
   const { t } = useI18n();
+  // Бой ВШИТ в игру: нативный рендер (BattleScene) с нашими героями, навыками,
+  // эффектами и ba_-спрайтами — ПО УМОЛЧАНИЮ. iframe чужого движка battle-arena
+  // больше не открывается (между боями данжа мелькала его главная страница).
+  // Опт-ин на старый iframe (пиксель-в-пиксель): ?arenaEngine=1 или
+  // localStorage aob_arena_engine='1'.
+  let useArena = false;
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('arenaEngine') === '1' || window.localStorage.getItem('aob_arena_engine') === '1') useArena = true;
+  } catch (_) { /* no-op */ }
+  if (useArena && canRenderInArena(props.battleResult)) {
+    return (
+      <Suspense fallback={<div className="battle-scene battle-scene--loading" aria-busy="true" />}>
+        <ArenaBattleView {...props} fmt={fmt} />
+      </Suspense>
+    );
+  }
   return (
     <Suspense fallback={
       <div className="battle-scene battle-scene--loading" aria-busy="true">
@@ -525,6 +543,10 @@ export default function BattleTab({
   const passedFloor = pveTier || 0;
   const maxUnlocked = passedFloor + 1;
   const [selectedFloor, setSelectedFloor] = useState(null);
+  // Авто-переход к следующему бою по кнопке «дальше»: не возвращаемся к экрану
+  // выбора этажа, а сразу запускаем следующий этаж, как только подгрузился его
+  // preview. Пока идёт подготовка — показываем лоадер, а не список этажей.
+  const [autoAdvance, setAutoAdvance] = useState(false);
 
   useEffect(() => {
     if (battleMode !== 'monsters') {
@@ -554,22 +576,33 @@ export default function BattleTab({
 
   const handleBackToArena = useCallback(() => {
     // 'back' — игрок уходит из боя; только здесь уместна подсказка обучения.
+    setAutoAdvance(false);
     onResetResult('back');
     setSelectedFloor(null);
   }, [onResetResult]);
 
   const handleNextFloor = useCallback(() => {
     const floor = battleMeta?.floor;
+    setFocusTarget(null); // фокус со старого боя не переносим на новых врагов
+    setPvePreview(null);  // сбрасываем старый preview: авто-старт ждёт битву нового этажа
     onResetResult('next');
-    if (floor) setSelectedFloor(floor + 1);
+    if (floor) {
+      setSelectedFloor(floor + 1);
+      setAutoAdvance(true); // сразу в следующий бой, без экрана выбора
+    }
   }, [battleMeta, onResetResult]);
 
   // 1.9.40: повтор ТОГО ЖЕ этажа. Рефарм пройденных этажей разрешён с 1.7.0,
   // но игрок каждый раз возвращался в список и выбирал этаж заново.
   const handleRepeatFloor = useCallback(() => {
     const floor = battleMeta?.floor;
+    setFocusTarget(null);
+    setPvePreview(null); // сбрасываем старый preview: авто-старт ждёт свежую битву
     onResetResult('repeat');
-    if (floor) setSelectedFloor(floor);
+    if (floor) {
+      setSelectedFloor(floor);
+      setAutoAdvance(true); // повтор сразу, без экрана выбора
+    }
   }, [battleMeta, onResetResult]);
 
   const enemyPreview = pvePreview?.enemies || [];
@@ -591,6 +624,19 @@ export default function BattleTab({
   const arenaEnergyLeft = useCountdown(
     Number(msUntilNextArenaEnergy) || 0, arenaEnergy, arenaEnergy >= arenaEnergyMax,
   );
+
+  // Авто-старт следующего боя после «дальше»/«повтор»: как только preview этажа
+  // готов — запускаем бой, минуя экран выбора. Если бой недоступен (нет энергии,
+  // этаж заблокирован, ошибка загрузки) — снимаем флаг и показываем экран выбора.
+  useEffect(() => {
+    if (!autoAdvance || battleResult || battleMode !== 'monsters') return;
+    if (pvePreviewError) { setAutoAdvance(false); return; }
+    if (!pvePreview) return; // preview ещё грузится — ждём
+    if (pveFightDisabled) { setAutoAdvance(false); return; }
+    setAutoAdvance(false);
+    onPve(null, selectedFloor, pvePreview.battleId);
+  }, [autoAdvance, battleResult, battleMode, pvePreview, pvePreviewError,
+    pveFightDisabled, selectedFloor, onPve]);
 
   if (battleMode === 'world') {
     return (
@@ -646,7 +692,12 @@ export default function BattleTab({
 
 
 
-      {!battleResult ? (
+      {autoAdvance && !battleResult ? (
+        // Авто-переход к следующему бою: не мигаем экраном выбора этажа.
+        <div className="battle-scene battle-scene--loading" aria-busy="true">
+          <p className="battle-scene__loading-msg">{t('battle.preparing')}</p>
+        </div>
+      ) : !battleResult ? (
         <>
           <BattleModeSwitcher battleMode={battleMode} onChange={setBattleMode} towerFloor={towerFloor} pveTier={pveTier} lordLevel={lordLevel} />
 

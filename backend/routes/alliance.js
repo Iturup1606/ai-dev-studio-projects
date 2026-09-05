@@ -501,33 +501,35 @@ function registerAllianceRoutes(app, deps) {
       }
     }
     if (!garrison) {
+      // 2.1.x: спрайты NPC-гарнизонов — герои battle-arena (templateId), как у
+      // врагов Башни; рядовых монстров в игре не осталось.
       const npcSets = {
         frost_spire: [
-          ['Ледяной волк', 'shadow_wolf', 'assassin'], ['Страж панциря', 'bone_scorpion', 'tank'], ['Тварь метели', 'void_jelly', 'mage'],
+          ['Ледяной волк', 'ba_shadowpaw', 'assassin'], ['Страж панциря', 'ba_stormstone', 'tank'], ['Тварь метели', 'ba_celestial', 'mage'],
         ],
         ash_bastion: [
-          ['Демон разлома', 'infernal_rift_demon', 'mage'], ['Кровавый зверь', 'blood_beast', 'tank'], ['Пепельная пасть', 'cavern_maw', 'assassin'],
+          ['Демон разлома', 'ba_inferno', 'mage'], ['Кровавый зверь', 'ba_magma', 'tank'], ['Пепельная пасть', 'ba_duskblade', 'assassin'],
         ],
         violet_pagoda: [
-          ['Сумрачный волк', 'shadow_wolf', 'assassin'], ['Лиловый паук', 'bloodwing_spider', 'mage'], ['Страж рощи', 'mire_hydra', 'tank'],
+          ['Сумрачный волк', 'ba_shadowpaw', 'assassin'], ['Лиловый паук', 'ba_arachnid', 'mage'], ['Страж рощи', 'ba_reeftide', 'tank'],
         ],
         harbor_citadel: [
-          ['Приливный панцирник', 'bone_scorpion', 'tank'], ['Медуза глубин', 'void_jelly', 'mage'], ['Гидра гавани', 'mire_hydra', 'assassin'],
+          ['Приливный панцирник', 'ba_reeftide', 'tank'], ['Медуза глубин', 'ba_dustcobra', 'mage'], ['Гидра гавани', 'ba_briarback', 'assassin'],
         ],
         blood_crossroads: [
-          ['Зверь тракта', 'blood_beast', 'tank'], ['Костяной дозорный', 'bone_scorpion', 'assassin'], ['Чёрный гончий', 'shadow_wolf', 'assassin'],
+          ['Зверь тракта', 'ba_stonehoof', 'tank'], ['Костяной дозорный', 'ba_duskblade', 'assassin'], ['Чёрный гончий', 'ba_shadowpaw', 'assassin'],
         ],
         crimson_throne: [
-          ['Архидемон Трона', 'infernal_rift_demon', 'mage'], ['Багровый колосс', 'blood_beast', 'tank'], ['Око Бездны', 'void_jelly', 'mage'],
+          ['Архидемон Трона', 'ba_inferno', 'mage'], ['Багровый колосс', 'ba_magma', 'tank'], ['Око Бездны', 'ba_lich', 'mage'],
         ],
       };
       const totalNpcHp = start.fort.tier === 'citadel' ? 27000 : (start.fort.tier === 'fortified' ? 19500 : 13500);
       const unitHp = Math.round(totalNpcHp / 3);
       const npcLevel = start.fort.tier === 'citadel' ? 30 : (start.fort.tier === 'fortified' ? 24 : 20);
-      garrison = (npcSets[start.fort.id] || npcSets.blood_crossroads).map(([name, monsterId, role], index) => ({
+      garrison = (npcSets[start.fort.id] || npcSets.blood_crossroads).map(([name, templateId, role], index) => ({
         name,
-        monsterId,
-        templateId: monsterId,
+        templateId,
+        unitType: 'hero',
         maxHp: Math.round(unitHp * (role === 'tank' ? 1.18 : 0.91)),
         hp: Math.round(unitHp * (role === 'tank' ? 1.18 : 0.91)),
         stats: {

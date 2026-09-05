@@ -9,22 +9,24 @@ const { buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
 const { buildReferencePlayerTeam } = require('./tower-winrate-sim');
 
-// Зеркало server.js: константы босс-этажей подземелья (держать синхронно!).
-// Env-оверрайд — для сравнения «до/после» нерфа без правок файла.
-// 1.9.59+ (elimination): перекалиброваны вместе с server.js (1.36/2.3 → 0.9/1.1) —
-// под боем до уничтожения старые значения давали стартеру 0% уже на F10.
-const DUNGEON_BOSS_POWER = Number(process.env.AOB_DUNGEON_BOSS_POWER) || 0.9;
-const DUNGEON_BOSS_HP = Number(process.env.AOB_DUNGEON_BOSS_HP) || 1.1;
-const DUNGEON_BOSS_LEVEL_BONUS = 4;
+// Зеркало боевых констант босс-этажей — с 2.1.x НЕ зеркало, а тот же источник:
+// pve-monsters экспортирует DUNGEON_BOSS_* и dungeonBossScale, server.js и
+// этот сим пользуются ими оба (прежнее дублирование расходилось: сим мерил
+// босса с POWER 0.9 против живых 1.25). Env-оверрайд сохранён для сравнений
+// «до/после» без правок файла.
+const { DUNGEON_BOSS_POWER, DUNGEON_BOSS_HP, DUNGEON_BOSS_LEVEL_BONUS, dungeonBossScale: sharedDungeonBossScale } = require('./pve-monsters');
+const BOSS_POWER = Number(process.env.AOB_DUNGEON_BOSS_POWER) || DUNGEON_BOSS_POWER;
+const BOSS_HP = Number(process.env.AOB_DUNGEON_BOSS_HP) || DUNGEON_BOSS_HP;
 
 function dungeonBossScale(floor) {
+  if (BOSS_POWER === DUNGEON_BOSS_POWER && BOSS_HP === DUNGEON_BOSS_HP) return sharedDungeonBossScale(floor);
   const s = dungeonScaling(floor);
   const level = s.level + DUNGEON_BOSS_LEVEL_BONUS;
   return {
     level,
-    statMult: (1 + (level - 1) * 0.055) * s.powerMult * DUNGEON_BOSS_POWER,
+    statMult: (1 + (level - 1) * 0.055) * s.powerMult * BOSS_POWER,
     dmgMult: s.dmgMult,
-    hpMult: DUNGEON_BOSS_HP,
+    hpMult: BOSS_HP,
   };
 }
 
@@ -44,8 +46,10 @@ function centerFeatured(team) {
 function buildDungeonEnemies(floor, teamAvgLevel, now = Date.now()) {
   if (floor % 10 === 0) {
     const boss = buildSuperMonsterTeam(floor, teamAvgLevel, now, { scale: dungeonBossScale(floor) });
+    // Миньоны — со слотов боец+маг (skeletonOffset 1), как в server.js
+    // buildPveEnemies: танковый слот представляет босс (стена «две стены» F40).
     const minions = buildEnemyHeroTeam({}, {
-      type: 'pve', floor, difficulty: floor, enemyArt: 'monsters', isBoss: false, forceCount: 2,
+      type: 'pve', floor, difficulty: floor, enemyArt: 'monsters', isBoss: false, forceCount: 2, skeletonOffset: 1,
     });
     return centerFeatured([...boss, ...minions]);
   }

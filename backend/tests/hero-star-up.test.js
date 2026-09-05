@@ -21,12 +21,26 @@ describe('hero star-up cost consistency', () => {
   });
 
   it('heroProgressionCosts returns null crystals for maxed skills', () => {
+    // Потолок навыков поднят 5 → 10 (WIP 04.09): maxed наступает на
+    // MAX_SKILL_LEVEL из economy, а не на 5.
+    const { MAX_SKILL_LEVEL } = require('../economy');
+    const hero = {
+      ...commonHero,
+      skills: [{ slot: 1, level: MAX_SKILL_LEVEL, unlockLevel: 1 }],
+    };
+    const costs = heroProgressionCosts(hero, { buildings: {} });
+    assert.equal(costs.skillCosts[1].crystals, null);
+    assert.equal(costs.skillCosts[1].maxed, true);
+  });
+
+  it('уровень 5 больше не потолок: цена есть, maxed нет', () => {
+    // Ребейз под WIP 04.09: раньше этот случай считался maxed.
     const hero = {
       ...commonHero,
       skills: [{ slot: 1, level: 5, unlockLevel: 1 }],
     };
     const costs = heroProgressionCosts(hero, { buildings: {} });
-    assert.equal(costs.skillCosts[1].crystals, null);
-    assert.equal(costs.skillCosts[1].maxed, true);
+    assert.equal(costs.skillCosts[1].maxed, false);
+    assert.ok(costs.skillCosts[1].crystals > 0);
   });
 });

@@ -31,6 +31,8 @@ export const HEROES_CATALOG = heroesConfig.heroes.map((h) => ({
   stats: h.stats,
   combatProfile: h.combatProfile,
   skills: h.skills,
+  passive: h.passive || null,
+  classes: h.classes || null,
   mythicTrait: h.mythicTrait || null,
   // Сколько пыли даст разрушение одного дубликата. Не считается на клиенте:
   // значение приходит из того же shared/heroes-config.json, по которому платит
@@ -52,6 +54,11 @@ export const HERO_LOCAL = Object.fromEntries(
       role: h.role,
       class: h.class,
       rarity: h.rarity,
+      // Анимированные листы battle-arena (idle/attack/super с fps и hit-кадром):
+      // боевые юниты этих героев рисуются AnimatedSprite, а не статичной стойкой.
+      animatedSheets: h.animatedSheets
+        ? Object.fromEntries(Object.entries(h.animatedSheets).map(([k, v]) => [k, { ...v, src: assetUrl(v.src) }]))
+        : null,
     },
   ]),
 );

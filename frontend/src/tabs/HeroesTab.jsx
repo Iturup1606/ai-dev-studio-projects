@@ -15,6 +15,7 @@ import EquipSprite from '../components/EquipSprite';
 import GameButton from '../components/GameButton';
 import LazyImg from '../components/LazyImg';
 import StarRow from '../components/StarRow';
+import ArenaHeroCard from '../components/ArenaHeroCard';
 import { HelpButton, InfoTip, useInfo } from '../components/InfoTooltip';
 import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
 import { HeroGearSheet, HERO_GEAR_SLOTS } from '../components/HeroCard';
@@ -79,9 +80,11 @@ import {
   RES_COST_LABELS,
   CODEX_FILTERS,
   CODEX_FILTER_GROUPS,
+  ROLE_LABEL,
   findMissingSpendableResource,
   ownedHeroForCodex,
   RARITY_STARS,
+  commanderUidOfSquad,
 } from '../app/gameUiShared';
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
@@ -169,30 +172,36 @@ export function CodexDetail({ hero, onClose, owned = true }) {
             <p className="codex-unowned-hint">{t('heroes.notOwnedHint')}</p>
           )}
           <div className="codex-dstars">
-            {[1,2,3,4,5].map(i => (
-              <span
-                key={i}
-                className={i <= starCount ? 'cdx-star cdx-star-on' : 'cdx-star cdx-star-off'}
-                style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.1}s` } : {}}
-              >★</span>
-            ))}
+            {(() => {
+              // Как на карточке: заполнено = stars - 1 (база = 0). Не-owned = 0.
+              const filledStars = owned ? Math.max(0, (hero.stars || 1) - 1) : 0;
+              return [1, 2, 3, 4, 5].map((i) => (
+                <span
+                  key={i}
+                  className={i <= filledStars ? 'cdx-star cdx-star-on' : 'cdx-star cdx-star-off'}
+                  style={isLegendary && phase >= 3 ? { animationDelay: `${i * 0.1}s` } : {}}
+                >★</span>
+              ));
+            })()}
           </div>
         </div>
 
         <div className="codex-portrait-row">
-          <div className={`codex-portrait codex-portrait-${rarity} ${isLegendary && phase === 2 ? 'portrait-emerge' : ''}`}>
-            {(() => {
-              const portrait = heroCodexPortraitSrc(hero);
-              return portrait
-                ? <img src={portrait} alt={hero.name} />
-                : <span className="codex-portrait-ph">{hero.element || '⚔️'}</span>;
-            })()}
-            {isLegendary && <div className="portrait-glow-ring" />}
+          <div style={{ width: 150, flex: '0 0 150px' }}>
+            <ArenaHeroCard
+              name={hero.name}
+              rarity={hero.rarity}
+              portrait={`/images/battle-arena/heroes/${hero.templateId}/card.webp`}
+              fallbackPortrait={heroCodexPortraitSrc(hero)}
+              classLabel={(hero.classes && ROLE_LABEL[hero.classes[0]]) || hero.class}
+              passiveIcon={hero.passive && hero.passive.icon}
+              stars={hero.stars}
+            />
           </div>
           <div className="codex-badges">
-            {hero.element && <span className="cdx-badge cdx-badge-elem">{hero.element} {hero.elementLabel}</span>}
-            {hero.class   && <span className="cdx-badge cdx-badge-class">⚔️ {hero.class}</span>}
-            {hero.role    && <span className="cdx-badge cdx-badge-role">🛡️ {hero.role}</span>}
+            {(hero.classes || []).map((r) => (
+              <span key={r} className="cdx-badge cdx-badge-class">{ROLE_LABEL[r] || r}</span>
+            ))}
             <span className={`cdx-badge cdx-rarity-${rarity}`}>✦ {t(`ui.rarity.${rarity}`)}</span>
           </div>
         </div>
@@ -282,6 +291,27 @@ export function CodexDetail({ hero, onClose, owned = true }) {
 }
 
 export function CodexCard({ hero, onClick, locked = false, selected = false, disabled = false, level }) {
+  // Карточка героя — точь-в-точь battle-arena (рамка по редкости, карт-арт, тег
+  // класса, иконка навыка, имя, звёзды). Данные — из каталога/инстанса игрока.
+  return (
+    <ArenaHeroCard
+      name={hero.name}
+      rarity={hero.rarity}
+      portrait={`/images/battle-arena/heroes/${hero.templateId}/card.webp`}
+      fallbackPortrait={heroCodexPortraitSrc(hero)}
+      classLabel={(hero.classes && ROLE_LABEL[hero.classes[0]]) || hero.class || hero.combatRole}
+      passiveIcon={hero.passive && hero.passive.icon}
+      level={level != null ? level : undefined}
+      stars={hero.stars}
+      selected={selected}
+      locked={locked}
+      onClick={() => { if (!disabled) onClick && onClick(hero); }}
+    />
+  );
+}
+
+// eslint-disable-next-line no-unused-vars
+function CodexCardLegacy({ hero, onClick, locked = false, selected = false, disabled = false, level }) {
   const { t } = useI18n();
   const rarity    = rarityFrameClass(hero.rarity || 'common');
   const starCount = RARITY_STARS[rarity] || RARITY_STARS[normalizeHeroRarity(hero.rarity)] || 3;
@@ -372,9 +402,9 @@ export function HeroCodex({ ownedTemplateIds = new Set() }) {
         <p className="codex-count" style={{margin:0}}>{t('heroes.codexCount', { owned: ownedCount, total: HEROES_CATALOG.length })}</p>
         <HelpButton helpId="tabs.codex" title={t('heroes.codexTitle')} />
       </div>
-      {/* Три ряда вместо одной длинной ленты (1.9.44): редкость, класс,
-          стихия. Раньше 17 кнопок стояли подряд и до нужной надо было листать
-          половину ряда. */}
+      {/* Ряды вместо одной длинной ленты (1.9.44): редкость и боевой класс
+          (WIP 04.09: ряд стихий убран, классы — роли battle-arena). Раньше
+          17 кнопок стояли подряд и до нужной надо было листать половину ряда. */}
       {CODEX_FILTER_GROUPS.map(({ group, labelKey }) => (
         <ScrollRow key={group} className="codex-filter-row codex-filter-row--grouped">
           <span className="codex-filter-row__label">{t(labelKey)}</span>
@@ -812,47 +842,23 @@ export function CodexHeroSlotLocked({ hero }) {
 }
 
 export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
-  const local = HERO_LOCAL[hero.templateId] || {};
-  const portrait = heroCodexPortraitSrc(hero);
-  const frameClass = heroCodexFrameClass(hero);
-  const portraitStyle = heroCodexPortraitStyle(hero.templateId);
-
+  // Слот выбора отряда — карточка с рамкой точь-в-точь battle-arena.
+  const cat = HEROES_CATALOG.find((c) => c.templateId === hero.templateId) || {};
   return (
-    <button
-      type="button"
-      className={[
-        'codex-hero-slot',
-        `codex-hero-slot--${frameClass}`,
-        `codex-hero-slot--${hero.templateId}`,
-        selected ? 'codex-hero-slot--selected' : '',
-        disabled ? 'codex-hero-slot--disabled' : '',
-      ].filter(Boolean).join(' ')}
-      onClick={disabled ? undefined : onClick}
-      disabled={disabled}
-    >
-      <div className="codex-hero-slot__frame-wrap">
-        <div className="codex-hero-slot__tab codex-hero-slot__tab--top" aria-hidden />
-        <div className="codex-hero-slot__portrait">
-          {local.element && <span className="codex-hero-slot__element">{local.element}</span>}
-          {/* Механическая стихия (1.9.44) — справа сверху, чтобы не спорить с
-              лорным значком слева. Именно она решает бой: кольцо +10% в PvP и
-              башне и прибавка за отряд из трёх одной стихии. */}
-          <ElementBadge element={hero.elementKey} size={13} className="codex-hero-slot__elem-badge" />
-          <img
-            src={portrait}
-            alt={hero.name}
-            style={portraitStyle}
-            onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
-          />
-        </div>
-        <div className="codex-hero-slot__tab codex-hero-slot__tab--bottom" aria-hidden />
-      </div>
-      <div className="codex-hero-slot__footer">
-        <span className="codex-hero-slot__lvl">{hero.level}</span>
-        <span className="codex-hero-slot__name">{hero.name}</span>
-        <StarRow stars={hero.stars} maxStars={hero.maxStars} />
-      </div>
-    </button>
+    <div className={disabled ? 'codex-hero-slot--disabled' : ''} style={disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
+      <ArenaHeroCard
+        name={hero.name}
+        rarity={hero.rarity || cat.rarity}
+        portrait={`/images/battle-arena/heroes/${hero.templateId}/card.webp`}
+        fallbackPortrait={heroCodexPortraitSrc(hero)}
+        classLabel={cat.class || cat.combatRole}
+        passiveIcon={cat.passive && cat.passive.icon}
+        level={hero.level}
+        stars={hero.stars}
+        selected={selected}
+        onClick={disabled ? undefined : onClick}
+      />
+    </div>
   );
 }
 
@@ -888,6 +894,15 @@ export default function HeroesTab({
   }, [squadsProp, battleTeam]);
   /** Сколько героев в отряде — дырки не считаются. */
   const squadCount = (i) => (squads[i] || []).filter(Boolean).length;
+  // Роль героя по uid (combatRole из профиля или каталога) — для метки командира.
+  const roleByUid = useCallback((uid) => {
+    const hero = heroes.find((x) => x.uid === uid);
+    if (!hero) return '';
+    const cat = HEROES_CATALOG.find((c) => c.templateId === hero.templateId) || {};
+    return String(hero.combatRole || cat.combatRole || hero.role || '').toLowerCase();
+  }, [heroes]);
+  /** uid командира отряда (зеркало backend/commander.js). */
+  const squadCommanderUid = useCallback((slots) => commanderUidOfSquad(slots, roleByUid), [roleByUid]);
   const [selSquad, setSelSquad] = useState(0);          // в какой отряд ставим героев
   const [activateBusy, setActivateBusy] = useState(false);
   const [activateError, setActivateError] = useState('');
@@ -1369,6 +1384,7 @@ export default function HeroesTab({
             {[0, 1, 2].map((slot) => {
               const uid = (squads[i] || [])[slot];
               const h = uid ? heroes.find((x) => x.uid === uid) : null;
+              const commanderUid = squadCommanderUid(squads[i]);
               // 1.9.40: слот 0 — передний, он принимает удары. Подпись
               // обязательна: без неё игрок не догадается, что расстановка вообще
               // на что-то влияет, и строй снова станет декорацией.
@@ -1388,9 +1404,10 @@ export default function HeroesTab({
                 );
               }
               const local = HERO_LOCAL[h.templateId] || {};
-              const skills = (local.skills || h.skills || []).slice(0, 4);
+              const cat = HEROES_CATALOG.find((c) => c.templateId === h.templateId) || {};
+              const skills = (local.skills || h.skills || cat.skills || []).slice(0, 4);
               return (
-                <span key={slot} className={`squad-card squad-card--${slot === 0 ? 'front' : 'back'}`} role="button" tabIndex={0}
+                <div key={slot} className={`squad-card squad-card--${slot === 0 ? 'front' : 'back'} squad-card--arena`} role="button" tabIndex={0}
                   onClick={(e) => { e.stopPropagation(); setActive(h.uid); }}>
                   {slotBadge}
                   <button
@@ -1399,18 +1416,19 @@ export default function HeroesTab({
                     title={t('heroes.removeFromSquad')}
                     onClick={(e) => { e.stopPropagation(); assignHero(h.uid); }}
                   >✕</button>
-                  <img className="squad-card__img" src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
-                    onError={(e2) => {
-                      // полный рост может отсутствовать — падаем на портрет, затем на заглушку
-                      if (!e2.target.dataset.fb) { e2.target.dataset.fb = '1'; e2.target.src = heroCodexPortraitSrc(h); }
-                      else e2.target.src = '/images/heroes/placeholder.png';
-                    }} />
-                  <span className="squad-card__lvl">{h.level}</span>
-                  <span className="squad-card__stars">{'★'.repeat(h.stars || 1)}</span>
-                  <span className="squad-card__skills">
-                    {skills.map((sk, k) => <SkillIcon key={k} skill={sk} size="sm" lively={false} />)}
-                  </span>
-                </span>
+                  <ArenaHeroCard
+                    name={h.name}
+                    rarity={h.rarity || cat.rarity}
+                    portrait={`/images/battle-arena/heroes/${h.templateId}/card.webp`}
+                    fallbackPortrait={heroCodexPortraitSrc(h)}
+                    classLabel={(cat.classes && ROLE_LABEL[cat.classes[0]]) || cat.class || cat.combatRole}
+                    passiveIcon={cat.passive && cat.passive.icon}
+                    level={h.level}
+                    stars={h.stars}
+                    isCommander={h.uid === commanderUid}
+                    commanderLabel={t('heroes.commander')}
+                  />
+                </div>
               );
             })}
           </div>
@@ -1451,9 +1469,9 @@ export default function HeroesTab({
       {showFullCollection && (
         <p className="heroes-codex-screen__empty">{t('heroes.lockedGoal')}</p>
       )}
-      {/* Три ряда вместо одной длинной ленты (1.9.44): редкость, класс,
-          стихия. Раньше 17 кнопок стояли подряд и до нужной надо было листать
-          половину ряда. */}
+      {/* Ряды вместо одной длинной ленты (1.9.44): редкость и боевой класс
+          (WIP 04.09: ряд стихий убран, классы — роли battle-arena). Раньше
+          17 кнопок стояли подряд и до нужной надо было листать половину ряда. */}
       {CODEX_FILTER_GROUPS.map(({ group, labelKey }) => (
         <ScrollRow key={group} className="codex-filter-row codex-filter-row--grouped">
           <span className="codex-filter-row__label">{t(labelKey)}</span>
@@ -1540,22 +1558,23 @@ export default function HeroesTab({
               {heroes.map((h) => {
                 const idx = squadOf(h.uid);
                 const busy = idx >= 0;
+                const cat = HEROES_CATALOG.find((c) => c.templateId === h.templateId) || {};
                 return (
-                  <button key={h.uid} type="button" className={`squad-picker__hero${busy ? ' squad-picker__hero--busy' : ''}`}
-                    disabled={busy}
-                    onClick={() => {
-                      assignHeroToSlot(h.uid, pickerFor.squad, pickerFor.slot);
-                      setPickerFor(null);
-                    }}>
-                    <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
-                      onError={(e2) => {
-                        if (!e2.target.dataset.fb) { e2.target.dataset.fb = '1'; e2.target.src = heroCodexPortraitSrc(h); }
-                        else e2.target.src = '/images/heroes/placeholder.png';
-                      }} />
-                    <span className="squad-picker__name">{h.name}</span>
-                    <span className="squad-picker__lvl">{t('common.lvlShort', { n: h.level })}</span>
+                  <div key={h.uid} className={`squad-picker__hero squad-picker__hero--arena${busy ? ' squad-picker__hero--busy' : ''}`}
+                    style={busy ? { opacity: 0.55, pointerEvents: 'none' } : undefined}>
+                    <ArenaHeroCard
+                      name={h.name}
+                      rarity={h.rarity || cat.rarity}
+                      portrait={`/images/battle-arena/heroes/${h.templateId}/card.webp`}
+                      fallbackPortrait={heroCodexPortraitSrc(h)}
+                      classLabel={cat.class || cat.combatRole}
+                      passiveIcon={cat.passive && cat.passive.icon}
+                      level={h.level}
+                      stars={h.stars}
+                      onClick={busy ? undefined : () => { assignHeroToSlot(h.uid, pickerFor.squad, pickerFor.slot); setPickerFor(null); }}
+                    />
                     {busy && <span className="squad-picker__busy">{t('heroes.inSquadN', { n: idx + 1 })}</span>}
-                  </button>
+                  </div>
                 );
               })}
             </div>

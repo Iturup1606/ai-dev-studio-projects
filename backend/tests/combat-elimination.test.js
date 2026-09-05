@@ -66,11 +66,16 @@ function bothAlive(result) {
 }
 
 // Самые живучие составы каталога: тройка танков с максимальной sta, танки +
-// саппорт и чистый сталл из трёх хилеров.
+// саппорт и чистый сталл из трёх хилеров. Новый ростер: прежняя
+// «тройка саппортов» (starweaver/stoneshell/celestial) перестала быть
+// хилерской — starweaver и celestial теперь маги и добивают зеркало до
+// предела раундов. Настоящие командные хилы нового каталога — aeon (20%/20%),
+// soulbinder (15%/12%) и thornweaver (15%/10%): их зеркало в бюджетном
+// режиме стабильно упирается в предел с живыми сторонами (замер 30/30).
 const STALL_COMPS = {
-  triple_tank: ['blood_titan_arvok', 'dragonblood_warden', 'ironblood_marshal'],
-  tanky_heal: ['dragonblood_warden', 'blood_titan_arvok', 'moon_crown_valkyrie'],
-  triple_support: ['moon_crown_valkyrie', 'frozen_aegis_archon', 'red_grail_saint'],
+  triple_tank: ['ba_stonehoof', 'ba_grimhorn', 'ba_warlord'],
+  tanky_heal: ['ba_grimhorn', 'ba_stonehoof', 'ba_starweaver'],
+  triple_support: ['ba_aeon', 'ba_soulbinder', 'ba_thornweaver'],
 };
 
 describe('бой на уничтожение: предел 30 раундов, дальше — по здоровью', () => {
@@ -102,8 +107,8 @@ describe('бой на уничтожение: предел 30 раундов, д
     // танках: тройное танковое зеркало за 30 раундов не добивается почти
     // никогда — это край, а не типичный бой. По всему ростеру доля боёв,
     // решённых по здоровью, около 4%.
-    const NORMAL = ['sanguine_bulwark', 'velvet_hellblade', 'ashen_dragon_hunter'];
-    const OTHER = ['blood_titan_arvok', 'lord_veyr_the_crimson', 'crimson_throne_queen'];
+    const NORMAL = ['ba_warlord', 'velvet_hellblade', 'ba_ironwolf'];
+    const OTHER = ['ba_stonehoof', 'ba_timewarden', 'ba_soulbinder'];
     let byPoints = 0;
     let total = 0;
     for (let i = 0; i < 60; i += 1) {

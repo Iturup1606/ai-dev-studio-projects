@@ -196,7 +196,7 @@ describe('бюджет размера карточки', () => {
     const worst = makeProfile(9, {
       heroes: Array.from({ length: 40 }, (_, i) => ({ templateId: `hero_${i}` })),
       purchaseHistory: [
-        { orderId: 'ord_1', productId: 'offer_w1_ironblood_marshal', status: 'confirmed', priceUsd: 30, at: NOW },
+        { orderId: 'ord_1', productId: 'offer_w1_ba_warlord', status: 'confirmed', priceUsd: 30, at: NOW },
         { orderId: 'ord_2', productId: 'battle_pass_premium', status: 'pending', priceUsd: 18, at: NOW },
         { orderId: 'ord_3', productId: 'founder_pack', status: 'verifying', priceUsd: 40, at: NOW },
         { orderId: 'ord_4', productId: 'diamonds_2000', status: 'pending', priceUsd: 20, at: NOW },

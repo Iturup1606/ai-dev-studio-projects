@@ -24,10 +24,10 @@ function makeProfile(n, overrides = {}) {
     firstName: `Лорд ${n}`,
     gender: n % 3 === 0 ? 'female' : 'male',
     heroes: Array.from({ length: heroCount }, (_, i) => ({
-      templateId: i === 0 ? 'bloodline_militia_spearman' : `hero_${i}`,
+      templateId: i === 0 ? 'ba_dawnguard' : `hero_${i}`,
       power: 100 + n,
     })),
-    lordAvatarTemplateId: n % 4 === 0 ? 'velvet_blood_oracle' : null,
+    lordAvatarTemplateId: n % 4 === 0 ? 'ba_sovereign' : null,
     wins: n * 3,
     losses: n,
     winsByMode: { pvp: n * 2 },
@@ -256,7 +256,7 @@ describe('паритет гидрации: карточка === профиль',
     const staleCards = {};
     for (const p of Object.values(profiles)) {
       staleCards[p.id] = {
-        id: p.id, name: p.firstName, firstName: p.firstName, avatar: 'velvet_blood_oracle',
+        id: p.id, name: p.firstName, firstName: p.firstName, avatar: 'ba_sovereign',
         power: 999, wins: p.wins, losses: p.losses, arenaRating: p.arenaRating,
       };
     }

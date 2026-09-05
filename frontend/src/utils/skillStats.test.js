@@ -274,7 +274,9 @@ describe('пассивные навыки', () => {
   it('на первом уровне показывает базовые проценты и запас роста', () => {
     const fresh = skillStatChips({ ...vigil, level: 0 });
     expect(fresh[0].labelParams.n).toBe(12);
-    expect(fresh[0].valueMax).toBe(21);
+    // Потолок навыков 10 (WIP 04.09): пассивка скейлится мягкой веткой до
+    // 10-го уровня — запас роста 12% × (1 + 0.15×10) = 30% (было 21% при 5).
+    expect(fresh[0].valueMax).toBe(30);
     expect(fresh[0].label).toContain('→');
   });
 

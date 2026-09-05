@@ -1,4 +1,6 @@
 import React from 'react';
+import AnimatedSprite from './AnimatedSprite';
+import { BATTLE_ARENA_VFX, BATTLE_ARENA_VFX_FPS, isAuraVfx } from '../data/battleArenaVfx';
 import {
   GROUND_FX_CLASS,
   GROUND_FX_PATCH,
@@ -11,6 +13,31 @@ import {
   PROJECTILE_FX,
   statusIconSrc,
 } from '../utils/battleEffects';
+
+/** One-shot VFX-лист battle-arena поверх юнита (лечение/щит/бафф/дебафф/
+ * воскрешение/вспышка попадания). Играет лист один раз через AnimatedSprite;
+ * размонтирование — на вызывающей стороне (BattleScene снимает по таймеру). */
+export function SheetFxLive({ name, scale = 1 }) {
+  const sheet = BATTLE_ARENA_VFX[name];
+  if (!sheet) return null;
+  return (
+    <div
+      className={`battle-sheet-fx${isAuraVfx(name) ? ' battle-sheet-fx--aura' : ''}`}
+      style={{ '--sheet-fx-scale': scale }}
+      aria-hidden
+    >
+      <AnimatedSprite
+        src={sheet.src}
+        cols={sheet.cols}
+        rows={sheet.rows}
+        frames={sheet.frames}
+        fps={sheet.fps || BATTLE_ARENA_VFX_FPS}
+        loop={false}
+        alt=""
+      />
+    </div>
+  );
+}
 
 /** Живые трещины земли — SVG + спрайт + пыль */
 export function CrackLive({ crackSrc }) {

@@ -22,10 +22,10 @@ const {
 
 // Минимальный контекст миграции: легаси bronislav/zhdan → новые id каталога.
 const ctx = {
-  validIds: new Set(['bloodline_militia_spearman', 'ash_village_archer']),
+  validIds: new Set(['ba_dawnguard', 'ba_silverwind']),
   heroNameById: {
-    bloodline_militia_spearman: 'Копейщик ополчения',
-    ash_village_archer: 'Лучник пепельной деревни',
+    ba_dawnguard: 'Копейщик ополчения',
+    ba_silverwind: 'Лучник пепельной деревни',
   },
   portraitById: {},
   templatesById: {},
@@ -49,7 +49,7 @@ describe('БАГ 3: alias-remap сохраняет навыки, повторн�
     migrateUserHeroData(user, ctx);
     assert.deepEqual(
       user.heroes.map((h) => h.templateId).sort(),
-      ['ash_village_archer', 'ash_village_archer', 'bloodline_militia_spearman', 'bloodline_militia_spearman'],
+      ['ba_dawnguard', 'ba_dawnguard', 'ba_silverwind', 'ba_silverwind'],
       'легаси-id смигрированы в новые (дубликаты возникли — их разрулит дедуп в server.js)',
     );
     const skilled = user.heroes.find((h) => h.uid === 'u1');
@@ -64,13 +64,13 @@ describe('БАГ 3: recovery — merge, а не полная замена сни
   it('выживший герой с навыками НЕ затирается, пропавшие добираются из снимка', () => {
     const user = {
       id: 'p2',
-      heroes: [hero('u1', 'bloodline_militia_spearman', { level: 20, skills: [{ slot: 1, level: 5 }] })],
+      heroes: [hero('u1', 'ba_dawnguard', { level: 20, skills: [{ slot: 1, level: 5 }] })],
       _heroesPeakCount: 4,
       _heroesSnapshot: [
-        hero('u1', 'bloodline_militia_spearman'), // старая копия u1 — БЕЗ навыков
-        hero('u2', 'bloodline_militia_spearman', { stars: 2 }),
-        hero('u3', 'ash_village_archer'),
-        hero('u4', 'ash_village_archer'),
+        hero('u1', 'ba_dawnguard'), // старая копия u1 — БЕЗ навыков
+        hero('u2', 'ba_dawnguard', { stars: 2 }),
+        hero('u3', 'ba_silverwind'),
+        hero('u4', 'ba_silverwind'),
       ],
     };
     const survivor = user.heroes[0];
@@ -90,13 +90,13 @@ describe('БАГ 3: recovery — merge, а не полная замена сни
   it('recovery не дублирует героев, уже есть в ростере', () => {
     const user = {
       id: 'p3',
-      heroes: [hero('u1', 'bloodline_militia_spearman')],
+      heroes: [hero('u1', 'ba_dawnguard')],
       _heroesPeakCount: 4,
       _heroesSnapshot: [
-        hero('u1', 'bloodline_militia_spearman'),
-        hero('u2', 'bloodline_militia_spearman'),
-        hero('u3', 'ash_village_archer'),
-        hero('u4', 'ash_village_archer'),
+        hero('u1', 'ba_dawnguard'),
+        hero('u2', 'ba_dawnguard'),
+        hero('u3', 'ba_silverwind'),
+        hero('u4', 'ba_silverwind'),
       ],
     };
     recoverHeroRosterIfNeeded(user, ctx);
@@ -110,10 +110,10 @@ describe('БАГ 3: легальное сжатие (fusion/дедуп) инва
     const user = {
       id: 'p4',
       heroes: [
-        hero('u1', 'bloodline_militia_spearman'),
-        hero('u2', 'bloodline_militia_spearman'),
-        hero('u3', 'ash_village_archer'),
-        hero('u4', 'ash_village_archer'),
+        hero('u1', 'ba_dawnguard'),
+        hero('u2', 'ba_dawnguard'),
+        hero('u3', 'ba_silverwind'),
+        hero('u4', 'ba_silverwind'),
       ],
     };
     refreshHeroRosterSnapshot(user);
@@ -132,9 +132,9 @@ describe('БАГ 3: легальное сжатие (fusion/дедуп) инва
   it('без refresh снимка recovery бы сработал (контроль условия)', () => {
     const user = {
       id: 'p5',
-      heroes: [hero('u1', 'bloodline_militia_spearman')],
+      heroes: [hero('u1', 'ba_dawnguard')],
       _heroesPeakCount: 4,
-      _heroesSnapshot: [hero('u1', 'bloodline_militia_spearman'), hero('u2', 'ash_village_archer'), hero('u3', 'ash_village_archer'), hero('u4', 'ash_village_archer')],
+      _heroesSnapshot: [hero('u1', 'ba_dawnguard'), hero('u2', 'ba_silverwind'), hero('u3', 'ba_silverwind'), hero('u4', 'ba_silverwind')],
     };
     assert.equal(recoverHeroRosterIfNeeded(user, ctx), true, '1 из 4 < 75% пика — recovery нужен');
   });

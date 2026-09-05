@@ -1,0 +1,235 @@
+{
+  "previousSeasonId": "season_1",
+  "playersScanned": 249,
+  "withArchive": 248,
+  "frozen": true,
+  "building": [
+    {
+      "userId": "u0",
+      "lordName": "Кровавый Барон",
+      "prosperity": 180000,
+      "castle": 20,
+      "lordLevel": 60
+    },
+    {
+      "userId": "u1",
+      "lordName": "AuroKai",
+      "prosperity": 171000,
+      "castle": 19,
+      "lordLevel": 59
+    },
+    {
+      "userId": "u2",
+      "lordName": "PIGOTOX",
+      "prosperity": 162000,
+      "castle": 18,
+      "lordLevel": 58
+    },
+    {
+      "userId": "u3",
+      "lordName": "pitytis",
+      "prosperity": 153000,
+      "castle": 17,
+      "lordLevel": 57
+    },
+    {
+      "userId": "u4",
+      "lordName": "Тёмный Лорд",
+      "prosperity": 144000,
+      "castle": 16,
+      "lordLevel": 56
+    },
+    {
+      "userId": "u5",
+      "lordName": "Vindicator",
+      "prosperity": 135000,
+      "castle": 15,
+      "lordLevel": 55
+    },
+    {
+      "userId": "u6",
+      "lordName": "Асахи",
+      "prosperity": 126000,
+      "castle": 14,
+      "lordLevel": 54
+    },
+    {
+      "userId": "u7",
+      "lordName": "Ночной Клык",
+      "prosperity": 117000,
+      "castle": 13,
+      "lordLevel": 53
+    },
+    {
+      "userId": "u8",
+      "lordName": "Стальной Кулак",
+      "prosperity": 108000,
+      "castle": 12,
+      "lordLevel": 52
+    },
+    {
+      "userId": "u9",
+      "lordName": "Багровая Роза",
+      "prosperity": 99000,
+      "castle": 11,
+      "lordLevel": 51
+    },
+    {
+      "userId": "u10",
+      "lordName": "Игрок11",
+      "prosperity": 90000,
+      "castle": 10,
+      "lordLevel": 50
+    },
+    {
+      "userId": "u11",
+      "lordName": "Игрок12",
+      "prosperity": 81000,
+      "castle": 9,
+      "lordLevel": 49
+    },
+    {
+      "userId": "u12",
+      "lordName": "Игрок13",
+      "prosperity": 72000,
+      "castle": 8,
+      "lordLevel": 48
+    },
+    {
+      "userId": "u13",
+      "lordName": "Игрок14",
+      "prosperity": 63000,
+      "castle": 7,
+      "lordLevel": 47
+    },
+    {
+      "userId": "u14",
+      "lordName": "Игрок15",
+      "prosperity": 54000,
+      "castle": 6,
+      "lordLevel": 46
+    }
+  ],
+  "arena": [
+    {
+      "userId": "a0",
+      "lordName": "Игрок15",
+      "rating": 2400,
+      "points": 900,
+      "wins": 40,
+      "losses": 0
+    },
+    {
+      "userId": "a1",
+      "lordName": "Игрок14",
+      "rating": 2320,
+      "points": 860,
+      "wins": 39,
+      "losses": 1
+    },
+    {
+      "userId": "a2",
+      "lordName": "Игрок13",
+      "rating": 2240,
+      "points": 820,
+      "wins": 38,
+      "losses": 2
+    },
+    {
+      "userId": "a3",
+      "lordName": "Игрок12",
+      "rating": 2160,
+      "points": 780,
+      "wins": 37,
+      "losses": 3
+    },
+    {
+      "userId": "a4",
+      "lordName": "Игрок11",
+      "rating": 2080,
+      "points": 740,
+      "wins": 36,
+      "losses": 4
+    },
+    {
+      "userId": "a5",
+      "lordName": "Багровая Роза",
+      "rating": 2000,
+      "points": 700,
+      "wins": 35,
+      "losses": 5
+    },
+    {
+      "userId": "a6",
+      "lordName": "Стальной Кулак",
+      "rating": 1920,
+      "points": 660,
+      "wins": 34,
+      "losses": 6
+    },
+    {
+      "userId": "a7",
+      "lordName": "Ночной Клык",
+      "rating": 1840,
+      "points": 620,
+      "wins": 33,
+      "losses": 7
+    },
+    {
+      "userId": "a8",
+      "lordName": "Асахи",
+      "rating": 1760,
+      "points": 580,
+      "wins": 32,
+      "losses": 8
+    },
+    {
+      "userId": "a9",
+      "lordName": "Vindicator",
+      "rating": 1680,
+      "points": 540,
+      "wins": 31,
+      "losses": 9
+    },
+    {
+      "userId": "a10",
+      "lordName": "Тёмный Лорд",
+      "rating": 1600,
+      "points": 500,
+      "wins": 30,
+      "losses": 10
+    },
+    {
+      "userId": "a11",
+      "lordName": "pitytis",
+      "rating": 1520,
+      "points": 460,
+      "wins": 29,
+      "losses": 11
+    },
+    {
+      "userId": "a12",
+      "lordName": "PIGOTOX",
+      "rating": 1440,
+      "points": 420,
+      "wins": 28,
+      "losses": 12
+    },
+    {
+      "userId": "a13",
+      "lordName": "AuroKai",
+      "rating": 1360,
+      "points": 380,
+      "wins": 27,
+      "losses": 13
+    },
+    {
+      "userId": "a14",
+      "lordName": "Кровавый Барон",
+      "rating": 1280,
+      "points": 340,
+      "wins": 26,
+      "losses": 14
+    }
+  ]
+}

@@ -16,9 +16,11 @@ const tRu = (() => {
 
 describe('heroSkillText', () => {
   it('резолвит русский текст по nameKey/descKey', () => {
-    const skill = cfg.heroes[0].skills[0]; // Village Guard
-    expect(heroSkillText(skill, 'name', tRu)).toBe('Деревенская стража');
-    expect(heroSkillText(skill, 'desc', tRu)).toContain('щит');
+    // Первый герой нового ростера (Velvet Hellblade) и его русский текст из словаря.
+    const skill = cfg.heroes[0].skills[0];
+    expect(heroSkillText(skill, 'name', tRu)).toBe(ru.heroSkill[cfg.heroes[0].heroId][1].name);
+    expect(heroSkillText(skill, 'name', tRu)).toBe('Кровавый взмах');
+    expect(heroSkillText(skill, 'desc', tRu)).toContain('урона');
   });
 
   it('без ключа или без перевода — фолбэк на исходный английский', () => {

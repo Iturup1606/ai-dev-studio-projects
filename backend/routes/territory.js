@@ -3,7 +3,7 @@ const {
   TERRITORY_TYPES,
   TERRITORY_MAX_SLOTS,
   TERRITORY_GUARD_NAMES,
-  TERRITORY_GUARD_MONSTERS,
+  TERRITORY_GUARD_HEROES,
   settleTerritory,
   territoryGuardTier,
   territoryRate,
@@ -222,9 +222,10 @@ function registerTerritoryRoutes(app, deps) {
         // nameKey — ключ i18n (territory.guard.<idx>); name — русский фолбэк.
         nameKey: `territory.guard.${nameIdx}`,
         role: i === 0 ? 'tank' : 'dps',
-        // Боевой спрайт из имеющихся монстров — без него страж был чёрным квадратом.
-        monsterId: TERRITORY_GUARD_MONSTERS[nameIdx % TERRITORY_GUARD_MONSTERS.length],
-        unitType: 'monster',
+        // Боевой спрайт — герой battle-arena по templateId (2.1.x: рядовых
+        // монстров не осталось); без него страж был чёрным квадратом.
+        templateId: TERRITORY_GUARD_HEROES[nameIdx % TERRITORY_GUARD_HEROES.length],
+        unitType: 'hero',
         level: Math.round(tier.levelBase + i * 2),
         stats: {
           str: Math.round((48 + i * 6) * sm), int: Math.round(30 * sm), sta: Math.round((62 + i * 5) * sm),

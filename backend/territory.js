@@ -81,15 +81,16 @@ const TERRITORY_GUARD_NAMES = [
   'Теневой Хранитель', 'Лесной Дух', 'Каменный Титан',
 ];
 
-// Боевые спрайты стражей — из имеющихся monsters/battle-stance/*.webp (по имени),
-// иначе страж рендерился чёрным квадратом (нет monsterId → нет картинки).
-const TERRITORY_GUARD_MONSTERS = [
-  'orc',            // Полевой Страж
-  'minotaur',       // Горный Страж
-  'tomb-guardian',  // Рудничный Голем
-  'shadow_wolf',    // Теневой Хранитель
-  'ghost',          // Лесной Дух
-  'gargoyle',       // Каменный Титан
+// Боевые спрайты стражей — герои battle-arena (2.1.x: рядовых монстров в игре
+// не осталось). Страж рендерится как герой по templateId — тот же путь, что у
+// врагов Башни; без него страж был чёрным квадратом.
+const TERRITORY_GUARD_HEROES = [
+  'ba_cinderhorn',  // Полевой Страж
+  'ba_stormstone',  // Горный Страж
+  'ba_brassram',    // Рудничный Голем
+  'ba_shadowpaw',   // Теневой Хранитель
+  'ba_duskthorn',   // Лесной Дух
+  'ba_magma',       // Каменный Титан
 ];
 
 /** Castle level → share of territory rate that drips passively. */
@@ -310,7 +311,7 @@ module.exports = {
   TERRITORY_CAP_HOURS,
   TERRITORY_MANUAL_COLLECT_BONUS,
   TERRITORY_GUARD_NAMES,
-  TERRITORY_GUARD_MONSTERS,
+  TERRITORY_GUARD_HEROES,
   AUTO_COLLECT_CASTLE_TIERS,
   territoryAutoCollectPct,
   territoryMultiplier,

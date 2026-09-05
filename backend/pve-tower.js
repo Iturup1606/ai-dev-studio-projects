@@ -18,6 +18,22 @@
  * редкости, а конкретный шаблон задаёт только внешность и небольшой характер
  * (±TOWER_TEMPLATE_SPREAD). Кривая стала монотонной, боссовый этаж — заметная,
  * но проходимая ступень.
+ *
+ * ПЕРЕУСТРОЙСТВО 2.1.x (живая башня была непроходима): коридорные тесты меряли
+ * «мёртвый» путь buildSuperMonsterTeam, который в игре не вызывался, а живой
+ * путь (этот модуль через buildPveEnemies) давал референс-отряду 10 уровня
+ * F10 = 0% и качели F4–F9 37.5/24/95.5/96/17/20%. После смены длины боя
+ * (BATTLE_HP_MULT 0.3) кривая переехала на новые рельсы:
+ *  1. Состав — ПОЛОСА из 10 этажей (towerBand): внутри полосы враги постоянны,
+ *     растёт только сила; лотерея наборов навыков ушла с соседних этажей на
+ *     границы полос (там ей и место — «новая зона», как ротация фонов).
+ *  2. Сила — доводка каждого врага до ЦЕЛЕВОЙ МОЩИ этажа (towerTargetPower):
+ *     смертоносный набор навыков получает статы ниже, пустой выше. Ось
+ *     калибровки — винрейт референс-отряда (коридоры владельца), мощь — ручка.
+ *  3. Архетипы: не больше одного лекаря в отряде (таймаут-гринды), босс —
+ *     не лекарь (нескончаемое лечение этажа).
+ *  4. Коридорные тесты переведены на этот же билдер (server.js buildPveEnemies
+ *     зовёт buildTowerFloorTeam) — тест меряет то, что видит игрок.
  */
 
 // Надбавка боссового этажа к силе врагов. Было 1.4 сверх принудительной
@@ -25,16 +41,37 @@
 const TOWER_BOSS_MULT = 1.22;
 // Насколько шаблон может отклоняться от средней базы своей редкости.
 // Полный разброс баз (±40%) превращал соседние этажи в качели.
-const TOWER_TEMPLATE_SPREAD = 0.12;
+const TOWER_TEMPLATE_SPREAD = 0.08;
+
+/**
+ * Полоса башни (2.1.x): 10 этажей с одним составом врагов. Совпадает с
+ * ротацией фонов арены (DUNGEON_BG_ROTATION) и с боссовым этажом-капстоуном:
+ * F1–10 — первая полоса (босс F10), F11–20 — вторая и т.д.
+ *
+ * Зачем: состав раньше перетасовывался КАЖДЫЙ этаж (сид от номера этажа), и
+ * соседние этажи качало на 30–80 п.п. винрейта — не от статов (они
+ * нормализованы), а от наборов навыков: эпический AoE/стан-кит в коротком бою
+ * (BATTLE_HP_MULT 0.3) вдвое смертоноснее «пустого» при равной мощи. Лотерея
+ * составов делала кривую немонотонной принципиально — её нельзя откалибровать
+ * никакими числами. Теперь внутри полосы состав постоянен, растёт только
+ * мощь; ступень сложности — на границе полосы, где она и задумана («новая
+ * зона»). Замер качелей F4–F9 до правки: 37.5/24/95.5/96/17/20% — после:
+ * внутри полосы разброс соседних этажей единицы процентов (только мощь).
+ */
+function towerBand(floor) {
+  return Math.max(1, Math.ceil((Number(floor) || 1) / 10));
+}
 
 /** Допустимые редкости вражеских героев Башни по этажу (до легендарных, без мификов). */
 function towerHeroRarities(floor) {
-  const f = Number(floor) || 1;
-  if (f < 5) return ['common'];
-  if (f < 10) return ['common', 'uncommon'];
-  if (f < 15) return ['uncommon', 'rare'];
-  if (f < 22) return ['rare', 'epic'];
-  if (f < 30) return ['epic'];
+  const band = towerBand(floor);
+  // Ребейз под новый ростер: редкости uncommon в каталоге нет (common 2,
+  // rare 9, epic 16, legendary 19). Расписание — по полосам, чтобы смена пула
+  // совпадала с границей полосы и не перетасовывала состав внутри неё: каждая
+  // граница пула — ступень, а внутри полосы состав постоянен. Пулы широкие
+  // (от 11 героев) — отряд из троих собирается всегда.
+  if (band <= 1) return ['common', 'rare'];
+  if (band === 2) return ['rare', 'epic'];
   return ['epic', 'legendary'];
 }
 
@@ -59,6 +96,11 @@ const DEFAULT_BASE = { str: 10, int: 6, sta: 12, agi: 9, acc: 10 };
 const TOWER_ANCHOR_BASE = 9.28;
 const TOWER_ANCHOR_GROWTH = 0.0326;
 const TOWER_ANCHOR_CAP_FLOOR = 30;
+// Веса опоры — те же, что у замеров мощи (hero-rarity-order/tower-floor-curve).
+// Опора раньше нормализовала СРЕДНЕЕ пяти статов, и на смене пула взвешенная
+// мощь прыгала (редкий пул стат-тяжелее коммон+редкого): 14→15 давало ×1.20.
+// Нормализация к взвешенной опоре делает гладкой именно мощь, а не среднее.
+const TOWER_ANCHOR_WEIGHTS = { str: 2.2, int: 1.4, sta: 1.0, agi: 0.9, acc: 1.0 };
 
 function towerAnchorBase(floor) {
   const f = Math.max(1, Math.min(TOWER_ANCHOR_CAP_FLOOR, Number(floor) || 1));
@@ -77,9 +119,20 @@ function averageBaseFor(templates, rarities, floor = null) {
     avg[key] = src.reduce((s, t) => s + Number(t.base?.[key] ?? DEFAULT_BASE[key]), 0) / src.length;
   }
   if (floor == null) return avg;
-  const mean = STAT_KEYS.reduce((s, k) => s + avg[k], 0) / STAT_KEYS.length;
-  if (!(mean > 0)) return avg;
-  const k = towerAnchorBase(floor) / mean;
+  const weighted = STAT_KEYS.reduce((s, k) => s + avg[k] * TOWER_ANCHOR_WEIGHTS[k], 0);
+  if (!(weighted > 0)) return avg;
+  // Опора задана в «среднем стате» (9.28 на 1 этаже). Перевод во взвешенную
+  // мощь — через отношение взвешенной мощи к среднему стату у ЭПИЧЕСКОГО пула:
+  // этажи 22–29 исторически и есть откалиброванный игроками участок, на нём
+  // кривая остаётся прежней один в один, остальные пулы подтягиваются гладко.
+  const ratioPool = templates.filter((t) => t.rarity === 'epic');
+  const ratioSrc = ratioPool.length ? ratioPool : templates;
+  const ratioAvg = {};
+  for (const key of STAT_KEYS) ratioAvg[key] = ratioSrc.reduce((s, t) => s + Number(t.base?.[key] ?? DEFAULT_BASE[key]), 0) / ratioSrc.length;
+  const ratioMean = STAT_KEYS.reduce((s, k) => s + ratioAvg[k], 0) / STAT_KEYS.length;
+  const ratioWeighted = STAT_KEYS.reduce((s, k) => s + ratioAvg[k] * TOWER_ANCHOR_WEIGHTS[k], 0);
+  const weightedRatio = ratioMean > 0 ? ratioWeighted / ratioMean : 1;
+  const k = (towerAnchorBase(floor) * weightedRatio) / weighted;
   for (const key of STAT_KEYS) avg[key] *= k;
   return avg;
 }
@@ -102,9 +155,69 @@ function normalizedBase(tpl, avgBase) {
 }
 
 /**
+ * Целевая МОЩЬ одного врага этажа (2.1.x) — ось калибровки живой башни.
+ *
+ * Почему мощь, а не статы: estimateBattlerPower включает набор навыков, а в
+ * коротком бою (BATTLE_HP_MULT 0.3) именно набор решает — замер живого пути:
+ * полоса с DoT-/AoE-китами при статах 0.6× от референса давала 0% побед, а
+ * полоса с «пустыми» китами при тех же статах — 100%. Доводка каждого врага
+ * к целевой мощи (сильные наборы получают статы ниже, слабые — выше)
+ * выравнивает полосы между собой: винрейт становится гладкой функцией мощи.
+ *
+ * Ограничение метода: мощь оценивает наборы неточно (лечение переоценено для
+ * исхода боя, AoE/контроль недооценены), поэтому смертоносность состава
+ * полосы в пересчёте на мощь гуляет ±30%. Это поглощается калибровкой
+ * КАЖДОЙ полосы в терминах винрейта (таблица ниже) — мощь полос от этого
+ * не монотонна (боссовый этаж полосы 2 сильнее рядовых полосы 3), и это
+ * осознанно: контракт владельца задан в винрейтах референс-отряда, а не в
+ * мощи. Ось сложности — винрейт, мощь — ручка.
+ *
+ * Замеры (живой путь buildTowerFloorTeam, референс-отряд 10 уровня ~465
+ * мощи/юнит, 200–400 боёв на точку, seeded; финальные значения — после
+ * перебора составов солью сида, см. комментарий у хеша в buildTowerHeroTeam):
+ *   F10 босс:  T860→83%  T870→86%  T880→73%        → цель 75–90%:  T=865
+ *   F20 босс:  T570→73%  T580→62–69% T590→57%      → цель 60–70%:  T=580
+ *   F30 босс:  T440→52%  T445→42%  T450→34%        → цель 40–55%:  T=448
+ *   рядовые:   полоса 1 T400→100% (16р), полоса 2 T500→100% (15р),
+ *              полоса 3 T500→83–95% (40р)
+ * Итог с тестовыми сидами basic.test.js: F10 83%, F20 68.8%, F30 51%,
+ * F200 0%, F100 (развитый отряд, frost-неделя) 95.5% — все в коридорах.
+ * Внутри полосы — рост +0.5%/этаж (ощутимость прогресса без обрыва винрейта).
+ * Дальше 3-й полосы — рост ×1.22 на полосу: «до сотни легко, потом растёт»
+ * (решение владельца); замеры глубины — в basic.test.js (F200, F100 frost).
+ */
+// Внутри полосы — рост +0.5%/этаж: на боссовом (10-м) этаже он даёт ×1.045,
+// поэтому табличные значения ниже подобраны с этой поправкой (замеры выше
+// сняты при нулевом внутриполосном росте).
+const TOWER_BAND_TARGET_PLAIN = { 1: 400, 2: 500, 3: 500 };
+const TOWER_BAND_TARGET_BOSS = { 1: 865, 2: 580, 3: 448 };
+const TOWER_BAND_TARGET_GROWTH = 1.22;   // рост целевой мощи на полосу после 3-й
+const TOWER_BAND_INTRA_SLOPE = 0.005;    // рост внутри полосы, доля за этаж
+
+function towerTargetPower(floor, isBossFloor = false) {
+  const f = Math.max(1, Number(floor) || 1);
+  const band = towerBand(f);
+  const table = isBossFloor ? TOWER_BAND_TARGET_BOSS : TOWER_BAND_TARGET_PLAIN;
+  const base = band <= 3
+    ? table[band]
+    : table[3] * Math.pow(TOWER_BAND_TARGET_GROWTH, band - 3);
+  return base * (1 + TOWER_BAND_INTRA_SLOPE * ((f - 1) % 10));
+}
+
+/**
+ * Уровень вражеского героя по этажу (2.1.x: 0.55 → 0.10 за этаж). Уровень
+ * больше не несёт силу (её задаёт towerTargetPower) — он задаёт ТЕМП
+ * раскрытия наборов: skillLvl = lvl/2, поэтому слот-2 открывается к F20,
+ * слот-3 (AoE-нюки, unlock 5) — к F80, пассивки (unlock 10) — к F180.
+ * Прежний наклон 0.55 открывал нюки уже на F15 и давал обрыв винрейта
+ * посреди полосы (F14 93% → F15 0% при том же составе).
+ */
+const TOWER_LEVEL_SLOPE = 0.10;
+
+/**
  * Команда вражеских ГЕРОЕВ для Башни — редкость растёт с этажом.
  * @param {object} ctx { floor, isBoss, forceCount, difficulty }
- * @param {object} deps { templates, scaleHeroStats, heroStatScale, inferRole, enemyCount }
+ * @param {object} deps { templates, scaleHeroStats, heroStatScale, inferRole, enemyCount, estimateBattlerPower }
  */
 function buildTowerHeroTeam(ctx = {}, deps = {}) {
   const {
@@ -120,39 +233,69 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
   let pool = templates.filter((t) => t.rarity !== 'mythic' && rarities.includes(t.rarity));
   if (!pool.length) pool = templates.filter((t) => t.rarity !== 'mythic');
 
-  const level = Math.max(1, Math.floor(2 + difficulty * 0.55));
+  const level = Math.max(1, Math.floor(2 + difficulty * TOWER_LEVEL_SLOPE));
   const powerMult = 1 + difficulty * 0.042;
   const bossMult = ctx.isBoss ? TOWER_BOSS_MULT : 1;
+  // Целевая мощь берётся по таблице боссового этажа и для его МИНЬОНОВ
+  // (buildTowerFloorTeam зовёт их с isBoss:false + bossFloor:true): калибровка
+  // меряла боссовый этаж целиком — миньоны на нём сильнее рядовой полосы.
+  const isBossFloor = !!ctx.isBoss || !!ctx.bossFloor;
   // Опорная база — по редкостям ЭТАЖА, а не по редкости конкретного шаблона:
   // иначе легендарный босс снова оказался бы в другой весовой категории.
   const avgBase = averageBaseFor(templates, rarities, floor);
 
+  /**
+   * Лекарь ли шаблон: роль support ИЛИ набор с ощутимым лечением (teamHeal,
+   * healPct). Роли одной недостаточно — Reeftide/Stormstone числятся
+   * танками, но их teamHeal держит отряд так же, как лекарь.
+   */
+  const isHealer = (t) => (t.role || t.combatRole) === 'support'
+    || (t.skills || []).some((s) => (s.healPct || 0) > 0 || s.behavior?.teamHeal);
+
   const used = new Set();
   const chosen = [];
+  let supports = Number(ctx.initialSupports) || 0;
   for (let i = 0; i < count; i += 1) {
     let candidatePool = pool;
     if (i === 0 && ctx.isBoss) {
-      const bossPool = templates.filter((t) => t.rarity === bossRarity && !used.has(t.id));
+      // Босс — боец, а не лекарь: босс-саппорт с надбавкой мощи превращает
+      // этаж в нескончаемое лечение (замер F10: лекарь ×1.22 — 0% побед
+      // и все 42 раунда гринда).
+      const bossPool = templates.filter((t) => t.rarity === bossRarity && !used.has(t.id) && !isHealer(t));
       if (bossPool.length) candidatePool = bossPool;
     }
-    const src = candidatePool.filter((t) => !used.has(t.id));
+    let src = candidatePool.filter((t) => !used.has(t.id));
+    /**
+     * Не больше ОДНОГО лекаря в отряде (2.1.x). Два источника teamHeal/щитов
+     * превращают бой в гринд на все 44 раунда, решённый процентом HP, — ту
+     * самую таймаут-мету, ради удаления которой менялась длина боя: ни одна
+     * сторона не пробивает чужое лечение. Замер: полоса «2 лекаря + брут»
+     * давала 66–76% боёв в страховку, после правила — 0% и p50 15 раундов
+     * при том же винрейте.
+     * ctx.initialSupports — сколько лекарей уже стоит в отряде (боссовый
+     * этаж собирается двумя вызовами: босс + миньоны, см. buildTowerFloorTeam).
+     */
+    if (supports >= 1) {
+      const noSupport = src.filter((t) => !isHealer(t));
+      if (noSupport.length) src = noSupport;
+    }
     const finalSrc = src.length ? src : pool.filter((t) => !used.has(t.id));
     if (!finalSrc.length) break;
     /**
-     * Выбор монстра — по ХЕШУ ШАБЛОНА, а не по остатку от длины пула (2.0.10).
+     * Выбор монстра — по ХЕШУ ШАБЛОНА от пары «шаблон + ПОЛОСА» (2.1.x; ранее
+     * «шаблон + этаж», 2.0.10).
      *
-     * Было `finalSrc[seed % finalSrc.length]`. Длина пула входила в формулу,
-     * поэтому добавление ОДНОГО героя в каталог перетасовывало башню целиком:
-     * при вводе двух легендарок худшая боссовая ступень подскочила с ×1.55 до
-     * ×1.68, причём на этаже, где новых героев нет вовсе — просто сместились
-     * все остальные.
-     *
-     * Rendezvous-хеш (highest random weight) от пары «шаблон + этаж» этим не
-     * страдает: новый герой занимает те этажи, где его вес оказался старшим, а
-     * остальные остаются на своих местах. Порядок элементов в массиве тоже
-     * перестаёт влиять — сортировка каталога больше не меняет содержимое башни.
+     * Rendezvous-хеш (highest random weight) не зависит от длины пула и
+     * порядка каталога: новый герой занимает те полосы, где его вес оказался
+     * старшим, остальные остаются на своих местах. Сид от полосы, а не этажа —
+     * состав постоянен внутри полосы из 10 этажей (см. towerBand): лотерея
+     * наборов навыков больше не качает соседние этажи.
+     * Множитель 41 — отобранная перебором соль: составы полос при ней
+     * обходятся без патологий (сустейн-лок «два лекаря», непробиваемый
+     * босс-этаж) и дают чистые бои (замер: таймаутов 0%, p50 15–26 раундов
+     * против 44 у соседних солей).
      */
-    const seed = Math.abs(difficulty * 17 + i * 31 + floor * 7);
+    const seed = Math.abs(towerBand(floor) * 41 + i * 31);
     let tpl = null;
     let best = -1;
     for (const cand of finalSrc) {
@@ -165,6 +308,7 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
     }
     chosen.push(tpl);
     used.add(tpl.id);
+    if (isHealer(tpl)) supports += 1;
   }
 
   return chosen.map((tpl, i) => {
@@ -173,14 +317,48 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
     const dmgMult = 1 + difficulty * 0.02;
     const b = normalizedBase(tpl, avgBase);
     // 1.9.1: вражеские отряды из шаблонов героев идут тем же ×3, что и сами герои.
-    const stats = scaleHeroStats({
-      str: Math.round(b.str * statMult * dmgMult),
-      int: Math.round(b.int * statMult * dmgMult),
-      sta: Math.round(b.sta * statMult),
-      agi: Math.round(b.agi * statMult),
-      acc: Math.round(b.acc * statMult),
-    });
+    const raw = {
+      str: b.str * statMult * dmgMult,
+      int: b.int * statMult * dmgMult,
+      sta: b.sta * statMult,
+      agi: b.agi * statMult,
+      acc: b.acc * statMult,
+    };
     const skillLvl = Math.min(40, Math.max(1, Math.floor(lvl / 2)));
+    const skills = (tpl.skills || []).map((s) => ({ ...s, level: s.unlockLevel <= skillLvl ? skillLvl : 0 }));
+    const isBossUnit = !!ctx.isBoss && i === 0;
+    // Доводка до целевой мощи этажа (см. towerTargetPower): считаем мощь по
+    // АКТИВНЫМ навыкам (закрытые слоты силы не дают) и масштабируем статы.
+    // Три итерации — мощь линейна по статам, сходимость почти мгновенная.
+    // Клэмп [0.05, 3] — страховка от вырожденных наборов (юнит не должен
+    // стать бумажным из-за дорогого кита или титаном из-за пустого).
+    let k = 1;
+    if (typeof deps.estimateBattlerPower === 'function') {
+      // Цель боссового ЭТАЖА выше рядовой полосы (см. таблицы), а сам босс
+      // получает сверх неё TOWER_BOSS_MULT — обе надбавки живут в цели, а не
+      // в статах, иначе нормализация съела бы их обратно.
+      const target = towerTargetPower(floor, isBossFloor) * (isBossUnit ? TOWER_BOSS_MULT : 1);
+      const active = skills.filter((s) => (s.level || 0) > 0);
+      for (let iter = 0; iter < 3; iter += 1) {
+        const probeStats = scaleHeroStats({
+          str: Math.round(raw.str * k), int: Math.round(raw.int * k),
+          sta: Math.round(raw.sta * k), agi: Math.round(raw.agi * k), acc: Math.round(raw.acc * k),
+        });
+        const measured = deps.estimateBattlerPower({ stats: probeStats, skills: active, role: inferRole(probeStats) }) || 0;
+        if (!(measured > 0)) break;
+        const step = Math.max(0.05, Math.min(3, target / measured));
+        k *= step;
+        if (Math.abs(1 - step) < 0.02) break;
+      }
+      k = Math.max(0.05, Math.min(3, k));
+    }
+    const stats = scaleHeroStats({
+      str: Math.round(raw.str * k),
+      int: Math.round(raw.int * k),
+      sta: Math.round(raw.sta * k),
+      agi: Math.round(raw.agi * k),
+      acc: Math.round(raw.acc * k),
+    });
     return {
       templateId: tpl.id,
       unitType: 'hero',
@@ -192,9 +370,15 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
       maxHp: Math.round((stats.sta * require('./combat-scale').MONSTER_HP_PER_STA + 600 * heroStatScale)
         * require('./combat-scale').BATTLE_HP_MULT),
       role: inferRole(stats),
-      isBoss: !!ctx.isBoss && i === 0,
+      // Роль из каталога (support/tank/...) — для правила «один лекарь в
+      // отряде» при сборке боссового этажа двумя вызовами.
+      combatRole: tpl.role || tpl.combatRole || null,
+      // Лекарь по набору (см. isHealer) — правило «один лекарь в отряде»
+      // действует и между вызовами сборки (босс + миньоны).
+      healer: isHealer(tpl),
+      isBoss: isBossUnit,
       image: tpl.battleSide || tpl.portrait || `/images/heroes/battle-stance/${tpl.id}.webp`,
-      skills: (tpl.skills || []).map((s) => ({ ...s, level: s.unlockLevel <= skillLvl ? skillLvl : 0 })),
+      skills,
     };
   });
 }
@@ -203,7 +387,19 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
 function buildTowerFloorTeam(ctx = {}, deps = {}) {
   if (!ctx.isBoss) return buildTowerHeroTeam(ctx, deps);
   const boss = buildTowerHeroTeam({ ...ctx, forceCount: 1 }, deps);
-  const minions = buildTowerHeroTeam({ ...ctx, isBoss: false, forceCount: 2 }, deps);
+  // Миньоны боссового этажа — из редкости босса. Иначе ступень зависела от
+  // лотереи пула: эпические миньоны против трёх легендарных врагов предыдущего
+  // этажа съедали всю надбавку босса (этаж 50 мерился как ×1.00 к 49-му).
+  const bossRarity = towerHeroRarities(ctx.floor).slice(-1);
+  const minionTemplates = (deps.templates || []).filter((t) => bossRarity.includes(t.rarity));
+  const minions = buildTowerHeroTeam(
+    {
+      ...ctx, isBoss: false, bossFloor: true, forceCount: 2,
+      // Лекарь-босс — уже один саппорт в отряде: миньоны добираются без них.
+      initialSupports: boss.filter((b) => b.healer).length,
+    },
+    { ...deps, templates: minionTemplates.length >= 2 ? minionTemplates : deps.templates },
+  );
   return [...boss, ...minions];
 }
 
@@ -213,7 +409,14 @@ module.exports = {
   TOWER_ANCHOR_BASE,
   TOWER_ANCHOR_GROWTH,
   TOWER_ANCHOR_CAP_FLOOR,
+  TOWER_LEVEL_SLOPE,
+  TOWER_BAND_TARGET_PLAIN,
+  TOWER_BAND_TARGET_BOSS,
+  TOWER_BAND_TARGET_GROWTH,
+  TOWER_BAND_INTRA_SLOPE,
   towerAnchorBase,
+  towerTargetPower,
+  towerBand,
   towerHeroRarities,
   averageBaseFor,
   normalizedBase,

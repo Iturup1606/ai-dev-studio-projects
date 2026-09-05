@@ -48,7 +48,7 @@ export function forgetPreviousAccountState() {
   try { for (const k of ACCOUNT_KEYS) localStorage.removeItem(k); } catch { /* ignore */ }
 }
 // Device preferences that are intentionally KEPT (not account-specific).
-export const KEPT_KEYS = ['eradon_locale', 'aob_fx_quality', 'aob_fx_quality_v2', 'aob_sound', 'aob_config_version', 'aob_craft_config'];
+export const KEPT_KEYS = ['eradon_locale', 'aob_fx_quality', 'aob_fx_quality_v2', 'aob_fx_quality_v3', 'aob_sound', 'aob_config_version', 'aob_craft_config'];
 
 export async function resetLocalSession({ userId } = {}) {
   // 1. Best-effort: clear the server-side wallet binding for THIS account only.

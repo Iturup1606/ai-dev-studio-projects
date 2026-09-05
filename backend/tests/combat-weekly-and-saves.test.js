@@ -94,18 +94,34 @@ describe('cheatDeath visibility in log', () => {
 });
 
 describe('skill behavior fixes', () => {
-  it('Infernal Pact gives ATK up and self DEF down (curse), not DEF up', () => {
-    const hero = heroesConfig.heroes.find((h) => h.heroId === 'ashchain_pyromancer');
-    const skill = hero.skills.find((s) => s.name === 'Infernal Pact');
-    const behavior = resolveSkillBehavior(skill);
-    assert.equal(behavior.buffAtk, true);
-    assert.equal(behavior.buffDef, false, 'must not grant DEF up');
-    assert.equal(behavior.selfCurse, true, 'must flag self DEF down');
+  it('боевой бафф ATK не превращается в DEF up, self-curse не теряется', () => {
+    // Ребейз пина «Infernal Pact» под новый ростер: сам навык ушёл вместе со
+    // старым ashchain_pyromancer. Регрессия была двойная: (1) бафф «ATK up,
+    // DEF down себе» резолвился в buffDef — ловим на живом баффе нового
+    // ростера (Battle Frenzy у infernal_war_god); (2) selfCurse пропадал из
+    // behavior — ловим круговым прогоном явного behavior пакта (боевую
+    // половину этого кейса держит соседний тест «selfCurse applies curse…»).
+    const frenzy = heroesConfig.heroes.find((h) => h.heroId === 'infernal_war_god')
+      .skills.find((s) => s.name === 'Battle Frenzy');
+    const fb = resolveSkillBehavior(frenzy);
+    assert.equal(fb.buffAtk, true);
+    assert.equal(fb.buffDef, false, 'must not grant DEF up');
+    const pact = resolveSkillBehavior({
+      slot: 1, name: 'Infernal Pact', desc: 'ATK up, DEF down for 2 turns.',
+      damagePct: 0, healPct: 0,
+      behavior: { buffAtk: true, buffDef: false, selfCurse: true },
+    });
+    assert.equal(pact.buffAtk, true);
+    assert.equal(pact.buffDef, false, 'must not grant DEF up');
+    assert.equal(pact.selfCurse, true, 'must flag self DEF down');
   });
 
-  it("Widow's Web only slows — no teamHeal/cleanse/buffEvasion", () => {
-    const hero = heroesConfig.heroes.find((h) => h.heroId === 'widow_matriarch');
-    const skill = hero.skills.find((s) => s.name === "Widow's Web");
+  it("Web Snare only slows/stuns — no teamHeal/cleanse/buffEvasion", () => {
+    // Ребейз пина «Widow's Web»: старая widow_matriarch заменена на
+    // ba_arachnid, её сеть — Web Snare. Регрессия та же: паутина не должна
+    // внезапно лечить/чистить/давать уклонение своей команде.
+    const hero = heroesConfig.heroes.find((h) => h.heroId === 'ba_arachnid');
+    const skill = hero.skills.find((s) => s.name === 'Web Snare');
     const behavior = resolveSkillBehavior(skill);
     assert.equal(behavior.slow, true);
     assert.equal(behavior.teamHeal, false, 'must not heal own team');

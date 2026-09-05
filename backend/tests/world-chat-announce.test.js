@@ -34,13 +34,13 @@ describe('форма сообщения', () => {
   it('несёт структуру, а не только готовую строку — чат многоязычный', () => {
     const m = a.buildHeroDropMessage({
       userId: 'u1', userName: 'Азамат', heroName: 'Ashen Dragon Hunter',
-      templateId: 'ashen_dragon_hunter', rarity: 'mythic', at: 1700000000000,
+      templateId: 'ba_ironwolf', rarity: 'mythic', at: 1700000000000,
     });
     assert.equal(m.event, 'hero_drop');
     assert.equal(m.system, true);
     assert.equal(m.rarity, 'mythic');
     assert.equal(m.heroName, 'Ashen Dragon Hunter');
-    assert.equal(m.templateId, 'ashen_dragon_hunter');
+    assert.equal(m.templateId, 'ba_ironwolf');
     assert.equal(m.userName, 'Азамат');
     assert.ok(m.text.includes('Азамат'), 'запасной текст должен называть игрока');
     assert.ok(m.id, 'без id лента не сможет ключевать сообщения');

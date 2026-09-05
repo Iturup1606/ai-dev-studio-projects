@@ -1,4 +1,4 @@
-import React, { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
@@ -8,8 +8,10 @@ import { HEROES_CATALOG, HERO_LOCAL } from '../data/heroesCatalog';
 import { liveWindow, windowCrossed } from '../utils/windowClock';
 import './WorldBossTab.css';
 
-// Полноэкранный бой — тот же BattleScene, что у гильд-босса и войны.
-const WorldBossBattleScene = lazy(() => import('../components/BattleScene'));
+// Полноэкранный бой — единый рендер, что и у геройских боёв: движок arena
+// (точь-в-точь, боссы анимированы) когда canRenderInArena, иначе фолбэк на
+// статичный BattleScene. Все 3 текущих босса имеют спрайты в движке.
+import { BattleAnimationView } from './BattleTab';
 
 const UNLOCK_LORD_LEVEL = 3;
 const ICON = (name) => assetUrl(`/images/ui/world-boss/${name}.webp`);
@@ -55,7 +57,7 @@ function BattleOverlay({ battle, bossName, onClose, t }) {
   );
   return (
     <Suspense fallback={null}>
-      <WorldBossBattleScene
+      <BattleAnimationView
         battleResult={battle.result}
         battleMeta={battle.battleMeta}
         onDone={onClose}

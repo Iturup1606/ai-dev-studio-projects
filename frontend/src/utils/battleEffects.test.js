@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+
+import { FX_VER, STATUS_META, statusIconSrc } from './battleEffects';
+
+// SW кэширует /images/* CacheFirst на 30 дней: все иконки статусов обязаны
+// нести ?v=, иначе замена иконки на проде до игрока не доезжает.
+describe('statusIconSrc · cache-bust', () => {
+  it('иконки v3-пака (/images/vfx/effects) версионируются', () => {
+    expect(statusIconSrc('burn')).toBe(`/images/vfx/effects/ic_burn.webp?v=${FX_VER}`);
+    expect(statusIconSrc('shield')).toBe(`/images/vfx/effects/ic_shield.webp?v=${FX_VER}`);
+    expect(statusIconSrc('taunt')).toBe(`/images/vfx/effects/fx_taunt.webp?v=${FX_VER}`);
+  });
+
+  it('fallback-иконки battle-fx тоже версионируются', () => {
+    expect(statusIconSrc('haste')).toBe(`/images/battle-fx/status-haste.webp?v=${FX_VER}`);
+  });
+
+  it('у каждого статуса из STATUS_META иконка с cache-bust', () => {
+    Object.keys(STATUS_META).forEach((type) => {
+      if (type === 'dispel') return; // событие, а не статус — иконки-файла нет
+      expect(statusIconSrc(type)).toContain(`?v=${FX_VER}`);
+    });
+  });
+});
+
+describe('STATUS_META.dispel', () => {
+  it('мета для флоатера dispel: иконка, labelKey, цвет', () => {
+    expect(STATUS_META.dispel).toBeTruthy();
+    expect(STATUS_META.dispel.labelKey).toBe('statusFx.dispel');
+    expect(STATUS_META.dispel.icon).toBeTruthy();
+    expect(STATUS_META.dispel.color).toBeTruthy();
+  });
+});

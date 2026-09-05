@@ -1,0 +1,1002 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+<title>Battle Arena</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --gold:#c9a15a; --gold2:#f0d78a; --ink:#0d0a08; --panel:#16110b; --panel2:#211812;
+    --edge:#4a3820; --edge2:#6a5320; --txt:#e8dcc0; --muted:#a9987a;
+    --c-common:#9aa4ad; --c-rare:#5a9be0; --c-epic:#b06bff; --c-legend:#ffb43a;
+    --tab:#1c150e;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{background:radial-gradient(120% 90% at 50% 0%,#1a130c 0%,#0b0806 70%);color:var(--txt);
+    font-family:Georgia,'Times New Roman',serif;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;
+    align-items:center;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+  #app{width:100%;max-width:480px;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh;position:relative}
+
+  /* ── ВЕРХНЯЯ ПАНЕЛЬ ── */
+  #topbar{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:8px 10px;
+    padding-top:calc(8px + env(safe-area-inset-top));
+    background:linear-gradient(180deg,rgba(8,14,30,.45),rgba(4,8,18,.4));
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border-bottom:1px solid rgba(255,240,200,.08);
+    box-shadow:0 4px 16px rgba(0,0,0,.2);position:sticky;top:0;z-index:30;pointer-events:none}
+  #topbar *{pointer-events:auto}
+  .profile{display:flex;align-items:center;gap:6px;cursor:pointer;flex:none}
+  .ava{width:44px;height:44px;border-radius:50%;background:linear-gradient(145deg,#1a2848,#0c1224);
+    border:2px solid rgba(201,162,39,.9);
+    box-shadow:0 0 14px rgba(246,205,95,.15),inset 0 0 10px rgba(0,0,0,.58);
+    display:flex;align-items:center;justify-content:center;font-size:20px;position:relative}
+  .ava .lvl{position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);
+    background:linear-gradient(180deg,#f1c40f,#c8921e);color:#1a1008;font-size:9px;font-weight:700;
+    border-radius:8px;padding:0 5px;border:1px solid rgba(255,240,200,.6);box-shadow:0 2px 8px rgba(0,0,0,.45)}
+  .pname{display:flex;flex-direction:column;gap:2px}
+  .pname b{font-size:12px;color:rgba(220,228,240,.9);letter-spacing:.5px;text-shadow:0 1px 4px rgba(0,0,0,.6)}
+  .xp{width:64px;height:5px;background:rgba(0,0,0,.45);border:1px solid rgba(201,162,39,.3);border-radius:4px;overflow:hidden}
+  .xp>i{display:block;height:100%;width:62%;background:linear-gradient(90deg,#5a9be0,#f1c40f);border-radius:4px}
+  .cur{display:flex;align-items:center;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+  .cap{display:flex;align-items:center;gap:3px;
+    background:linear-gradient(160deg,rgba(34,48,80,.9),rgba(16,24,46,.92));
+    border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:4px 8px 4px 6px;font-size:12px;position:relative;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 4px 12px rgba(0,0,0,.3)}
+  .cap .ic{font-size:13px}
+  .cap b{color:rgba(220,228,240,.95);font-weight:700;min-width:20px;text-align:right}
+  .cap .plus{width:14px;height:14px;border-radius:50%;background:linear-gradient(180deg,#f1c40f,#c8921e);color:#1a1008;
+    font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;margin-left:1px;line-height:1}
+  .topicons{display:flex;gap:4px}
+  .tico{width:30px;height:30px;border-radius:8px;
+    background:linear-gradient(160deg,rgba(34,48,80,.9),rgba(16,24,46,.92));
+    border:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;
+    font-size:14px;cursor:pointer;position:relative;color:#dce0f0;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 4px 12px rgba(0,0,0,.3)}
+  .badge{position:absolute;top:-5px;right:-5px;min-width:14px;height:14px;background:#e23c3c;color:#fff;
+    font-size:9px;font-weight:700;border-radius:9px;display:flex;align-items:center;justify-content:center;
+    border:1px solid #5a0f0f;padding:0 3px;font-family:Arial}
+
+  /* ── РЕСУРСНАЯ ПАНЕЛЬ (ПОД TOPBAR) ── */
+  #resbar{display:flex;align-items:center;gap:3px;padding:4px 8px;
+    background:linear-gradient(180deg,rgba(6,10,22,.4),rgba(4,8,16,.35));
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    border-bottom:1px solid rgba(255,240,200,.06);position:relative;z-index:30;pointer-events:none}
+  .res-chip{display:flex;align-items:center;gap:4px;padding:5px 8px;border-radius:10px;
+    background:linear-gradient(160deg,rgba(34,48,80,.9),rgba(16,24,46,.92));
+    border:1px solid rgba(255,255,255,.12);font-size:11px;color:#dce0f0;flex:1;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 4px 12px rgba(0,0,0,.3);pointer-events:auto}
+  .res-chip .ri{font-size:14px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
+  .res-chip b{color:rgba(220,228,240,.95);font-weight:800;font-size:12px;text-shadow:0 1px 3px rgba(0,0,0,.5)}
+  .res-chip .rinc{font-size:9px;color:#5fd68a;margin-left:1px;text-shadow:0 0 8px rgba(95,214,138,.4)}
+
+  /* ── КОНТЕЙНЕР ВЬЮ ── */
+  #views{flex:1;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;position:relative}
+  .view{display:none;flex-direction:column;padding-bottom:64px}
+  .view.on{display:flex}
+  #homeView{padding-bottom:0}
+  #homeView.on{overflow:hidden}
+
+  /* ── HOME (CITY MAP) ── */
+  #homeView{position:relative;flex:1;overflow:hidden}
+  .city-map{position:fixed;inset:0;z-index:5;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;
+    background:#0b0e14}
+  .city-map:active{cursor:grabbing}
+  .city-map__canvas{position:relative;
+    background:url('assets/city-map.png') no-repeat 0 0;background-size:100% 100%;
+    image-rendering:auto}
+  .city-map__canvas--drag{will-change:transform}
+
+  .city-map__grass,.city-map__roads,.city-map__tree,.city-map__rock{display:none}
+
+  /* buildings — transparent hotspots over the city image */
+  button.city-bld{position:absolute;transform:translate(-50%,-50%);
+    cursor:pointer;border:none;padding:0;background:transparent;outline:none;border-radius:0;
+    -webkit-tap-highlight-color:transparent;overflow:visible}
+  button.city-bld:hover{background:transparent}
+  button.city-bld:active{transform:translate(-50%,-50%) scale(.94);background:transparent}
+
+  .city-bld__label{position:absolute;z-index:2;left:50%;top:-4px;transform:translate(-50%,-100%);
+    display:inline-flex;align-items:center;gap:5px;
+    padding:2px 8px;border-radius:999px;
+    background:linear-gradient(180deg,rgba(18,14,10,.86),rgba(8,6,4,.9));
+    border:1px solid rgba(246,205,95,.34);box-shadow:0 2px 6px rgba(0,0,0,.55);
+    font-size:10px;font-weight:700;color:#f2e6cf;white-space:nowrap;
+    text-shadow:0 1px 2px rgba(0,0,0,.9)}
+  .city-bld__label em{font-style:normal;font-size:9.5px;font-weight:800;color:#f6cd5f}
+
+  .city-map__water{display:none}
+
+  /* ── BUILDING UPGRADE PANEL ── */
+  .bld-panel{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+    z-index:50;border-radius:16px 16px 0 0;overflow:hidden;
+    background:linear-gradient(180deg,#1e170f,#120d08);border:2px solid var(--edge);border-bottom:none;
+    box-shadow:0 -6px 30px rgba(0,0,0,.7);padding-bottom:max(8px,env(safe-area-inset-bottom))}
+  .bld-panel[hidden]{display:none}
+  .bld-panel__head{display:flex;align-items:center;gap:12px;padding:14px 16px;
+    background:linear-gradient(180deg,rgba(201,161,90,.1),transparent);border-bottom:1px solid var(--edge)}
+  .bld-panel__emoji{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:28px;background:linear-gradient(135deg,#2a1e12,#1a130a);border:2px solid var(--edge2)}
+  .bld-panel__info{flex:1}
+  .bld-panel__name{font-size:16px;font-weight:800;color:var(--gold2)}
+  .bld-panel__lvl{font-size:12px;color:var(--muted)}
+  .bld-panel__close{width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.08);
+    border:1px solid var(--edge);color:var(--txt);font-size:16px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;font-family:inherit}
+  .bld-panel__body{padding:12px 16px}
+  .bld-panel__desc{font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5}
+  .bld-panel__stats{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+  .bld-panel__row{display:flex;justify-content:space-between;font-size:12px;padding:4px 0;
+    border-bottom:1px solid rgba(255,255,255,.04)}
+  .bld-panel__row-label{color:var(--muted)}
+  .bld-panel__row-val{color:var(--gold2);font-weight:700}
+  .bld-panel__row-val .up{color:#8fd94a;font-size:10px;margin-left:4px}
+  .bld-panel__cost{display:flex;gap:10px;justify-content:center;margin-bottom:10px;font-size:12px;color:var(--muted)}
+  .bld-panel__cost span{display:flex;align-items:center;gap:3px}
+  .bld-panel__cost .lack{color:#ff6a6a}
+  .bld-panel__upgrade{width:100%;padding:12px;border-radius:10px;font-size:14px;font-weight:800;cursor:pointer;
+    background:linear-gradient(180deg,#ffd97a,#e0a83a);color:#241405;border:2px solid #b8891e;
+    box-shadow:0 3px 0 #6b5018;font-family:inherit}
+  .bld-panel__upgrade:disabled{opacity:.45;cursor:not-allowed}
+  .bld-panel__upgrade:active:not(:disabled){transform:translateY(2px);box-shadow:0 1px 0 #6b5018}
+  .bld-panel__maxed{text-align:center;font-size:13px;font-weight:700;color:var(--gold2);padding:10px}
+  .bld-panel__nav{width:100%;padding:10px;border-radius:8px;margin-top:8px;font-size:13px;font-weight:700;
+    cursor:pointer;background:linear-gradient(180deg,#3a6ab0,#22447e);color:#fff;border:2px solid #1a3060;
+    box-shadow:0 2px 0 #0e1a30;font-family:inherit;text-align:center}
+
+  /* ── БОЙ (fullscreen) ── */
+  #battleView.on{position:fixed;inset:0;z-index:100;padding:0;display:flex;flex-direction:column;background:#000}
+  #wrap{position:relative;flex:1;overflow:hidden;background:#000}
+  #stage{width:100%;height:100%;display:block;object-fit:contain}
+  .bar{position:absolute;bottom:0;left:0;right:0;z-index:10;display:flex;gap:12px;align-items:center;
+    justify-content:center;padding:12px 8px calc(12px + env(safe-area-inset-bottom,0px));
+    background:linear-gradient(transparent,rgba(0,0,0,.7));pointer-events:none}
+  .bar>*{pointer-events:auto}
+  button,select{background:#241a10;color:var(--txt);border:1px solid var(--edge);padding:6px 10px;border-radius:8px;
+    font-family:inherit;font-size:12px;cursor:pointer}
+  button:hover,select:hover{background:#33261a}
+  button.on{background:var(--gold);color:#1a120a;border-color:var(--gold);font-weight:700}
+  .speed-orb,.ctl-orb{display:flex;align-items:center;justify-content:center;
+    width:52px;height:52px;border-radius:50%;padding:0;
+    border:2px solid #d9ab52;
+    background:radial-gradient(circle at 50% 34%,rgba(255,226,168,.22) 0%,rgba(255,226,168,0) 58%),
+      linear-gradient(180deg,#3d2a15,#1b1108);
+    box-shadow:0 5px 16px rgba(0,0,0,.6),0 0 0 1px rgba(0,0,0,.55),
+      inset 0 2px 0 rgba(255,238,197,.5),inset 0 -6px 12px rgba(0,0,0,.65);
+    color:#f8dda6;cursor:pointer;-webkit-tap-highlight-color:transparent;position:relative}
+  .speed-orb::before,.ctl-orb::before{content:'';position:absolute;inset:4px;border-radius:50%;
+    border:1px solid rgba(217,171,82,.45);pointer-events:none}
+  .speed-orb:active,.ctl-orb:active{transform:translateY(1px) scale(.96);
+    box-shadow:0 2px 8px rgba(0,0,0,.6),inset 0 2px 8px rgba(0,0,0,.7)}
+  .speed-orb[data-speed="2"],.speed-orb[data-speed="3"]{border-color:#ffd97a;
+    box-shadow:0 5px 16px rgba(0,0,0,.6),0 0 14px rgba(255,200,90,.45),
+      inset 0 2px 0 rgba(255,240,205,.6),inset 0 -6px 12px rgba(0,0,0,.6)}
+  .speed-orb__x{font-size:13px;font-weight:700;opacity:.75;margin-right:1px}
+  .speed-orb__n{font-size:22px;font-weight:900;line-height:1;text-shadow:0 1px 2px rgba(0,0,0,.85)}
+  .ctl-orb{font-size:20px}
+  label{font-size:11px;opacity:.8}
+
+  /* ── ГЕРОИ ── */
+  #heroesView{padding:4px;gap:6px}
+  .panel{background:linear-gradient(#16110b,#120d08);border:1px solid #3a2c1c;border-radius:12px;padding:10px;position:relative}
+  .panel::before,.panel::after{content:'';position:absolute;width:12px;height:12px;border:2px solid var(--gold);opacity:.6}
+  .panel::before{top:5px;left:5px;border-right:0;border-bottom:0}
+  .panel::after{bottom:5px;right:5px;border-left:0;border-top:0}
+  .panel h3{color:var(--gold);font-size:14px;letter-spacing:1px;margin-bottom:10px}
+  .tabsm{display:flex;gap:8px;margin-bottom:12px}
+  .tabsm .t{font-size:12px;padding:6px 14px;border-radius:8px;background:#1c150e;border:1px solid var(--edge);cursor:pointer}
+  .tabsm .t.on{background:var(--gold);color:#1a120a;font-weight:700}
+  #formation{display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+  .team{flex:1;min-width:250px}
+  .team.left h3{color:#6fe08a}.team.right h3{color:#e5706e}
+  .slots{display:flex;gap:10px}
+  .slot{flex:1;aspect-ratio:3/4;border:2px dashed var(--edge);border-radius:10px;background:#1c1610;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;position:relative;cursor:pointer;overflow:hidden;min-height:120px}
+  .slot.sel{border-color:#ffd24a;border-style:solid;box-shadow:0 0 0 2px #ffd24a55}
+  .slot.filled{border-style:solid}
+  .slot img{position:absolute;top:4px;left:50%;transform:translateX(-50%);height:82%;object-fit:contain}
+  .slot .nm{position:relative;z-index:1;width:100%;text-align:center;font-size:11px;padding:3px 2px;background:linear-gradient(transparent,#000d 60%);color:#f0dcae}
+  .slot .rm{position:absolute;top:3px;right:5px;z-index:2;color:#ff9a9a;font-weight:700;font-size:14px}
+  .slot .idx{position:absolute;top:3px;left:6px;z-index:2;color:#c9a15a99;font-size:11px}
+  .vs{font-size:24px;font-weight:900;color:var(--gold)}
+  #toBattle{align-self:center;font-size:15px;padding:10px 36px}
+  #roster{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  #heroesView .panel{padding:6px 4px}
+  /* old card styles removed - see new .card block below */
+  .hint{text-align:center;font-size:12px;opacity:.65}
+  #tip{position:fixed;z-index:100;max-width:240px;background:#0b0906;color:#f0dcae;border:1px solid var(--gold);
+    border-radius:8px;padding:7px 10px;font-size:12px;line-height:1.4;pointer-events:none;box-shadow:0 8px 24px #000b;display:none}
+
+  /* ── ЗАГЛУШКИ ── */
+  .soon{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px;text-align:center}
+  .soon .big{font-size:56px;filter:grayscale(.2)}
+  .soon h2{color:var(--gold);letter-spacing:2px}
+  .soon p{color:var(--muted);font-size:13px}
+
+  /* ── РЕЙТИНГ ── */
+  .lb-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:8px;margin-bottom:4px}
+  .lb-row:nth-child(odd){background:rgba(255,255,255,.04)}
+  .lb-rank{width:28px;text-align:center;font-weight:800;font-size:15px;color:var(--gold2);flex:none}
+  .lb-rank.top1{color:#ffd700;font-size:18px}.lb-rank.top2{color:#c0c0c0}.lb-rank.top3{color:#cd7f32}
+  .lb-name{flex:1;font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .lb-name.me{color:var(--gold2)}
+  .lb-stat{font-size:12px;color:var(--muted);min-width:50px;text-align:right}
+  .lb-power{font-weight:700;color:var(--gold2)}
+
+  /* old shop-card styles removed - see new .shop-row block below */
+
+  /* ── СОБЫТИЯ ── */
+  .event-card{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;margin-bottom:8px;
+    background:linear-gradient(135deg,rgba(255,255,255,.04),rgba(255,255,255,.01));border:1px solid rgba(201,161,90,.12)}
+  .event-icon{font-size:34px;flex:none;width:48px;text-align:center}
+  .event-info{flex:1}.event-info b{font-size:14px;display:block;color:var(--gold2)}
+  .event-info p{font-size:12px;color:var(--muted);margin-top:2px}
+  .event-status{padding:5px 12px;border-radius:8px;font-size:11px;font-weight:700;flex:none}
+  .event-status.open{background:linear-gradient(#4a9a5a,#2a6a36);color:#d0ffd6;border:1px solid #3a7a42}
+  .event-status.soon-s{background:linear-gradient(#4a4a4a,#333);color:#aaa;border:1px solid #555}
+
+  /* ── ПРИЗЫВ (стиль AltarPanel) ── */
+  .altar{padding:0;border:1px solid var(--edge2);border-radius:12px;margin:8px 4px;overflow:hidden;
+    background:radial-gradient(100% 80% at 50% 0%,rgba(100,60,180,.14),transparent 55%),
+    linear-gradient(165deg,rgba(22,17,11,.96),rgba(11,8,6,.98))}
+  .altar__top{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px;
+    background:linear-gradient(180deg,rgba(176,107,255,.1),transparent);border-bottom:1px solid var(--edge)}
+  .altar__top h3{margin:0;font-size:16px;font-weight:700;color:var(--gold2);letter-spacing:.5px}
+  .altar__tabs{display:flex;gap:0;border-bottom:1px solid var(--edge)}
+  .altar__tab{flex:1;padding:12px 8px;text-align:center;font-size:12px;font-weight:700;cursor:pointer;
+    background:transparent;border:none;color:var(--muted);font-family:inherit;position:relative;transition:color .2s}
+  .altar__tab.on{color:var(--gold2)}
+  .altar__tab.on::after{content:'';position:absolute;bottom:0;left:20%;right:20%;height:2px;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent);border-radius:2px}
+  .altar__tab--crystal.on{color:#c090ff}
+  .altar__tab--crystal.on::after{background:linear-gradient(90deg,transparent,#b06bff,transparent)}
+  .altar__tab--gold.on{color:#ffd97a}
+  .altar__tab--gold.on::after{background:linear-gradient(90deg,transparent,#ffd97a,transparent)}
+  .altar__banner{padding:16px 12px;text-align:center}
+  .altar__banner-icon{font-size:48px;display:block;margin-bottom:8px;
+    filter:drop-shadow(0 4px 12px rgba(176,107,255,.4))}
+  .altar__banner-title{font-size:18px;font-weight:800;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.6);margin-bottom:4px}
+  .altar__banner-sub{font-size:11px;color:var(--muted)}
+  .altar__pity{margin:0 12px;padding:10px 12px;border-radius:10px;
+    background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06)}
+  .altar__pity-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+  .altar__pity-label{font-size:11px;color:var(--muted)}
+  .altar__pity-count{font-size:11px;font-weight:700;color:var(--gold2)}
+  .altar__pity-bar{height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+  .altar__pity-fill{height:100%;border-radius:3px;transition:width .3s ease}
+  .altar__pity-fill--crystal{background:linear-gradient(90deg,#b06bff,#8a4ad0)}
+  .altar__pity-fill--gold{background:linear-gradient(90deg,#ffd97a,#e0a83a)}
+  .altar__guarantee{text-align:center;font-size:10px;color:#b06bff;margin-top:6px;font-weight:700}
+  .altar__odds{margin:12px;padding:0;list-style:none}
+  .altar__odds-title{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;
+    color:var(--gold);margin:12px 12px 6px}
+  .altar__odd{display:flex;align-items:center;justify-content:space-between;padding:6px 0;
+    border-bottom:1px solid rgba(255,255,255,.04);font-size:12px}
+  .altar__odd:last-child{border-bottom:none}
+  .altar__odd-name{font-weight:700}
+  .altar__odd-name.mythic{color:#00e5ff}
+  .altar__odd-name.legendary{color:#ff4444}
+  .altar__odd-name.epic{color:#ffc107}
+  .altar__odd-name.rare{color:#b06bff}
+  .altar__odd-name.uncommon{color:#5a9be0}
+  .altar__odd-name.common{color:#9aa4ad}
+  .altar__odd-pct{color:var(--muted);font-size:11px}
+  .altar__btns{display:flex;gap:10px;padding:12px;justify-content:center}
+  .altar__btn{flex:1;max-width:160px;padding:14px 10px;border-radius:12px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;gap:4px;font-family:inherit;
+    border:2px solid;box-shadow:0 4px 0 rgba(0,0,0,.3),0 6px 16px rgba(0,0,0,.25);
+    transition:transform .1s ease}
+  .altar__btn:active{transform:translateY(2px);box-shadow:0 2px 0 rgba(0,0,0,.3),0 3px 8px rgba(0,0,0,.25)}
+  .altar__btn--crystal{background:linear-gradient(180deg,#b06bff,#7a3ad0);color:#fff;border-color:#6a2aaa}
+  .altar__btn--gold{background:linear-gradient(180deg,#ffd97a,#e0a83a);color:#241405;border-color:#b8891e}
+  .altar__btn-label{font-size:14px;font-weight:800}
+  .altar__btn-cost{font-size:11px;opacity:.85;font-weight:700}
+
+  /* ── МАГАЗИН (стиль RealShopPanel) ── */
+  .real-shop{padding:0;border:1px solid var(--edge2);border-radius:12px;margin:8px 4px;overflow:hidden;
+    background:radial-gradient(100% 80% at 50% 0%,rgba(201,161,90,.06),transparent 55%),
+    linear-gradient(165deg,rgba(22,17,11,.96),rgba(11,8,6,.98))}
+  .real-shop__top{display:flex;align-items:center;justify-content:space-between;padding:12px 12px 8px;
+    background:linear-gradient(180deg,rgba(201,161,90,.08),transparent);border-bottom:1px solid var(--edge)}
+  .real-shop__top h3{margin:0;font-size:16px;font-weight:700;color:var(--gold2);letter-spacing:.5px}
+  .real-shop__section-title{margin:12px 12px 6px;font-size:10px;font-weight:800;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--gold)}
+  .shop-row{display:grid;grid-template-columns:72px 1fr 88px;gap:8px;align-items:center;padding:10px;
+    margin:0 6px 4px;border-radius:12px;
+    background:linear-gradient(180deg,rgba(22,17,11,.92),rgba(14,11,8,.95));
+    border:1px solid rgba(201,161,90,.12);box-shadow:inset 0 1px 0 rgba(255,255,255,.03)}
+  .shop-row.highlight{border-color:rgba(201,161,90,.35);
+    background:linear-gradient(180deg,rgba(255,210,90,.06),rgba(255,180,60,.02))}
+  .shop-row__icon-box{position:relative;width:64px;height:64px;display:flex;align-items:center;
+    justify-content:center;border-radius:10px;
+    background:linear-gradient(145deg,rgba(201,161,90,.15),rgba(11,8,6,.8));
+    border:2px solid var(--edge2);box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,220,160,.08);
+    font-size:32px}
+  .shop-row__center{min-width:0}
+  .shop-row__name{margin:0 0 4px;font-size:12px;font-weight:800;color:var(--gold2)}
+  .shop-row__desc{margin:0;font-size:11px;color:var(--muted)}
+  .shop-row__items{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+  .shop-row__item{width:32px;height:32px;border-radius:6px;background:rgba(0,0,0,.28);
+    border:1px solid var(--edge);display:flex;align-items:center;justify-content:center;font-size:16px}
+  .shop-row__buy-col{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .shop-row__buy{width:100%;min-height:40px;padding:6px 8px;border-radius:10px;cursor:pointer;
+    border:2px solid #b8891e;background:linear-gradient(180deg,#ffd97a,#e0a83a);
+    box-shadow:0 3px 0 #6b5018,0 4px 10px rgba(0,0,0,.25);
+    display:flex;align-items:center;justify-content:center;gap:4px;
+    color:#241405;font-weight:900;font-size:13px;font-family:inherit;transition:transform .1s}
+  .shop-row__buy:active{transform:translateY(2px);box-shadow:0 1px 0 #6b5018,0 2px 6px rgba(0,0,0,.25)}
+  .shop-row__buy:disabled{opacity:.45;filter:grayscale(.3);cursor:not-allowed}
+  .shop-row__buy.stars{background:linear-gradient(180deg,#6a8bff,#4060d0);color:#fff;border-color:#3a4ca0;
+    box-shadow:0 3px 0 #2a3580,0 4px 10px rgba(0,0,0,.25)}
+
+  /* ── ОБМЕННИК (Exchange) ── */
+  .xchg{display:flex;flex-direction:column;gap:8px;margin:8px 4px}
+  .xchg-card{border:1px solid var(--edge2);border-radius:12px;overflow:hidden;
+    background:linear-gradient(165deg,rgba(22,17,11,.96),rgba(11,8,6,.98))}
+  .xchg-card__head{display:flex;align-items:center;justify-content:space-between;padding:12px;
+    background:linear-gradient(180deg,rgba(201,161,90,.08),transparent);border-bottom:1px solid var(--edge)}
+  .xchg-card__title{margin:0;font-size:14px;font-weight:700;color:var(--gold2)}
+  .xchg-rate{font-size:11px;color:var(--muted);font-weight:600}
+  .xchg-swap{display:flex;align-items:center;justify-content:center;gap:12px;padding:16px 12px}
+  .xchg-side{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .xchg-side__cap{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+  .xchg-side__val{display:flex;align-items:center;gap:6px;font-size:18px;font-weight:800;color:var(--gold2)}
+  .xchg-arrow{font-size:24px;color:var(--gold);opacity:.6}
+  .xchg-row{padding:8px 12px}
+  .xchg-row__label{font-size:10px;color:var(--muted);margin-bottom:6px;display:block;font-weight:700}
+  .xchg-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .xchg-chip{padding:6px 12px;border-radius:8px;border:1px solid var(--edge);
+    background:rgba(255,255,255,.04);color:var(--txt);font-size:11px;font-weight:700;cursor:pointer;
+    display:flex;align-items:center;gap:4px;font-family:inherit}
+  .xchg-chip.on{border-color:var(--gold);background:linear-gradient(180deg,rgba(201,161,90,.15),rgba(201,161,90,.05));
+    color:var(--gold2)}
+  .xchg-quick{display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap}
+  .xchg-quick__btn{padding:6px 12px;border-radius:6px;border:1px solid var(--edge);background:rgba(255,255,255,.04);
+    color:var(--txt);font-size:11px;font-weight:700;cursor:pointer;font-family:inherit}
+  .xchg-quick__btn:disabled{opacity:.4;cursor:not-allowed}
+  .xchg-slider{flex:1;min-width:80px;accent-color:var(--gold)}
+  .xchg-card__foot{display:flex;align-items:center;gap:10px;padding:10px 12px;
+    border-top:1px solid var(--edge);background:rgba(0,0,0,.15)}
+  .xchg-limit{flex:1}
+  .xchg-limit__text{font-size:10px;color:var(--muted);display:block;margin-bottom:4px}
+  .xchg-limit__bar{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
+  .xchg-limit__bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ffd97a,#e0a83a);transition:width .3s}
+  .xchg-go{padding:8px 20px;border-radius:8px;font-size:13px;font-weight:800;cursor:pointer;
+    background:linear-gradient(180deg,#ffd97a,#e0a83a);color:#241405;border:2px solid #b8891e;
+    box-shadow:0 3px 0 #6b5018;font-family:inherit}
+  .xchg-go:disabled{opacity:.45;cursor:not-allowed}
+  .xchg-note{margin:0;padding:6px 12px;font-size:10px;color:var(--muted)}
+  .xchg-recipe{display:grid;grid-template-columns:48px 1fr auto;gap:8px;align-items:center;
+    padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.04)}
+  .xchg-recipe:last-child{border-bottom:none}
+  .xchg-recipe__img{width:40px;height:40px;font-size:32px;text-align:center}
+  .xchg-recipe__body{min-width:0}
+  .xchg-recipe__name{font-size:12px;font-weight:700;color:var(--gold2);display:flex;align-items:center;gap:6px}
+  .xchg-recipe__gain{font-size:11px;color:#8fd94a;display:inline-flex;align-items:center;gap:2px}
+  .xchg-recipe__cost{font-size:11px;color:var(--muted);display:flex;gap:8px;margin-top:2px}
+  .xchg-recipe__note{font-size:10px;color:var(--muted);opacity:.7;display:block;margin-top:2px}
+  .xchg-lack{color:#ff6a6a}
+  .xchg-error{color:#ff6a6a;font-size:11px;text-align:center;padding:6px}
+  .xchg-done{color:#8fd94a;font-size:11px;text-align:center;padding:6px}
+
+  /* ── ГЕРОИ: карточки ── */
+  .card{cursor:pointer;position:relative;border-radius:0;overflow:hidden;
+    background:none;border:none;transition:transform .12s;
+    aspect-ratio:3/5}
+  .card:hover{transform:translateY(-3px)}
+  /* картинка на всю карточку, обрезана маской по силуэту рамки (скошенные углы + ромбы) */
+  .card .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%;z-index:1;
+    -webkit-mask-image:url(assets/ui/mask_blue.png);mask-image:url(assets/ui/mask_blue.png);
+    -webkit-mask-size:100% 100%;mask-size:100% 100%;
+    -webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;
+    -webkit-mask-position:center;mask-position:center}
+  .card--epic .pic{-webkit-mask-image:url(assets/ui/mask_gold.png);mask-image:url(assets/ui/mask_gold.png)}
+  .card--legendary .pic{-webkit-mask-image:url(assets/ui/mask_red.png);mask-image:url(assets/ui/mask_red.png)}
+  .card--mythic .pic{-webkit-mask-image:url(assets/ui/mask_mythic.png);mask-image:url(assets/ui/mask_mythic.png)}
+  .card .frame{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;object-fit:fill}
+  .card .htag{position:absolute;left:8px;top:8px;z-index:5;
+    padding:2px 6px;border-radius:4px;background:rgba(10,8,12,.78);
+    font-size:8px;font-weight:700;color:#f2e6d2;letter-spacing:.2px;line-height:1.35;
+    white-space:nowrap;text-shadow:0 1px 1px #000}
+  .card .hbang{position:absolute;right:8px;top:8px;z-index:5;width:18px;height:18px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff;
+    background:radial-gradient(circle at 40% 32%,#f0574c,#a81d15);border:1px solid #5e0d08;
+    box-shadow:0 1px 3px rgba(0,0,0,.6);font-family:Arial}
+  .card .hassign{position:absolute;left:10%;right:10%;top:38%;z-index:4;padding:4px 2px;
+    background:rgba(8,6,10,.7);text-align:center;border-radius:3px;
+    font-size:9px;font-weight:700;color:#efe4d4;letter-spacing:.3px;text-shadow:0 1px 2px #000}
+  .card .hskill{position:absolute;left:12px;bottom:22%;z-index:5;width:20px;height:20px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:11px;
+    background:radial-gradient(circle at 38% 30%,#ffe08a,#c8901f);border:1.5px solid #6b4a12;
+    box-shadow:0 1px 3px rgba(0,0,0,.6)}
+  .card .hskill img{width:100%;height:100%;object-fit:cover}
+  .card .hfoot{position:absolute;left:7%;right:7%;bottom:7%;z-index:4;
+    padding:2px 4px 4px;text-align:center;border-radius:0 0 3px 3px;
+    display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px}
+  .card .cname{font-size:10px;font-weight:700;color:#fff;line-height:1.15;text-shadow:0 1px 2px #000;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .card .cstars{display:flex;justify-content:center;gap:1px}
+  .card .cstars svg{width:11px;height:11px;display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.85))}
+  .card .cstars svg path{fill:url(#starGold);stroke:#5d3708;stroke-width:1.4;stroke-linejoin:round}
+  .card .cstars svg.empty path{fill:url(#starEmpty);stroke:#3a2e22}
+  .card .card-stats{font-size:8px;color:#ccc;margin-top:1px;text-shadow:0 1px 1px #000}
+  .card--mythic{filter:drop-shadow(0 0 16px rgba(201,90,255,.6)) drop-shadow(0 0 6px rgba(120,220,255,.4))}
+  .card--legendary{filter:drop-shadow(0 0 10px rgba(255,68,68,.3))}
+  .card--epic{filter:drop-shadow(0 0 8px rgba(255,193,7,.25))}
+  .card--rare{filter:drop-shadow(0 0 8px rgba(176,107,255,.2))}
+  .card--uncommon{filter:drop-shadow(0 0 6px rgba(90,155,224,.15))}
+  .card--common{filter:drop-shadow(0 0 6px rgba(185,195,205,.22))}
+
+  /* ── НИЖНЯЯ НАВИГАЦИЯ ── */
+  #bottomnav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:480px;
+    display:flex;align-items:stretch;gap:0;padding:0;z-index:40;
+    background:linear-gradient(180deg,rgba(38,42,52,.94),rgba(20,23,30,.98));
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    border-top:1px solid rgba(255,240,200,.14);
+    box-shadow:0 -6px 24px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);
+    padding-bottom:max(0px,env(safe-area-inset-bottom))}
+  .nav{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 2px 8px;
+    cursor:pointer;color:var(--muted);position:relative;background:transparent;border:none;font-family:inherit;
+    border-left:1px solid rgba(255,255,255,.05)}
+  .nav:first-child{border-left:none}
+  .nav .ni{font-size:22px;line-height:1}
+  .nav .nl{font-size:9px;letter-spacing:.4px;font-weight:600}
+  .nav.on{color:var(--gold2);background:rgba(201,161,90,.08)}
+  .nav.on .ni{filter:drop-shadow(0 0 6px #ffbf4a)}
+  .nav.on::after{content:'';position:absolute;top:0;left:15%;right:15%;height:2px;
+    background:linear-gradient(90deg,transparent,var(--gold),transparent)}
+  .nav .badge{top:4px;right:8px}
+
+  /* ── ДЕТАЛИ ГЕРОЯ (книга) ── */
+  #heroModal{position:fixed;inset:0;z-index:120;display:flex;align-items:flex-end;justify-content:center;padding:0;
+    background:radial-gradient(circle at 50% 40%,#12203aee,#04060caa);backdrop-filter:blur(3px)}
+  #heroModal[hidden]{display:none}
+  .book{position:relative;width:100%;max-width:480px;max-height:90vh;max-height:90dvh;overflow-y:auto;overflow-x:hidden;
+    padding:16px 14px 14px;border-radius:14px 14px 0 0;
+    background:
+      radial-gradient(120% 60% at 50% 0%,#fff7e6 0%,#f3e3c0 42%,#e6cf9e 100%);
+    border:2px solid #b98a3e;
+    box-shadow:0 20px 60px #000c, inset 0 0 0 4px #d9b877, inset 0 0 42px #c79b4e55;
+    color:#5a3d1c;font-family:'Cinzel',Georgia,serif}
+  .book::before{content:'';position:absolute;inset:8px;border:1px solid #b98a3e88;border-radius:9px;pointer-events:none}
+  .book::-webkit-scrollbar{width:8px}.book::-webkit-scrollbar-thumb{background:#c39a4e88;border-radius:8px}
+  .hclose{position:absolute;top:8px;right:10px;z-index:3;width:34px;height:34px;border-radius:8px;cursor:pointer;
+    background:linear-gradient(#2f5aa8,#1d3c78);border:2px solid #d9b877;color:#fff;font-size:16px;font-weight:700;
+    box-shadow:0 3px 10px #0007}
+  .hclose:hover{filter:brightness(1.12)}
+  .hname{text-align:center;font-size:26px;font-weight:800;letter-spacing:1px;color:#6a4718;
+    text-shadow:0 1px 0 #fff8,0 2px 4px #b98a3e55;margin-top:4px}
+  .hdiv{text-align:center;color:#b98a3e;font-size:11px;letter-spacing:2px;margin:2px 0 4px}
+  .hstars{text-align:center;font-size:24px;letter-spacing:3px;color:#f4b73a;
+    text-shadow:0 1px 3px #a8781f,0 0 8px #ffcf6a88;line-height:1}
+  .hstars .off{color:#c9b287;text-shadow:none;opacity:.6}
+  .hmain{position:relative;margin-top:6px}
+  .hclasses{position:absolute;left:2px;top:8px;z-index:2;display:flex;flex-direction:column;gap:7px}
+  .hcls{display:flex;align-items:center;gap:6px;padding:3px 10px 3px 6px;border-radius:6px 14px 14px 6px;
+    background:linear-gradient(90deg,#fff8e8,#efe0bd);font-size:12.5px;font-weight:700;color:#5a3d1c;
+    box-shadow:0 2px 6px #0003,inset 0 0 0 1px #d9b87799}
+  .hcls .shield{width:20px;height:22px;display:flex;align-items:center;justify-content:center;font-size:12px;
+    border-radius:4px 4px 7px 7px;color:#fff;text-shadow:0 1px 1px #0007}
+  .hart{height:44vh;min-height:280px;display:flex;align-items:flex-end;justify-content:center}
+  .hart img{max-height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 10px 18px #7a5a2e66)}
+  .hskills{display:flex;justify-content:center;gap:12px;margin:6px 0 10px}
+  .skill{position:relative;width:62px;height:62px;border-radius:10px;flex:none;cursor:help;
+    display:flex;align-items:center;justify-content:center;font-size:28px;
+    background:radial-gradient(circle at 50% 35%,#2a1c10,#0d0906);
+    border:2px solid var(--sc,#b98a3e);box-shadow:0 3px 9px #0007,inset 0 0 12px #000a}
+  .skill.pas{border-style:dashed}
+  .skill .lv{position:absolute;bottom:-7px;left:50%;transform:translateX(-50%);white-space:nowrap;
+    font-size:10px;font-weight:800;color:#fff;background:linear-gradient(#3a2c14,#171008);
+    border:1px solid #d9b877;border-radius:6px;padding:0 6px;font-family:Arial,sans-serif}
+  .skill .ico.emoji{filter:drop-shadow(0 1px 3px #000)}
+  .skill img.ico{width:100%;height:100%;object-fit:cover;border-radius:8px;display:block}
+  .hlvlrow{display:flex;justify-content:space-between;align-items:center;font-size:14px;font-weight:700;color:#5a3d1c;
+    border-top:1px solid #b98a3e66;border-bottom:1px solid #b98a3e66;padding:7px 6px;margin:0 2px}
+  .hstats{display:grid;grid-template-columns:1fr 1fr;gap:8px 18px;padding:10px 6px 4px;margin:0 2px}
+  .stat{display:flex;align-items:center;gap:8px;font-size:14px}
+  .stat .si{width:26px;height:26px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;
+    background:linear-gradient(#7a5320,#5a3d1c);color:#ffe6a8;flex:none}
+  .stat .sl{color:#7a5a34;font-weight:700;width:56px;flex:none}
+  .stat .sv{color:#3a2810;font-weight:800;font-size:15px}
+  .hactions{display:flex;gap:10px;margin-top:12px}
+  .hbtn{flex:1;padding:11px;border-radius:9px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit;
+    border:2px solid #d9b877;box-shadow:0 3px 10px #0005}
+  .hbtn.place{background:linear-gradient(#e0a12e,#b8791e);color:#3a2405;text-shadow:0 1px 0 #ffd97a}
+  .hbtn.up{background:linear-gradient(#3a6ab0,#22447e);color:#fff}
+  .hbtn:hover{filter:brightness(1.1)}
+  .hbtn:disabled{filter:grayscale(.7);opacity:.6;cursor:default}
+
+  @media(max-width:480px){
+    .pname b{max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .xp{width:52px}.hero-show img{height:32vh}
+    .hname{font-size:20px}.hart{height:32vh;min-height:180px}.skill{width:46px;height:46px;font-size:20px}
+    .slot{min-height:80px}.slots{gap:5px}
+    #formation{gap:8px}.vs{font-size:18px}
+    .team{min-width:120px}
+    .hstats{gap:6px 10px}.stat{font-size:12px}.stat .si{width:22px;height:22px;font-size:12px}.stat .sl{width:44px}
+    .hbtn{padding:9px;font-size:12px}
+    #roster{grid-template-columns:repeat(3,1fr);gap:5px}
+  }
+
+  /* ═══ СВЕТЛАЯ ТЕМА (Kenney RPG UI, CC0) ═══ */
+  :root{
+    --ui-panel:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAYAAABw4pVUAAACn0lEQVR42u3dQU/TYBzH8ecd8BJ8CbwkXgJHjl44cGjnmQvcuXAy4dCyxIToYenWEV10yqIwJLKtQwWUS92vy4ObInHGtk/Jt8k3ywaH9v/JOtaS1piZJQ68lXbo78ahX1eH9Scp/f/sfLNZB95qY2dtadbBRHsby63A6zGskoD2a0n0dP1RhiEdvaAfdA4207NumI77jaybz+8ph+x8NWvNPEMJas3pbir0H1uM61GXgRWcZv4TxVsxdlc1/PB8+gvJu3T88TBNTtvp4DhyvlE/Tr9f9OY3crINg+Oms+us2WrGWk+tr2YvA32mGLsfsxszPGlVAuJPKHp0GWM2zdrO3TrMgUw3JqpkQvk2Psoeq7Te94KoqoJUNUAAIUAAIUAAIUAAAQQQQABxpyYgLmHYo72AONDlcP7cEyAl9nXw+rcTVYCU2MXZS0BcRwHEMRRA+B5CgABCgABCgABCgAACCCAECCAECCAECCAECCCAAEKAAEKAAEKAAEKAAAIIIAQIIAQIIAQIIAQIIIAAQoAAQoAAQoAAQqWCVO3uAg8eRLesAMUhEKXLBjEsR0DA4EMdEEAAIUAAoTxAdJFfBuXY9xBQHANRXz51GFjO/dV1e6twL9mHhnEvCBj5p2OFC1z7HYy8MX69uzV/9pbY1ejtnfdVB6S05u+sA4ijKIA4hgKIIyiAcHCRAAGEAAGECgW5PH/1z/+5qPMnnENZvOS0nc1cs5dBvF9LTBz6dT05P3p2e7R3eNJaCIMTW4unGdsvhpp9BjKxMHHgrepJ52AzvR517zzwRfmlmWv2GcjEwjR21pZagdfTC29ebKXjfoNBFZRmrZnb3ZUsjJZob2NZL9jPEyq2OKg1ZWBml+ydEvrbwBQLod3U7TtjsvwA31XX0DyhwbIAAAAtdEVYdFNvZnR3YXJlAGJ5LmJsb29kZHkuY3J5cHRvLmltYWdlLlBORzI0RW5jb2RlcqgGf+4AAAAASUVORK5CYII=');
+    --ui-inset:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAF0AAABeCAYAAABB5RhtAAACA0lEQVR42u3dsU7CQByA8RLZxaCEMDi7sfkEjm7MxsQHwPgELm7yBC7GhYSJxMVEB2KMBEKVQU2MCJTKYjHRN9D7l4IwMDD06OnX5EvX6y9Nae5Iz7KGR1y1okqqMga0popZ04dcQzrCY04GxvHRgFOGYM+Cj0UcfLKUP+Czk+Mt5/nmot+q3n683X9Hvf5L9TGX294I4JfkLNfgde2vyI5Z2YqxjNO/TfqtmmsC9gz4jJyjDD6NX3Otdvtq2TTwSfijw4NNOZs0bv9ONxXd1EAHHXQCHXQCHXQCHXQCXX8D5+4TdM29d+pZ0HWC9+zd8ZILIOFXuy7vK+oE6Bp7faiUgpWjBOiLgQd9AfCg854OOoEOOoEOOoEOOoEOOugEOugEOugEOugEOuigE+igE+igE+igE+igg06gg06gg06gg06ggw46gQ46gQ46gR51dK9nN8HQjJ7P76yb9jls49HlGyTySQxANKIDzg8p6AQ66AS6WejyZUww9L+nW26rugeIXnR/s70n+7IASrh5TuN0hJ6O+t5vf6GBa5fHjxbANdzhPbspW9aN0QEPN5lMLBYLq1O7pwITbuelk1ywX2ocdF2PFvUkCfYh/YUHRjs86AuAB305POhMeIFOoINOoP+Tf3jJwgeLH/OnzCrDlaNOPes5je484KMpBODnmkvvivUPHO3iR7HrdxkAAAAtdEVYdFNvZnR3YXJlAGJ5LmJsb29kZHkuY3J5cHRvLmltYWdlLlBORzI0RW5jb2RlcqgGf+4AAAAASUVORK5CYII=');
+    --ui-btn:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAL4AAAAxCAYAAABkkhOQAAACFElEQVR42u3dW0oCUQCH8bOzltASXEaFXaEL3YgotB4yLQpKpUJKpEKIMp2uFCU9tYSWMPWfOuJLQTZWzvkGfjAXRuXwMcgoc4z5WB697a76RX71oZYvy9PVjg90Otuz2lbjpnnRTgYJLlDr79HXcjG787yU8A+zY4G9dA/Q8WzParsR/1vzpu7lbrRxUphjoBBpajwI/615o5VHL9s4WCmM+15x0r8vz/3YcXa48bqFTK9/WZr69nnfPRdoppbVtG3JXvWNXbGBhf3GiriVcG38RI8wqKNPw5d2vOn14UxL55XzI0SPUHx5xW9X+ADhA4QPED5A+EBYdIOE8OFc9PZWJuHDyegJH064PZ71ixtxwoebmv8CQ/jgrg7hg/AZJBA+QPgA4QOEDxA+QPgA4QOEDxA+QPgA4QO/Er6eOsVAwbnwiR/Ohk/8cDJ8nlcJ58InejgZPtGD25kA4QOEjzap7k8Ez4NhLAjfGXbKGj0EqRPjb3UCkD8J/66yFawcbAwGB073RonwD6O3Oi1++/n/4+8/alqfTY2rdTVvqkfpYOPsYIGZ8RBpalytq3mzuznduPwz5SeiPtWnqHmzvjzkn5ZWmPUaTlDrat5kkoMvWinm5n37fR+IGrWtxtW6mjdrSwM72gBcoeZNajHezWDAJalEX5fRkk4OrDIgcIFaN81LJhGPZZL9zwwOokhtq3Hb+yty7MTRS5eRtwAAAC10RVh0U29mdHdhcmUAYnkuYmxvb2RkeS5jcnlwdG8uaW1hZ2UuUE5HMjRFbmNvZGVyqAZ/7gAAAABJRU5ErkJggg==');
+    --ui-btnp:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAL4AAAAtCAYAAAAQhtFwAAAB2klEQVR42u3d3UrCYBjA8d1Zl9IldFgUREEfFIUHQad9gCdtS2SkiIgQfbnZB0RaR12Cl7B8Xn2GJwWumW3vf/CDqSzl5c+QGXscZ7z1wouFfuSfvHX8tvh4rMRA3mnP0rY07kxu8iSLBBtI66PoO96iPnnfOI6b7rZRPV0Gck97lraT+IfNO/3Qe5YH10GJhUKhSeMm/GHzjuz0Qjd58S7YicP6XvzaLv1ay91I/m5wthJ3G/tTHzftscAkaVma1pb0rO/ojgaW9RtLxGnC1fiJHlmQjr4NX8ziTZ+aB6mOa/ubRI9M/HjGn1X4AOEDhA8QPkD4QFbkAgnhw7ro9VIm4cPK6AkfVnhpHcb18hrhw06T/wJD+OCqDuGD8FkkED5A+ADhA4QPED5A+ADhA4QPED5A+ADhA38Svtx1ioWCdeETP6wNn/hhZfjcrxLWhU/0sDJ8ogeXMwHCBwgfM/JwtWvuB8NaEL41dGSN3AQpj/GnHQAyl/D73cuB7NTK6+aFm+oWEc4xepW3+PXz/8fff/SzSeNm9m3kfSYzbm9rR0zGQ6FJ49L6e+RXzERzPf0z8hNFFJyvJqM+R1M+xxPOmWwO6yab69YLvSX57sPioIikbTPRfLx9AdgdrubK4zTmAAAALXRFWHRTb2Z0d2FyZQBieS5ibG9vZGR5LmNyeXB0by5pbWFnZS5QTkcyNEVuY29kZXKoBn/uAAAAAElFTkSuQmCC');
+    --ui-sq:url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAC0AAAAxCAYAAABODiB6AAABhUlEQVR42u3a0UoCQRQG4PNmPUKP4GNUmNZFBRUhUWhdpLuFQe2KyYLLUiKEWW5JUaR01SP0CJP/2iwlWHsTewbPwA9nZm4+hmVgdoboqw3C87nhfa3y2qu1kbd+XaUdbYELPvreMMgB+VfgHIN7bkYP3gZFdemsR2lYC6lHW+CK4SMvDUP3EZ1rr8ACOi3wReiRl1AMQiee7HobKvQ31Uu7kHrggEfb9GqTLjDo2YsssJOBayoa4Yj+daUFLWhB/38egi2z0ADr7c4I9CTYCPRTa0f51axZaJ2Wsyq7h6AFLWhBC1rQghb0bKLxR8c4NEd4IjQ3eCI0zmY4oxmD5gZOhOYGln1a0DOBfu6eRUWzmo8mOo01VmB44IIPTnjp7sqKOjfNPda3W/DBCS9dnG7Hy871Wk5fxyHw0snhiuoER8qEG1s44SW7lP9A4bu7Sn/f3AIXfHDCS8cHuTo6pgReKu9n501Cl4tL49cIVilXMQEM54/nE3Yxm7FLy+8csXDBp62fMYdHoSPDkfQAAAAtdEVYdFNvZnR3YXJlAGJ5LmJsb29kZHkuY3J5cHRvLmltYWdlLlBORzI0RW5jb2RlcqgGf+4AAAAASUVORK5CYII=');
+    --lt-ink:#4a3416; --lt-ink2:#7a5626; --lt-head:#6a4718; --lt-line:#c9a86a;
+  }
+  body{background:radial-gradient(130% 95% at 50% 0%,#f6ecd3 0%,#ecdcb4 55%,#e2cc98 100%) fixed;color:var(--lt-ink)}
+  /* верхняя панель — остаётся прозрачно-синей поверх карты */
+  /* контейнеры-панели */
+  .panel{border:17px solid transparent;border-image:var(--ui-panel) 16 fill / 16px stretch;
+    background:none;border-radius:0}
+  .panel::before,.panel::after{display:none}
+  .panel h3{color:var(--lt-head)}
+  .team.left h3{color:#3f8f52}.team.right h3{color:#b8453f}
+  .vs{color:#8a5a1e}
+  .tabsm .t{border:11px solid transparent;border-image:var(--ui-btn) 16 22 fill / 11px 16px stretch;background:none;color:#5a3d1c;border-radius:0}
+  .tabsm .t.on{border-image:var(--ui-btnp) 16 22 fill / 11px 16px stretch;color:#3a2405;font-weight:700}
+  /* слоты формации */
+  .slot{border:13px solid transparent;border-image:var(--ui-inset) 16 fill / 12px stretch;background:none;border-radius:0}
+  .slot.sel{filter:drop-shadow(0 0 4px #e0a12e)}
+  .slot .nm{background:linear-gradient(transparent,#3a250bcc 60%);color:#fff0cf}
+  .slot .idx{color:#8a6a3599}
+  /* карточки героев — рамка-картинка сама по себе, без бежевой подложки */
+  .card{border:0;background:none;border-radius:0;overflow:hidden}
+  .card:hover{transform:translateY(-3px)}
+  /* нижняя навигация */
+  #bottomnav{border:12px solid transparent;border-image:var(--ui-panel) 16 fill / 12px stretch;
+    background:none}
+  .nav{color:#8a6a38;border-left-color:rgba(0,0,0,.06)}
+  .nav.on{color:#a5661e;background:rgba(201,161,90,.1)}
+  .nav.on .ni{filter:drop-shadow(0 0 5px #e0a12e)}
+  .nav.on::after{background:linear-gradient(90deg,transparent,#a5661e,transparent)}
+  .hint{color:#7a5626}
+  /* resbar — остаётся прозрачно-синим поверх карты */
+  /* город в светлой теме */
+  .city-map{background:#0a1020}
+  /* панель управления боем */
+  .bar{color:#5a3d1c}
+  .bar label{color:#7a5626;opacity:1}
+  .bar button,.bar select{border:11px solid transparent;border-image:var(--ui-btn) 16 22 fill / 10px 15px stretch;
+    background:none;color:#4a3416;border-radius:0}
+  .bar button:hover,.bar select:hover{border-image:var(--ui-btnp) 16 22 fill / 10px 15px stretch;background:none}
+  .bar button.on{border-image:var(--ui-btnp) 16 22 fill / 10px 15px stretch;color:#3a2405;font-weight:700}
+  #wrap{border-bottom:none;border-radius:12px;overflow:hidden;box-shadow:0 4px 14px #0003}
+  /* заглушки */
+  .soon h2{color:#8a5a1e}.soon p{color:#7a5626}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="starGold" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff3b0"/><stop offset="45%" stop-color="#ffcf49"/>
+    <stop offset="100%" stop-color="#e08c17"/>
+  </linearGradient>
+  <linearGradient id="starEmpty" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#5a4a3a"/><stop offset="100%" stop-color="#3a2e22"/>
+  </linearGradient>
+</defs></svg>
+<div id="app">
+  <!-- ВЕРХНЯЯ ПАНЕЛЬ -->
+  <div id="topbar">
+    <div class="profile" id="profileBtn">
+      <div class="ava">⚔<span class="lvl" id="plevel">7</span></div>
+      <div class="pname"><b id="pname">Commander</b><div class="xp"><i id="pxp"></i></div></div>
+    </div>
+    <div class="cur">
+      <div class="cap"><span class="ic">🪙</span><b id="curGold">0</b></div>
+      <div class="cap"><span class="ic">💎</span><b id="curGems">0</b></div>
+      <div class="cap"><span class="ic">⚡</span><b id="curEnergy">30/30</b></div>
+      <div class="topicons">
+        <div class="tico" id="mailBtn">📩<span class="badge" id="mailBadge">2</span></div>
+        <div class="tico" id="setBtn">⚙️</div>
+      </div>
+    </div>
+  </div>
+  <!-- ПАНЕЛЬ РЕСУРСОВ -->
+  <div id="resbar">
+    <div class="res-chip"><span class="ri">🪵</span><b id="resWood">0</b></div>
+    <div class="res-chip"><span class="ri">🪨</span><b id="resStone">0</b></div>
+    <div class="res-chip"><span class="ri">⛏</span><b id="resIron">0</b></div>
+    <div class="res-chip"><span class="ri">🎴</span><b id="resSummonCards">0</b></div>
+  </div>
+
+  <div id="views">
+    <!-- HOME (CITY MAP) -->
+    <div class="view on" id="homeView">
+      <div class="city-map" id="cityMap">
+        <div class="city-map__canvas" id="cityCanvas">
+          <div id="cityBuildings"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- БОЙ -->
+    <div class="view" id="battleView">
+      <div id="wrap"><canvas id="stage"></canvas></div>
+      <div class="bar">
+        <button class="speed-orb" id="speedOrb" data-speed="1"><span class="speed-orb__x">×</span><span class="speed-orb__n">1</span></button>
+        <button id="restart" class="ctl-orb">↻</button>
+        <button id="mute" class="ctl-orb on">🔊</button>
+      </div>
+    </div>
+
+    <!-- ГЕРОИ -->
+    <div class="view" id="heroesView">
+      <div class="tabsm"><div class="t on" data-htab="form">Formation</div><div class="t" data-htab="coll">Collection</div></div>
+      <div class="panel" id="formPanel">
+        <div id="formation">
+          <div class="team left"><h3>Your Team</h3><div class="slots" data-side="left"></div></div>
+          <div class="vs">VS</div>
+          <div class="team right"><h3>Enemy</h3><div class="slots" data-side="right"></div></div>
+        </div>
+        <p class="hint">Select a slot, then pick a hero below. One hero per slot.</p>
+      </div>
+      <button id="toBattle" class="on">⚔ To Battle!</button>
+      <div class="panel"><h3>All Heroes</h3><div id="roster"></div></div>
+    </div>
+
+    <!-- ПРИЗЫВ -->
+    <div class="view" id="summonView">
+      <div class="altar">
+        <div class="altar__top"><h3>✨ Hero Summon</h3></div>
+        <div class="altar__tabs">
+          <button class="altar__tab altar__tab--crystal on" data-altar="crystal">💎 Crystal Altar</button>
+          <button class="altar__tab altar__tab--gold" data-altar="gold">🪙 Gold Altar</button>
+        </div>
+
+        <!-- Кристальный -->
+        <div id="altarCrystal">
+          <div class="altar__banner">
+            <span class="altar__banner-icon">💎</span>
+            <div class="altar__banner-title">Crystal Altar</div>
+            <div class="altar__banner-sub">Increased chance of Epic and Legendary heroes</div>
+          </div>
+          <div class="altar__pity">
+            <div class="altar__pity-head">
+              <span class="altar__pity-label">🎁 Legendary guarantee</span>
+              <span class="altar__pity-count" id="pityCountCrystal">0/90</span>
+            </div>
+            <div class="altar__pity-bar"><div class="altar__pity-fill altar__pity-fill--crystal" id="pityBarCrystal" style="width:0%"></div></div>
+            <div class="altar__guarantee">Guaranteed Legendary in 90 summons</div>
+          </div>
+          <div class="altar__odds-title">Summon rates</div>
+          <div class="altar__odds" id="oddsCrystal">
+            <div class="altar__odd"><span class="altar__odd-name legendary">⚡ Legendary</span><span class="altar__odd-pct">3%</span></div>
+            <div class="altar__odd"><span class="altar__odd-name epic">✦ Epic</span><span class="altar__odd-pct">12%</span></div>
+            <div class="altar__odd"><span class="altar__odd-name rare">● Rare</span><span class="altar__odd-pct">35%</span></div>
+            <div class="altar__odd"><span class="altar__odd-name common">○ Common</span><span class="altar__odd-pct">50%</span></div>
+          </div>
+          <div class="altar__btns">
+            <button class="altar__btn altar__btn--crystal" onclick="doPremiumSummon(1)">
+              <span class="altar__btn-label">Summon ×1</span>
+              <span class="altar__btn-cost">100 💎</span>
+            </button>
+            <button class="altar__btn altar__btn--crystal" onclick="doPremiumSummon(10)">
+              <span class="altar__btn-label">Summon ×10</span>
+              <span class="altar__btn-cost">900 💎</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Золотой -->
+        <div id="altarGold" style="display:none">
+          <div class="altar__banner">
+            <span class="altar__banner-icon">🪙</span>
+            <div class="altar__banner-title">Gold Altar</div>
+            <div class="altar__banner-sub">Gold summon — available to all</div>
+          </div>
+          <div class="altar__pity">
+            <div class="altar__pity-head">
+              <span class="altar__pity-label">🎁 Rare+ guarantee</span>
+              <span class="altar__pity-count" id="pityCountGold">0/30</span>
+            </div>
+            <div class="altar__pity-bar"><div class="altar__pity-fill altar__pity-fill--gold" id="pityBarGold" style="width:0%"></div></div>
+            <div class="altar__guarantee" style="color:#e0a83a">Guaranteed Rare+ in 30 summons</div>
+          </div>
+          <div class="altar__odds-title">Summon rates</div>
+          <div class="altar__odds" id="oddsGold">
+            <div class="altar__odd"><span class="altar__odd-name legendary">⚡ Legendary</span><span class="altar__odd-pct">0.5%</span></div>
+            <div class="altar__odd"><span class="altar__odd-name epic">✦ Epic</span><span class="altar__odd-pct">5%</span></div>
+            <div class="altar__odd"><span class="altar__odd-name rare">● Rare</span><span class="altar__odd-pct">20%</span></div>
+            <div class="altar__odd"><span class="altar__odd-name uncommon">◆ Uncommon</span><span class="altar__odd-pct">35%</span></div>
+            <div class="altar__odd"><span class="altar__odd-name common">○ Common</span><span class="altar__odd-pct">39.5%</span></div>
+          </div>
+          <div class="altar__btns">
+            <button class="altar__btn altar__btn--gold" onclick="doSummon(1)">
+              <span class="altar__btn-label">Summon ×1</span>
+              <span class="altar__btn-cost">300 🪙</span>
+            </button>
+            <button class="altar__btn altar__btn--gold" onclick="doSummon(10)">
+              <span class="altar__btn-label">Summon ×10</span>
+              <span class="altar__btn-cost">2500 🪙</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- МАГАЗИН -->
+    <div class="view" id="shopView">
+      <div class="real-shop">
+        <div class="real-shop__top"><h3>🛒 Shop</h3></div>
+
+        <div class="real-shop__section-title">💰 Resources</div>
+        <div class="shop-row">
+          <div class="shop-row__icon-box">🪙</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">500 gold</p>
+            <p class="shop-row__desc">Boost your treasury</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy" onclick="buyShopItem('gold500')">💎 50</button>
+          </div>
+        </div>
+        <div class="shop-row">
+          <div class="shop-row__icon-box">🪙</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">2,000 gold</p>
+            <p class="shop-row__desc">Gold chest</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy" onclick="buyShopItem('gold2000')">💎 180</button>
+          </div>
+        </div>
+        <div class="shop-row">
+          <div class="shop-row__icon-box">🪙</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">10,000 gold</p>
+            <p class="shop-row__desc">Gold coffer</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy" onclick="buyShopItem('gold10k')">💎 800</button>
+          </div>
+        </div>
+
+        <div class="real-shop__section-title">⭐ Special offers</div>
+        <div class="shop-row highlight">
+          <div class="shop-row__icon-box">🎁</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">Starter pack</p>
+            <div class="shop-row__items">
+              <span class="shop-row__item">🪙</span>
+              <span class="shop-row__item">💎</span>
+              <span class="shop-row__item">🦸</span>
+            </div>
+            <p class="shop-row__desc">1000🪙 + 200💎 + 3 heroes</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy stars" onclick="buyShopItem('starter')">⭐ 49</button>
+          </div>
+        </div>
+        <div class="shop-row highlight">
+          <div class="shop-row__icon-box">⚡</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">Warrior pack</p>
+            <div class="shop-row__items">
+              <span class="shop-row__item">🪙</span>
+              <span class="shop-row__item">💎</span>
+              <span class="shop-row__item">👑</span>
+            </div>
+            <p class="shop-row__desc">5000🪙 + 500💎 + Legend</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy stars" onclick="buyShopItem('warrior')">⭐ 149</button>
+          </div>
+        </div>
+        <div class="shop-row highlight">
+          <div class="shop-row__icon-box">👑</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">King pack</p>
+            <div class="shop-row__items">
+              <span class="shop-row__item">🪙</span>
+              <span class="shop-row__item">💎</span>
+              <span class="shop-row__item">👑</span>
+            </div>
+            <p class="shop-row__desc">20000🪙 + 2000💎 + 3 Legends</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy stars" onclick="buyShopItem('king')">⭐ 449</button>
+          </div>
+        </div>
+
+        <div class="real-shop__section-title">⚡ Energy</div>
+        <div class="shop-row">
+          <div class="shop-row__icon-box">⚡</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">+10 energy</p>
+            <p class="shop-row__desc">Restore energy</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy" onclick="buyShopItem('energy10')">💎 20</button>
+          </div>
+        </div>
+        <div class="shop-row">
+          <div class="shop-row__icon-box">⚡</div>
+          <div class="shop-row__center">
+            <p class="shop-row__name">Full energy</p>
+            <p class="shop-row__desc">Restore to maximum</p>
+          </div>
+          <div class="shop-row__buy-col">
+            <button class="shop-row__buy" onclick="buyShopItem('energyfull')">💎 50</button>
+          </div>
+        </div>
+        <div style="height:10px"></div>
+      </div>
+    </div>
+
+    <!-- СОБЫТИЯ -->
+    <div class="view" id="eventsView">
+      <div class="panel" style="margin:8px 4px">
+        <h3>🏆 Events & Arena</h3>
+        <div class="event-card">
+          <div class="event-icon">⚔️</div>
+          <div class="event-info"><b>PvP Arena</b><p>Fight other players. Season #1</p></div>
+          <div class="event-status open">Open</div>
+        </div>
+        <div class="event-card">
+          <div class="event-icon">🐉</div>
+          <div class="event-info"><b>World Boss</b><p>Join forces with others</p></div>
+          <div class="event-status soon-s">Soon</div>
+        </div>
+        <div class="event-card">
+          <div class="event-icon">🏰</div>
+          <div class="event-info"><b>Trial Tower</b><p>Complete 100 floors for rewards</p></div>
+          <div class="event-status soon-s">Soon</div>
+        </div>
+        <div class="event-card">
+          <div class="event-icon">🎪</div>
+          <div class="event-info"><b>Daily Quests</b><p>Complete quests for prizes</p></div>
+          <div class="event-status open">3/5</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- РЫНОК (ОБМЕННИК) -->
+    <div class="view" id="marketView">
+      <div class="xchg" id="exchangePanel">
+        <!-- Обмен ресурсов -->
+        <section class="xchg-card">
+          <header class="xchg-card__head">
+            <h3 class="xchg-card__title">🔄 Resource Exchange</h3>
+            <span class="xchg-rate">Rate: 10 → 1</span>
+          </header>
+          <div class="xchg-swap">
+            <div class="xchg-side">
+              <span class="xchg-side__cap">Give</span>
+              <span class="xchg-side__val"><span id="xchgFromIcon">🪵</span> <b id="xchgGiveVal">0</b></span>
+            </div>
+            <span class="xchg-arrow">→</span>
+            <div class="xchg-side xchg-side--get">
+              <span class="xchg-side__cap">Receive</span>
+              <span class="xchg-side__val"><span id="xchgToIcon">🪙</span> <b id="xchgGetVal">0</b></span>
+            </div>
+          </div>
+          <div class="xchg-row">
+            <span class="xchg-row__label">Give:</span>
+            <div class="xchg-chips" id="xchgFromChips">
+              <button class="xchg-chip on" data-xfrom="wood">🪵 Wood</button>
+              <button class="xchg-chip" data-xfrom="stone">🪨 Stone</button>
+              <button class="xchg-chip" data-xfrom="iron">⛏ Iron</button>
+            </div>
+          </div>
+          <div class="xchg-row">
+            <span class="xchg-row__label">Receive:</span>
+            <div class="xchg-chips" id="xchgToChips">
+              <button class="xchg-chip on" data-xto="gold">🪙 Gold</button>
+              <button class="xchg-chip" data-xto="wood">🪵 Wood</button>
+              <button class="xchg-chip" data-xto="stone">🪨 Stone</button>
+              <button class="xchg-chip" data-xto="iron">⛏ Iron</button>
+            </div>
+          </div>
+          <div class="xchg-quick">
+            <button class="xchg-quick__btn" data-xpct="25">25%</button>
+            <button class="xchg-quick__btn" data-xpct="50">50%</button>
+            <button class="xchg-quick__btn" data-xpct="100">All</button>
+            <input type="range" class="xchg-slider" id="xchgSlider" min="0" max="0" step="10" value="0">
+          </div>
+          <footer class="xchg-card__foot">
+            <div class="xchg-limit">
+              <span class="xchg-limit__text" id="xchgLimitText">Daily limit: 10,000 / 10,000</span>
+              <span class="xchg-limit__bar"><i id="xchgLimitBar" style="width:100%"></i></span>
+            </div>
+            <button class="xchg-go" id="xchgSwapBtn" disabled>Exchange</button>
+          </footer>
+        </section>
+
+        <!-- Лавка: карты призыва за ресурсы -->
+        <section class="xchg-card">
+          <header class="xchg-card__head">
+            <h3 class="xchg-card__title">🃏 Market Stall</h3>
+          </header>
+          <p class="xchg-note">Exchange resources for summon cards and gems</p>
+          <div class="xchg-recipe" data-recipe="summonCard">
+            <span class="xchg-recipe__img">🎴</span>
+            <div class="xchg-recipe__body">
+              <span class="xchg-recipe__name">Summon Card <b class="xchg-recipe__gain">🎴 +1</b></span>
+              <span class="xchg-recipe__cost">🪵 500 · 🪨 500</span>
+              <span class="xchg-recipe__note">Used for summoning</span>
+            </div>
+            <button class="xchg-go" onclick="craftRecipe('summonCard')">Buy</button>
+          </div>
+          <div class="xchg-recipe" data-recipe="gems50">
+            <span class="xchg-recipe__img">💎</span>
+            <div class="xchg-recipe__body">
+              <span class="xchg-recipe__name">Gems <b class="xchg-recipe__gain">💎 +50</b></span>
+              <span class="xchg-recipe__cost">🪙 2000</span>
+              <span class="xchg-recipe__note">Convert gold to gems</span>
+            </div>
+            <button class="xchg-go" onclick="craftRecipe('gems50')">Buy</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- РЕЙТИНГ -->
+    <div class="view" id="ratingView">
+      <div class="panel" style="margin:8px 4px">
+        <h3>📊 Player Rankings</h3>
+        <div class="tabsm" style="margin-top:8px">
+          <div class="t on" data-rtab="power">By Power</div>
+          <div class="t" data-rtab="wins">By Wins</div>
+        </div>
+        <div id="leaderboardList" style="margin-top:10px"></div>
+        <p class="hint" id="lbHint">Loading...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПАНЕЛЬ ЗДАНИЯ -->
+  <div class="bld-panel" id="bldPanel" hidden>
+    <div class="bld-panel__head">
+      <div class="bld-panel__emoji" id="bldEmoji"></div>
+      <div class="bld-panel__info">
+        <div class="bld-panel__name" id="bldName"></div>
+        <div class="bld-panel__lvl" id="bldLvl"></div>
+      </div>
+      <button class="bld-panel__close" id="bldClose">✕</button>
+    </div>
+    <div class="bld-panel__body">
+      <div class="bld-panel__desc" id="bldDesc"></div>
+      <div class="bld-panel__stats" id="bldStats"></div>
+      <div id="bldUpgradeArea"></div>
+    </div>
+  </div>
+
+  <!-- ДЕТАЛИ ГЕРОЯ (книга-пергамент) -->
+  <div id="heroModal" hidden>
+    <div class="book">
+      <button class="hclose" id="hclose">✕</button>
+      <div class="hname" id="hmName">Name</div>
+      <div class="hdiv">◆ ─────────────── ◆</div>
+      <div class="hstars" id="hmStars">★★★★★</div>
+      <div class="hmain">
+        <div class="hclasses" id="hmClasses"></div>
+        <div class="hart"><img id="hmArt" src="" alt=""></div>
+      </div>
+      <div class="hskills" id="hmSkills"></div>
+      <div class="hlvlrow"><span id="hmLvl">Lv. 1</span><span id="hmCap">Troop capacity: 3000</span></div>
+      <div class="hstats" id="hmStats"></div>
+      <div class="hactions">
+        <button class="hbtn place" id="hmPlace">⚔ To Team</button>
+        <button class="hbtn up" id="hmUp">Upgrade · 60💰</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- НИЖНЯЯ НАВИГАЦИЯ -->
+  <div id="bottomnav">
+    <button class="nav" data-view="heroes"><span class="ni">🛡</span><span class="nl">Heroes</span></button>
+    <button class="nav" data-view="shop"><span class="ni">🛒</span><span class="nl">Shop</span></button>
+    <button class="nav on" data-view="home"><span class="ni">⚔</span><span class="nl">Battle</span></button>
+    <button class="nav" data-view="market"><span class="ni">🔄</span><span class="nl">Market</span></button>
+    <button class="nav" data-view="summon"><span class="ni">✨</span><span class="nl">Summon</span></button>
+  </div>
+</div>
+
+<script type="module" src="engine.js?v=24"></script>
+</body>
+</html>

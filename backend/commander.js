@@ -1,0 +1,70 @@
+/**
+ * Командир отряда (2.1.x, заказ владельца).
+ *
+ * Референс-механика (как «Ведущий Пехотинец/Маг» в игре-образце): один герой в
+ * отряде — КОМАНДИР. Его умения-баффы усиливают ВЕСЬ отряд (атака/защита), а
+ * герои поддержки и танки вместо этого баффают себя и командира — «кормят»
+ * лидера.
+ *
+ * Кто может быть командиром: только атакующие роли (маг, кавалерия, ассасин,
+ * лучник). Танки и саппорты — нет: они играют роль опоры и питают командира.
+ * Роль-нейтрального «aoe» в ростере нет — AoE это свойство навыка, поэтому
+ * гейт идёт по combatRole, как в образце (пехота/маг).
+ *
+ * Командир — ОТДЕЛЬНАЯ метка, а не позиция в строю: формация перед/тыл
+ * (formation.js) остаётся как есть (танк держит перёд), а командиром становится
+ * ближайший к первому слоту атакующий герой. Так две системы не конфликтуют.
+ */
+
+/** Атакующие роли — только они могут вести отряд. */
+const COMMANDER_ROLES = Object.freeze(['mage', 'cavalry', 'assassin', 'archer']);
+const COMMANDER_ROLE_SET = new Set(COMMANDER_ROLES);
+
+/** Роли опоры — командиром быть не могут, баффают себя и командира. */
+const SUPPORT_ROLES = Object.freeze(['tank', 'support']);
+const SUPPORT_ROLE_SET = new Set(SUPPORT_ROLES);
+
+function isCommanderRole(role) {
+  return COMMANDER_ROLE_SET.has(String(role || '').toLowerCase());
+}
+
+function isSupportRole(role) {
+  return SUPPORT_ROLE_SET.has(String(role || '').toLowerCase());
+}
+
+/**
+ * Назначить командира отряда: ближайший к первому слоту атакующий герой.
+ *
+ * team — бойцы В ПОРЯДКЕ СЛОТОВ (как их отдаёт orderByFormation/prep). Ставит
+ * fighter.isCommander на ровно одного бойца (или ни на кого, если атакующих
+ * нет). Возвращает командира или null.
+ */
+function designateCommander(team) {
+  const list = Array.isArray(team) ? team : [];
+  for (const f of list) if (f) f.isCommander = false;
+  let commander = null;
+  for (const f of list) {
+    if (f && isCommanderRole(f.role)) { commander = f; break; }
+  }
+  if (commander) commander.isCommander = true;
+  return commander;
+}
+
+/**
+ * Может ли герой быть командиром по его роли (для UI: значок и подсказка).
+ * Принимает объект героя (combatRole/role) либо строку роли.
+ */
+function heroCanCommand(hero) {
+  if (!hero) return false;
+  if (typeof hero === 'string') return isCommanderRole(hero);
+  return isCommanderRole(hero.combatRole || hero.role);
+}
+
+module.exports = {
+  COMMANDER_ROLES,
+  SUPPORT_ROLES,
+  isCommanderRole,
+  isSupportRole,
+  designateCommander,
+  heroCanCommand,
+};

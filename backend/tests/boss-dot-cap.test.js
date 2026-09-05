@@ -79,8 +79,13 @@ function buildWorldBoss({ capDotTicks = true } = {}) {
   };
 }
 
-// ДоT-носитель: у infernal_war_god burn на трёх навыках (Hellsplitter и др.).
-const CASTER = 'infernal_war_god';
+// DoT-носитель нового ростера: у ba_ember burn на двух навыках (Flame Edge,
+// Fire Whirlwind). Важно: его пассивка (aegisgen) даёт только DEF/HP и НЕ
+// мутирует str/int/acc — поэтому кап, посчитанный по «сырому» прототипу,
+// совпадает с капом в бою. Герои с passiveAtk/passiveCrit (infernal_war_god
+// с berserk и др.) здесь не подходят: applyPassives поднимает статы при
+// входе в бой, и боевой кап честно вырастает вместе с ожидаемым ударом.
+const CASTER = 'ba_ember';
 const SEEDS = 60;
 
 function collectTicks(result) {
@@ -114,10 +119,10 @@ describe('boss DoT cap', () => {
     // прежний коридор [0.5, 2.5] × 1.2% maxHp больше не верхняя граница. Новый
     // потолок — агрегатный кап DOT_TICK_CAP_PCT (4.5% maxHp за раунд); именно он,
     // а не наш босс-кап, ограничивает тик по героям.
-    const target = buildFighter('sanguine_bulwark');
+    const target = buildFighter('ba_warlord');
     let ticks = 0;
     for (let i = 0; i < SEEDS; i++) {
-      const r = simulateBattle([buildFighter(CASTER)], [buildFighter('sanguine_bulwark')], null, { seed: 32000 + i });
+      const r = simulateBattle([buildFighter(CASTER)], [buildFighter('ba_warlord')], null, { seed: 32000 + i });
       for (const t of collectTicks(r)) {
         ticks += 1;
         // Добивающий тик логирует лишь остаток HP цели — в коридор не входит.
@@ -185,7 +190,7 @@ describe('boss DoT cap', () => {
   });
 
   it('expectedHitForDotCap: ролевая развязка str/int как в baseDamage', () => {
-    const mage = buildFighter('crimson_throne_queen');
+    const mage = buildFighter('ba_soulbinder');
     const e = expectedHitForDotCap(mage);
     // у мага считается от int, а не от str
     const fromInt = (mage.stats.int * 1.8 + mage.stats.str * 1.1) * (mage.damageMult || 1);
@@ -226,7 +231,7 @@ describe('наблюдаемость капа: счётчики тиков в р
   it('цель без capDotTicks: тики идут, урезанных капом — 0', () => {
     let total = 0;
     for (let i = 0; i < SEEDS; i++) {
-      const r = simulateBattle([buildFighter(CASTER)], [buildFighter('sanguine_bulwark')], null, { seed: 36000 + i });
+      const r = simulateBattle([buildFighter(CASTER)], [buildFighter('ba_warlord')], null, { seed: 36000 + i });
       assert.equal(r.dotTicksCapped, 0, 'без флага кап не должен срабатывать');
       total += r.dotTicksTotal;
     }

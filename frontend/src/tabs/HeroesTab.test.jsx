@@ -7,6 +7,7 @@ vi.mock('../utils/api.js', () => ({ api: vi.fn(() => Promise.resolve({})) }));
 
 import HeroesTab, { CodexCard, HeroCodex, ExpertiseSection } from './HeroesTab';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
+import { CODEX_FILTERS } from '../app/gameUiShared';
 import { InfoProvider } from '../components/InfoTooltip';
 import { I18nProvider } from '../i18n';
 
@@ -16,22 +17,26 @@ const sampleHero = HEROES_CATALOG[0];
 const renderCodex = (props) => render(<InfoProvider><HeroCodex {...props} /></InfoProvider>);
 
 describe('HeroesTab · CodexCard (selection & states)', () => {
+  // WIP 04.09: CodexCard — это ArenaHeroCard (div.ba-card с onClick, без
+  // role="button"). Интент прежний: карточка рендерит героя, клик выбирает,
+  // состояния selected/locked видны и ведут себя корректно.
   it('renders a hero and fires onClick when selected', () => {
     const onClick = vi.fn();
     render(<CodexCard hero={sampleHero} onClick={onClick} />);
-    fireEvent.click(screen.getByRole('button'));
+    fireEvent.click(document.querySelector('.ba-card'));
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
   it('reflects the selected state with a class', () => {
     render(<CodexCard hero={sampleHero} onClick={() => {}} selected />);
-    expect(document.querySelector('.cdx-card').className).toMatch(/selected|cdx-card--selected|active/i);
+    expect(document.querySelector('.ba-card').className).toMatch(/selected/i);
   });
 
   it('a locked/disabled card does not fire onClick', () => {
     const onClick = vi.fn();
     render(<CodexCard hero={sampleHero} onClick={onClick} disabled locked />);
-    fireEvent.click(screen.getByRole('button'));
+    expect(document.querySelector('.ba-card').className).toMatch(/ba-card--locked/);
+    fireEvent.click(document.querySelector('.ba-card'));
     expect(onClick).not.toHaveBeenCalled();
   });
 });
@@ -40,24 +45,29 @@ describe('HeroesTab · HeroCodex (filtering, empty, list)', () => {
   it('lists the full catalog under the "all" filter', () => {
     renderCodex({ ownedTemplateIds: new Set() });
     // One card per catalog hero (roles/rarity vary; count the cards).
-    const cards = document.querySelectorAll('.cdx-card');
+    // WIP 04.09: карточки — ArenaHeroCard (.ba-card вместо .cdx-card).
+    const cards = document.querySelectorAll('.ba-card');
     expect(cards.length).toBe(HEROES_CATALOG.length);
   });
 
   it('changing the filter narrows the list (and never exceeds the full set)', () => {
     renderCodex({ ownedTemplateIds: new Set() });
-    const full = document.querySelectorAll('.cdx-card').length;
+    const full = document.querySelectorAll('.ba-card').length;
     const filterBtns = document.querySelectorAll('.cdx-filter-btn');
     expect(filterBtns.length).toBeGreaterThan(1);
-    // Click a non-"all" filter; the visible cards must be a subset.
-    fireEvent.click(filterBtns[filterBtns.length - 1]);
-    const narrowed = document.querySelectorAll('.cdx-card').length;
-    expect(narrowed).toBeLessThanOrEqual(full);
+    // Кликаем фильтр редкости (ряд классов WIP 04.09 пока пуст — у героев
+    // каталога нет поля classes, см. elementFilters.test): список должен
+    // сузиться, но не опустеть — у legendary в каталоге есть герои.
+    const legendaryIdx = CODEX_FILTERS.findIndex((f) => f.key === 'legendary');
+    fireEvent.click(filterBtns[legendaryIdx]);
+    const narrowed = document.querySelectorAll('.ba-card').length;
+    expect(narrowed).toBeLessThan(full);
+    expect(narrowed).toBeGreaterThan(0);
   });
 
   it('selecting a card opens its detail view', () => {
     renderCodex({ ownedTemplateIds: new Set([sampleHero.templateId]) });
-    const firstCard = document.querySelector('.cdx-card');
+    const firstCard = document.querySelector('.ba-card');
     fireEvent.click(firstCard);
     // CodexDetail mounts a close control when a hero is selected.
     expect(document.querySelector('.codex-detail, .cdx-detail, [class*="detail"]')).toBeTruthy();
@@ -68,7 +78,7 @@ describe('HeroesTab · HeroCodex (filtering, empty, list)', () => {
     const { container } = renderCodex({ ownedTemplateIds: owned });
     // The component computes ownedCount; at minimum it renders without crashing
     // and the catalog cards are present.
-    expect(container.querySelectorAll('.cdx-card').length).toBe(HEROES_CATALOG.length);
+    expect(container.querySelectorAll('.ba-card').length).toBe(HEROES_CATALOG.length);
   });
 });
 
@@ -194,7 +204,9 @@ describe('HeroesTab · отряд по слотам', () => {
     const picker = document.querySelector('.squad-picker');
     const pick = [...picker.querySelectorAll('.squad-picker__hero')]
       .find((b) => b.textContent.includes(heroes[3].name));
-    fireEvent.click(pick);
+    // WIP 04.09: обёртка .squad-picker__hero — div, кликабельна сама карточка
+    // ArenaHeroCard (.ba-card) внутри неё.
+    fireEvent.click(pick.querySelector('.ba-card'));
     expect(onSquadsUpdate).toHaveBeenCalledWith([
       ['h4', 'h2', null], [null, null, null], [null, null, null],
     ]);

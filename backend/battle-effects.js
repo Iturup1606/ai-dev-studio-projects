@@ -25,8 +25,9 @@ const STATUS_DURATIONS = {
 
 const OFFENSIVE_STATUSES = new Set([
   'burn', 'poison', 'stun', 'freeze', 'silence', 'blind', 'curse', 'slow', 'mark', 'anti_heal', 'dot',
+  'bleed', 'wither', 'expose',
 ]);
-const FRIENDLY_STATUSES = new Set(['regen', 'shield', 'buff', 'buff_crit', 'taunt', 'evasion']);
+const FRIENDLY_STATUSES = new Set(['regen', 'shield', 'buff', 'buff_crit', 'taunt', 'evasion', 'fortify', 'immune', 'vamp']);
 /** CC / control that must stay on utility skills for log + FX (not converted to regen). */
 const UTILITY_KEEP_STATUSES = new Set([
   'silence', 'blind', 'slow', 'mark', 'curse', 'anti_heal', 'stun', 'freeze', 'taunt', 'evasion',

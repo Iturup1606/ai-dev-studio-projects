@@ -33,11 +33,26 @@ function check(dir, ids, ext = 'webp') {
   return errors;
 }
 
+// Battle-arena: фоны и VFX-листы донора. Пути VFX вычитываются из реестра
+// frontend/src/data/battleArenaVfx.js — добавил лист в реестр, аудит сам
+// начнёт требовать файл на диске.
+const BATTLE_ARENA_BG = ['forest', 'desert'];
+const VFX_REGISTRY = fs.readFileSync(
+  path.join(ROOT, 'frontend/src/data/battleArenaVfx.js'),
+  'utf8',
+);
+const vfxFiles = [...VFX_REGISTRY.matchAll(/VFX_BASE\}\/([\w.-]+\.webp)/g)].map((m) => m[1]);
+
 const errors = [
   ...check('materials', MATERIALS),
   ...check('crafted', CRAFTED),
   ...check('amulets', AMULETS),
   ...check('buildings', BUILDINGS),
+  ...check('battle-arena/bg', BATTLE_ARENA_BG),
+  ...vfxFiles.map((f) => {
+    const p = path.join(PUB, 'battle-arena/vfx', f);
+    return fs.existsSync(p) && fs.statSync(p).size > 0 ? null : `battle-arena/vfx/${f}`;
+  }).filter(Boolean),
   ...EXTRA_RES.map((f) => {
     const p = path.join(PUB, 'ui/res', `${f}.webp`);
     return fs.existsSync(p) ? null : `ui/res/${f}.webp`;
@@ -57,4 +72,4 @@ if (errors.length) {
   errors.forEach((e) => console.error('  -', e));
   process.exit(1);
 }
-console.log(`[audit-misc-assets] OK — ${MATERIALS.length + CRAFTED.length + AMULETS.length + BUILDINGS.length + EXTRA_RES.length + BOSS_CHESTS.length + UI_MISC_ICONS.length} assets`);
+console.log(`[audit-misc-assets] OK — ${MATERIALS.length + CRAFTED.length + AMULETS.length + BUILDINGS.length + EXTRA_RES.length + BOSS_CHESTS.length + UI_MISC_ICONS.length + BATTLE_ARENA_BG.length + vfxFiles.length} assets`);

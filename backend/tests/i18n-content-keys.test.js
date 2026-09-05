@@ -97,11 +97,22 @@ test('pve-monsters: монстры и скилы имеют ключи; боев
   for (const s of pveMonsters.DEFAULT_MONSTER_SKILLS) {
     assertKey(s.nameKey, new RegExp(`^monster\\.skill\\.default\\.${s.slot}$`), `default skill ${s.slot} nameKey`);
   }
+  // 2.1.x: рядовые этажи строятся из героев battle-arena. Имя героя и ключи его
+  // навыков (heroSkill.<id>.<slot>.*) приходят из shared/heroes-config.json —
+  // тот же контракт, что у врагов Башни; monster.*-ключи несут только юниты
+  // монстров (мировые боссы).
+  const heroIds = new Set(require('../../shared/heroes-config.json').heroes.map((h) => h.heroId));
   const team = pveMonsters.buildEnemyHeroTeam({ pveTier: 5 }, { type: 'pve', floor: 3 });
-  assert.ok(team.length > 0, 'команда монстров собрана');
+  assert.ok(team.length > 0, 'команда врагов собрана');
   for (const u of team) {
-    assert.ok(u.nameKey, `юнит ${u.name} несёт nameKey`);
-    assert.ok(u.skills.every((s) => s.nameKey), `скилы юнита ${u.name} несут nameKey`);
+    if (u.unitType === 'hero') {
+      assert.ok(heroIds.has(u.templateId), `юнит ${u.name} — герой из каталога battle-arena`);
+      assert.ok(u.skills.length > 0, `у героя ${u.name} есть навыки`);
+      assert.ok(u.skills.every((s) => s.nameKey), `скилы героя ${u.name} несут nameKey`);
+    } else {
+      assert.ok(u.nameKey, `юнит ${u.name} несёт nameKey`);
+      assert.ok(u.skills.every((s) => s.nameKey), `скилы юнита ${u.name} несут nameKey`);
+    }
   }
 });
 

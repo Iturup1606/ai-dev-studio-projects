@@ -95,7 +95,7 @@ describe('beta rank rewards — автовыдача', () => {
     const tier = {
       id: 'custom',
       rewards: [
-        { type: 'heroCard', id: 'bloodline_militia_spearman' },
+        { type: 'heroCard', id: 'ba_dawnguard' },
         { type: 'heroSkin', id: 'skin_test' },
         { type: 'summonCards', amount: 3 },
       ],
@@ -103,8 +103,8 @@ describe('beta rank rewards — автовыдача', () => {
     const res = grantTierRewards(user, tier, makeResourceApplier(user), {
       seasonId: 's1', leaderboardId: 'power',
     });
-    assert.equal(backpackCount(user, 'card', 'bloodline_militia_spearman'), 1);
-    assert.deepEqual(res.granted.heroCards, ['bloodline_militia_spearman']);
+    assert.equal(backpackCount(user, 'card', 'ba_dawnguard'), 1);
+    assert.deepEqual(res.granted.heroCards, ['ba_dawnguard']);
     assert.ok(user.ownedCosmetics.includes('skin_test'));
     assert.deepEqual(res.granted.skins, ['skin_test']);
     assert.equal(user.resources.summonCards, 3);

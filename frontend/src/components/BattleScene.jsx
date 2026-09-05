@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import BattleSprite from './BattleSprite';
+import AnimatedSprite from './AnimatedSprite';
 import {
   resolveEntryFx,
   isOffensiveEntry,
@@ -23,55 +24,50 @@ import {
   GroundLineLive,
   RainStrikeLive,
   ImpactBurst2DLive,
+  SheetFxLive,
 } from './BattleFxLive';
+import { BATTLE_ARENA_VFX, BATTLE_ARENA_VFX_FPS, elementBurstVfx, statusVfxSheet } from '../data/battleArenaVfx';
 import BattleOutcomePanel from './BattleOutcomePanel';
 import { outcomeModeLabel } from '../utils/battleOutcome';
 import { entrySkillName, buildBattleNameResolver } from '../utils/battleLog';
-import { heroBattleSpriteUrl, isBattleArtUrl } from '../data/heroesCatalog';
+import { heroBattleSpriteUrl, isBattleArtUrl, HERO_LOCAL, HEROES_CATALOG } from '../data/heroesCatalog';
+import { heroCanCommand } from '../app/gameUiShared';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import { initVfx, playVfx, playVfxOnEach, playVfxTravel, playVfxDecal, playVfxFlash, playVfxGlow, configureVfx } from '../utils/vfx';
 import { skillFxFor, basicAttackFx } from '../utils/battleVfxMap';
 import './BattleScene.css';
 import './vfx.css';
 
-/** Фон арены: отдельный webp на биом, иначе blood-arena + CSS-грейд темы. */
-const BATTLE_BG_VER = '27';
-const BATTLE_BG_FALLBACK = 'blood-arena';
-const BATTLE_BG_THEMES = new Set([
-  'blood-arena', 'forest', 'desert', 'winter', 'ruins', 'pvp-castle', 'pvp-desert',
-  'siege-frost', 'siege-ash', 'siege-grove', 'siege-harbor', 'siege-crossroads', 'siege-throne',
-]);
-/** Themes that ship a dedicated webp (graded from blood-arena plate). */
-const BATTLE_BG_DEDICATED = new Set([
-  'blood-arena', 'forest', 'desert', 'winter', 'ruins', 'pvp-castle', 'pvp-desert',
-  'siege-frost', 'siege-ash', 'siege-grove', 'siege-harbor', 'siege-crossroads', 'siege-throne',
-]);
+/**
+ * Фон арены — плиты battle-arena (решение владельца: старые паки
+ * /images/battle-bg/ из ротации боя убраны, сами файлы остаются на диске —
+ * на них ссылаются sceneBackgrounds.js, worlds.js и backend asset-guard).
+ * forest — дефолтный боевой фон, desert — второй. Механика выбора прежняя:
+ * backend присылает battleMeta.backgroundTheme (тип боя/этаж/мир), клиент
+ * мапит старые slug'и тем на одну из двух плит.
+ */
+const BATTLE_BG_VER = '28';
+const BATTLE_BG_FALLBACK = 'forest';
+const BATTLE_BG_THEMES = new Set(['forest', 'desert']);
+/** Темы старой ротации, которые ложатся на песчаную плиту. */
+const BATTLE_BG_DESERT_THEMES = new Set(['desert', 'pvp-desert', 'siege-ash', 'ruins']);
 const BATTLE_BG_GROUND_LINE = {
-  'blood-arena': '52%',
-  forest: '48%',
-  desert: '50%',
-  winter: '48%',
-  ruins: '50%',
-  'pvp-castle': '50%',
-  'pvp-desert': '50%',
-  'siege-frost': '50%',
-  'siege-ash': '50%',
-  'siege-grove': '50%',
-  'siege-harbor': '50%',
-  'siege-crossroads': '50%',
-  'siege-throne': '50%',
+  forest: '58%',
+  desert: '58%',
 };
 
-const DEFAULT_BATTLE_BG = `/images/battle-bg/${BATTLE_BG_FALLBACK}.webp`;
+const DEFAULT_BATTLE_BG = `/images/battle-arena/bg/${BATTLE_BG_FALLBACK}.webp`;
 const MAX_GROUND_FX = 3;
 const MAX_IMPACT_FX = 4;
+const MAX_SHEET_FX = 6;
 
 function pickBattleBg(theme, _seedKey) {
   const q = `?v=${BATTLE_BG_VER}`;
   const raw = String(theme || BATTLE_BG_FALLBACK);
-  const slug = BATTLE_BG_THEMES.has(raw) ? raw : BATTLE_BG_FALLBACK;
-  const fileSlug = BATTLE_BG_DEDICATED.has(slug) ? slug : BATTLE_BG_FALLBACK;
-  const webp = `/images/battle-bg/${fileSlug}.webp${q}`;
+  const slug = BATTLE_BG_THEMES.has(raw)
+    ? raw
+    : (BATTLE_BG_DESERT_THEMES.has(raw) ? 'desert' : BATTLE_BG_FALLBACK);
+  const webp = `/images/battle-arena/bg/${slug}.webp${q}`;
   return { slug, theme: slug, jpg: webp, png: webp, webp, src: webp };
 }
 const ENEMY_ICONS = ['👹', '🐺', '💀'];
@@ -115,7 +111,12 @@ function handlerHasImpact(fn) {
  * Теперь разрыв заметный: обычный удар 19, крит 28, ульта 31. Размер и есть
  * главный сигнал «это был сильный удар», цвет работает вторым.
  */
-function classifyHit(entry) {
+export function classifyHit(entry) {
+  // Ответ на уклонение (isRiposte в логе бэка): раньше не читался фронтом и
+  // рендерился как обычная атака. Метка — иконка ↺ на числе урона, по образцу isCounter.
+  if (entry.isRiposte && entry.kind !== 'dodge' && entry.kind !== 'heal') {
+    return { color: '#7ec8ff', size: '20px', icon: '↺' };
+  }
   if (entry.isCounter && entry.kind !== 'dodge' && entry.kind !== 'heal') {
     return { color: '#ff9d3d', size: '21px', icon: '🪨' };
   }
@@ -123,17 +124,35 @@ function classifyHit(entry) {
     case 'dodge':    return { color: '#9aa3ad', size: '16px', icon: '💨' };
     case 'crit':     return { color: '#ff6b1a', size: '28px', icon: '💥' };
     case 'heal':     return { color: '#6fcf97', size: '20px', icon: '💚' };
+    case 'revive':   return { color: '#6fcf97', size: '20px', icon: '💚' };
     case 'regen':    return { color: '#6fcf97', size: '16px', icon: '💚' };
     case 'dot':
       // dotType от backend: яд — не «огонь»
       if (entry.dotType === 'poison') return { color: '#6fcf97', size: '16px', icon: '☠️' };
       if (entry.dotType === 'dot') return { color: '#b57bff', size: '16px', icon: '🩸' };
       return { color: '#ff7a2a', size: '16px', icon: '🔥' };
-    case 'aoe':      return { color: '#7b7bff', size: '21px', icon: '🌀' };
-    case 'ultimate': return { color: '#ff3355', size: '31px', icon: '🌟' };
+    case 'aoe':      return { color: hitColorOf(entry) || '#7b7bff', size: '21px', icon: '🌀' };
+    case 'ultimate': return { color: hitColorOf(entry) || '#ff3355', size: '31px', icon: '🌟' };
     case 'power':    return { color: '#e0b040', size: '20px', icon: '⚡' };
-    default:         return { color: '#ff4444', size: '19px', icon: '' };
+    default:         return { color: hitColorOf(entry) || '#ff4444', size: '19px', icon: '' };
   }
+}
+
+/** Цвет удара по стихии атакующего (battle-arena HIT_COLOR): у героев нового
+ * ростера — свой цвет по стихии; у остальных — прежний по типу события. */
+const BA_HIT_COLOR = { fire: '#ff7a2a', ice: '#8fe3ff', lightning: '#ffe14a' };
+// combatantId = `${side}-${uid|templateId|name}-${idx}`; у игроков uid случайный,
+// поэтому резолвим по ИМЕНИ атакующего (в логе боя оно каталожное).
+function hitColorOf(entry) {
+  if (!entry) return null;
+  let tpl = entry.attackerTemplateId || null;
+  if (!tpl && entry.attacker) {
+    const cat = (HEROES_CATALOG || []).find((h) => h.name === entry.attacker);
+    tpl = cat?.templateId || null;
+  }
+  if (!tpl) return null;
+  const key = HERO_LOCAL[tpl]?.elementKey;
+  return key ? (BA_HIT_COLOR[key] || null) : null;
 }
 
 function isMountedHero(unit, heroesCatalog = []) {
@@ -154,23 +173,21 @@ const MONSTER_BATTLE_ART_VERSION = '9';
 // проде не доезжала бы до игроков. Бампить при замене varkhan-battle-stance.
 const BOSS_ART_VERSION = '1';
 /* Арт этих монстров нарисован мордой ВЛЕВО — на стороне врагов зеркалить их нельзя,
-   иначе стоят спиной к героям. Герои и право-смотрящие монстры флипаются как раньше. */
+   иначе стоят спиной к героям. Герои и право-смотрящие монстры флипаются как раньше.
+   2.1.x: рядовых монстров в игре не осталось (пулы — герои battle-arena), в списке
+   только те, чей арт ещё может встретиться в бою. */
 const MONSTER_ART_FACES_LEFT = new Set([
-  'infernal_rift_demon', 'shadow_wolf', 'bloodwing_spider', 'blood_beast',
-  'mire_hydra', 'bone_scorpion', 'void_jelly', 'cavern_maw',
   'skeleton', 'ghost',
   // 2.0.26: сверка ВСЕХ 51 стойки монстров — каждую отрисовали так, как она
   // встаёт на стороне врага, и искали тех, кто смотрит не на героев. Летучая
   // мышь нарисована мордой влево, а в списке её не было: в бою она
   // разворачивалась спиной. Пятеро боссов подземелья при той же сверке сошлись.
   'bat',
-  // Босс карты — фронтальный портрет, без зеркала
-  'undead-pirate-captain',
 ]);
 
 function unitFlipForSide(side, img) {
   if (side !== 'B') return false;
-  // Гильд-босс — фронтальный арт, зеркалить нельзя (как undead-pirate-captain).
+  // Гильд-босс — фронтальный арт, зеркалить нельзя.
   if (/\/alliance\/boss\//i.test(img || '')) return false;
   const m = /\/monsters\/battle-stance\/([a-z0-9_-]+)\./i.exec(img || '');
   if (m && MONSTER_ART_FACES_LEFT.has(m[1])) return false;
@@ -249,6 +266,22 @@ function GraveSlot({ slotIndex, isMounted, name }) {
   );
 }
 
+/**
+ * Выбор листа battle-arena для юнита.
+ *
+ * Ульта (attackKind 'ultimate'/'super') → super-лист героя, обычный ход →
+ * attack-лист, не атакует или one-shot проход уже завершён (finished) → idle.
+ * Раньше attackKind никогда не был 'ultimate' (см. atkKind в цикле лога), поэтому
+ * все 47 super-листов были мёртвым кодом, а loop=false замирал на последнем кадре.
+ */
+export function resolveUnitSheet(animSheets, { isAttacking, attackKind, finished } = {}) {
+  if (!animSheets?.idle) return { sheet: null, oneShot: false, isSuper: false };
+  const isSuper = !!isAttacking && (attackKind === 'ultimate' || attackKind === 'super') && !!animSheets.super;
+  const wantsAction = !!isAttacking && !finished;
+  const sheet = wantsAction ? (isSuper ? animSheets.super : (animSheets.attack || animSheets.idle)) : animSheets.idle;
+  return { sheet, oneShot: wantsAction && sheet !== animSheets.idle, isSuper };
+}
+
 function BattleUnit({
   unitKey,
   name,
@@ -256,6 +289,7 @@ function BattleUnit({
   hp,
   maxHp,
   image,
+  animSheets,
   icon,
   slotIndex,
   side,
@@ -263,6 +297,7 @@ function BattleUnit({
   isHit,
   isHealing,
   attackKind,
+  attackSeq,
   damages,
   flipSprite,
   isMounted,
@@ -279,14 +314,20 @@ function BattleUnit({
   attackPhase,
   hitMaterial,
   showSlash,
+  sheetFx,
   isApproaching,
   isDead,
   hpPulse,
   cc,
   rage,
+  isCommander,
 }) {
   const { t } = useI18n();
   const slotClass = `battle-unit-slot battle-unit-slot--${slotIndex}${isMounted ? ' battle-unit-slot--mounted' : ''}`;
+  // seq завершённого one-shot прохода (атаки/ульты): по onDone AnimatedSprite
+  // возвращаем юнита в idle, не дожидаясь следующей записи лога. Каждый новый
+  // ход имеет свой seq — повторная атака тем же kind пересоздаёт лист по key.
+  const [finishedSeq, setFinishedSeq] = useState(null);
 
   if (isDead) return <GraveSlot slotIndex={slotIndex} isMounted={isMounted} name={name} />;
 
@@ -316,6 +357,7 @@ function BattleUnit({
           showSlash ? 'battle-unit--slash' : '',
         ].filter(Boolean).join(' ')}
       >
+        {isCommander && <div className="battle-unit__cmd" title="Commander" aria-label="Commander">👑</div>}
         {isAttacking && attackKind && <ActionBadgeLive kind={attackKind} />}
         {statuses.length > 0 && (
           <div
@@ -372,7 +414,32 @@ function BattleUnit({
           </div>
           <div className="battle-unit__shadow" />
           <div className="battle-unit__ground-contact" aria-hidden />
-          {image ? (
+          {animSheets?.idle ? (
+            // Герой нового ростера: листы battle-arena — idle крутится всегда,
+            // attack/super — один проход на своём ходу (hit-кадр совпадает с
+            // таймингом урона из лога боя). key с attackSeq: повторная атака тем
+            // же kind — это НОВЫЙ проход, лист перемонтируется и играет сначала.
+            (() => {
+              const finished = finishedSeq != null && finishedSeq === attackSeq;
+              const { sheet, oneShot } = resolveUnitSheet(animSheets, { isAttacking, attackKind, finished });
+              return (
+                <AnimatedSprite
+                  key={`${name}-${oneShot ? `act-${attackKind}-${attackSeq ?? 0}` : 'idle'}`}
+                  src={sheet.src}
+                  cols={sheet.cols}
+                  rows={sheet.rows}
+                  frames={sheet.frames}
+                  fps={sheet.fps}
+                  hit={sheet.hit ?? null}
+                  loop={!oneShot}
+                  flip={flipSprite}
+                  alt={name}
+                  fallbackSrc={image || null}
+                  onDone={oneShot ? () => setFinishedSeq(attackSeq ?? 0) : null}
+                />
+              );
+            })()
+          ) : image ? (
             <BattleSprite
               src={image}
               alt={name}
@@ -387,7 +454,7 @@ function BattleUnit({
           {damages.map((d) => (
             <span
               key={d.id}
-              className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''} ${d.kind === 'counter-tag' ? 'battle-damage-float--tag' : ''} ${d.kind === 'status-tag' ? 'battle-damage-float--status-tag' : ''}`}
+              className={`battle-damage-float ${(d.kind === 'heal' || d.kind === 'regen' || d.kind === 'revive') ? 'battle-damage-float--heal' : ''} ${d.kind === 'dodge' ? 'battle-damage-float--dodge' : ''} ${d.kind === 'counter-tag' ? 'battle-damage-float--tag' : ''} ${d.kind === 'status-tag' ? 'battle-damage-float--status-tag' : ''}`}
               style={{
                 color: d.color,
                 fontSize: d.size,
@@ -408,6 +475,11 @@ function BattleUnit({
             </div>
           )}
           {showSlash && <SlashLive />}
+          {sheetFx && (
+            // key по id: новый лист того же имени перемонтирует canvas и
+            // проигрывание начнётся с первого кадра.
+            <SheetFxLive key={sheetFx.id} name={sheetFx.name} scale={sheetFx.scale} />
+          )}
         </div>
       </div>
     </div>
@@ -423,6 +495,17 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   // Per-unit state (HP, damage floats, FX) is keyed by the unique combatantId so
   // two same-named units on a side never collide. Fall back to name for older logs.
   const keyOf = (h) => h.combatantId || h.name;
+  // Командир стороны — ближайший к первому слоту атакующий (зеркало
+  // backend/commander.js). Считаем на клиенте: метка бойца в бой не сериализуется.
+  const roleOfUnit = (h) => {
+    const cat = (heroesCatalog || []).find((c) => c.templateId === h.templateId);
+    return String(h.combatRole || cat?.combatRole || h.role || '').toLowerCase();
+  };
+  const commanderUnit = [...units]
+    .filter((h) => heroCanCommand(roleOfUnit(h)))
+    .sort((x, y) => (Number.isFinite(x.formationSlot) ? x.formationSlot : 99)
+      - (Number.isFinite(y.formationSlot) ? y.formationSlot : 99))[0] || null;
+  const commanderKey = commanderUnit ? keyOf(commanderUnit) : null;
   const hpOf = (h) => (hpMap[keyOf(h)] ?? h.maxHp);
   const living = units.filter((h) => hpOf(h) > 0);
 
@@ -500,6 +583,8 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
     const curHp = hpMap[unitKey] ?? h.maxHp;
     const meta = side === 'B' ? enemyMeta : null;
     const img = portraitForUnit(h, heroesCatalog, heroAssets, meta);
+    // Анимированные листы battle-arena у героя (если он из нового ростера).
+    const animSheets = h.templateId ? (HERO_LOCAL[h.templateId]?.animatedSheets || null) : null;
     // Слабость приходит в battleMeta.enemies — сопоставляем по имени/шаблону.
     const enemyRow = meta?.find((e) => e.templateId === (h.templateId || h.monsterId) || e.name === h.name);
     const roleScale = battleRoleScaleClass(h, heroesCatalog);
@@ -516,12 +601,14 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         hp={curHp}
         maxHp={h.maxHp}
         image={img}
+        animSheets={animSheets}
         icon={side === 'B' ? ENEMY_ICONS[slotIndex % ENEMY_ICONS.length] : undefined}
         slotIndex={slotIndex}
         side={side}
         isDead={curHp <= 0}
         isAttacking={ctx.active?.side === side && ctx.active.id === unitKey}
         attackKind={ctx.active?.side === side && ctx.active.id === unitKey ? ctx.active.kind : null}
+        attackSeq={ctx.active?.side === side && ctx.active.id === unitKey ? ctx.active.seq : null}
         isHit={ctx.hit?.side === side && ctx.hit.id === unitKey}
         isHealing={ctx.healing?.side === side && ctx.healing.id === unitKey}
         damages={ctx.damagesFor(side, unitKey)}
@@ -537,6 +624,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         attackPhase={ctx.attackPhaseFor(side, unitKey)}
         hitMaterial={hitMaterial}
         showSlash={ctx.slashFor(side, unitKey)}
+        sheetFx={ctx.sheetFxFor ? ctx.sheetFxFor(side, unitKey) : null}
         isApproaching={ctx.approachFor(side, unitKey)}
         statuses={ctx.statusesFor(side, unitKey)}
         hpPulse={!!ctx.hpPulseFor?.(side, unitKey)}
@@ -544,6 +632,7 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
         rage={ctx.rageFor?.(side, unitKey)}
         isMounted={isMountedHero(h, heroesCatalog)}
         unitStyle={ctx.styleFor?.(side, slotIndex, heroKey)}
+        isCommander={commanderKey != null && unitKey === commanderKey}
       />
     );
   });
@@ -610,6 +699,9 @@ export default function BattleScene({
   const [groundFxMap, setGroundFxMap] = useState({});
   const [impactFxMap, setImpactFxMap] = useState({});
   const [slashMap, setSlashMap] = useState({});
+  // One-shot VFX-листы battle-arena поверх юнита (лечение/щит/бафф/дебафф/
+  // воскрешение/вспышка попадания). Ключ — targetKey, один лист на юнита.
+  const [sheetFxMap, setSheetFxMap] = useState({});
   const [projectile, setProjectile] = useState(null);
   const [lineFx, setLineFx] = useState(null);
   const [rainFx, setRainFx] = useState(null);
@@ -621,11 +713,18 @@ export default function BattleScene({
   const [fxQuality, setFxQuality] = useState(() => {
     try {
       const raw = localStorage.getItem('aob_fx_quality');
-      const migrated = localStorage.getItem('aob_fx_quality_v2');
+      const migrated = localStorage.getItem('aob_fx_quality_v3');
       if (!migrated) {
-        localStorage.setItem('aob_fx_quality_v2', '1');
-        // One-time bump: users stuck on Low missed most ground FX / SFX
-        if (!raw || raw === 'low') {
+        localStorage.setItem('aob_fx_quality_v3', '1');
+        // Миграция v3 (заменяет v2): принудительного апгрейда low→high больше нет.
+        // v2 однократно возвращала ВСЕХ на high — игрок, САМ выбравший Low под
+        // слабый телефон, молча терял свой выбор и получал просадку FPS в каждом
+        // бою. Теперь апгрейдим только НЕОПРЕДЕЛИВШИХСЯ: сохранённого значения нет
+        // вообще (новый/старый клиент без выбора) → ставим high как дефолт игры.
+        // Явное 'low'/'medium'/'high' — это выбор игрока, уважаем как есть.
+        // Обратную совместимость (кого v2 уже перекинул с low на high) восстановить
+        // нельзя: старое значение перезаписано, маркера «сам выбрал» не велось.
+        if (!raw) {
           localStorage.setItem('aob_fx_quality', 'high');
           return 'high';
         }
@@ -671,7 +770,7 @@ export default function BattleScene({
   const [rageMap, setRageMap] = useState({}); // P1.2: заряд ульты по юниту (0..100)
   const [ultimateGlow, setUltimateGlow] = useState(false);
   const [bgPack, setBgPack] = useState(() => pickBattleBg());
-  const [bgTheme, setBgTheme] = useState('blood-arena');
+  const [bgTheme, setBgTheme] = useState('forest');
   const [bgSrc, setBgSrc] = useState(() => pickBattleBg().src);
   const dmgIdRef = useRef(0);
   const fxIdRef = useRef(0);
@@ -705,6 +804,32 @@ export default function BattleScene({
   useEffect(() => {
     if (arenaRef.current) initVfx(arenaRef.current);
   }, []);
+
+  /**
+   * One-shot VFX-лист battle-arena поверх юнита (реестр data/battleArenaVfx).
+   * Один лист на юнита: новое событие заменяет висящее. Лист играет в реальном
+   * времени (AnimatedSprite не знает про скорость боя), поэтому и ttl — без
+   * деления на playbackSpeed. Размонтирование по таймеру — как у impactFxMap.
+   */
+  const pushSheetFx = useCallback((unitKey, name, { scale = 1 } = {}) => {
+    if (fxQuality === 'low') return;
+    const sheet = BATTLE_ARENA_VFX[name];
+    if (!sheet || !unitKey) return;
+    const id = ++fxIdRef.current;
+    setSheetFxMap((prev) => {
+      if (!prev[unitKey] && Object.keys(prev).length >= MAX_SHEET_FX) return prev;
+      return { ...prev, [unitKey]: { name, id, scale } };
+    });
+    const ttl = ((sheet.frames || 1) / (sheet.fps || BATTLE_ARENA_VFX_FPS)) * 1000 + 120;
+    schedule(() => {
+      setSheetFxMap((prev) => {
+        if (prev[unitKey]?.id !== id) return prev;
+        const next = { ...prev };
+        delete next[unitKey];
+        return next;
+      });
+    }, ttl);
+  }, [fxQuality, schedule]);
 
   const fireEntryVfx = useCallback((entry, meta) => {
     try {
@@ -763,6 +888,12 @@ export default function BattleScene({
         const el = byKey(`${s.targetSide || targetSide}-${s.targetId || s.target}`);
         if (el) ctx.fx('cleanse', el, { size: 150 });
       });
+      // Dispel: та же вспышка очищения на юните, с которого сняли баффы.
+      (entry.appliedStatuses || []).filter((s) => s.type === 'dispel').forEach((s) => {
+        const el = byKey(`${s.targetSide || targetSide}-${s.targetId || s.target}`);
+        if (el) ctx.fx('cleanse', el, { size: 150 });
+      });
+      if (entry.dispelledBuffs && ctx.target) ctx.fx('cleanse', ctx.target, { size: 150 });
       // Гибель цели — эффект смерти СРАЗУ (мгновенно вместо исчезнувшего юнита),
       // в сохранённой точке. v4: + душа отлетает вверх и кровавый след на земле.
       if (meta.deathPoint) {
@@ -875,6 +1006,7 @@ export default function BattleScene({
     setGroundFxMap({});
     setImpactFxMap({});
     setSlashMap({});
+    setSheetFxMap({});
     setProjectile(null);
     setLineFx(null);
     setRainFx(null);
@@ -894,7 +1026,7 @@ export default function BattleScene({
     setCurrentRound(1);
     lastRoundRef.current = 1;
     const theme = battleMeta?.backgroundTheme
-      || (isPvp ? 'pvp-castle' : 'blood-arena');
+      || (isPvp ? 'pvp-castle' : 'forest');
     const pack = pickBattleBg(theme);
     setBgTheme(theme);
     setBgPack(pack);
@@ -1119,14 +1251,24 @@ export default function BattleScene({
     if (!battleResult) return;
     if (isPaused) return undefined;
     const log = battleResult.log || [];
+    const playbackSpeed = speed === 1 ? BATTLE_SPEED_BASE : speed;
     if (animIndex >= log.length) {
-      setActive(null);
-      setHit(null);
-      setHealing(null);
-      return undefined;
+      // Финальную запись не гасим мгновенно: раньше active/hit сбрасывались в тот
+      // же тик, что и последняя запись — у добивающей ульты не играли super-лист
+      // и super-баннер (а добивание — самая частая ульта боя). Держим ход на
+      // экране, пока one-shot лист доигрывает, потом чистим сами.
+      const holdMs = 1400 / playbackSpeed;
+      const holdTimer = schedule(() => {
+        setActive(null);
+        setHit(null);
+        setHealing(null);
+      }, holdMs);
+      return () => {
+        clearTimeout(holdTimer);
+        timerHandlesRef.current.delete(holdTimer);
+      };
     }
 
-    const playbackSpeed = speed === 1 ? BATTLE_SPEED_BASE : speed;
     const baseDelay = Math.max(280, Math.min(1800, 12000 / Math.max(1, log.length)));
     const delay = (baseDelay + (hitStop ? 70 : 0)) / playbackSpeed;
 
@@ -1254,9 +1396,13 @@ export default function BattleScene({
       }
 
       if (offensive) {
-        const atkKind = entry.skillName ? 'skill' : (entry.kind === 'crit' ? 'crit' : 'attack');
+        // Ульта приходит как kind 'ultimate' ИЛИ kind 'crit' + isUltimate (крит ульты).
+        // Без ветки 'ultimate' atkKind никогда ей не становился: super-лист героя,
+        // super-баннер и fx_nuke были мёртвы (attackKind ∈ skill/crit/attack).
+        const isUltEntry = entry.kind === 'ultimate' || !!entry.isUltimate;
+        const atkKind = isUltEntry ? 'ultimate' : (entry.skillName ? 'skill' : (entry.kind === 'crit' ? 'crit' : 'attack'));
         const atkSide = attackerIsA ? 'A' : 'B';
-        setActive({ side: atkSide, id: attackerId, name: entry.attacker, kind: atkKind });
+        setActive({ side: atkSide, id: attackerId, name: entry.attacker, kind: atkKind, skillName: entry.skillName || null, seq: animIndex });
         if (isMeleeBasic) {
           setHit(null);
           setAttackPhase({ side: null, id: null, phase: null });
@@ -1287,14 +1433,14 @@ export default function BattleScene({
       } else if (entry.kind === 'heal') {
         // Активный юнит — КАСТЕР (атакующий в записи хила), свечение — на цели.
         // Раньше «активным» становилась цель: хилер стоял без анимации.
-        setActive({ side: attackerSide, id: attackerId, name: entry.attacker, kind: 'heal' });
+        setActive({ side: attackerSide, id: attackerId, name: entry.attacker, kind: 'heal', seq: animIndex });
         setHit(null);
         setHealing({ side: targetSide, id: targetId, name: entry.target });
       } else {
         // Бафф/дебафф/прочее: кастер тоже действует — показываем его активным,
         // а не «никто не ходил».
         if (entry.kind === 'buff') {
-          setActive({ side: attackerSide, id: attackerId, name: entry.attacker, kind: 'skill' });
+          setActive({ side: attackerSide, id: attackerId, name: entry.attacker, kind: 'skill', seq: animIndex });
         } else {
           setActive(null);
         }
@@ -1342,6 +1488,7 @@ export default function BattleScene({
       const dmgId = ++dmgIdRef.current;
       let text;
       let kind = entry.kind || 'hit';
+      const dmgValue = Number(entry.damage) || 0;
       // Пропуск хода из-за контроля — показываем название контроля (❄️ Заморозка /
       // 💫 Оглушение), а не «-0».
       const skipMeta = kind === 'skip' ? STATUS_META[entry.statusApply] : null;
@@ -1350,8 +1497,18 @@ export default function BattleScene({
       // положительный damage → «−значение». Так heal/regen всегда «+», ожог «−».
       if (kind === 'dodge') text = t('battleScene.miss');
       else if (kind === 'skip') text = skipMeta ? `${skipMeta.icon} ${t(skipMeta.labelKey)}` : (entry.skillName ? `⏱ ${entry.skillName}` : '⏱');
-      else if (Number(entry.damage) < 0) text = `${hitInfo.icon ? `${hitInfo.icon} ` : ''}+${Math.abs(entry.damage)}`;
+      else if (kind === 'revive') {
+        // Воскрешение: damage=0, heal-часть — это востановленное HP цели (вставал из 0).
+        // Числовой «-0» не показываем — только «+N HP», если есть что показать.
+        text = Number(entry.targetHpLeft) > 0 ? `💚 +${Math.abs(Number(entry.targetHpLeft))}` : null;
+      }
+      else if (dmgValue < 0) text = `${hitInfo.icon ? `${hitInfo.icon} ` : ''}+${Math.abs(entry.damage)}`;
       else if (kind === 'reflect') text = `↺ -${entry.damage}`;
+      else if (dmgValue === 0 && !offensive) {
+        // Неуронное событие без числа (бафф и т.п.): «-0» красным — визуальный шум,
+        // читается как удар. Для таких записей флоатер не создаём вовсе.
+        text = null;
+      }
       else text = hitInfo.icon ? `${hitInfo.icon} -${entry.damage}` : `-${entry.damage}`;
 
       // P4.10: обычный урон красим в цвет стихии атакующего (крит/ульта/контра/лечение
@@ -1361,33 +1518,73 @@ export default function BattleScene({
       const elemColor = elementColorOf(atkUnitEl);
       const plainOffensive = offensive && Number(entry.damage) > 0 && !entry.isCounter
         && kind !== 'crit' && kind !== 'ultimate';
-      const float = {
-        id: dmgId,
-        unitKey: targetKey,
-        text,
-        color: skipMeta ? skipMeta.color : (plainOffensive && elemColor ? elemColor : hitInfo.color),
-        size: hitInfo.size,
-        kind,
-      };
-      runAtImpact(() => {
-        setDamageNumbers((prev) => {
-          /**
-           * Веер серии: числа, висящие на ОДНОЙ цели, разводятся вбок и по высоте.
-           *
-           * Все цифры стартуют из одной точки над головой, и при быстрой серии
-           * ударов они ложились друг на друга — вместо трёх чисел игрок видел
-           * кашу. Считаем, сколько уже висит на этой цели, и сдвигаем новое:
-           * знак чередуется (вправо-влево), шаг растёт с номером.
-           */
-          const onTarget = prev.filter((d) => d.unitKey === targetKey).length;
-          const step = Math.min(onTarget, 4);
-          const drift = step === 0 ? 0 : (step % 2 === 1 ? 1 : -1) * (10 + step * 7);
-          return [...prev, { ...float, drift, lift: step * 9 }];
+
+      // ── VFX-листы battle-arena (донор): one-shot спрайт поверх юнита.
+      // Аддитивно к VFX-паку: лечение/воскрешение, ауры статусов и вспышка
+      // попадания по стихии атакующего (крит/ульта — fx_nuke крупнее).
+      if (fxQuality !== 'low') {
+        if (kind === 'revive') {
+          pushSheetFx(targetKey, 'fx_revive', { scale: 1.1 });
+        } else if (entry.kind === 'heal') {
+          runAtImpact(() => pushSheetFx(targetKey, 'fx_heal'));
+        } else if (entry.kind === 'regen') {
+          pushSheetFx(targetKey, 'fx_heal', { scale: 0.8 });
+        }
+        if (offensive && kind !== 'dodge' && kind !== 'revive') {
+          const isUlt = kind === 'ultimate' || entry.isUltimate;
+          const burst = (isUlt || kind === 'crit') ? 'fx_nuke' : elementBurstVfx(atkUnitEl?.element);
+          const burstScale = isUlt ? 1.4 : (kind === 'crit' ? 1.2 : 1);
+          runAtImpact(() => pushSheetFx(targetKey, burst, { scale: burstScale }));
+        }
+        // Применённые статусы: щит/усиление — своей аурой, дебафф — fx_debuffaura.
+        const sheetStatusTargets = [];
+        if (entry.statusApply && kind !== 'skip') {
+          sheetStatusTargets.push({ type: entry.statusApply, side: targetSide, id: targetId });
+        }
+        (entry.appliedStatuses || []).forEach((s) => {
+          // dispel — не статус на юните, а событие снятия (обрабатывается ниже,
+          // зеркально cleanse): из листов-аур исключаем, как и cleanse.
+          if (s.type && s.type !== 'cleanse' && s.type !== 'dispel') {
+            sheetStatusTargets.push({ type: s.type, side: s.targetSide || targetSide, id: s.targetId || s.target });
+          }
         });
-        schedule(() => {
-          setDamageNumbers((prev) => prev.filter((d) => d.id !== dmgId));
-        }, 1000 / playbackSpeed);
-      });
+        sheetStatusTargets.forEach((st) => {
+          const sheetName = statusVfxSheet(st.type);
+          if (sheetName) pushSheetFx(`${st.side}-${st.id}`, sheetName);
+        });
+      }
+
+      // text === null — неуронное событие без числа (бафф/revive без heal-части):
+      // флоатер не создаём вовсе, иначе над юнитом висел «-0» красным.
+      if (text != null) {
+        const float = {
+          id: dmgId,
+          unitKey: targetKey,
+          text,
+          color: skipMeta ? skipMeta.color : (plainOffensive && elemColor ? elemColor : hitInfo.color),
+          size: hitInfo.size,
+          kind,
+        };
+        runAtImpact(() => {
+          setDamageNumbers((prev) => {
+            /**
+             * Веер серии: числа, висящие на ОДНОЙ цели, разводятся вбок и по высоте.
+             *
+             * Все цифры стартуют из одной точки над головой, и при быстрой серии
+             * ударов они ложились друг на друга — вместо трёх чисел игрок видел
+             * кашу. Считаем, сколько уже висит на этой цели, и сдвигаем новое:
+             * знак чередуется (вправо-влево), шаг растёт с номером.
+             */
+            const onTarget = prev.filter((d) => d.unitKey === targetKey).length;
+            const step = Math.min(onTarget, 4);
+            const drift = step === 0 ? 0 : (step % 2 === 1 ? 1 : -1) * (10 + step * 7);
+            return [...prev, { ...float, drift, lift: step * 9 }];
+          });
+          schedule(() => {
+            setDamageNumbers((prev) => prev.filter((d) => d.id !== dmgId));
+          }, 1000 / playbackSpeed);
+        });
+      }
 
       // P1.2: обновляем видимый заряд ульты обоих участников из записи боя.
       if (Number.isFinite(entry.attackerRage) || Number.isFinite(entry.targetRage)) {
@@ -1554,7 +1751,9 @@ export default function BattleScene({
       if (fx.status && fx.duration > 0) {
         const appliedAt = Date.now();
         const statusTargets = (entry.appliedStatuses && entry.appliedStatuses.length)
-          ? entry.appliedStatuses.filter((s) => s.type && s.type !== 'cleanse')
+          // dispel/cleanse — события снятия, а не статусы: без фильтра dispel
+          // попадал в unitStatuses и рендерился ✦-пустышкой (нет STATUS_META-иконки).
+          ? entry.appliedStatuses.filter((s) => s.type && s.type !== 'cleanse' && s.type !== 'dispel')
           : [{
             type: fx.status,
             target: entry.target,
@@ -1612,6 +1811,43 @@ export default function BattleScene({
           });
           return next;
         });
+      }
+
+      // Dispel — зеркало cleanse: с цели снимаются ПОЛОЖИТЕЛЬНЫЕ статусы (баффы),
+      // дебаффы остаются. Источники: appliedStatuses type 'dispel' (utility-навыки)
+      // и entry.dispelledBuffs (dispel с удара, маркер бэкенда в записи хита).
+      // Раньше снятые баффы продолжали висеть на юните до раунда истечения,
+      // а сам dispel рендерился ✦-пустышкой без STATUS_META.
+      const dispelTargets = (entry.appliedStatuses || []).filter((s) => s.type === 'dispel');
+      if (entry.dispelledBuffs) dispelTargets.push({ targetId, targetSide });
+      if (dispelTargets.length) {
+        setUnitStatuses((prev) => {
+          let next = { ...prev };
+          dispelTargets.forEach((s) => {
+            const stId = s.targetId || s.target || targetId;
+            const keys = [`${s.targetSide || targetSide || 'A'}-${stId}`, `${(s.targetSide || targetSide) === 'A' ? 'B' : 'A'}-${stId}`];
+            keys.forEach((key) => {
+              if (!next[key]) return;
+              const filtered = next[key].filter((st) => !!STATUS_META[st.type]?.isDebuff);
+              next = filtered.length ? { ...next, [key]: filtered } : (() => { const n = { ...next }; delete n[key]; return n; })();
+            });
+          });
+          return next;
+        });
+        // Понятный визуал снятия: флоатер-тег над целью (иконка + «Снятие усилений»).
+        const dMeta = STATUS_META.dispel;
+        if (dMeta) {
+          dispelTargets.forEach((s) => {
+            const key = `${s.targetSide || targetSide}-${s.targetId || s.target || targetId}`;
+            const dId = ++dmgIdRef.current;
+            setDamageNumbers((prev) => [...prev, {
+              id: dId, unitKey: key,
+              text: `${dMeta.icon} ${t(dMeta.labelKey)}`,
+              color: dMeta.color, size: '11px', kind: 'status-tag',
+            }]);
+            schedule(() => setDamageNumbers((prev) => prev.filter((d) => d.id !== dId)), 1300 / playbackSpeed);
+          });
+        }
       }
 
       // Крит ультимейта приходит с kind 'crit' + isUltimate — кинематику сохраняем.
@@ -1699,7 +1935,7 @@ export default function BattleScene({
       clearTimeout(timer);
       timerHandlesRef.current.delete(timer);
     };
-  }, [animIndex, battleResult, speed, currentRound, hitStop, fxQuality, heroesCatalog, playHitSfx, duckExternalAudio, playUltimateWhoosh, applyHitStopTone, schedule, isPaused]);
+  }, [animIndex, battleResult, speed, currentRound, hitStop, fxQuality, heroesCatalog, playHitSfx, duckExternalAudio, playUltimateWhoosh, applyHitStopTone, schedule, isPaused, pushSheetFx]);
 
   if (!battleResult) return null;
 
@@ -1735,6 +1971,7 @@ export default function BattleScene({
     setComboFx(null); setUltimateSceneClass(null); setUltimateGlow(false); setBossCameraSide(null);
     setAttackPhase({ side: null, id: null, phase: null }); setApproachMotion({ side: null, id: null });
     setCcKeys({}); setGroundFxMap({}); setImpactFxMap({}); setSlashMap({}); setUnitStatuses({});
+    setSheetFxMap({});
     setIsPaused(false);
     setAnimIndex(log.length);
   }
@@ -1782,6 +2019,11 @@ export default function BattleScene({
   function slashFor(side, name) {
     const key = `${side}-${name}`;
     return !!slashMap[key];
+  }
+
+  function sheetFxFor(side, name) {
+    const key = `${side}-${name}`;
+    return sheetFxMap[key] || null;
   }
 
   function hpPulseFor(side, name) {
@@ -1940,6 +2182,14 @@ export default function BattleScene({
           >
           <div className="battle-arena__stage">
             <div className={`battle-arena__board${shake ? ' battle-arena__board--shake' : ''}${ultimateGlow ? ' battle-arena__board--ultimate' : ''}${cameraZoom ? ' battle-arena__board--zoom' : ''}${hitStop ? ' battle-arena__board--hitstop' : ''}${ultimateSceneClass ? ` ${ultimateSceneClass}` : ''}${bossCameraSide ? ` battle-arena__board--boss-lock-${bossCameraSide.toLowerCase()}` : ''}${burst2dFx ? ' battle-arena__board--focus-impact' : ''}`}>
+
+            {/* Супер-баннер battle-arena: имя ульты крупно по центру на момент
+                каста (SKILL_NAME из их движка). Пересоздаётся на каждый ульт. */}
+            {active?.kind === 'ultimate' && active?.skillName && (
+              <div className="battle-super-banner" key={`super-${active.id}-${active.skillName}`} aria-live="polite">
+                {active.skillName}
+              </div>
+            )}
             {/* ── Шапка боя: HP обеих команд и номер раунда между ними ──
                 Раньше здесь ничего не было, а счётчик раундов прятался внизу
                 полупрозрачной плашкой. В бою нужно одним взглядом понимать, кто
@@ -2004,7 +2254,7 @@ export default function BattleScene({
               <div className="battle-side battle-side--allies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamAResult, 'A', hpA, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, sheetFxFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                     styleFor: sceneUnitStyle,
                     // Отображаемое имя юнита: nameKey (монстры/боссы) → перевод.
@@ -2018,7 +2268,7 @@ export default function BattleScene({
               <div className="battle-side battle-side--enemies">
                 <div className="battle-formation battle-formation--side">
                   {renderTeamSlots(battleResult.teamBResult, 'B', hpB, heroesCatalog, heroAssets, {
-                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
+                    active, hit, healing, damagesFor, groundFxFor, groundCrackFor, impactFxFor, impactSlamFor, impactTierFor, impactBossFor, slashFor, sheetFxFor, statusesFor, hpPulseFor, ccFor, rageFor, attackPhaseFor, approachFor,
                     teamA: battleResult.teamAResult, teamB: battleResult.teamBResult,
                     styleFor: sceneUnitStyle,
                     displayNameFor: (h) => (h?.nameKey ? t(h.nameKey) : h?.name),

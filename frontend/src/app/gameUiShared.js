@@ -401,33 +401,50 @@ export const CODEX_FILTERS = [
   { group:'rarity', key:'uncommon', label:'🔵 Необычн.', labelKey:'codex.filter.uncommon' },
   { group:'rarity', key:'common', label:'⚪ Обычн.', labelKey:'codex.filter.common' },
   // 1.5: вместо рас — фильтры по боевым классам героев. img (1.5.8) — иконки классов.
-  { group:'class', key:'class:танк', label:'🛡 Танк', labelKey:'codex.filter.tank', img: uiAsset('/images/ui/misc/icon-shield.webp') },
-  { group:'class', key:'class:атакер', label:'⚔️ Атакер', labelKey:'codex.filter.attacker', img: uiAsset('/images/ui/misc/icon-sword.webp') },
-  { group:'class', key:'class:маг', label:'🔮 Маг', labelKey:'codex.filter.mageClass', img: uiAsset('/images/ui/misc/icon-mage.webp') },
-  { group:'class', key:'class:лучник', label:'🏹 Лучник', labelKey:'codex.filter.archer', img: uiAsset('/images/ui/misc/icon-archer.webp') },
-  { group:'class', key:'class:ассасин', label:'🗡 Ассасин', labelKey:'codex.filter.assassin', img: uiAsset('/images/ui/misc/icon-assassin.webp') },
-  { group:'class', key:'class:конница', label:'🐎 Конница', labelKey:'codex.filter.cavalry', img: uiAsset('/images/ui/misc/icon-cavalry.webp') },
-  { group:'class', key:'class:универсал', label:'✨ Универсал', labelKey:'codex.filter.universal', img: uiAsset('/images/ui/misc/icon-star.webp') },
-  // 1.9.44: стихии решают исход боя (кольцо +10% в PvP и башне, прибавка за
-  // отряд из трёх одной стихии) — значит по ним нужно уметь отбирать героев.
-  { group:'element', key:'element:fire', label:'Огонь', labelKey:'codex.filter.fire', element:'fire' },
-  { group:'element', key:'element:ice', label:'Лёд', labelKey:'codex.filter.ice', element:'ice' },
-  { group:'element', key:'element:lightning', label:'Молния', labelKey:'codex.filter.lightning', element:'lightning' },
+  // Классы battle-arena (HERO_CLASS): реально присутствуют у героев.
+  { group:'class', key:'class:tank', label:'🛡 Танк' },
+  { group:'class', key:'class:dps', label:'⚔️ Боец' },
+  { group:'class', key:'class:aoe', label:'💥 AoE' },
+  { group:'class', key:'class:control', label:'🌀 Контроль' },
+  { group:'class', key:'class:assassin', label:'🗡 Ассасин' },
+  { group:'class', key:'class:support', label:'✨ Саппорт' },
+  { group:'class', key:'class:healer', label:'✚ Лекарь' },
 ];
+
+/** Метки боевых ролей (для тега класса на карточке). */
+export const ROLE_LABEL = { tank:'Танк', dps:'Боец', aoe:'AoE', control:'Контроль', assassin:'Ассасин', support:'Саппорт', healer:'Лекарь' };
+
+/**
+ * Командир отряда — зеркало backend/commander.js: командиром может быть только
+ * атакующая роль (маг/кавалерия/ассасин/лучник), и это ближайший к первому слоту
+ * такой герой. Танки и саппорты командовать не могут. Держим синхронно с сервером.
+ */
+export const COMMANDER_ROLES = new Set(['mage', 'cavalry', 'assassin', 'archer']);
+export function heroCanCommand(role) {
+  return COMMANDER_ROLES.has(String(role || '').toLowerCase());
+}
+/** uid командира отряда по списку слотов (uid|null) и функции роли по uid. */
+export function commanderUidOfSquad(slots, roleByUid) {
+  for (const uid of slots || []) {
+    if (!uid) continue;
+    if (heroCanCommand(roleByUid(uid))) return uid;
+  }
+  return null;
+}
 
 /** Порядок рядов фильтров и их подписи. */
 export const CODEX_FILTER_GROUPS = [
   { group: 'rarity', labelKey: 'codex.filterGroup.rarity' },
   { group: 'class', labelKey: 'codex.filterGroup.class' },
-  { group: 'element', labelKey: 'codex.filterGroup.element' },
 ];
 
 export function heroMatchesCodexFilter(hero, filter) {
   if (!hero || !filter || filter === 'all') return true;
-  if (filter.startsWith('class:')) return String(hero.class || '').toLowerCase() === filter.slice(6);
-  // Стихия берётся из elementKey (backendElement) — механической, а не лорной:
-  // лорные подписи вроде «Кровь» и «Смерть» на бой не влияют.
-  if (filter.startsWith('element:')) return String(hero.elementKey || '').toLowerCase() === filter.slice(8);
+  if (filter.startsWith('class:')) {
+    const role = filter.slice(6);
+    if (Array.isArray(hero.classes) && hero.classes.length) return hero.classes.includes(role);
+    return String(hero.class || '').toLowerCase() === role;
+  }
   return normalizeHeroRarity(hero.rarity) === filter;
 }
 export const STAT_MAX = { str: 130, int: 130, sta: 120, agi: 120, acc: 120 };
@@ -671,19 +688,18 @@ export function bossImageForFloor(floor) {
   return BOSS_FLOOR_IMAGES[key] || BOSS_FLOOR_IMAGES[10];
 }
 
-// Order is floor-visible: floor N shows FLOOR_MONSTER_POOL[(N-1) % length].
+// Превью этажа — герои пула подземелья battle-arena (2.1.x: рядовых монстров
+// в игре не осталось). Order is floor-visible: floor N shows pool[(N-1) % length].
 const FLOOR_MONSTER_POOL = [
-  'wolf', 'goblin', 'skeleton', 'spider', 'orc',
-  'bat', 'ghost', 'slime', 'bandit', 'harpy',
-  'gargoyle', 'lizardman', 'troll', 'minotaur', 'imp',
-  'mushroom', 'shadow_wolf', 'bloodwing_spider', 'blood_beast', 'bone_scorpion',
+  'ba_inferno', 'ba_arachnid', 'ba_timewarden', 'ba_shadowpaw',
+  'ba_duskblade', 'ba_celestial', 'ba_magma', 'ba_lich',
 ];
 
 export function floorPreviewImage(floor) {
   if (floor % 10 === 0) return bossImageForFloor(floor);
   const n = FLOOR_MONSTER_POOL.length;
   const id = FLOOR_MONSTER_POOL[((floor - 1) % n + n) % n];
-  return `/images/monsters/battle-stance/${id}.webp`;
+  return `/images/battle-arena/heroes/${id}/portrait.webp`;
 }
 
 export function isLockedFloor(floor, maxUnlocked) {

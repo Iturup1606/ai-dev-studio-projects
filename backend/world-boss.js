@@ -75,6 +75,11 @@ const BOSS_SKILLS = {
     { slot: 2, name: 'Затмение', nameKey: 'worldBoss.skill.morvella_eclipse',
       desc: 'Тьма застилает глаза всему отряду — удары уходят мимо.',
       damagePct: 0, cooldown: 6, durationTurns: 1, behavior: { blind: true, aoe: true } },
+    // СУПЕР: чумное затмение — площадной удар с ослеплением и подавлением лечения.
+    // damagePct умеренный: урон площадной (х3 цели), КД длинный — см. баланс-заметку выше.
+    { slot: 3, name: 'Чумное Затмение', nameKey: 'worldBoss.skill.morvella_plague', ult: true,
+      desc: 'Волна чумной тьмы по всему отряду: урон, слепота и подавленное лечение.',
+      damagePct: 70, cooldown: 8, durationTurns: 2, behavior: { aoe: true, blind: true, antiHeal: true } },
   ],
   tharos_abyssal_leviathan: [
     // Левиафан: сковывает холодом — отряд ходит реже.
@@ -84,6 +89,10 @@ const BOSS_SKILLS = {
     { slot: 2, name: 'Дыхание бездны', nameKey: 'worldBoss.skill.tharos_breath',
       desc: 'Холод сковывает весь отряд.',
       damagePct: 0, cooldown: 6, durationTurns: 1, behavior: { slow: true, aoe: true } },
+    // СУПЕР: ледниковый катаклизм — обрушивает лёд на весь отряд, урон + глубокая заморозка темпа.
+    { slot: 3, name: 'Ледниковый Катаклизм', nameKey: 'worldBoss.skill.tharos_cataclysm', ult: true,
+      desc: 'Ледяная буря по всему отряду: тяжёлый урон и сильное замедление.',
+      damagePct: 70, cooldown: 8, durationTurns: 2, behavior: { aoe: true, slow: true } },
   ],
   gravemaw_colossus_prime: [
     // Колосс: закрывается камнем и давит массой.
@@ -93,12 +102,19 @@ const BOSS_SKILLS = {
     { slot: 2, name: 'Каменная кожа', nameKey: 'worldBoss.skill.gravemaw_skin',
       desc: 'Колосс закрывается камнем и держит удар.',
       damagePct: 0, cooldown: 5, durationTurns: 2, behavior: { shield: true } },
+    // СУПЕР: тектонический раскол — обрушивает молот в землю, площадной удар с проломом брони.
+    { slot: 3, name: 'Тектонический Раскол', nameKey: 'worldBoss.skill.gravemaw_rift', ult: true,
+      desc: 'Раскол земли под всем отрядом: тяжёлый урон и пролом брони.',
+      damagePct: 70, cooldown: 8, durationTurns: 2, behavior: { aoe: true, curse: true } },
   ],
 };
 
 /** Порядок ротации боссов по дню года (одинаков для всех игроков). */
+// 2.0.x: три мировых босса (новый арт — двуногие, под спрайты AutoSprite).
+// Varkhan выведен из ротации (можно вернуть отдельным двуногим артом). Роли/
+// стихии/слабости сохранены, чтобы не двигать кольцо контр и пороги рейтинга —
+// у каждого добавлен только СУПЕР (slot 3, см. BOSS_SKILLS).
 const WORLD_BOSSES = [
-  { id: 'varkhan_world_devourer', name: 'Вархан, Пожиратель Миров', role: 'tank', element: 'dark', weakTo: 'mage' },
   { id: 'morvella_blood_eclipse', name: 'Морвелла, Кровавое Затмение', role: 'mage', element: 'blood', weakTo: 'assassin' },
   { id: 'tharos_abyssal_leviathan', name: 'Тарос, Левиафан Бездны', role: 'cavalry', element: 'ice', weakTo: 'archer' },
   { id: 'gravemaw_colossus_prime', name: 'Первородный Колосс Могильной Пасти', role: 'tank', element: 'earth', weakTo: 'cavalry' },
@@ -262,7 +278,7 @@ const CHAMPION_FRAME = 'world_boss_champion_frame';
  *
  * Числа не выдуманы для экрана, а взяты из боевых констант: слабость даёт
  * ×1.35 (MONSTER_WEAKNESS_BONUS), кольцо контр ×1.18 (ROLE_COUNTER_BONUS),
- * защита копии 30% (BOSS_DEFENSE_PCT). Если правите бой — правьте и здесь,
+ * защита копии 65% (BOSS_DEFENSE_PCT). Если правите бой — правьте и здесь,
  * иначе экран будет обещать одно, а бой считать другое.
  *
  * Навыки боссам выдали в 2.0.5 (BOSS_SKILLS): до этого копия собиралась без
@@ -273,7 +289,7 @@ const CHAMPION_FRAME = 'world_boss_champion_frame';
  */
 const BOSS_WEAKNESS_BONUS_PCT = 35;
 const BOSS_COUNTER_BONUS_PCT = 18;
-const BOSS_DEFENSE_PCT = 30;
+const BOSS_DEFENSE_PCT = 65;
 /** Роль, которая контрит цель по кольцу контр: кто «бьёт» эту роль. */
 const ROLE_COUNTER_RING = { tank: 'cavalry', cavalry: 'archer', archer: 'assassin', assassin: 'mage', mage: 'tank' };
 

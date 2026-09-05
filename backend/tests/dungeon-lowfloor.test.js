@@ -73,33 +73,40 @@ test('dungeonScaling: уровень, демпфер статов и множи�
   }
 });
 
-test('F1: уровни 1/2/3, статы приглушены пологой кривой (легко)', () => {
+test('F1: уровни 1/2/3, скелет «танк+боец+маг», статы доведены до целевой мощи (легко)', () => {
   const team = buildEnemyHeroTeam({}, { type: 'pve', floor: 1, difficulty: 1 });
   assert.equal(team.length, 3);
   assert.deepEqual(team.map((e) => e.level), [1, 2, 3]);
-  // Первый монстр — infernal_rift_demon (детерминированный сид), str из базы 34.
-  // dd=0.3 → level 1, powerMult=0.4084, dmgMult=0.8536; statMult(lvl1)=powerMult.
-  // 1.7.0: поверх — глобальный нёрф монстров данжа ×0.85 (DUNGEON_MONSTER_NERF).
-  // Надбавки сложности живут списком DUNGEON_DIFFICULTY_BUMPS: 2.0.19 «сделай
-  // данж сложнее на 15%», 2.0.28 «усложни ещё процентов на 15» и 2.0.29
-  // «подыми сложность ещё на 15 процентов». Проверяем ФОРМУЛУ и то, что каждая
-  // надбавка на месте, а не слитое число: иначе следующее решение владельца
-  // читалось бы как поломка.
-  const { DUNGEON_DIFFICULTY_BUMP, DUNGEON_DIFFICULTY_BUMPS } = require('../pve-monsters');
+  // Первый враг — ba_inferno: танковый слот архетипного скелета (2.1.x, см.
+  // pve-monsters — состав больше не лотерея сида). Надбавки сложности живут
+  // списком DUNGEON_DIFFICULTY_BUMPS: 2.0.19/2.0.28/2.0.29 «+15%» — проверяем,
+  // что каждая на месте, а не слитое число.
+  const { DUNGEON_DIFFICULTY_BUMP, DUNGEON_DIFFICULTY_BUMPS, dungeonUnitTargetPower } = require('../pve-monsters');
   const s = dungeonScaling(1);
-  const expected = Math.round(
-    34 * (1 * s.powerMult * DUNGEON_MONSTER_NERF * DUNGEON_DIFFICULTY_BUMP) * s.dmgMult * MONSTER_STAT_SCALE,
-  );
   assert.equal(DUNGEON_MONSTER_NERF, 0.85);
   assert.deepEqual(DUNGEON_DIFFICULTY_BUMPS, [1.15, 1.15, 1.15], 'все три надбавки владельца на месте');
   assert.ok(
     Math.abs(DUNGEON_DIFFICULTY_BUMP - DUNGEON_DIFFICULTY_BUMPS.reduce((a, b) => a * b, 1)) < 1e-9,
     'итоговый множитель — произведение надбавок',
   );
-  assert.equal(team[0].templateId, 'infernal_rift_demon');
-  assert.equal(team[0].stats.str, expected);
-  assert.ok(team[0].stats.str < MONSTER_BASE_STATS.infernal_rift_demon.str * 0.5 * MONSTER_STAT_SCALE,
-    'вход в подземелье заметно слабее «сырой» базы mid-game монстра');
+  assert.equal(team[0].templateId, 'ba_inferno');
+  assert.equal(team[0].unitType, 'hero');
+  // Статы больше не считаются прямой формулой от сырой базы: юнит доведён до
+  // ЦЕЛЕВОЙ МОЩИ этажа (normalizeDungeonUnit, 2.1.x) — иначе винрейт этажа был
+  // лотереей набора навыков конкретного шаблона. Сравниваем ЭФФЕКТИВНУЮ мощь
+  // (по активным навыкам + надбавка за DoT/контроль, как в зонде нормализации)
+  // с целевой — допуск на клэмп доводки и округления.
+  const { estimateBattlerPower } = require('../combat-engine');
+  const { dungeonKitSurcharge } = require('../pve-monsters');
+  const statMult = (1 + (s.dd * 0.68) * 0.055) * s.powerMult * DUNGEON_MONSTER_NERF * DUNGEON_DIFFICULTY_BUMP;
+  const skillLvl = Math.min(40, Math.max(1, Math.floor(team[0].level / 2)));
+  const target = dungeonUnitTargetPower(statMult, s.dmgMult, skillLvl);
+  const active = team[0].skills.filter((sk) => (sk.level || 0) > 0);
+  const effective = estimateBattlerPower({ ...team[0], skills: active }) * (1 + dungeonKitSurcharge(active));
+  assert.ok(Math.abs(effective / target - 1) < 0.12,
+    `эффективная мощь врага ${Math.round(effective)} далека от целевой ${Math.round(target)}`);
+  assert.ok(team[0].stats.str < MONSTER_BASE_STATS.ba_inferno.str * 0.5 * MONSTER_STAT_SCALE,
+    'вход в подземелье заметно слабее «сырой» базы mid-game врага');
 });
 
 test('изоляция: башня/карта/волны используют прежнюю формулу, не кривую подземелья', () => {
@@ -136,7 +143,7 @@ const STAT_SCALE = require('../combat-scale').HERO_STAT_SCALE;
 const { HP_PER_STA, BATTLE_HP_MULT } = require('../combat-scale');
 
 function buildStarterTeam() {
-  const ids = ['bloodline_militia_spearman', 'ash_village_archer', 'candle_acolyte'];
+  const ids = ['ba_dawnguard', 'ba_silverwind', 'ba_dawnacolyte'];
   return ids.map((id) => {
     const tpl = HEROES_CFG.heroes.find((h) => h.heroId === id);
     const b = tpl.base;

@@ -92,24 +92,40 @@ describe('смена бестиария не меняет сложность К�
     }
   });
 
-  it('нормализация действует ТОЛЬКО на Карте — вне её монстр идёт в полную силу', () => {
+  it('нормализация действует ТОЛЬКО на Карте — вне её герой идёт в полную силу', () => {
     // Волны и Карта делят одну и ту же ветку множителей, кроме mapMult (1.7) и
-    // приведения масштаба. Значит их отношение обязано равняться ровно
-    // mapMult × mapArtScale — если бы приведение утекло в другие режимы,
-    // отношение стало бы просто 1.7.
-    const onMap = teamStatSum(m.buildEnemyHeroTeam(EMPTY_USER, { type: 'map', difficulty: 20, enemyArt: 'monsters' }));
-    const inWaves = teamStatSum(m.buildEnemyHeroTeam(EMPTY_USER, { type: 'waves', difficulty: 20, enemyArt: 'monsters' }));
-    const expected = 1.7 * m.mapArtScale('shadow_wolf');
-    const ratio = onMap / inWaves;
-    assert.ok(
-      Math.abs(ratio / expected - 1) < 0.02,
-      `отношение Карта/волны ${ratio.toFixed(3)} при ожидаемом ${expected.toFixed(3)}`,
-    );
+    // приведения масштаба. Значит по КАЖДОМУ юниту отношение статов обязано
+    // равняться mapMult × mapArtScale(id этого юнита) — если бы приведение
+    // утекло в другие режимы, отношение стало бы просто 1.7.
+    const user = EMPTY_USER;
+    const onMap = m.buildEnemyHeroTeam(user, { type: 'map', difficulty: 20, enemyArt: 'monsters' });
+    const inWaves = m.buildEnemyHeroTeam(user, { type: 'waves', difficulty: 20, enemyArt: 'monsters' });
+    assert.deepEqual(onMap.map((u) => u.templateId), inWaves.map((u) => u.templateId), 'одна и та же тройка');
+    for (let i = 0; i < onMap.length; i += 1) {
+      const expected = 1.7 * m.mapArtScale(onMap[i].templateId);
+      const ratio = onMap[i].stats.sta / inWaves[i].stats.sta;
+      assert.ok(
+        Math.abs(ratio / expected - 1) < 0.02,
+        `${onMap[i].templateId}: отношение Карта/волны ${ratio.toFixed(3)} при ожидаемом ${expected.toFixed(3)}`,
+      );
+    }
   });
 
-  it('множитель приведения: нежить как есть, подземелье ужимается, босс как есть', () => {
-    assert.equal(m.mapArtScale('skeleton-vanguard'), 1);
-    assert.ok(m.mapArtScale('shadow_wolf') < 0.7);
+  it('множитель приведения: пул карты как есть, герои подземелья ужимаются ПО ГЕРОЮ, босс как есть', () => {
+    assert.equal(m.mapArtScale('ba_cinderhorn'), 1);
+    // 2.1.x: каждый герой подземелья приводится к опорному среднему стату Карты
+    // индивидуально — чем тяжелее база, тем сильнее ужатие. Иначе тройка с
+    // легендаркой выходила тяжелее той же ступени первой карты (см. pve-monsters).
+    const ownMean = (id) => STAT_KEYS.reduce((s, k) => s + m.MONSTER_BASE_STATS[id][k], 0) / STAT_KEYS.length;
+    for (const id of m.PVE_MONSTER_STANCES) {
+      const expected = m.MAP_STAT_ANCHOR / ownMean(id);
+      assert.ok(Math.abs(m.mapArtScale(id) / expected - 1) < 1e-9, `${id}: mapArtScale ≠ опорный/средний стат`);
+      assert.ok(m.mapArtScale(id) < 1, `${id}: герой подземелья должен ужиматься к масштабу Карты`);
+    }
+    // 2.1.x: ba_magma/ba_celestial убраны из пула подземелья (AoE-стены, см.
+    // pve-monsters) — проверка «тяжёлая база ужимается сильнее» перенесена на
+    // lich (легендарная база тяжелее эпической timewarden).
+    assert.ok(m.mapArtScale('ba_lich') < m.mapArtScale('ba_timewarden'), 'легендарка ужимается сильнее эпика');
     assert.equal(m.mapArtScale(m.mapWorldBossId(1)), 1);
   });
 

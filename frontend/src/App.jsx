@@ -815,7 +815,30 @@ function AdminViewerApp() {
   );
 }
 
+const ArenaEmbed = lazyTab(() => import('./components/ArenaEmbed'), 'arena');
+const ArenaCardsPreview = lazyTab(() => import('./components/ArenaCardsPreview'), 'cards');
+
 function App() {
+  try {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('cards')) {
+      return (
+        <Suspense fallback={<div style={{ padding: 24, color: '#aeb9ce' }}>Карточки…</div>}>
+          <ArenaCardsPreview />
+        </Suspense>
+      );
+    }
+  } catch (_) { /* no-op */ }
+  // ?arena=1 — точь-в-точь боевой движок battle-arena (самодостаточный embed),
+  // в обход основной навигации/авторизации. Не влияет на обычный игровой поток.
+  try {
+    if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('arena')) {
+      return (
+        <Suspense fallback={<div style={{ padding: 24, color: '#aeb9ce' }}>Загрузка арены…</div>}>
+          <ArenaEmbed />
+        </Suspense>
+      );
+    }
+  } catch (_) { /* no-op */ }
   if (ADMIN_VIEW_ID) return <AdminViewerApp />;
   if (ADMIN_PAGE) {
     return (

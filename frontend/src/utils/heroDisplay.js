@@ -1,5 +1,10 @@
 // Зеркало backend/combat-scale.js — во сколько раз стойкость превращается в HP.
-export const HP_PER_STA = 260;
+// Текущее значение 40 (промежуточные 260/400/350 отменены в 2.0.20: длительность
+// боя теперь даёт боевой множитель BATTLE_HP_MULT, а не карточный запас).
+export const HP_PER_STA = 40;
+// Зеркало HERO_STAT_SCALE из backend/combat-scale.js — плоское слагаемое HP
+// масштабируется вместе со статами (server.js heroMaxHp: sta×40 + 600×3).
+export const HERO_STAT_SCALE = 3;
 
 /** Отображаемое максимальное HP героя (с сервера, combatProfile или оценка по выносливости). */
 export function heroMaxHpDisplay(hero) {
@@ -9,9 +14,10 @@ export function heroMaxHpDisplay(hero) {
   const fromProfile = Number(hero.combatProfile?.hp);
   if (Number.isFinite(fromProfile) && fromProfile > 0) return Math.round(fromProfile);
   const sta = Number(hero.stats?.sta ?? hero.base?.sta ?? 10);
-  // Запасной расчёт, когда сервер не прислал HP. Коэффициент — зеркало
-  // backend/combat-scale.js (HP_PER_STA): разойдётся — карточка соврёт про бой.
-  return Math.round(sta * HP_PER_STA + 600);
+  // Запасной расчёт, когда сервер не прислал HP. Формула — зеркало
+  // backend/combat-scale.js + server.js heroMaxHp (без бонуса казармы, он на
+  // сервере): разойдётся — карточка соврёт про бой.
+  return Math.round(sta * HP_PER_STA + 600 * HERO_STAT_SCALE);
 }
 
 export function formatHeroHp(value) {
@@ -80,7 +86,9 @@ export function resolveCombatProfile(hero) {
   return {
     hp: heroMaxHpDisplay(hero),
     atk: Math.round(magePrimary ? intFromStats * 1.8 + str * 1.1 : str * 1.8 + intFromStats * 1.1),
-    def: Math.round(sta * 0.55),
+    // Зеркало backend/combat-engine.js statDefenseValue: защита = стойкость ×
+    // STAT_DEF_WEIGHT_STA (точность из защиты убрана в 2.0.21, вес 0).
+    def: Math.round(sta * 1.65),
     spd: Math.round(agi),
     crit: Math.max(4, Math.round(acc / 4)),
     critDmg: 1.8,

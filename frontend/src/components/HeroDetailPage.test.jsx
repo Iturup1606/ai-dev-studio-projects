@@ -10,6 +10,7 @@ import HeroDetailPage from './HeroDetailPage';
 import HeroesTab from '../tabs/HeroesTab';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 import { formatHeroHp, resolveCombatProfile } from '../utils/heroDisplay';
+import { fmt } from '../utils/gameFormat';
 import { I18nProvider } from '../i18n';
 import { InfoProvider } from '../components/InfoTooltip';
 
@@ -188,7 +189,9 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
   });
 
   it('статы включают бонус экипировки (gearStats) боевыми формулами бэка', () => {
-    const hero = makeOwnedHero();
+    // role: 'Warrior' — иначе у саппорта (catalogHero) включается mage-ветка
+    // (int×1.8 + str×1.1) и дельта атаки другая.
+    const hero = makeOwnedHero({ role: 'Warrior' });
     const catalogCp = HEROES_CATALOG.find((c) => c.templateId === hero.templateId)?.combatProfile;
     wrap(
       <HeroDetailPage
@@ -330,7 +333,10 @@ describe('HeroesTab · детальная страница (интеграция
   }
 
   async function openDetail(name) {
-    fireEvent.click(await screen.findByRole('button', { name }));
+    // WIP 04.09: карточка кодекса — ArenaHeroCard (div.ba-card без role=
+    // "button"); открываем деталь кликом по карточке с именем героя (.cname).
+    const nameEl = await screen.findByText(name, { selector: '.cname' });
+    fireEvent.click(nameEl.closest('.ba-card'));
     await screen.findByTestId('hero-power-banner');
   }
 
@@ -388,7 +394,8 @@ describe('HeroesTab · детальная страница (интеграция
   });
 
   it('статы страницы включают бонус надетой экипировки', async () => {
-    const hero = makeOwnedHero({ gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: null } });
+    // role: 'Warrior' — см. mage-ветку выше: atk с оружия идёт через str×1.8.
+    const hero = makeOwnedHero({ role: 'Warrior', gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: null } });
     renderTab([hero], {
       equipmentRolls: { eq_1: { itemUid: 'eq_1', bonus: { atk: 5 }, power: 42 } },
       backpackItems: { 'equip:eq_1': 1 },
@@ -404,7 +411,7 @@ describe('HeroesTab · детальная страница (интеграция
     // Регрессия 1.9.1: у роллов v3 bonus пуст (проценты от статов носителя),
     // страница читала roll.bonus → дельта 0 — Chaos Axe надет, а POWER и
     // статы не менялись (скрины владельца).
-    const hero = makeOwnedHero({ gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: null } });
+    const hero = makeOwnedHero({ role: 'Warrior', gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: null } });
     renderTab([hero], {
       equipmentRolls: {
         eq_1: {
@@ -421,13 +428,14 @@ describe('HeroesTab · детальная страница (интеграция
     const stats = screen.getByTestId('hero-stats');
     expect([...stats.querySelectorAll('.hdp-stat b')][1].textContent)
       .toBe(String(baseAtk + Math.round(delta * 1.8)));
-    // Мощь выросла на вклад экипировки (str×2.2 в estimateHeroPower).
+    // Мощь выросла на вклад экипировки (str×2.2 в estimateHeroPower); баннер
+    // форматирует значение через fmt (≥1000 → «1.5К»), сравниваем с форматом.
     const banner = screen.getByTestId('hero-power-banner');
     const bare = makeOwnedHero();
     const barePower =
       (bare.stats.str || 0) * 2.2 + (bare.stats.int || 0) * 1.4 + (bare.stats.sta || 0)
       + (bare.stats.agi || 0) * 0.9 + (bare.stats.acc || 0);
-    expect(banner.textContent).toContain(String(Math.round(barePower + delta * 2.2)));
+    expect(banner.textContent).toContain(fmt(barePower + delta * 2.2));
   });
 
   it('«Обновление» вызывает onLevelUp(uid), testid сохранён для онбординга', async () => {

@@ -3,6 +3,7 @@
  */
 const { resolveSkillFx, OFFENSIVE_STATUSES } = require('./battle-effects');
 const { pickByFormation } = require('./formation');
+const { designateCommander, isSupportRole } = require('./commander');
 // Одно правило выбора основного стата на оба калькулятора мощи — иначе они
 // снова разъедутся (см. комментарий в estimateBattlerPower).
 const { powerUsesInt } = require('./hero-power');
@@ -328,6 +329,68 @@ function baseCritMultiplier(rarity) {
   return RARITY_CRIT_MULT[String(rarity || '').toLowerCase()] ?? DEFAULT_CRIT_MULT;
 }
 
+// Урон НАВЫКОВ по редкости (решение владельца: «навыки по редкости тоже должны
+// быть увеличены»). damagePct в каталоге НЕ монотонен по редкости (коммон 140%
+// перебивал редких/эпиков, легендарные нюки — мификов), а редакция 216 описаний
+// в трёх локалях рассинхронила бы карточки. Поэтому редкость усиливает урон
+// навыка в РАНТАЙМЕ — тем же приёмом, что rarityStatBoost для статов. Кривая
+// монотонна и умеренна: сила высокой редкости — сумма (статы × навыки), а не
+// один рывок, чтобы не сжать длину боя.
+const RARITY_SKILL_MULT = {
+  common: 1.0,
+  uncommon: 1.05,
+  rare: 1.10,
+  epic: 1.18,
+  legendary: 1.28,
+  mythic: 1.40,
+};
+function skillRarityMult(rarity) {
+  return RARITY_SKILL_MULT[String(rarity || '').toLowerCase()] ?? 1;
+}
+
+// Лидерская аура КОМАНДИРА по роли — постоянный командный бафф (заказ владельца:
+// «если командир, увеличивает союзным атаку/защиту»). Разные роли — разные
+// способности. Значения скромные: обе стороны обычно с командиром, поэтому в
+// PvP это ~нейтрально; в PvE растут обе стороны, длина боя чуть короче.
+//
+// ВАЖНО: аура НЕ мутирует статы. atk — чистый множитель исходящего урона
+// (commanderDmgMult), def — passiveDefPct (снижение входящего). Оба НЕ входят в
+// estimateBattlerPower и кап DoT, поэтому отображаемая мощь и «единая мощь»
+// (squadPowers === powerA) остаются согласованными — иначе бой врал бы про силу.
+const COMMANDER_AURA = {
+  mage: { atk: 0.10 },              // магическое командование
+  cavalry: { atk: 0.12 },          // натиск
+  assassin: { atk: 0.10 },         // клинок лидера
+  archer: { atk: 0.08, def: 0.08 }, // залповая слаженность + строй
+};
+// Бонд опоры (заказ владельца: «у лекарей, саппортов, танков — увеличивает себе
+// и командиру атаку или защиту»). Интринзик, у КАЖДОГО танка/саппорта, поэтому в
+// системе командира участвуют все герои, а не только те 6, у кого есть бафф-навык.
+// Разные роли — разные способности: танк даёт защиту, саппорт — атаку.
+const BOND_BUFF = {
+  tank: { def: 0.10 },     // танк укрепляет себя и командира
+  support: { atk: 0.10 },  // саппорт усиливает атаку себе и командиру
+};
+function applyBuffTo(f, buff) {
+  if (!f || !buff) return;
+  if (buff.atk) f.commanderDmgMult = (Number(f.commanderDmgMult) || 1) * (1 + buff.atk);
+  if (buff.def) f.passiveDefPct = (f.passiveDefPct || 0) + buff.def;
+}
+function applyCommanderAura(team, commander) {
+  if (!commander) return;
+  // 1. Лидерская аура командира — на ВЕСЬ отряд.
+  const aura = COMMANDER_AURA[String(commander.role || '').toLowerCase()];
+  if (aura) for (const f of team || []) { if (f) { applyBuffTo(f, aura); f.commanderAura = true; } }
+  // 2. Танки и саппорты кормят командира: их бонд идёт на СЕБЯ и КОМАНДИРА.
+  for (const f of team || []) {
+    if (!f || f === commander) continue;
+    const bond = BOND_BUFF[String(f.role || '').toLowerCase()];
+    if (!bond) continue;
+    applyBuffTo(f, bond);
+    applyBuffTo(commander, bond);
+  }
+}
+
 /** Прибавка к множителю крита за точность сверх порога насыщения шанса. */
 function accCritDamageBonus(acc) {
   const surplus = Math.max(0, (Number(acc) || 0) - ACC_CRIT_SOFT_CAP / ACC_CRIT_COEF);
@@ -487,7 +550,12 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   const acc = attacker.stats.acc || 0;
   const specs = attacker.equipSpecials || {};
   const critBonus = (attacker.critChanceBonus || 0)
-    + statusPower(attacker, 'buff_crit', currentRound) * 0.1;
+    + statusPower(attacker, 'buff_crit', currentRound) * 0.1
+    // Крит-пассивки battle-arena (assassin/venomfang/shadowstep) — аддитивно
+    // к шансу, как в доноре; общий потолок CRIT_CHANCE_CAP действует и на них.
+    + (attacker.passiveId === 'assassin' ? 0.2
+      : attacker.passiveId === 'venomfang' ? 0.15
+        : attacker.passiveId === 'shadowstep' ? 0.12 : 0);
   // 1.9.1: точность поднята ×3 вместе с остальными статами — коэффициент делим
   // на тот же множитель, чтобы кривая крита осталась прежней.
   //
@@ -520,11 +588,15 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   const formationMult = Number(attacker.formationDamageMult) || 1;
   // Прибавка за отряд из трёх героев одной стихии (1.9.44).
   const squadElemMult = Number(attacker.squadElementDamageMult) || 1;
+  // Аура командира (2.1.x): множитель урона всему отряду. Держим ОТДЕЛЬНО от
+  // статов намеренно — иначе оценка мощи (estimateBattlerPower) и кап DoT
+  // разъехались бы с отображаемой мощью. Это чистая боевая величина.
+  const commanderMult = Number(attacker.commanderDmgMult) || 1;
   // У ровного бойца вместо «повезло/не повезло» — среднее по критам и разбросу:
   // сила удара сохраняется, пропадает только лотерея.
   const critFactor = steady ? 1 + critChance * (critMult - 1) : (isCrit ? critMult : 1);
   const spreadFactor = steady ? 1 : (0.9 + rng() * 0.2);
-  let dmg = Math.round(baseDamage * formationMult * squadElemMult * critFactor * spreadFactor);
+  let dmg = Math.round(baseDamage * formationMult * squadElemMult * commanderMult * critFactor * spreadFactor);
   if (specs.finalDamage) dmg = Math.round(dmg * (1 + specs.finalDamage));
   return { damage: dmg, isCrit };
 }
@@ -619,7 +691,7 @@ function noteCcApplied(target, statusType, currentRound) {
  * работает. Остальные статусы по-прежнему обновляются, а не множатся: два щита
  * или две провокации складывать нельзя, это ломает бой.
  */
-const DOT_STACK_TYPES = new Set(['dot', 'burn', 'poison']);
+const DOT_STACK_TYPES = new Set(['dot', 'burn', 'poison', 'bleed']);
 const DOT_MAX_STACKS = 3;
 /** Потолок суммарного тика урона по времени — доля максимума HP цели за раунд. */
 const DOT_TICK_CAP_PCT = 0.045;
@@ -633,7 +705,42 @@ const DOT_TICK_CAP_PCT = 0.045;
 // целям с флагом capDotTicks (ставится только копии мирового босса): PvP,
 // подземелье/башня, ежедневный и гильдейский боссы не затронуты — см. коммит.
 const DOT_TICK_CAP_MULT = 3;
-const DOT_TICK_STATUSES = new Set(['burn', 'poison', 'dot']);
+const DOT_TICK_STATUSES = new Set(['burn', 'poison', 'dot', 'bleed']);
+
+/**
+ * Пассивные способности battle-arena (перенос 2.1.x).
+ *
+ * Механика донора (battle-arena engine.js applyHit/tickStatuses) поверх
+ * статовых бонусов applyPassives: условные множители урона, ауры, защита,
+ * эффекты при ударе, тиковое лечение, крит-бонусы и воскрешение.
+ * id механики приезжает в behavior пассивного слота как `passiveId`
+ * (scripts/build-new-heroes-config.mjs) и выставляется бойцу в applyPassives.
+ *
+ * Статусы донора → наши имена: frozen → freeze, остальные совпадают
+ * (burn/curse/slow/stun/bleed/wither/expose/poison уже есть в движке).
+ */
+const BA_PASSIVE_IDS = new Set([
+  // усиление урона атакующего
+  'execute', 'berserk', 'resonance', 'static', 'undertow', 'stormreap',
+  'frostaura', 'lichlord', 'plaguemark', 'miasma', 'demonwrath', 'temporal',
+  'predator', 'luminance', 'deathmark',
+  // ауры (пока держатель жив)
+  'warbanner', 'warcry', 'dawnward', 'aegisward',
+  // защита держателя (bonearmor/guardian — в ростере нет, оставлены донором)
+  'bonearmor', 'guardian', 'sandarmor', 'frostguard', 'ironshell',
+  // при нанесении урона
+  'lifesteal', 'aegisgen', 'bloodpact', 'soulreap', 'chill', 'thorns',
+  // тик раунда / гибель союзника
+  'naturebond', 'moonborn', 'valor', 'starblessing', 'timeless', 'soulward',
+  // крит
+  'assassin', 'venomfang', 'shadowstep',
+]);
+const BA_DEBUFFS = new Set(['burn', 'curse', 'slow', 'freeze', 'stun', 'bleed', 'wither', 'expose']);
+const BA_STUN_SLOW = new Set(['stun', 'slow']);
+const BA_SLOW_FROZEN = new Set(['slow', 'freeze']);
+const BA_CURSE_WITHER = new Set(['curse', 'wither']);
+const BA_CURSE_POISON = new Set(['curse', 'poison']);
+const BA_BLEED_BURN = new Set(['bleed', 'burn']);
 
 /**
  * Ожидаемый удар бойца для капа DoT: база × ожидание крита.
@@ -710,9 +817,17 @@ function intCcResist(fighter) {
 const INT_RESISTABLE = new Set(['stun', 'freeze', 'silence', 'slow', 'blind', 'curse']);
 
 function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null, skill = null) {
-  if (!statusType || duration <= 0) return;
+  // Возвращает true, если статус реально встал на цель (новый или обновлённый
+  // существующий), и false при отказе (иммунитет, затухание контроля до нуля,
+  // нулевая длительность). Лог боя фиксирует только факт наложения.
+  if (!statusType || duration <= 0) return false;
+  // immune (battle-arena): носитель невосприимчив к stun/freeze — контроль
+  // просто не накладывается, пока висит иммунитет. Паритет с донором: там
+  // addStatus блокирует ровно type==='stun'||'frozen', остальные статусы
+  // иммунитет не отражает — сознательно оставлено как есть.
+  if ((statusType === 'stun' || statusType === 'freeze') && statusPower(target, 'immune', currentRound) > 0) return false;
   const dr = ccDiminishFactor(target, statusType, currentRound);
-  if (dr <= 0) return;                       // цель невосприимчива к этому контролю
+  if (dr <= 0) return false;                 // цель невосприимчива к этому контролю
   // Интеллект цели срезает длительность вражеского контроля, интеллект кастера
   // усиливает его. Друг на друга (щиты, реген, баффы) это не действует — там
   // caster не передаётся, а тип не входит в INT_RESISTABLE.
@@ -748,7 +863,7 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
       if (Number.isFinite(tickCap)) {
         existing.tickCap = Math.max(existing.tickCap || 1, Math.max(1, Math.round(tickCap)));
       }
-      return;
+      return true;
     }
     // Re-applying the same status keeps the STRONGER value: never downgrade an
     // active status by overwriting it with a weaker/shorter fresh application.
@@ -763,7 +878,7 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     if (Number.isFinite(tickCap) && clampedPower >= (existing.power || 1)) {
       existing.tickCap = Math.max(1, Math.round(tickCap));
     }
-    return;
+    return true;
   }
   target.statuses.push({
     type: statusType,
@@ -774,6 +889,7 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     tickCap: Number.isFinite(tickCap) ? Math.max(1, Math.round(tickCap)) : undefined,
   });
   noteCcApplied(target, statusType, currentRound);
+  return true;
 }
 
 function statusPower(fighter, type, currentRound) {
@@ -831,7 +947,12 @@ function skillsPowerFactor(f) {
       if (v === true || (v && typeof v === 'object')) behaviors += 1;
     }
   }
-  return (dmg / 100) * SKILL_POWER_DAMAGE
+  // Урон навыка усилен редкостью в бою (RARITY_SKILL_MULT) — тем же множителем
+  // усиливаем его вклад в мощь, иначе оценка недосчитывает высокоредких бойцов,
+  // и нормализация PvE (towerTargetPower) не масштабирует их к цели → стена на
+  // босс-этажах. Как rarityStatBoost для статов: мощь = реальная сила.
+  const rm = skillRarityMult(f.rarity);
+  return (dmg / 100) * SKILL_POWER_DAMAGE * rm
     + (heal / 100) * SKILL_POWER_HEAL
     + behaviors * SKILL_POWER_BEHAVIOR;
 }
@@ -1049,10 +1170,11 @@ function skillCooldownRounds(skill, fallback = 0, caster = null) {
  * обещала одно, бой считал другое. Нижняя граница 0.1 осталась: она страхует
  * от опечатки вроде damagePct: 0.5, из-за которой навык не наносил бы урона.
  */
-function skillDamageMultiplier(skill, fallback) {
+function skillDamageMultiplier(skill, fallback, attacker = null) {
+  const rm = attacker ? skillRarityMult(attacker.rarity) : 1;
   const rawPct = Number(skill?.damagePct);
-  if (!Number.isFinite(rawPct) || rawPct <= 0) return fallback;
-  return Math.max(0.1, rawPct / 100);
+  if (!Number.isFinite(rawPct) || rawPct <= 0) return fallback * rm;
+  return Math.max(0.1, rawPct / 100) * rm;
 }
 
 function skillHealMultiplier(skill, fallback) {
@@ -1071,7 +1193,7 @@ function skillHasHeal(skill) {
 
 const NEGATIVE_STATUSES = new Set([
   'dot', 'anti_heal', 'stun', 'freeze', 'silence', 'blind', 'curse', 'mark',
-  'burn', 'poison', 'slow',
+  'burn', 'poison', 'slow', 'bleed', 'wither', 'expose',
 ]);
 const TEAM_ALLY_RE = /ally|allies|союз|отряд|team|party|всех/i;
 
@@ -1091,7 +1213,26 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   const liveAllies = allies.filter((f) => f.curHp > 0);
   const text = `${skill?.name || ''} ${skill?.desc || ''}`;
   const teamWide = behavior.teamHeal || TEAM_ALLY_RE.test(text);
-  const targets = teamWide && liveAllies.length ? liveAllies : [caster];
+
+  // КОМАНДИР (2.1.x): его баффы уходят на ВЕСЬ отряд. Танки и саппорты вместо
+  // этого баффают себя И командира — «кормят» лидера. Прочие атакующие (не
+  // командир) баффают по обычному правилу навыка. Хил у саппортов идёт другим
+  // путём (applySupportHeal) и остаётся командным — здесь только атака/защита.
+  const commander = liveAllies.find((f) => f.isCommander)
+    || allies.find((f) => f.isCommander) || null;
+  let targets;
+  if (caster.isCommander) {
+    targets = liveAllies.length ? liveAllies : [caster];
+  } else if (isSupportRole(caster.role)) {
+    targets = commander && commander !== caster && commander.curHp > 0
+      ? [caster, commander]
+      : [caster];
+  } else if (behavior.allyTwo) {
+    // battle-arena allyTwo: два союзника с минимальным HP (щит/хил по двоим).
+    targets = [...liveAllies].sort((a, b) => (a.curHp / a.maxHp) - (b.curHp / b.maxHp)).slice(0, 2);
+  } else {
+    targets = teamWide && liveAllies.length ? liveAllies : [caster];
+  }
 
   const applied = [];
   // applied несёт combatantId цели: фронт вешает/снимает иконки статусов по id,
@@ -1127,6 +1268,20 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
       applyStatusToTarget(t, 'regen', duration, round, power);
       track({ type: 'regen', target: t.name, duration }, t);
     }
+    // battle-arena: союзные статусы — крепость (меньше входящего урона),
+    // иммунитет к контролю, вампиризм (хил от наносимого урона).
+    if (behavior.fortify) {
+      applyStatusToTarget(t, 'fortify', duration, round, power);
+      track({ type: 'fortify', target: t.name, duration }, t);
+    }
+    if (behavior.immune) {
+      applyStatusToTarget(t, 'immune', duration, round, power);
+      track({ type: 'immune', target: t.name, duration }, t);
+    }
+    if (behavior.vamp) {
+      applyStatusToTarget(t, 'vamp', duration, round, power);
+      track({ type: 'vamp', target: t.name, duration }, t);
+    }
     if (behavior.reflect) {
       // Шипы — бафф (НЕ негативный статус): отражение считается в pushHit
       const refDur = Math.max(1, Math.round(Number(behavior.reflect.duration) || duration));
@@ -1153,7 +1308,7 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   // Debuffs from utility skills target enemies, not allies
   const liveEnemies = (enemies || []).filter((e) => e.curHp > 0);
   const aoeDebuff = /all\s+enem|delays?\s+all\s+enem/i.test(text) && (behavior.stun || behavior.slow || behavior.freeze);
-  if (liveEnemies.length && (behavior.slow || behavior.silence || behavior.mark || behavior.antiHeal || behavior.curse || behavior.blind || behavior.stun || behavior.freeze)) {
+  if (liveEnemies.length && (behavior.slow || behavior.silence || behavior.mark || behavior.antiHeal || behavior.curse || behavior.blind || behavior.stun || behavior.freeze || behavior.bleed || behavior.wither || behavior.expose || behavior.dispel)) {
     const foes = aoeDebuff
       ? liveEnemies
       : [liveEnemies.reduce((best, e) =>
@@ -1197,6 +1352,25 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
         applyStatusToTarget(foe, 'curse', duration, round, power);
         track({ type: 'curse', target: foe.name, duration }, foe);
       }
+      // battle-arena: кровотечение, иссушение, уязвимость — утилитарные дебаффы.
+      if (behavior.bleed) {
+        applyStatusToTarget(foe, 'bleed', duration, round, power);
+        track({ type: 'bleed', target: foe.name, duration }, foe);
+      }
+      if (behavior.wither) {
+        applyStatusToTarget(foe, 'wither', Math.max(2, duration), round, power);
+        track({ type: 'wither', target: foe.name, duration: Math.max(2, duration) }, foe);
+      }
+      if (behavior.expose) {
+        applyStatusToTarget(foe, 'expose', duration, round, power);
+        track({ type: 'expose', target: foe.name, duration }, foe);
+      }
+      // battle-arena dispel: снятие ПОЛОЖИТЕЛЬНЫХ статусов с врагов (зеркало
+      // cleanse для союзников — тот оставляет только негативные).
+      if (behavior.dispel) {
+        foe.statuses = (foe.statuses || []).filter((s) => NEGATIVE_STATUSES.has(s.type));
+        track({ type: 'dispel', target: foe.name, duration: 0 }, foe);
+      }
     }
   }
 
@@ -1225,7 +1399,7 @@ function supportHealFactor(fighter, allies) {
 // им силу статусов в разы. Поэтому берём МАКСИМУМ из двух дорожек: крупный шаг
 // работает на первых пяти уровнях (потолок игрока), а дальше действует прежняя
 // линейная кривая монстров — их баланс не двигается.
-const SKILL_MAX_LEVEL = 5;
+const SKILL_MAX_LEVEL = 10;
 /**
  * 2.0.19. Уровни навыка перестали быть одинаковыми ступеньками «+процент».
  *
@@ -1321,8 +1495,12 @@ function ccDurationTurns(baseTurns, skill) {
  */
 function antiHealFactor(fighter, currentRound) {
   const pow = statusPower(fighter, 'anti_heal', currentRound);
-  if (pow <= 0) return 1;
-  return Math.max(0.15, 1 - 0.55 * pow);
+  const factor = pow <= 0 ? 1 : Math.max(0.15, 1 - 0.55 * pow);
+  // wither (battle-arena): цель получает меньше исцеления (−60% за единицу
+  // силы статуса). Берётся худший из двух анти-хилов.
+  const witherPow = statusPower(fighter, 'wither', currentRound);
+  if (witherPow <= 0) return factor;
+  return Math.min(factor, Math.max(0.1, 1 - 0.6 * witherPow));
 }
 
 function tickCooldowns(fighter) {
@@ -1334,7 +1512,10 @@ function tickCooldowns(fighter) {
 function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const rng = createSeededRng(options.seed);
   const useCurrentHp = options.useCurrentHp === true;
-  // Арена передаёт noDefensePct: защитный процент там выключен целиком.
+  // Ручка выключения защитного процента (defPct, пассивная защита, стат
+  // «Защита», BA-ауры). Арена её НЕ использует: routes/battle.js передаёт
+  // noDefensePct: false — защита возвращена на арену в 2.0.20 (см. комментарий
+  // у вызова). Флаг оставлен для будущих режимов.
   const noDefensePct = options.noDefensePct === true;
   const seasonModifier = options.seasonModifier || null;
   // Явный options.maxRounds = бой с бюджетом урона (боссы, тесты, симуляторы):
@@ -1385,6 +1566,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           type: s.type,
           expiresRound: Number.isFinite(s.expiresRound) ? s.expiresRound : 99,
           power: Math.max(0.5, Math.min(2.5, s.power || 1)),
+          // Остаток пропусков контроля переживает пересборку (useCurrentHp-
+          // снапшоты): иначе оглушённый в снапшоте боец «оттаивал» мгновенно.
+          remainingSkips: Number.isFinite(s.remainingSkips) ? s.remainingSkips : undefined,
           // Кап DoT-тика переживает пересборку статуса (useCurrentHp-снапшоты).
           tickCap: Number.isFinite(s.tickCap) ? s.tickCap : undefined,
         }))
@@ -1425,6 +1609,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const unlock = Number(skill.unlockLevel) || 1;
       if ((Number(fighter.level) || 1) < unlock) continue;
       const bh = resolveSkillBehavior(skill) || {};
+      // Механика донора (battle-arena): id пассивки приезжает в behavior и
+      // выставляется бойцу — дальше её разводят resolveHit/pushHit/тик раунда.
+      // Тот же уровневый гейт, что у статовых бонусов: до вехи пассивки нет.
+      if (bh.passiveId && !fighter.passiveId) {
+        fighter.passiveId = bh.passiveId;
+        fighter.passiveName = skill.name || null;
+      }
       // Уровень навыка усиливает пассивку (2.0.13). Раньше он не учитывался
       // вовсе: игрок платил алмазы за улучшение, уровень рос, а проценты
       // стояли на месте.
@@ -1460,6 +1651,18 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
   const a = prep(teamA, 'A').map(applyPassives);
   const b = prep(teamB, 'B').map(applyPassives);
+
+  // Командир каждого отряда — ближайший к первому слоту атакующий герой. Его
+  // баффы уходят на весь отряд, а танки/саппорты баффают себя и командира
+  // (см. applyUtilityBuffEffects). Метка живёт на бойце весь бой.
+  const commanderA = designateCommander(a);
+  const commanderB = designateCommander(b);
+  // Лидерская аура: командир постоянно усиливает отряд (заказ владельца — «если
+  // командир, то увеличивает союзным атаку/защиту»). Разные способности по роли:
+  // это и есть «разные способности навыков» на уровне лидера. Модель — как у
+  // пассивок: постоянный множитель статов при сборке, не истекающий статус.
+  applyCommanderAura(a, commanderA);
+  applyCommanderAura(b, commanderB);
   const log = [];
   let round = 1;
 
@@ -1523,8 +1726,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // состоянию цели.
     const behaviorStatuses = [];
     const applyBehaviorStatus = (type, duration, power, tickCap = null) => {
-      applyStatusToTarget(target, type, duration, round, power, tickCap, attacker, skill);
-      behaviorStatuses.push(type);
+      // В лог попадает только ФАКТ наложения: иммунитет или затухание контроля
+      // могли отклонить статус — тогда событие не должно его показывать.
+      if (applyStatusToTarget(target, type, duration, round, power, tickCap, attacker, skill)) {
+        behaviorStatuses.push(type);
+      }
     };
     const fx = resolveSkillFx(skillName, kind, actionType, skill);
     const skillBehavior = skill ? resolveSkillBehavior(skill) : {};
@@ -1561,7 +1767,34 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const markMult = markPow > 0 ? 1 + Math.min(0.35, 0.12 * markPow) : 1;
     const cursePow = statusPower(target, 'curse', round);
     const curseMult = cursePow > 0 ? 1 + Math.min(0.25, 0.1 * cursePow) : 1;
-    let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult * curseMult * slowDmgMult));
+    // ── Пассивки battle-arena: усиление урона атакующего (донор applyHit) ──
+    // Мультипликативно с остальными множителями, ДО бюджета митигации и капа
+    // удара. Пороги HP проверяются на момент удара, статусы — активные.
+    let baPassiveMult = 1;
+    const baPid = attacker.passiveId;
+    if (baPid) {
+      const tgtHas = (types) => hasActiveStatus(target, types, round);
+      const tgtHpFrac = target.maxHp > 0 ? target.curHp / target.maxHp : 1;
+      const atkHpFrac = attacker.maxHp > 0 ? attacker.curHp / attacker.maxHp : 1;
+      if (baPid === 'execute' && tgtHpFrac < 0.5) baPassiveMult *= 1.2;        // добивание слабых
+      if (baPid === 'deathmark' && tgtHpFrac < 0.3) baPassiveMult *= 1.25;     // метка смерти
+      if (baPid === 'berserk' && atkHpFrac < 0.5) baPassiveMult *= 1.25;       // берсерк на низком HP
+      if (baPid === 'demonwrath' && atkHpFrac < 0.5) baPassiveMult *= 1.15;    // гнев демона
+      if (baPid === 'luminance' && atkHpFrac > 0.7) baPassiveMult *= 1.12;     // свечение на высоком HP
+      if (baPid === 'resonance' && tgtHas(BA_DEBUFFS)) baPassiveMult *= 1.3;   // по целям с дебаффом
+      if (baPid === 'static' && tgtHas(BA_STUN_SLOW)) baPassiveMult *= 1.3;    // статический заряд
+      if (baPid === 'stormreap' && tgtHas(BA_STUN_SLOW)) baPassiveMult *= 1.25;
+      if (baPid === 'temporal' && tgtHas(BA_STUN_SLOW)) baPassiveMult *= 1.1;
+      if ((baPid === 'undertow' || baPid === 'frostaura') && tgtHas(BA_SLOW_FROZEN)) baPassiveMult *= 1.25;
+      if ((baPid === 'lichlord' || baPid === 'plaguemark') && tgtHas(BA_CURSE_WITHER)) baPassiveMult *= 1.25;
+      if (baPid === 'miasma' && tgtHas(BA_CURSE_POISON)) baPassiveMult *= 1.06;
+      if (baPid === 'predator' && tgtHas(BA_BLEED_BURN)) baPassiveMult *= 1.2;
+    }
+    // Ауры атаки: пока жив держатель на стороне атакующего — бьёт вся команда.
+    const baAttackerTeam = sideTeam(attacker);
+    if (baAttackerTeam.some((o) => o.curHp > 0 && o.passiveId === 'warbanner')) baPassiveMult *= 1.12;
+    if (baAttackerTeam.some((o) => o.curHp > 0 && o.passiveId === 'warcry')) baPassiveMult *= 1.08;
+    let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult * curseMult * slowDmgMult * baPassiveMult));
     // Пороговые/условные множители навыков — все строго ДО HIT_CAP (кап остаётся
     // финальной линией защиты баланса). Клампы: mult ≤ 2, pct от maxHp ≤ 0.15.
     const execute = skillBehavior.execute;
@@ -1630,7 +1863,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // разброс между героями упал с ×6.1 до ×4.5, а сам навык остался
       // анти-танковым: против героев ограничение по-прежнему не срабатывает.
       const pct = Math.max(0, Math.min(0.15, Number(skillBehavior.maxHpScale) || 0));
-      dmg += Math.min(Math.round(target.maxHp * pct), Math.round(dmg * 1));
+      dmg += Math.min(Math.round(target.maxHp * pct), dmg);
     }
     // Front-line cover: a bypass attacker (mage/archer/assassin) reaching past a
     // still-living tank at a non-tank target loses part of the hit — the tank
@@ -1646,24 +1879,49 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const absorb = target.equipSpecials?.damageAbsorb || 0;
     const shieldPow = statusPower(target, 'shield', round);
     const shieldAbsorb = shieldPow > 0 ? Math.min(0.35, 0.15 * shieldPow) : 0;
-    // 1.9.81: в PvP защитный процент выключен (решение владельца). На арене он
-    // работал как «оборонительный налог»: до 80% митигации превращали бой в
-    // размен, который не успевал кончиться за отведённые раунды, и победителя
-    // выбирал предел, а не исход. В PvE остаётся как был.
+    // noDefensePct выключает весь защитный процент (defPct + пассивка + стат
+    // «Защита»). Флаг оставлен как ручка: сейчас его НИКТО не передаёт — на
+    // арене защита возвращена в 2.0.20 (routes/battle.js шлёт false), бои
+    // удлиннила живучесть, и «оборонительный налог» 1.9.81 перестал решать исход.
     const defPct = noDefensePct ? 0 : (target.statBonuses?.defensePct || 0);
     // Пассивная защита героя (2.0.10) идёт в тот же бюджет митигации: она под тем
     // же капом 0.80 и так же пробивается pierce — свойство героя не должно быть
-    // сильнее снаряжения. В PvP выключается вместе с остальным defPct.
+    // сильнее снаряжения. Выключается вместе с остальным defPct флагом выше.
     const passiveDef = noDefensePct ? 0 : (target.passiveDefPct || 0);
     // Стат «Защита» — с 2.0.11 он тоже режет урон, а не только украшает карточку.
-    // В PvP отключается вместе с остальным защитным процентом (решение владельца).
     const statDef = noDefensePct ? 0 : statDefenseMitigation(target, attacker);
+    // fortify (battle-arena): носитель получает МЕНЬШЕ урона — идёт в общий
+    // бюджет митигации с капом 0.80 (как щит, тоже эффект навыка).
+    // expose — анти-fortify: цель получает БОЛЬШЕ урона (уходит в минус пула).
+    const fortifyMit = Math.min(0.30, 0.10 * statusPower(target, 'fortify', round));
+    const exposeAmp = Math.min(0.30, 0.10 * statusPower(target, 'expose', round));
     // pierce: удар навыком игнорирует весь пул митигации (absorb+щит+defPct);
     // контры и HIT_CAP при этом работают как обычно.
     const mitigation = skillBehavior.pierce
       ? 0
-      : Math.min(0.80, absorb + shieldAbsorb + defPct + passiveDef + statDef);
-    if (mitigation > 0) dmg = Math.max(1, Math.round(dmg * (1 - mitigation)));
+      : Math.max(-0.30, Math.min(0.80, absorb + shieldAbsorb + defPct + passiveDef + statDef + fortifyMit - exposeAmp));
+    // Отрицательная митигация — тоже рабочее значение: expose против цели без
+    // защитных источников УСИЛИВАЕТ урон на exposeAmp (нижний кап −0.30, как и
+    // кап самого exposeAmp при наложении). Раньше усиление отбрасывалось
+    // проверкой `> 0`, и expose-навыки против «голой» цели не делали ничего.
+    if (mitigation !== 0) dmg = Math.max(1, Math.round(dmg * (1 - mitigation)));
+    // Пассивки battle-arena защитника и защитные ауры — мультипликативно ПОСЛЕ
+    // бюджета митигации, как в доноре (там — после def и до щита). Осознанное
+    // решение при переносе: итоговый пол урона при полном стеке (кап пула 0.80
+    // × 0.9 frostguard × 0.92 dawnward × 0.9 aegisward) ≈ 14.9%, а не 20% —
+    // в доноре свой пол (~12%), нам такая глубина нужна не была, но и резать
+    // перенесённые пассивки — тоже. Выключаются тем же флагом noDefensePct.
+    if (!noDefensePct) {
+      let baTakenMult = 1;
+      const tgtPid = target.passiveId;
+      if (tgtPid === 'bonearmor' || tgtPid === 'guardian') baTakenMult *= 0.85;
+      if (tgtPid === 'sandarmor') baTakenMult *= 0.92;
+      if (tgtPid === 'frostguard' || tgtPid === 'ironshell') baTakenMult *= 0.9;
+      const baTargetTeam = sideTeam(target);
+      if (baTargetTeam.some((o) => o.curHp > 0 && o.passiveId === 'dawnward')) baTakenMult *= 0.92;
+      if (baTargetTeam.some((o) => o.curHp > 0 && o.passiveId === 'aegisward')) baTakenMult *= 0.9;
+      if (baTakenMult < 1) dmg = Math.max(1, Math.round(dmg * baTakenMult));
+    }
     if (seasonModifier?.role === target.role && seasonModifier.damageTakenMult) {
       dmg = Math.max(1, Math.round(dmg * seasonModifier.damageTakenMult));
     }
@@ -1744,11 +2002,19 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       target.curHp = Math.max(0, target.curHp - dmg);
     }
     tryAbyssalDominion(target);
+    // Пассивка soulward: гибель цели лечит живую команду ЕЁ стороны.
+    if (target.curHp <= 0) noteFighterDeath(target);
 
     target.rage = Math.min(RAGE_MAX, (target.rage || 0) + (isCrit ? RAGE_PER_CRIT_TAKEN : RAGE_PER_HIT_TAKEN));
 
     const lifestealPct = (attacker.lifestealPct || 0)
       + (attacker.equipSpecials?.lifesteal || 0) // вампиризм с роллов экипировки
+      // vamp (battle-arena): статус-вампиризм — хил от наносимого урона.
+      + 0.15 * statusPower(attacker, 'vamp', round)
+      // Пассивки battle-arena: lifesteal 15% / soulreap 5% от наносимого урона
+      // (донор applyHit). Идут в общий кап вампиризма 0.45.
+      + (attacker.passiveId === 'lifesteal' ? 0.15 : 0)
+      + (attacker.passiveId === 'soulreap' ? 0.05 : 0)
       + (skillBehavior.lifesteal ? 0.08 : 0);
     let lifestealHeal = 0;
     if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
@@ -1762,9 +2028,79 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
     }
 
+    // Пассивки battle-arena при нанесении урона (донор applyHit).
+    if (attacker.passiveId === 'aegisgen' && dmg > 0 && attacker.curHp > 0) {
+      // «Клинок и щит»: щит от нанесённого урона на 2 раунда. У донора щит —
+      // фиксированная сумма (10% урона); у нас щит — процент поглощения
+      // (0.15 за единицу силы, кап 0.35), поэтому сила привязана к доле удара
+      // от maxHp атакующего: удар в 12.5% maxHp → сила 1.
+      const sp = Math.max(0.5, Math.min(2, (dmg / Math.max(1, attacker.maxHp)) * 8));
+      // Щит виден в логе событием (как прочие щиты) — иначе иконка на бойце
+      // появлялась без объяснения, а фронт реплеит бой именно по логу.
+      if (applyStatusToTarget(attacker, 'shield', 2, round, sp)) {
+        log.push({
+          round,
+          attacker: attacker.name,
+          target: attacker.name,
+          attackerId: attacker.combatantId,
+          targetId: attacker.combatantId,
+          attackerSide: attacker.side,
+          targetSide: attacker.side,
+          damage: 0,
+          targetHpLeft: attacker.curHp,
+          kind: 'buff',
+          skillName: attacker.passiveName || null,
+          actionType: 'passive',
+          fxType: 'shield',
+          statusApply: 'shield',
+          statusDuration: 2,
+          attackerRage: attacker.rage,
+          targetRage: attacker.rage,
+        });
+      }
+    }
+    if (attacker.passiveId === 'bloodpact' && dmg > 0) {
+      // Командный вампиризм: 30% урона — самому раненому живому союзнику
+      // (включая самого атакующего, как lowestAlly в доноре).
+      const liveAllies = sideTeam(attacker).filter((o) => o.curHp > 0);
+      const low = liveAllies.length
+        ? liveAllies.reduce((m, o) => (o.curHp / o.maxHp) < (m.curHp / m.maxHp) ? o : m, liveAllies[0])
+        : null;
+      if (low) {
+        const heal = Math.round(dmg * 0.3 * antiHealFactor(low, round) * sdHealScale());
+        if (heal > 0) {
+          low.curHp = Math.min(low.maxHp, low.curHp + heal);
+          // Лечение от пассивки видно в логе, как и обычный вампиризм.
+          log.push({
+            round,
+            attacker: attacker.name,
+            target: low.name,
+            attackerId: attacker.combatantId,
+            targetId: low.combatantId,
+            attackerSide: attacker.side,
+            targetSide: low.side,
+            damage: -heal,
+            targetHpLeft: low.curHp,
+            kind: 'heal',
+            skillName: attacker.passiveName || null,
+            actionType: 'passive',
+            attackerRage: attacker.rage,
+            targetRage: low.rage,
+          });
+        }
+      }
+    }
+    if (attacker.passiveId === 'chill' && dmg > 0 && target.curHp > 0 && rng() < 0.25) {
+      // Мерзлота: 25% шанс замедлить цель на 2 раунда — через общий rng
+      // движка; попадает в behaviorStatuses события удара.
+      applyBehaviorStatus('slow', 2, 1);
+    }
+
     // Бафф 'thorns' (reflect-навыки) добавляется к экипировочному thornsPct;
-    // общий кап отражения остаётся 0.35.
-    const thornsPct = (target.thornsPct || 0) + statusPower(target, 'thorns', round) * 0.08;
+    // общий кап отражения остаётся 0.35. Пассивка thorns battle-arena (18%) —
+    // в тот же пул под тем же капом.
+    const thornsPct = (target.thornsPct || 0) + statusPower(target, 'thorns', round) * 0.08
+      + (target.passiveId === 'thorns' ? 0.18 : 0);
     let thornsDamage = 0;
     if (thornsPct > 0 && dmg > 0 && attacker.curHp > 0) {
       const reflect = Math.max(1, Math.round(dmg * Math.min(0.35, thornsPct)));
@@ -1822,6 +2158,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       thornsDamage = reflect;
     }
+    // Отражение может убить атакующего — soulward его стороны срабатывает
+    // так же, как от прямого удара (донор: смерть — она и в Африке смерть).
+    if (attacker.curHp <= 0) noteFighterDeath(attacker);
 
     // Damage hits may only apply offensive statuses from FX (never shield/regen/buff on the foe)
     const offensiveFxStatus = (fx.statusApply && OFFENSIVE_STATUSES.has(fx.statusApply))
@@ -1968,6 +2307,36 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // behavior-заморозка теперь применяется по-настоящему, с ростом длительности.
       applyBehaviorStatus('freeze', ccDurationTurns(1, skill), 1);
     }
+    // battle-arena: статусы с удара по явному ключу поведения (а не только по
+    // fx-маппингу имён): burn/bleed/wither/expose. Проклятие — ТОЛЬКО через
+    // отдельный ключ curseOnHit: behavior.curse инферится из текста описаний
+    // текущих навыков, и каждый такой удар получал бы лишнее проклятие.
+    if (skillBehavior.burn) {
+      applyBehaviorStatus('burn', Math.max(1, Number(skill?.durationTurns) || 2), skillLevelScale(skill, SKILL_STEP_HERO),
+        target.capDotTicks ? dotTickCapForCaster(attacker) : null);
+    }
+    if (skillBehavior.curseOnHit) {
+      applyBehaviorStatus('curse', Math.max(1, Number(skill?.durationTurns) || 2), skillLevelScale(skill, SKILL_STEP_HERO));
+    }
+    if (skillBehavior.bleed) {
+      applyBehaviorStatus('bleed', Math.max(1, Number(skill?.durationTurns) || 2), skillLevelScale(skill, SKILL_STEP_HERO),
+        target.capDotTicks ? dotTickCapForCaster(attacker) : null);
+    }
+    if (skillBehavior.wither) {
+      applyBehaviorStatus('wither', Math.max(2, Number(skill?.durationTurns) || 2), skillLevelScale(skill, SKILL_STEP_HERO));
+    }
+    if (skillBehavior.expose) {
+      applyBehaviorStatus('expose', Math.max(1, Number(skill?.durationTurns) || 2), skillLevelScale(skill, SKILL_STEP_HERO));
+    }
+    // battle-arena dispel с удара: снимаем с цели ПОЛОЖИТЕЛЬНЫЕ статусы.
+    if (skillBehavior.dispel && target.curHp > 0) {
+      const hadBuffs = (target.statuses || []).some((s) => !NEGATIVE_STATUSES.has(s.type));
+      target.statuses = (target.statuses || []).filter((s) => NEGATIVE_STATUSES.has(s.type));
+      // Маркер для фронта: без него dispel с удара был в логе невидим — снятые
+      // баффы продолжали висеть на юните до раунда истечения. Дописываем в уже
+      // запушенную запись (тот же приём, что behaviorStatuses ниже).
+      if (hadBuffs) hitEntry.dispelledBuffs = true;
+    }
     // Weekly boss modifier: статус с каждого удара босса (poison/freeze и т.п.)
     if (weeklyOnHit && dmg > 0 && target.curHp > 0) {
       applyStatusToTarget(target, weeklyOnHit, weeklyOnHitDuration, round, 1);
@@ -1987,6 +2356,15 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // Статусы behavior-пути — в уже записанное событие: сам лог пишется выше,
     // до применения эффектов, поэтому дополняем запись здесь.
     if (behaviorStatuses.length) hitEntry.behaviorStatuses = behaviorStatuses;
+    // Лог фиксирует только реально наложенный статус: запись собиралась ДО
+    // применения, а иммунитет/затухание контроля могли его отклонить (или
+    // weekly-статус не встал из-за dmg=0/гибели цели). Если на цели статуса
+    // нет — убираем его из события, иначе фронт рисует эффект, которого не было.
+    if (hitEntry.statusApply && statusPower(target, hitEntry.statusApply, round) <= 0) {
+      hitEntry.statusApply = null;
+      hitEntry.statusDuration = 0;
+      delete hitEntry.statusDurationApplied;
+    }
     return true;
   }
 
@@ -1997,6 +2375,92 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   let dotTicksTotal = 0;
   let dotTicksCapped = 0;
 
+  /**
+   * Гибель бойца: пассивка soulward («Хранитель душ», донор — spawnDeath).
+   * Пока на стороне павшего жив держатель soulward, вся живая команда лечится
+   * на 8% от maxHp каждого. Флаг deathHandled гарантирует один срабатывание
+   * на смерть; воскрешение его сбрасывает — повторная гибель лечит снова,
+   * как в доноре.
+   */
+  function noteFighterDeath(f) {
+    if (f.curHp > 0 || f.deathHandled) return;
+    f.deathHandled = true;
+    const team = sideTeam(f);
+    const keeper = team.find((o) => o.curHp > 0 && o.passiveId === 'soulward');
+    if (!keeper) return;
+    for (const al of team) {
+      if (al.curHp <= 0) continue;
+      const heal = Math.round(al.maxHp * 0.08 * antiHealFactor(al, round) * sdHealScale());
+      if (heal <= 0) continue;
+      al.curHp = Math.min(al.maxHp, al.curHp + heal);
+      log.push({
+        round,
+        attacker: al.name,
+        target: al.name,
+        attackerId: al.combatantId,
+        targetId: al.combatantId,
+        attackerSide: al.side,
+        targetSide: al.side,
+        damage: -heal,
+        targetHpLeft: al.curHp,
+        kind: 'regen',
+        skillName: keeper.passiveName || 'Soul Keeper',
+        actionType: 'passive',
+        attackerRage: al.rage,
+        targetRage: al.rage,
+      });
+    }
+  }
+
+  /**
+   * Тиковые пассивки battle-arena (донор — tickStatuses), начало раунда.
+   * Пока жив держатель: naturebond +3% от maxHp каждому союзнику,
+   * starblessing +2%, timeless +3%, moonborn +4% себе; valor лечит самого
+   * раненого союзника на 3% от maxHp ДЕРЖАТЕЛЯ. У донора срабатывает один
+   * держатель каждого типа (units.find) — здесь так же. Лечение режется
+   * анти-хилом и sudden death, как остальное исцеление движка.
+   */
+  function applyPassiveRoundHeals() {
+    for (const team of [a, b]) {
+      const live = team.filter((f) => f.curHp > 0);
+      if (!live.length) continue;
+      const has = (id) => live.some((f) => f.passiveId === id);
+      const teamPct = (has('naturebond') ? 0.03 : 0)
+        + (has('starblessing') ? 0.02 : 0)
+        + (has('timeless') ? 0.03 : 0);
+      const healAndLog = (f, amount, sourceName) => {
+        if (amount <= 0) return;
+        f.curHp = Math.min(f.maxHp, f.curHp + amount);
+        log.push({
+          round,
+          attacker: f.name,
+          target: f.name,
+          attackerId: f.combatantId,
+          targetId: f.combatantId,
+          attackerSide: f.side,
+          targetSide: f.side,
+          damage: -amount,
+          targetHpLeft: f.curHp,
+          kind: 'regen',
+          skillName: sourceName || null,
+          actionType: 'passive',
+          attackerRage: f.rage,
+          targetRage: f.rage,
+        });
+      };
+      for (const f of live) {
+        const pct = teamPct + (f.passiveId === 'moonborn' ? 0.04 : 0);
+        if (pct <= 0) continue;
+        healAndLog(f, Math.round(f.maxHp * pct * antiHealFactor(f, round) * sdHealScale()), f.passiveName);
+      }
+      const valorHolder = live.find((f) => f.passiveId === 'valor');
+      if (valorHolder) {
+        const low = live.reduce((m, f2) => (f2.curHp / f2.maxHp) < (m.curHp / m.maxHp) ? f2 : m, live[0]);
+        healAndLog(low, Math.round(valorHolder.maxHp * 0.03 * antiHealFactor(low, round) * sdHealScale()), valorHolder.passiveName);
+      }
+    }
+  }
+
   function applyRoundStatusEffects(fighters) {
     fighters.forEach((f) => {
       if (f.curHp <= 0) return;
@@ -2004,6 +2468,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const burnPow = statusPower(f, 'burn', round);
       const poisonPow = statusPower(f, 'poison', round);
       const dotPow = statusPower(f, 'dot', round);
+      const bleedPow = statusPower(f, 'bleed', round);
       const regenPow = statusPower(f, 'regen', round);
       // Кап DoT против мирового босса (аудит §10): читается со статуса,
       // повесившего DoT, — работает и после смерти кастера. Для целей без
@@ -2046,6 +2511,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         if (cap < raw) dotTicksCapped += 1;
         delta -= d;
         if (d > dotTop) { dotTop = d; dotType = 'dot'; }
+      }
+      // bleed (battle-arena): кровотечение — DoT со своей иконкой (🩸), тикает
+      // между ожогом и ядом и стакается так же.
+      if (bleedPow > 0) {
+        const raw = Math.max(7, Math.round(f.maxHp * 0.014 * bleedPow));
+        const cap = dotTickCapOf('bleed');
+        const d = Math.min(cap, raw);
+        dotTicksTotal += 1;
+        if (cap < raw) dotTicksCapped += 1;
+        delta -= d;
+        if (d > dotTop) { dotTop = d; dotType = 'bleed'; }
       }
       // ПОТОЛОК УРОНА ПО ВРЕМЕНИ (1.9.68, вместе со стаками).
       //
@@ -2122,6 +2598,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           });
         }
       }
+      // DoT-тик тоже может убить: soulward стороны павшего срабатывает и здесь
+      // (спасённые Void Clock / cheat-death имеют curHp 1 — сюда не попадают).
+      if (f.curHp <= 0) noteFighterDeath(f);
       tryAbyssalDominion(f);
       log.push({
         round,
@@ -2160,19 +2639,28 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       return;
     }
 
-    const cc = (fighter.statuses || []).find(
+    // Пропуск хода по контролю (stun/freeze). Затухание СОВМЕСТНОЕ: за один
+    // пропущенный ход уменьшаются ВСЕ статусы из CC_SKIP_TURN, а не только
+    // первый. Иначе связка stun(2)+freeze(1) давала 3 пропуска подряд — два
+    // разных типа контроля складывались аддитивно в обход затухания (DR
+    // считается per-type и такую связку не видел). Суммарный пропуск теперь —
+    // максимум из длительностей, как и задумано для одного статуса.
+    const ccList = (fighter.statuses || []).filter(
       (s) => CC_SKIP_TURN.has(s.type) && (s.remainingSkips || 0) > 0,
     );
-    if (cc) {
-      cc.remainingSkips -= 1;
-      if (cc.remainingSkips <= 0) fighter.statuses = fighter.statuses.filter((s) => s !== cc);
+    if (ccList.length) {
+      const cc = ccList.reduce((m, s) => ((s.remainingSkips || 0) > (m.remainingSkips || 0) ? s : m), ccList[0]);
+      for (const s of ccList) {
+        s.remainingSkips -= 1;
+        if (s.remainingSkips <= 0) fighter.statuses = fighter.statuses.filter((x) => x !== s);
+      }
       log.push({
         round, attacker: fighter.name, target: fighter.name,
         attackerId: fighter.combatantId, targetId: fighter.combatantId,
         attackerSide: fighter.side, targetSide: fighter.side,
         damage: 0, targetHpLeft: fighter.curHp, kind: 'skip',
         skillName: null, actionType: 'skip',
-        statusApply: cc.type, statusDuration: Math.max(1, cc.remainingSkips + 1),
+        statusApply: cc.type, statusDuration: Math.max(1, (cc.remainingSkips || 0) + 1),
         attackerRage: fighter.rage, targetRage: fighter.rage,
       });
       return;
@@ -2186,6 +2674,45 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const action = chooseAction(fighter, { skillsBlocked, round }, rng);
     fighter.rage = Math.min(RAGE_MAX, (fighter.rage || 0) + RAGE_PER_ACTION);
     const base = baseDamage(fighter);
+
+    /**
+     * Воскрешение павшего союзника (battle-arena: ульты Soul Gate / Undying
+     * Rebirth, behavior.revive — доля maxHp, с которой союзник встаёт).
+     * Донор воскрешает первого павшего; павших нет — воскрешать некого,
+     * навык просто делает своё лечение (revive молча пропускается).
+     * Воскрешённый очищается от статусов и сможет погибнуть снова
+     * (deathHandled сброшен — soulward на повторной гибели сработает).
+     * Паритет с донором: cheatDeathUsed, ярость и кулдауны НЕ сбрасываются —
+     * донор чистит только статусы. Сознательно оставлено: бесплатный второй
+     * cheat-death на одном бойце ломал бы ценность спасения от смерти.
+     */
+    function maybeReviveFallenAlly(skill, behavior) {
+      const frac = Math.min(0.9, Number(behavior?.revive) || 0);
+      if (frac <= 0) return;
+      const fallen = allies.filter((al) => al.curHp <= 0);
+      if (!fallen.length) return;
+      const target = fallen[0];
+      target.curHp = Math.max(1, Math.round(target.maxHp * frac));
+      target.statuses = [];
+      target.deathHandled = false;
+      log.push({
+        round,
+        attacker: fighter.name,
+        target: target.name,
+        attackerId: fighter.combatantId,
+        targetId: target.combatantId,
+        attackerSide: fighter.side,
+        targetSide: target.side,
+        damage: 0,
+        targetHpLeft: target.curHp,
+        kind: 'revive',
+        skillName: skill.name,
+        skillNameKey: skill.nameKey || null,
+        actionType: 'revive',
+        attackerRage: fighter.rage,
+        targetRage: target.rage,
+      });
+    }
 
     function applyHealToTarget(target, skill, healAmount) {
       if (healAmount <= 0) return;
@@ -2262,6 +2789,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     function applySupportHeal(skill, healFallback = 0.18) {
       const behavior = resolveSkillBehavior(skill);
+      // Воскрешение — до лечения: павший союзник встаёт и тоже получает хил
+      // (донор сначала reviveUnit, потом heal по живым целям).
+      maybeReviveFallenAlly(skill, behavior);
       const liveAllies = allies.filter((f) => f.curHp > 0);
       const rawHealPct = Number(skill?.healPct || 0);
       if (rawHealPct <= 0 && isPureUtilitySkill(skill)) {
@@ -2336,6 +2866,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // не покупает: удар по двоим вместо одного не выражается в процентах.
       const fromLevel = hasSkillPerk(fighter, skill, SKILL_SPLASH_LEVEL);
       if (!behavior.splash && !fromLevel) return;
+      // Шипы первой цели могли убить атакующего — мёртвый боец не бьёт вторую
+      // цель (тот же гейт, что у AoE-пути выше: иначе труп наносил урон со
+      // всеми on-hit пассивками и вампиризмом).
+      if (fighter.curHp <= 0) return;
       const others = enemies.filter((e) => e.curHp > 0 && e.name !== primaryTarget.name);
       if (!others.length) return;
       const second = others.reduce((best, e) => (e.curHp < best.curHp ? e : best), others[0]);
@@ -2352,6 +2886,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (behavior.preferHighAtk) {
         return live.reduce((best, e) =>
           ((e.stats.str + e.stats.int) > (best.stats.str + best.stats.int) ? e : best), live[0]);
+      }
+      // battle-arena: таргет «lowest» — живой враг с минимальным HP.
+      if (behavior.preferLowHp) {
+        return live.reduce((best, e) => (e.curHp < best.curHp ? e : best), live[0]);
       }
       return pickTarget(fighter, live, focus, rng, round);
     }
@@ -2375,7 +2913,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     if (action.type === 'aoe') {
       const behavior = resolveSkillBehavior(action.skill);
-      const actionMult = skillDamageMultiplier(action.skill, 0.65) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 0.65, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const hitKind = (action.skill?.slot === 4) ? 'ultimate' : 'aoe';
       const strikeAll = (targets) => {
         let landed = false;
@@ -2438,7 +2976,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (guard?.applied?.length) {
         logBuffAction(action.skill, guard.applied);
       }
-      const actionMult = skillDamageMultiplier(action.skill, 1.25) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 1.25, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const strike = () => {
         const tgt = pickSkillTarget(behavior);
         if (!tgt) return null;
@@ -2469,7 +3007,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       // Slot-4 AoE ultimates keep area targeting with ultimate FX/kind.
       if (isAoeSkill(action.skill)) {
-        const actionMult = skillDamageMultiplier(action.skill, 0.85) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+        const actionMult = skillDamageMultiplier(action.skill, 0.85, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
         for (const tgt of liveEnemies) {
           if (fighter.curHp <= 0) break; // dead caster stops the ultimate AoE
           const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
@@ -2479,7 +3017,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         return;
       }
       const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
-      const actionMult = skillDamageMultiplier(action.skill, 2.2) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 2.2, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
       pushHit(fighter, tgt, damage, isCrit, 'ultimate', action.skill.name, 'ultimate', action.skill);
       // Одиночная ульта тоже задевает вторую цель на пятом уровне.
@@ -2499,7 +3037,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const behavior = resolveSkillBehavior(action.skill);
       const guard = applyGuardBuffsIfNeeded(action.skill);
       if (guard?.applied?.length) logBuffAction(action.skill, guard.applied);
-      const actionMult = skillDamageMultiplier(action.skill, 1.4) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 1.4, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const strike = () => {
         const tgt = pickSkillTarget(behavior);
         if (!tgt) return null;
@@ -2534,6 +3072,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   while (aliveA().length > 0 && aliveB().length > 0 && round <= maxRounds) {
     expireStatuses([...a, ...b], round);
     applyRoundStatusEffects([...a, ...b]);
+    // Тиковые пассивки battle-arena (naturebond/starblessing/timeless/moonborn/
+    // valor) — сразу после тика статусов, как tickStatuses в доноре.
+    applyPassiveRoundHeals();
     const order = [...aliveA(), ...aliveB()]
       .map((f) => {
         const slowPow = statusPower(f, 'slow', round);
@@ -2632,6 +3173,9 @@ module.exports = {
   SKILL_POWER_BEHAVIOR,
   SKILLS_FROM_ROUND,
   MIN_SKILL_COOLDOWN,
+  // Пассивки battle-arena: список id, которые понимает движок (для теста
+  // конфига — каждая пассивка ростера обязана быть из этого списка).
+  BA_PASSIVE_IDS,
   counterRoleFor,
   SAME_ELEMENT_BONUS,
   squadElement,
@@ -2673,6 +3217,9 @@ module.exports = {
   buildCombatReport,
   skillLevelScale,
   skillDamageMultiplier,
+  applyCommanderAura,
+  COMMANDER_AURA,
+  BOND_BUFF,
   skillCooldownRounds,
   SKILL_COOLDOWN_LEVEL,
   SKILL_SPLASH_LEVEL,

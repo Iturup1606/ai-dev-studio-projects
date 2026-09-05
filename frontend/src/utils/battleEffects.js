@@ -36,6 +36,9 @@ export const STATUS_META = {
   haste:  { icon: '🌀', label: 'Ускорение', labelKey: 'statusFx.haste', color: '#8fe3c8', isDebuff: false },
   dot:    { icon: '🔥', label: 'DoT', labelKey: 'statusFx.dot', color: '#ff6b35', isDebuff: true },
   thorns: { icon: '🛡️', label: 'Шипы', labelKey: 'statusFx.thorns', color: '#8fd6a0', isDebuff: false },
+  // Событие снятия баффов с цели (appliedStatuses type 'dispel' / hitEntry.dispelledBuffs).
+  // Не статус на юните — маркер для флоатера/фильтров, в unitStatuses не попадает.
+  dispel: { icon: '🌀', label: 'Снятие усилений', labelKey: 'statusFx.dispel', color: '#9adfff', isDebuff: false },
 };
 
 const STATUS_ICON_ALIAS = {
@@ -135,7 +138,9 @@ const STATUS_VFX_ICON = {
 
 export function statusIconSrc(type) {
   const ic = STATUS_VFX_ICON[type];
-  if (ic) return `/images/vfx/effects/${ic}.webp`;
+  // ?v= обязателен: SW кэширует /images/* CacheFirst на 30 дней, без cache-bust
+  // замена иконки на проде до игрока не доезжает (тот же FX_VER, что у battle-fx).
+  if (ic) return fxAssetSrc(`/images/vfx/effects/${ic}.webp`);
   const file = STATUS_ICON_ALIAS[type] || type;
   return fxImg(`status-${file}`);
 }

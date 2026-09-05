@@ -15,8 +15,8 @@ function makeTestUser(id, over = {}) {
     resources: { gold: 1000, wood: 500, stone: 300, iron: 200, crystals: 50, summonCards: 3 },
     bloodRubies: 10,
     heroDust: 25,
-    heroes: [{ uid: 'h1', templateId: 'bloodline_militia_spearman', name: 'Spearman', rarity: 'common', level: 5, stars: 1 }],
-    lordAvatarTemplateId: 'bloodline_militia_spearman',
+    heroes: [{ uid: 'h1', templateId: 'ba_dawnguard', name: 'Spearman', rarity: 'common', level: 5, stars: 1 }],
+    lordAvatarTemplateId: 'ba_dawnguard',
     avatarImage: null,
     equippedTitle: 'warrior',
     achievementsClaimed: { battles_won: 0 },
@@ -108,7 +108,7 @@ describe('admin players — full report fields', () => {
     assert.equal(body.lordLevel, 7);
     assert.ok(body.resources && body.resources.gold === 1000);
     assert.equal(body.heroesCount, 1);
-    assert.deepEqual(body.avatar, { templateId: 'bloodline_militia_spearman', hasCustomImage: false });
+    assert.deepEqual(body.avatar, { templateId: 'ba_dawnguard', hasCustomImage: false });
     assert.equal(body.title, 'warrior');
     assert.ok(body.achievements && Array.isArray(body.achievements.claimedIds));
     assert.ok(body.vip && body.vip.level === 1);

@@ -106,7 +106,7 @@ const {
   baseCritMultiplier,
 } = require('./combat-engine');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
-const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, MAP_UNDEAD_BOSS, mapWorldBossId, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
+const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, mapWorldBossId, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
 const {
   ensureStarterHeroes,
   ensureActiveHero,
@@ -318,7 +318,7 @@ async function persistWorldBoss() {
   return res;
 }
 
-const { buildTowerHeroTeam: buildTowerUnits } = require('./pve-tower');
+const { buildTowerHeroTeam: buildTowerUnits, buildTowerFloorTeam } = require('./pve-tower');
 const { registerSocialRoutes } = require('./routes/social');
 const { registerChatModerationRoutes } = require('./routes/chat-moderation');
 const { registerCraftRoutes } = require('./routes/craft');
@@ -649,6 +649,9 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
   combatProfile: h.combatProfile || null,
   skills: h.skills.map((s) => ({
     slot: s.slot,
+    // Флаг пассивки (слот 4): без него движок не распознаёт навык как
+    // пассивный — applyPassives в combat-engine смотрит именно на него.
+    ...(s.passive ? { passive: true } : {}),
     icon: s.icon,
     name: s.name,
     unlockLevel: s.unlockLevel,
@@ -661,6 +664,8 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
     descKey: s.descKey,
     ...(s.behavior ? { behavior: s.behavior } : {}),
   })),
+  // Пассивная способность донора на уровне героя (id механики + тексты).
+  passive: h.passive || null,
   mythicTrait: h.mythicTrait || null,
 }));
 
@@ -692,6 +697,10 @@ function syncHeroSkillCombatStats(hero) {
     const healPct = cat.healPct ?? s.healPct ?? 0;
     return {
       ...s,
+      // Флаг пассивки — из каталога, а не из сохранённого навыка: у героев,
+      // выданных до появления пассивок, в профиле его нет, и без этой строки
+      // движок не увидел бы пассивку у старых записей (самозалечивание §17).
+      ...(cat.passive ? { passive: true } : {}),
       desc: s.desc || cat.desc,
       damagePct,
       healPct,
@@ -744,6 +753,9 @@ const towerDeps = () => ({
   heroStatScale: HERO_STAT_SCALE,
   inferRole,
   enemyCount: 3,
+  // 2.1.x: доводка врага до целевой мощи этажа (pve-tower.towerTargetPower) —
+  // без неё билдер работает в прежнем статном режиме, и живая кривая едет.
+  estimateBattlerPower,
 });
 
 function buildTowerHeroTeam(user, ctx = {}) {
@@ -852,19 +864,10 @@ function centerFeaturedEnemy(team) {
 // и +4 уровня (DUNGEON_BOSS_LEVEL_BONUS), файт держится ~25 раундов против ~21
 // у обычного этажа. Ежедневный/мировой/гильд-боссы не затронуты — у них свои
 // модули (daily-boss.js, routes/world-boss.js, routes/guild.js).
-const DUNGEON_BOSS_POWER = 0.82 * require('./pve-monsters').DUNGEON_DIFFICULTY_BUMP;  // 1.9.61: 0.9→0.82 — боссы собираются из шаблонов героев, а наборы усилены   // во сколько раз босс сильнее обычного моба этажа
-const DUNGEON_BOSS_HP = 1.1;      // множитель HP-бюджета босса
-const DUNGEON_BOSS_LEVEL_BONUS = 4;
-function dungeonBossScale(floor) {
-  const s = dungeonScaling(floor);
-  const level = s.level + DUNGEON_BOSS_LEVEL_BONUS;
-  return {
-    level,
-    statMult: (1 + (level - 1) * 0.055) * s.powerMult * DUNGEON_BOSS_POWER,
-    dmgMult: s.dmgMult,
-    hpMult: DUNGEON_BOSS_HP,
-  };
-}
+// 2.1.x: константы и dungeonBossScale переехали в pve-monsters — единый
+// источник для боевой игры и симов; прежнее дублирование расходилось
+// (сим мерил босса на 28% слабее живого: 0.9 против 0.82×BUMP=1.25).
+const { DUNGEON_BOSS_POWER, DUNGEON_BOSS_HP, DUNGEON_BOSS_LEVEL_BONUS, dungeonBossScale } = require('./pve-monsters');
 
 function buildPveEnemies(user, ctx, teamAvgLevel) {
   const enemyArt = resolvePveEnemyArt(ctx);
@@ -875,19 +878,29 @@ function buildPveEnemies(user, ctx, teamAvgLevel) {
     let boss;
     let minions;
     if (enemyArt === 'heroes') {
-      boss = buildTowerHeroTeam(user, { ...ctx, difficulty, forceCount: 1 });
-      minions = buildTowerHeroTeam(user, { ...ctx, difficulty, isBoss: false, forceCount: 2 });
-    } else {
-      boss = (enemyArt === 'monsters' && ctx.type === 'pve' && ctx.floor != null)
-        ? buildSuperMonsterTeam(ctx.floor, teamAvgLevel, Date.now(), { scale: dungeonBossScale(ctx.floor) })
-        : buildEnemyHeroTeam(user, {
-          ...ctx, difficulty, enemyArt, forceCount: 1,
-          // Босс каждой карты — мировой босс (1.9.39). Раньше на всех трёх
-          // картах стоял один и тот же капитан проклятых.
-          forceMonsterId: ctx.type === 'map' ? mapWorldBossId(ctx.worldIdx) : undefined,
-        });
-      minions = buildEnemyHeroTeam(user, { ...ctx, difficulty, enemyArt, isBoss: false, forceCount: 2 });
+      // 2.1.x: боссовый этаж башни собирается целиком в pve-tower
+      // (buildTowerFloorTeam — босс + 2 миньона его редкости, целевая мощь
+      // боссового этажа). Тем же билдером пользуются коридорные тесты и
+      // симы — тест меряет ровно то, что видит игрок, расхождение «мёртвого»
+      // и живого пути устранено.
+      return centerFeaturedEnemy(buildTowerFloorTeam({ ...ctx, difficulty }, towerDeps()));
     }
+    boss = (enemyArt === 'monsters' && ctx.type === 'pve' && ctx.floor != null)
+      ? buildSuperMonsterTeam(ctx.floor, teamAvgLevel, Date.now(), { scale: dungeonBossScale(ctx.floor) })
+      : buildEnemyHeroTeam(user, {
+        ...ctx, difficulty, enemyArt, forceCount: 1,
+        // Босс каждой карты — мировой босс (1.9.39). Раньше на всех трёх
+        // картах стоял один и тот же капитан проклятых.
+        forceMonsterId: ctx.type === 'map' ? mapWorldBossId(ctx.worldIdx) : undefined,
+      });
+    // Миньоны босс-этажа подземелья — со слотов боец+маг скелета
+    // (skeletonOffset 1): танковый слот представляет сам босс, иначе
+    // босс-танк + танк скелета собирали архетип «две стены» (стена F40).
+    const dungeonMinions = enemyArt === 'monsters' && ctx.type === 'pve' && ctx.floor != null;
+    minions = buildEnemyHeroTeam(user, {
+      ...ctx, difficulty, enemyArt, isBoss: false, forceCount: 2,
+      ...(dungeonMinions ? { skeletonOffset: 1 } : {}),
+    });
     return centerFeaturedEnemy([...boss, ...minions]);
   }
 
@@ -2355,10 +2368,10 @@ function heroToBattler(h, kazarmaLvl, user = null) {
    * характеристик ничего не меняем, живучесть повышаем в формуле боя»).
    *
    * heroMaxHp — то, что видит игрок в карточке; здесь он умножается на
-   * BATTLE_HP_MULT, и в бой уходит уже боевое число. Зачем: бой шёл 5.4 раунда
-   * и решался первым ударом, навыки не успевали отработать по разу — а их
-   * прокачка стоит алмазов. Множитель применяется ЗДЕСЬ, а не внутри движка:
-   * движок должен честно считать по тому maxHp, который ему дали.
+   * BATTLE_HP_MULT, и в бой уходит уже боевое число. Множитель применяется
+   * ЗДЕСЬ, а не внутри движка: движок должен честно считать по тому maxHp,
+   * который ему дали. История и текущее значение (2.1.x: ×8 → ×0.3, конец
+   * таймаут-меты — бои шли все 44 раунда и решались по %HP) — в combat-scale.js.
    */
   const maxHp = Math.round(
     heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult * BATTLE_HP_MULT,
@@ -7646,9 +7659,9 @@ registerTerritoryRoutes(app, {
 //  ОСКОЛКИ ГЕРОЕВ — бесплатный путь получения героя (без доната)
 // ============================================================
 const SHARD_HEROES = {
-  0: { templateId: 'candle_acolyte', need: 100 },
-  1: { templateId: 'graveyard_brawler', need: 100 },
-  2: { templateId: 'grave_mist_adept', need: 150 },
+  0: { templateId: 'ba_dawnacolyte', need: 100 },
+  1: { templateId: 'ba_briarback', need: 100 },
+  2: { templateId: 'ba_duskthorn', need: 150 },
 };
 
 app.post('/api/shards/claim-boss', (req, res) => {

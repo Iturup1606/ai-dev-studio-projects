@@ -137,7 +137,10 @@ describe('HeroesTab · экипировка героя (флоу с api)', () =>
   }
 
   async function openDetail() {
-    fireEvent.click(await screen.findByRole('button', { name: catalogHero.name }));
+    // WIP 04.09: карточка кодекса — ArenaHeroCard (div.ba-card без role=
+    // "button"); открываем деталь кликом по карточке с именем героя (.cname).
+    const nameEl = await screen.findByText(catalogHero.name, { selector: '.cname' });
+    fireEvent.click(nameEl.closest('.ba-card'));
     await screen.findByTestId('gear-slot-weapon');
   }
 

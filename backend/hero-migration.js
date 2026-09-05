@@ -6,13 +6,11 @@
  * and sync names/skills from the current catalog.
  */
 
-const HERO_MIGRATION_VERSION = 4;
+const HERO_MIGRATION_VERSION = 5;
 
-const STARTER_HERO_IDS = [
-  'bloodline_militia_spearman',
-  'ash_village_archer',
-  'candle_acolyte',
-];
+// Стартеры нового ростера battle-arena (замена 04.09). DEFAULT_LORD_AVATAR —
+// первый из них. Прежние стартеры мигрируют на них же через OLD_TO_NEW_FULL.
+const { STARTER_HERO_IDS } = require('./hero-replacement-map');
 
 const DEFAULT_LORD_AVATAR = STARTER_HERO_IDS[0];
 
@@ -73,8 +71,15 @@ const OLD_TO_NEW = {
 function resolveHeroTemplateId(templateId, validIds) {
   if (!templateId) return DEFAULT_LORD_AVATAR;
   if (validIds.has(templateId)) return templateId;
+  // Замена ростера battle-arena (04.09): живые id старого каталога → новые
+  // герои 1:1. Проверяется ПЕРВОЙ — легаси-маппинг ниже отдаёт промежуточные
+  // id старого каталога, которые тоже уходят через неё (bronislav →
+  // bloodline_militia_spearman → ba_dawnguard).
+  const { OLD_TO_NEW_FULL } = require('./hero-replacement-map');
+  const swapped = OLD_TO_NEW_FULL[templateId];
+  if (swapped && validIds.has(swapped)) return swapped;
   const mapped = OLD_TO_NEW[templateId];
-  if (mapped && validIds.has(mapped)) return mapped;
+  if (mapped) return resolveHeroTemplateId(mapped, validIds);
   return templateId;
 }
 
@@ -348,6 +353,16 @@ function migrateUserHeroData(user, ctx) {
   if (user.heroMigrationVersion < 4) {
     if (migrateV4(user, ctx)) changed = true;
     user.heroMigrationVersion = 4;
+  }
+
+  if (user.heroMigrationVersion < 5) {
+    // V5 — ЗАМЕНА РОСТЕРА battle-arena (04.09): снимок ростера «до» и ремап
+    // старых id в новых героев через OLD_TO_NEW_FULL. Та же безопасная
+    // механика, что V4 (snapshot → remap → recovery): прогресс по uid цел.
+    // Сам ремап идёт и в reconcileHeroRoster на каждой загрузке — версия
+    // фиксирует одноразовое применение для учёта/тестов.
+    if (migrateV4(user, ctx)) changed = true;
+    user.heroMigrationVersion = 5;
   }
 
   return changed;

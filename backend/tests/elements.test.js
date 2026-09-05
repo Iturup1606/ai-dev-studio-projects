@@ -26,10 +26,17 @@ describe('каталог: ровно три стихии', () => {
     assert.deepEqual(bad.map((h) => `${h.name}:${h.backendElement}`), []);
   });
 
-  it('у каждой стихии свой мифик — по одному', () => {
+  it('у каждой стихии свой мифик', () => {
+    // 05.09: мификов пять (была тройка helena/frostmourne/chronarch, понижена
+    // до legendary — их мифичность была артефактом генератора). Инвариант
+    // ослаблен ровно настолько, насколько изменился ростер: мификов пять, и
+    // у КАЖДОЙ стихии есть хотя бы один, иначе одностихийный отряд этой
+    // стихии снова останется без вершины редкости.
     const myth = heroesConfig.heroes.filter((h) => h.rarity === 'mythic');
-    assert.equal(myth.length, 3, 'мификов должно быть три');
-    assert.deepEqual([...new Set(myth.map((h) => h.backendElement))].sort(), [...ELEMS].sort());
+    assert.equal(myth.length, 5, 'мификов должно быть пять');
+    for (const e of ELEMS) {
+      assert.ok(myth.some((h) => h.backendElement === e), `${e}: нет своего мифика`);
+    }
   });
 
   it('у каждой стихии есть легендарный танк', () => {
@@ -62,7 +69,12 @@ describe('каталог: ровно три стихии', () => {
   });
 
   it('каждой стихией можно собрать отряд из трёх на любом этапе', () => {
-    const STAGES = [['common', 'uncommon'], ['rare', 'epic'], ['legendary', 'mythic']];
+    // Ребейз под новый ростер: редкости uncommon в каталоге донора нет вовсе
+    // (common 2, rare 9, epic 16, legendary 22, mythic 5), поэтому этапы
+    // перегруппированы под реальную лестницу: старт (common+rare) → середина
+    // (epic) → топ (legendary+mythic). Интент прежний: ни одна стихия не
+    // должна выпадать из игры на каком-то этапе прогресса.
+    const STAGES = [['common', 'rare'], ['epic'], ['legendary', 'mythic']];
     for (const e of ELEMS) {
       for (const rs of STAGES) {
         const n = heroesConfig.heroes.filter((h) => h.backendElement === e && rs.includes(h.rarity)).length;

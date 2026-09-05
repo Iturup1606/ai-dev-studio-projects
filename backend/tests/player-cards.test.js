@@ -24,7 +24,7 @@ function makeUser(n, overrides = {}) {
     email: `p${n}@example.com`,
     emailLower: `p${n}@example.com`,
     lordLevel: n,
-    heroes: [{ templateId: 'orc_warrior' }, { templateId: 'candle_acolyte' }],
+    heroes: [{ templateId: 'orc_warrior' }, { templateId: 'ba_dawnacolyte' }],
     resources: { crystals: n * 10, gold: 1, wood: 1, stone: 1, iron: 1 },
     arenaRating: 1000 + n,
     seasonPoints: n,
@@ -161,7 +161,7 @@ describe('updatePlayerCard — стоимость записи', () => {
     assert.equal(storage.calls.savePlayerCard, 2);
     assert.equal(storage.cards.get(u.id).arenaRating, 1500);
 
-    u.heroes.push({ templateId: 'ash_village_archer' }); // мощь + число героев
+    u.heroes.push({ templateId: 'ba_silverwind' }); // мощь + число героев
     await updatePlayerCard(u, heroPower, storage);
     assert.equal(storage.calls.savePlayerCard, 3);
     assert.equal(storage.cards.get(u.id).power, 3000);

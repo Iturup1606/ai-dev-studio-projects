@@ -439,7 +439,7 @@ function heroLevelUpCost(heroLevel) {
 const SKILL_UPGRADE_BASE = 500;
 const SKILL_UPGRADE_GROWTH = 1.35;
 const SKILL_GOLD_ALT_MAX_LEVEL = 3;
-const MAX_SKILL_LEVEL = 5; // навык качается максимум до 5 уровня
+const MAX_SKILL_LEVEL = 10; // навык качается максимум до 10 уровня
 // 1.4.2: ×12 → ×120 (ур.0 = 60 000🪙). При экономике ×10 прокачка за 6 000🪙
 // была почти бесплатной и обесценивала алмазный путь. Альтернатива для ур.0–2
 // СОХРАНЯЕТСЯ (её требуют тесты economy-balance), просто по честной цене.

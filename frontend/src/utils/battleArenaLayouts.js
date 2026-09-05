@@ -35,10 +35,12 @@ const BY_SLUG = {
     slot2: '65%',
     groundWarmth: '0.24',
   },
+  // Плиты battle-arena (донор, 1280×720): земля — нижние ~60% кадра, поэтому
+  // зум скромнее, чем у старой колизейной пластины, и якорь ближе к земле.
   forest: {
-    bgPos: 'center 54%',
-    bgScale: 1.18,
-    bgOrigin: 'center 66%',
+    bgPos: 'center 58%',
+    bgScale: 1.08,
+    bgOrigin: 'center 62%',
     sideBottom: '11%',
     sideWidth: '28%',
     alliesLeft: '9%',
@@ -52,9 +54,9 @@ const BY_SLUG = {
     groundWarmth: '0.12',
   },
   desert: {
-    bgPos: 'center 54%',
-    bgScale: 1.18,
-    bgOrigin: 'center 66%',
+    bgPos: 'center 58%',
+    bgScale: 1.08,
+    bgOrigin: 'center 62%',
     sideBottom: '11%',
     sideWidth: '28%',
     alliesLeft: '9%',

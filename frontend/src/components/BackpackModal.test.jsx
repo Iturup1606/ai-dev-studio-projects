@@ -35,7 +35,10 @@ describe('модалка карт героев', () => {
   it('число берётся из данных героя, а не одно на всех', () => {
     // Ищем героя с другой ставкой пыли — если такой есть, подпись обязана
     // отличаться. Так ловится возврат жёсткой строки «+15».
-    const other = HEROES_CATALOG.find((h) => h.dustPerCard > 0 && h.dustPerCard !== commonHero.dustPerCard);
+    // Искать надо среди РАЗРУШАЕМЫХ (модалка не даёт разрушать эпик+ — там
+    // подписи о пыли нет вовсе, см. тест ниже), иначе сравниваем с несуществующим текстом.
+    const destructible = (h) => !['epic', 'legendary', 'mythic', 'gold'].includes(h.rarity);
+    const other = HEROES_CATALOG.find((h) => destructible(h) && h.dustPerCard > 0 && h.dustPerCard !== commonHero.dustPerCard);
     if (!other) return; // весь каталог на одной ставке — проверять нечего
 
     const { unmount } = wrap(<BackpackModal backpack={{ [other.templateId]: 1 }} onClose={() => {}} onDestroy={() => {}} />);

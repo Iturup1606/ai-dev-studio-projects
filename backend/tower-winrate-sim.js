@@ -3,11 +3,11 @@
  * Run: node backend/tower-winrate-sim.js
  */
 const { simulateBattle } = require('./combat-engine');
-const { buildSuperMonsterTeam } = require('./pve-bosses');
+// buildSuperMonsterTeam больше не используется: сим переведён на живой путь башни.
 
 const REFERENCE_HEROES = [
   {
-    id: 'bloodline_militia_spearman',
+    id: 'ba_dawnguard',
     name: 'Bloodline Militia Spearman',
     base: { str: 11, int: 6, sta: 17, agi: 8, acc: 9 },
     element: 'neutral',
@@ -18,7 +18,7 @@ const REFERENCE_HEROES = [
     ],
   },
   {
-    id: 'graveyard_brawler',
+    id: 'ba_briarback',
     name: 'Graveyard Brawler',
     base: { str: 14, int: 8, sta: 14, agi: 10, acc: 10 },
     element: 'fire',
@@ -29,7 +29,7 @@ const REFERENCE_HEROES = [
     ],
   },
   {
-    id: 'candle_acolyte',
+    id: 'ba_dawnacolyte',
     name: 'Candle Acolyte',
     base: { str: 8, int: 12, sta: 16, agi: 9, acc: 11 },
     element: 'ice',
@@ -74,7 +74,7 @@ function statsAtLevel(hero, level, stars = 1) {
 // (REFERENCE_HEROES) годится для калибровки входа, но на глубоких этажах она
 // занижает игрока в разы: там у людей легендарки, а не ополченец с копьём.
 const HEROES_CFG = require('../shared/heroes-config.json');
-const LEGENDARY_REFERENCE = ['velvet_hellblade', 'blood_titan_arvok', 'grave_king_malachar']
+const LEGENDARY_REFERENCE = ['velvet_hellblade', 'ba_stonehoof', 'grave_king_malachar']
   .map((id) => HEROES_CFG.heroes.find((h) => h.heroId === id))
   .filter(Boolean)
   .map((h) => ({
@@ -151,6 +151,53 @@ function summarizeResult(result) {
   };
 }
 
+// ── Живой путь башни (2.1.x) ──
+// Сим меряет ТОТ ЖЕ билдер, что и боевая игра (server.js buildPveEnemies →
+// buildTowerFloorTeam с теми же deps). До миграции сим ходил по «мёртвому»
+// пути buildSuperMonsterTeam, который в игре не вызывался: коридорные тесты
+// были зелёными, а живая башня — непроходимой (замер аудита: F10 = 0% для
+// референс-отряда 10 уровня). Зеркало держим здесь, а не тянем server.js:
+// server при require поднимает интервалы/listen (не Vercel), тестам это не
+// нужно. Расхождение с server.js проверяется тем, что deps собраны из тех же
+// источников: HERO_TEMPLATES ← heroes-config, scaleHeroStats ← combat-scale,
+// inferRole/estimateBattlerPower ← combat-engine.
+const { buildTowerFloorTeam } = require('./pve-tower');
+const { inferRole, estimateBattlerPower } = require('./combat-engine');
+
+const TOWER_TEMPLATES = HEROES_CFG.heroes.map((h) => ({
+  id: h.heroId,
+  name: h.name,
+  rarity: h.rarity || 'common',
+  role: h.combatRole || 'attacker',
+  base: h.base,
+  element: h.backendElement || 'neutral',
+  battleSide: h.battleSide,
+  portrait: h.portrait,
+  skills: (h.skills || []).map((s) => ({
+    ...s,
+    ...(s.passive ? { passive: true } : {}),
+    ...(s.behavior ? { behavior: s.behavior } : {}),
+  })),
+}));
+
+const SIM_TOWER_DEPS = {
+  templates: TOWER_TEMPLATES,
+  scaleHeroStats: (s) => ({
+    str: Math.round(s.str * SIM_STAT_SCALE), int: Math.round(s.int * SIM_STAT_SCALE),
+    sta: Math.round(s.sta * SIM_STAT_SCALE), agi: Math.round(s.agi * SIM_STAT_SCALE),
+    acc: Math.round(s.acc * SIM_STAT_SCALE),
+  }),
+  heroStatScale: SIM_STAT_SCALE,
+  inferRole,
+  enemyCount: 3,
+  estimateBattlerPower,
+};
+
+/** Отряд этажа башни ровно так, как его строит боевая игра (без центровки — на исход не влияет). */
+function buildLiveTowerFloor(floor) {
+  return buildTowerFloorTeam({ type: 'tower', floor, difficulty: floor, isBoss: floor % 10 === 0 }, SIM_TOWER_DEPS);
+}
+
 /**
  * @param {object} opts
  * @param {number[]} [opts.floors]
@@ -165,7 +212,6 @@ function runTowerWinRateSim(opts = {}) {
   const runs = opts.runs || 300;
   const playerLevel = opts.playerLevel || 10;
   const bossOnly = opts.bossOnly !== false;
-  const now = opts.now !== undefined ? opts.now : Date.now();
 
   const team = buildReferencePlayerTeam(playerLevel, opts.playerOptions || {});
   const byFloor = {};
@@ -178,10 +224,8 @@ function runTowerWinRateSim(opts = {}) {
     let roundSum = 0;
     let enemyHpPctSum = 0;
 
+    const enemies = buildLiveTowerFloor(floor);
     for (let i = 0; i < runs; i++) {
-      const enemies = floor % 10 === 0
-        ? buildSuperMonsterTeam(floor, playerLevel, now)
-        : buildSuperMonsterTeam(Math.ceil(floor / 10) * 10, playerLevel, now);
       // opts.seed делает монте-карло детерминированным (один seed на прогон) —
       // иначе коридорные тесты флакают от дисперсии Math.random.
       const battleOpts = opts.seed ? { seed: `${opts.seed}-f${floor}-r${i}` } : {};
@@ -194,7 +238,7 @@ function runTowerWinRateSim(opts = {}) {
       else loss += 1;
     }
 
-    const boss = buildSuperMonsterTeam(floor % 10 === 0 ? floor : Math.ceil(floor / 10) * 10, playerLevel, now)[0];
+    const boss = enemies.find((e) => e.isBoss) || enemies[0];
     byFloor[floor] = {
       runs,
       wins,
