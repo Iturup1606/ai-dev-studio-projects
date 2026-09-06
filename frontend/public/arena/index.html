@@ -18,6 +18,17 @@
   html.ba-embedded #homeView,
   html.ba-embedded #cityMap { display: none !important; }
   html.ba-embedded, html.ba-embedded body, html.ba-embedded #app { background: #0d0a08 !important; }
+  /* Канвас 16:9 заполняет iframe без чёрного (object-fit:cover). Ориентацией
+     управляет React-обёртка: вертикально/десктоп — рамка по центру; телефон
+     горизонтально — бой на весь экран (fixed). Своя панель (×N / ↻ / 🔊) в игре
+     не нужна: скорость и пропуск боя рисует React ПОД боем и шлёт postMessage
+     ba:setSpeed / ba:skip (см. ArenaBattleView.jsx). */
+  html.ba-embedded #battleView.on { padding: 0 !important; }
+  html.ba-embedded #battleView.on #wrap { flex: 1 1 100% !important; }
+  /* Канвас теперь сам подстраивает свои пропорции под контейнер (layoutStage),
+     поэтому растягиваем один-в-один: ни обрезки, ни чёрных полей. */
+  html.ba-embedded #battleView.on #stage { object-fit: fill !important; }
+  html.ba-embedded #battleView.on .bar { display: none !important; }
 </style>
 <style>
   :root{

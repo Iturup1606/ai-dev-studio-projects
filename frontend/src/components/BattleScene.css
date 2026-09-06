@@ -3635,3 +3635,133 @@
   78% { opacity: 1; }
   100% { opacity: 0; transform: translateX(-50%) scale(1.02) translateY(-8px); }
 }
+
+/* Единый мобильный вид. ДЕСКТОП: бой — центрированная рамка мобильной ширины
+   (без full-scale на весь экран). ТЕЛЕФОН (портрет): бой на весь экран без
+   чёрного (см. .battle-scene--fullscreen + размытый фон в arena/index.html). */
+.battle-scene--arena-engine {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: calc(100dvh - 168px);
+}
+.arena-battle-frame {
+  position: relative;
+  width: 100%;
+  max-width: 480px;   /* мобильная ширина — на десктопе бой не тянется во всю ширину */
+  /* Предельно «высокий» кадр, при котором движок ещё показывает бой целиком:
+     видимая ширина 1070 (крайние герои + замах, замерено по спрайтам), высота —
+     весь фон 740. Дальше растягивать нельзя: полезут чёрные поля либо срежет
+     крайних героев. Сам зум делает layoutStage в engine.js. */
+  aspect-ratio: 1070 / 740;
+  margin: 0 auto;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(201, 161, 90, 0.28);
+}
+.arena-battle-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: #0c0e14;
+}
+
+/* Кнопки боя — ПОД сценой, а не поверх неё: ускорение (×1→×2→×3) и пропуск. */
+.arena-battle-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+  padding: 0 8px;
+}
+.arena-ctl {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 128px;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 22px;
+  border: 1px solid rgba(217, 171, 82, 0.75);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 226, 168, 0.18) 0%, rgba(255, 226, 168, 0) 60%),
+    linear-gradient(180deg, #3d2a15 0%, #1b1108 100%);
+  color: #f8dda6;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 238, 197, 0.45),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.55);
+  transition: transform 0.12s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.arena-ctl:active { transform: translateY(1px) scale(0.97); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55), inset 0 2px 8px rgba(0, 0, 0, 0.6); }
+.arena-ctl:disabled { opacity: 0.55; cursor: default; }
+.arena-ctl__icon { font-size: 17px; line-height: 1; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.7)); }
+.arena-ctl__label { line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85); }
+.arena-ctl--speed .arena-ctl__label { font-size: 17px; font-weight: 900; min-width: 30px; text-align: left; }
+.arena-ctl--speed.is-fast {
+  border-color: #ffd97a;
+  box-shadow:
+    0 5px 14px rgba(0, 0, 0, 0.55),
+    0 0 14px rgba(255, 200, 90, 0.45),
+    inset 0 1px 0 rgba(255, 240, 205, 0.6),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.5);
+}
+.arena-ctl--skip { border-color: rgba(201, 161, 90, 0.5); color: #e8dcc0; }
+/* Телефон: бой на ВЕСЬ экран (портал в body → fixed не ломается о transform). */
+.battle-scene--fullscreen {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 1000;
+  width: 100% !important;
+  height: 100dvh !important;
+  background: #0d0a08;
+  display: block;
+}
+.battle-scene--fullscreen .arena-battle-frame {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+.battle-scene--fullscreen .arena-battle-iframe {
+  height: 100% !important;
+}
+/* Бой на весь экран — кнопки в нижних углах поверх поля: слева «пропустить»,
+   справа скорость (порядок как в референсе, отсюда row-reverse при DOM-порядке
+   скорость→пропуск). */
+.battle-scene--fullscreen .arena-battle-controls {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  width: auto;
+  max-width: none;
+  padding: 0 calc(14px + env(safe-area-inset-left, 0px)) 0 calc(14px + env(safe-area-inset-right, 0px));
+  z-index: 5;
+}
+.battle-scene--fullscreen .arena-ctl {
+  min-width: 0;
+  height: 46px;
+  padding: 0 16px;
+  border-radius: 23px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 226, 168, 0.2) 0%, rgba(255, 226, 168, 0) 60%),
+    linear-gradient(180deg, rgba(61, 42, 21, 0.92) 0%, rgba(27, 17, 8, 0.92) 100%);
+}

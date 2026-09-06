@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import arenaIdMap from '../data/arenaIdMap.json';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 import BattleOutcomePanel from './BattleOutcomePanel';
@@ -16,6 +17,17 @@ import './BattleScene.css';
  */
 const toBa = (templateId) => arenaIdMap[templateId] || String(templateId || '').replace(/^ba_/, '');
 
+// Скорость боя (×1/×2/×3) помним между боями: в подземельях этажи идут подряд,
+// и сбрасывать её на каждом было бы раздражающе. Движок арены принимает 1..3.
+const SPEED_KEY = 'aob.battleSpeed';
+const SPEEDS = [1, 2, 3];
+const readSpeed = () => {
+  try {
+    const v = Number(localStorage.getItem(SPEED_KEY));
+    return SPEEDS.includes(v) ? v : 1;
+  } catch (_) { return 1; }
+};
+
 export default function ArenaBattleView({
   battleResult,
   outcomeContext,
@@ -32,6 +44,46 @@ export default function ArenaBattleView({
   const { t } = useI18n();
   const iframeRef = useRef(null);
   const [done, setDone] = useState(false);
+
+  // Управление боем — кнопки React ПОД боем (не поверх сцены): ускорение и
+  // пропуск. Своя панель движка (×N/↻/🔊) в embedded-режиме скрыта (arena/index.html).
+  const [speed, setSpeed] = useState(readSpeed);
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
+  const [skipping, setSkipping] = useState(false);
+  useEffect(() => { setSkipping(false); }, [battleResult]);
+  const postToArena = (msg) => {
+    const win = iframeRef.current && iframeRef.current.contentWindow;
+    if (!win) return;
+    try { win.postMessage(msg, '*'); } catch (_) {}
+  };
+  const cycleSpeed = () => {
+    const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
+    setSpeed(next);
+    try { localStorage.setItem(SPEED_KEY, String(next)); } catch (_) {}
+    postToArena({ type: 'ba:setSpeed', speed: next });
+  };
+  const skipBattle = () => {
+    if (skipping || done) return;
+    setSkipping(true);
+    postToArena({ type: 'ba:skip' });   // движок докрутит реплей и пришлёт ba:battleEnded
+  };
+
+  // ТЕЛЕФОН (любая ориентация): бой на ВЕСЬ экран — портал в body, fixed 100dvh.
+  // Движок сам выбирает поле по форме экрана: книжный — вертикальная карта и
+  // тройка в три ряда, альбомный — прежняя сцена 16:9 (layoutStage в engine.js).
+  // ДЕСКТОП — бой рамкой по центру колонки, на весь экран не разворачиваем.
+  const MQ = '(max-width: 900px), (orientation: landscape) and (max-height: 640px)';
+  const [fullscreen, setFullscreen] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia && window.matchMedia(MQ).matches,
+  );
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
+    const mq = window.matchMedia(MQ);
+    const on = () => setFullscreen(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
 
   // Серверный лог боя (по-действийный). Если он есть — арена ВОСПРОИЗВОДИТ его
   // (детерминизм: HP/цели/статусы из лога), иначе — сама симулирует по составам.
@@ -55,7 +107,7 @@ export default function ArenaBattleView({
     if (replay) return '/arena/index.html?embedded=1&replay=1';
     const A = (battleResult?.teamAResult || []).map((u) => toBa(u.templateId)).filter(Boolean);
     const B = (battleResult?.teamBResult || []).map((u) => toBa(u.templateId)).filter(Boolean);
-    const q = new URLSearchParams({ embedded: '1', teamL: A.join(','), teamR: B.join(',') });
+    const q = new URLSearchParams({ embedded: '1', teamL: A.join(','), teamR: B.join(','), speed: String(speedRef.current) });
     return `/arena/index.html?${q.toString()}`;
   }, [battleResult, replay]);
 
@@ -67,7 +119,7 @@ export default function ArenaBattleView({
     if (!win) return;
     let tries = 0;
     const push = () => {
-      try { win.postMessage(replay, '*'); } catch (_) {}
+      try { win.postMessage({ ...replay, speed: speedRef.current }, '*'); } catch (_) {}
       if (++tries < 4) setTimeout(push, 250);
     };
     push();
@@ -87,16 +139,17 @@ export default function ArenaBattleView({
 
   const winner = battleResult?.winner; // A | B | draw — серверный итог
 
-  return (
-    <div className="battle-scene battle-scene--arena-engine" style={{ position: 'relative', width: '100%' }}>
-      <iframe
-        ref={iframeRef}
-        title="Battle"
-        src={src}
-        onLoad={sendReplay}
-        style={{ width: '100%', aspectRatio: '800 / 1173', border: 0, display: 'block', background: '#0c0e14' }}
-        allow="autoplay"
-      />
+  const view = (
+    <div className={`battle-scene battle-scene--arena-engine${fullscreen ? ' battle-scene--fullscreen' : ''}`}>
+      <div className="arena-battle-frame">
+        <iframe
+          ref={iframeRef}
+          title="Battle"
+          src={src}
+          onLoad={sendReplay}
+          className="arena-battle-iframe"
+          allow="autoplay"
+        />
 
       {done && (
         <div className="battle-result-overlay" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', pointerEvents: 'none' }}>
@@ -140,8 +193,37 @@ export default function ArenaBattleView({
           </div>
         </div>
       )}
+      </div>
+
+      {!done && (
+        <div className="arena-battle-controls">
+          <button
+            type="button"
+            className={`arena-ctl arena-ctl--speed${speed > 1 ? ' is-fast' : ''}`}
+            onClick={cycleSpeed}
+            title={t('battleScene.speed', { n: speed })}
+            aria-label={t('battleScene.speed', { n: speed })}
+          >
+            <span className="arena-ctl__icon" aria-hidden="true">⏩</span>
+            <span className="arena-ctl__label">×{speed}</span>
+          </button>
+          <button
+            type="button"
+            className="arena-ctl arena-ctl--skip"
+            onClick={skipBattle}
+            disabled={skipping}
+            title={t('battleScene.skipAnim')}
+            aria-label={t('battleScene.skipAnim')}
+          >
+            <span className="arena-ctl__icon" aria-hidden="true">⏭</span>
+            <span className="arena-ctl__label">{t('battleScene.skip')}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
+
+  return fullscreen ? createPortal(view, document.body) : view;
 }
 
 const HERO_TEMPLATE_IDS = new Set(HEROES_CATALOG.map((h) => h.templateId));

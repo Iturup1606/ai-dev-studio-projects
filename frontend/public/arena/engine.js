@@ -1,4 +1,5 @@
 import { ROSTER, BACKGROUNDS, VFX, HERO_CLASS, CLASS_META } from './heroes.js';
+import { SHEET_FIT } from './sheet-fit.js';
 
 // ── Telegram WebApp + API ──
 const TG = window.Telegram?.WebApp;
@@ -101,14 +102,89 @@ async function loadLeaderboard() {
 
 function esc(s) { const d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
 
-const W = 1280, H = 720;
+// ── СЦЕНА ────────────────────────────────────────────────────────────────
+// Две раскладки поля, выбираются по форме экрана (layoutStage):
+//  land — как было: 16:9, команды слева и справа;
+//  port — телефон в книжной ориентации: поле уходит вглубь, тройка стоит в три
+//         ряда (дальний ряд выше и мельче), под неё нарисованы отдельные карты.
+// safe — прямоугольник, который обязан остаться в кадре при любом экране.
+const SCENES = {
+  land: {
+    w: 1280, h: 720, sprite: 390, bg: '',
+    left: [{ x: 355, y: 410 }, { x: 255, y: 510 }, { x: 400, y: 610 }],
+    right: [{ x: 1015, y: 505 }, { x: 930, y: 400 }, { x: 885, y: 610 }],
+    depth: { yBack: 400, yFront: 620, sBack: 0.92, sFront: 1.10 },
+    safe: { x0: 105, x1: 1175, y0: 130, y1: 665 },
+  },
+  // Вертикальное поле: ряды сходятся к горизонту (дальний уже, ближний шире) —
+  // так расстановка читается как перспектива, а не как две далёкие колонки.
+  // Порядок слотов тот же, что в land: 0 — дальний/средний, 1 — второй, 2 — передний.
+  port: {
+    w: 1280, h: 2773, sprite: 660, bg: '_v',   // карта 1080×2340 в мировых 1280×2773
+    left: [{ x: 305, y: 2160 }, { x: 330, y: 1840 }, { x: 335, y: 2545 }],
+    right: [{ x: 975, y: 2160 }, { x: 950, y: 1840 }, { x: 945, y: 2545 }],
+    depth: { yBack: 1840, yFront: 2545, sBack: 0.90, sFront: 1.12 },
+    safe: { x0: 70, x1: 1210, y0: 900, y1: 2640 },
+  },
+};
+let sceneKey = 'land';
+let W = SCENES.land.w, H = SCENES.land.h;
+let LEFT_POS = SCENES.land.left, RIGHT_POS = SCENES.land.right;
+let DEPTH = SCENES.land.depth;
+let SAFE = SCENES.land.safe;
 const GROUND_Y = 560;      // линия земли (ноги героев)
-const SPRITE_H = 390;      // высота всего кадра на экране (кадр 400px, тело ~210px)
-const BODY_ON = SPRITE_H * 210 / 400;  // высота тела героя на экране (~205px) — для привязок
+let FX_K = 1;   // размеры эффектов относительно базовой сцены (герой 390px)
+let SPRITE_H = SCENES.land.sprite;      // высота всего кадра на экране (кадр 400px, тело ~210px)
+const BODY_FRAC = 210 / 400;   // задумка листов: тело — 210px кадра 400px
+let BODY_ON = SPRITE_H * BODY_FRAC;     // высота тела героя на экране (~205px) — для привязок
+function applyScene(key) {
+  if (key === sceneKey || !SCENES[key]) return false;
+  const s = SCENES[key];
+  sceneKey = key; W = s.w; H = s.h; SPRITE_H = s.sprite; BODY_ON = SPRITE_H * BODY_FRAC;
+  FX_K = SPRITE_H / SCENES.land.sprite;   // снаряды и вспышки — в масштабе сцены
+  LEFT_POS = s.left; RIGHT_POS = s.right; DEPTH = s.depth; SAFE = s.safe;
+  cam.x = camTarget.x = W / 2; cam.y = camTarget.y = H / 2; cam.zoom = camTarget.zoom = 1;
+  // поворот телефона прямо в бою — переставляем уже созданных бойцов
+  for (const u of units) {
+    const p = (u.side === 'left' ? LEFT_POS : RIGHT_POS)[u.slot];
+    if (!p) continue;
+    u.hx = p.x; u.hy = p.y; u.x = p.x; u.y = p.y; u.ox = 0;
+  }
+  return true;
+}
 let METEOR_ROT = 0;  // подстройка поворота VFX-метеора
 const cvs = document.getElementById('stage');
 const ctx = cvs.getContext('2d');
 cvs.width = W; cvs.height = H;
+
+// ── ВИДОВОЙ ПРЯМОУГОЛЬНИК ─────────────────────────────────────────────────
+// Сцена жёстко 1280×720: герои стоят на x 255…1015, фон нарисован под них —
+// двигать нельзя. Но канвас не обязан быть 16:9: подгоняем его под пропорции
+// контейнера и рисуем ту же сцену в тех же координатах по центру, а свободные
+// поля достраиваем продолжением самого фона (тянем крайние строки картинки).
+// Итог: бой занимает весь экран телефона, ничего не съезжает и не обрезается.
+// SAFE активной сцены — минимум, который обязан остаться видимым: крайние герои
+// по бокам (замерено по альфа-габаритам спрайтов: тело+замах ±0.35…0.5 высоты
+// кадра) и головы/ноги по вертикали.
+let CW = W, CH = H, offX = 0, offY = 0;
+function layoutStage() {
+  const host = cvs.parentElement;
+  const cw = Math.max(1, (host && host.clientWidth) || W);
+  const chh = Math.max(1, (host && host.clientHeight) || H);
+  applyScene(cw / chh < 1.05 ? 'port' : 'land');   // книжный экран → вертикальное поле
+  // масштаб — максимальный, при котором SAFE ещё влезает целиком
+  const scale = Math.min(cw / (SAFE.x1 - SAFE.x0), chh / (SAFE.y1 - SAFE.y0));
+  CW = Math.round(cw / scale);
+  CH = Math.round(chh / scale);
+  if (cvs.width !== CW) cvs.width = CW;
+  if (cvs.height !== CH) cvs.height = CH;
+  // окно не выпускаем за пределы карты — иначе по краю пойдёт чёрное поле
+  let cx = (SAFE.x0 + SAFE.x1) / 2, cy = (SAFE.y0 + SAFE.y1) / 2;
+  cx = CW >= W ? W / 2 : Math.min(Math.max(cx, CW / 2), W - CW / 2);
+  cy = CH >= H ? H / 2 : Math.min(Math.max(cy, CH / 2), H - CH / 2);
+  offX = Math.round(CW / 2 - cx);   // мир → канвас
+  offY = Math.round(CH / 2 - cy);
+}
 
 // камера (кинематографичный супер), слоу-мо и hit-stop
 const cam = { x: W / 2, y: H / 2, zoom: 1 };
@@ -257,22 +333,65 @@ function loadImg(src) {
 
 const IMG = {}; // src -> Image|null
 
-async function preload() {
-  const srcs = new Set(Object.values(BACKGROUNDS));
-  for (const h of ROSTER) {
-    if (h.portrait) srcs.add(h.portrait);
-    for (const k of ['idle', 'attack', 'super']) {
-      if (h.sheets[k]) srcs.add(h.sheets[k].src);
-    }
+// БЫСТРЫЙ старт: грузим только фоны и эффекты. Спрайты героев — НЕ всем ростером
+// (было ~54 героя ≈ ~50 МБ до старта, отсюда долгая загрузка), а только
+// участникам боя через preloadHeroes().
+// Общая (одна на страницу) загрузка фонов и VFX. Ждать её обязаны ВСЕ входы в
+// бой: без неё магические шары, взрывы и лечение просто не рисуются
+// (drawSheetFrame молча выходит, если картинки ещё нет), а фон подменяется
+// заливкой. На телефоне по WiFi это секунды — там и было видно «эффектов нет».
+let corePreloadP = null;
+function preloadCore() {
+  if (!corePreloadP) {
+    const srcs = new Set(Object.values(BACKGROUNDS));
+    for (const v of Object.values(VFX)) if (v.src) srcs.add(v.src);
+    corePreloadP = Promise.all([...srcs].map(async (s) => { IMG[s] = await loadImg(s); }));
   }
-  for (const v of Object.values(VFX)) if (v.src) srcs.add(v.src);
-  await Promise.all([...srcs].map(async (s) => { IMG[s] = await loadImg(s); }));
+  return corePreloadP;
+}
+async function preload() { await preloadCore(); }
+
+// Догрузка спрайтов конкретных героев (6 участников боя) — только не в кэше.
+// Подошва героя: сколько пустых строк под ногами в кадре листа. Раньше движок
+// брал константу 17 px, но у листов реально 5–15 — все герои проваливались в
+// землю. Меряем по альфе один раз на героя при загрузке его спрайтов.
+const FOOT_PAD = {};
+function measureFootPad(h) {
+  const sh = h && h.sheets && h.sheets.idle;
+  const img = sh && IMG[sh.src];
+  if (!img || h.id in FOOT_PAD) return;
+  try {
+    const cw = img.width / sh.cols, ch = img.height / sh.rows;
+    const c = document.createElement('canvas');
+    c.width = Math.round(cw); c.height = Math.round(ch);
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(img, 0, 0, cw, ch, 0, 0, c.width, c.height);
+    const scan = Math.min(c.height, 90);
+    const d = g.getImageData(0, c.height - scan, c.width, scan).data;
+    for (let y = scan - 1; y >= 0; y--) {
+      for (let x = 0; x < c.width; x++) {
+        if (d[((y * c.width + x) << 2) + 3] > 30) { FOOT_PAD[h.id] = scan - 1 - y; return; }
+      }
+    }
+    FOOT_PAD[h.id] = 17;
+  } catch (_) { FOOT_PAD[h.id] = 17; }
+}
+
+async function preloadHeroes(ids) {
+  const srcs = new Set();
+  for (const id of ids || []) {
+    const h = HERO[id]; if (!h) continue;
+    if (h.portrait) srcs.add(h.portrait);
+    for (const k of ['idle', 'attack', 'super']) if (h.sheets && h.sheets[k]) srcs.add(h.sheets[k].src);
+  }
+  await Promise.all([...srcs].filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImg(s); }));
+  for (const id of ids || []) measureFootPad(HERO[id]);
 }
 
 // ---------- расстановка 3v3 ----------
-const LEFT_POS = [ { x: 355, y: 410 }, { x: 255, y: 510 }, { x: 400, y: 610 } ];
-// порядок: malachar → средний, infernal (топор) → задний (мельче из-за глубины), chronarch → передний
-const RIGHT_POS = [ { x: 1015, y: 505 }, { x: 930, y: 400 }, { x: 885, y: 610 } ];
+// Координаты обеих раскладок живут в SCENES (см. верх файла): порядок слотов
+// прежний — malachar → средний, infernal (топор) → задний (мельче из-за
+// глубины), chronarch → передний.
 
 // ---------- боевые юниты ----------
 let units = [];
@@ -332,13 +451,16 @@ function buildReplayTurns(log) {
   }
   return turns;
 }
-function launchReplay(payload) {
-  const { teamL, teamR, idsL = [], idsR = [], log = [], winner: w } = payload || {};
+async function launchReplay(payload) {
+  const { teamL, teamR, idsL = [], idsR = [], log = [], winner: w, speed: sp } = payload || {};
   const clean = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((s) => String(s).trim()).filter(Boolean).filter((id) => HERO[id]).slice(0, 3);
   const L = clean(teamL), R = clean(teamR);
   if (!L.length || !R.length) return false;
+  if (sp) setSpeed(sp);                          // скорость игрока приходит вместе с реплеем
   TEAM.left = [L[0] || null, L[1] || null, L[2] || null];
   TEAM.right = [R[0] || null, R[1] || null, R[2] || null];
+  // ждём и общие эффекты/фон, и спрайты участников — иначе первые ходы идут без VFX
+  await Promise.all([preloadCore(), preloadHeroes([...L, ...R])]);
   audioOn(); showView('battle'); restart();     // строит юнитов, сбрасывает бой
   // карта combatantId → юнит (по стороне и порядку)
   const LU = units.filter((u) => u.side === 'left');
@@ -697,7 +819,7 @@ function spawnImpact(x, y, { big = false, crit = false, color = '#ffffff' } = {}
   const sparks = [];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.4;
-    sparks.push({ a, len: (big ? 80 : 44) * (0.6 + Math.random() * 0.7), sp: (big ? 560 : 380) * (0.6 + Math.random() * 0.7) });
+    sparks.push({ a, len: (big ? 80 : 44) * FX_K * (0.6 + Math.random() * 0.7), sp: (big ? 560 : 380) * FX_K * (0.6 + Math.random() * 0.7) });
   }
   impacts.push({ x, y, t: 0, dur: big ? 0.62 : 0.46, color, crit, big, sparks });
 }
@@ -714,13 +836,13 @@ function drawImpacts() {
     ctx.translate(im.x, im.y);
     // расширяющееся кольцо
     ctx.globalAlpha = fade * 0.85; ctx.strokeStyle = im.color;
-    ctx.lineWidth = (im.big ? 7 : 4) * fade;
-    ctx.beginPath(); ctx.arc(0, 0, (im.big ? 95 : 58) * (0.2 + k), 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = (im.big ? 7 : 4) * fade * FX_K;
+    ctx.beginPath(); ctx.arc(0, 0, (im.big ? 95 : 58) * FX_K * (0.2 + k), 0, Math.PI * 2); ctx.stroke();
     // яркое ядро
     ctx.globalAlpha = fade; ctx.fillStyle = im.crit ? '#fff' : im.color;
-    ctx.beginPath(); ctx.arc(0, 0, (im.big ? 30 : 17) * (1 - k * 0.7), 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(0, 0, (im.big ? 30 : 17) * FX_K * (1 - k * 0.7), 0, Math.PI * 2); ctx.fill();
     // искры-лучи
-    ctx.strokeStyle = im.color; ctx.lineWidth = im.big ? 4.5 : 3; ctx.lineCap = 'round';
+    ctx.strokeStyle = im.color; ctx.lineWidth = (im.big ? 4.5 : 3) * FX_K; ctx.lineCap = 'round';
     for (const s of im.sparks) {
       const d = s.sp * im.t;
       const x0 = Math.cos(s.a) * d, y0 = Math.sin(s.a) * d;
@@ -906,7 +1028,7 @@ function drawStorms() {
 const meteors = [];
 const lavas = [];
 // метеоры по одному врагу; первый несёт урон (наносит при падении)
-function spawnMeteors(tgtUnit, attacker) {
+function spawnMeteors(tgtUnit, attacker, noDamage) {
   const x = tgtUnit.x, groundY = tgtUnit.y;
   const n = 2;
   for (let i = 0; i < n; i++) {
@@ -918,7 +1040,7 @@ function spawnMeteors(tgtUnit, attacker) {
       sx: tx + (Math.random() * 2 - 1) * 55, sy: ty - 430 - Math.random() * 80, tx, ty,  // почти вертикально, с неба
       t: 0, delay: i * 0.14 + Math.random() * 0.1, dur: 0.44, r, hit: false,
       verts, rot: Math.random() * Math.PI, spin: (Math.random() - 0.5) * 7,
-      dmg: i === 0 ? { attacker, target: tgtUnit } : null,   // первый камень наносит урон
+      dmg: (i === 0 && !noDamage) ? { attacker, target: tgtUnit } : null,   // первый камень наносит урон
     });
   }
 }
@@ -962,7 +1084,9 @@ function drawSheetFrame(sheet, x, y, size, frac, rot, alpha, blend) {
   ctx.globalAlpha = alpha == null ? 1 : alpha;
   ctx.translate(x, y);
   if (rot) ctx.rotate(rot);
-  ctx.drawImage(img, sx0, sy0, cw, ch, -size / 2, -size / 2, size, size);
+  // отступ 1px внутрь кадра: у листов эффектов (fireball/ice) содержимое подходит
+  // к краю на 2px, и при увеличении в шар затягивало кусок соседнего кадра
+  ctx.drawImage(img, sx0 + 1, sy0 + 1, cw - 2, ch - 2, -size / 2, -size / 2, size, size);
   ctx.restore();
   return true;
 }
@@ -1296,11 +1420,11 @@ function magAffFor(h) {
   return mag / dmg.length;
 }
 
-function makeUnit(h, side, pos) {
+function makeUnit(h, side, pos, slot = 0) {
   const m = heroStatMult(h.id);
   const hp = Math.round(h.hp * m), atk = Math.round(h.atk * m);
   return {
-    def: h, side, role: h.role, cs: combatStatsFor(h, heroLevel(h.id)), magAff: magAffFor(h),
+    def: h, side, slot, role: h.role, cs: combatStatsFor(h, heroLevel(h.id)), magAff: magAffFor(h),
     hx: pos.x, hy: pos.y, x: pos.x, y: pos.y,
     hp, maxhp: hp, atk,
     face: side === 'left' ? 1 : -1,
@@ -1316,7 +1440,7 @@ function buildUnits() {
     const pos = side === 'left' ? LEFT_POS : RIGHT_POS;
     TEAM[side].forEach((id, i) => {
       const h = HERO[id];
-      if (h && pos[i]) units.push(makeUnit(h, side, pos[i]));
+      if (h && pos[i]) units.push(makeUnit(h, side, pos[i], i));
     });
   }
   buildOrder();
@@ -1350,10 +1474,14 @@ function startAttack(u, a) {
   if (isSuper) {   // баннер названия навыка + вспышка + кинематографичная камера
     banner = { text: (a && a.name) || 'SUPER SKILL', color: HIT_COLOR[u.def.id] || '#ffd24a', t: 0, dur: 1.7 };
     superFlash = 0.55; superFlashColor = HIT_COLOR[u.def.id] || '#ffffff';
-    const foc = support ? u : (u.targets.length ? { x: u.targets.reduce((s, e) => s + e.x, 0) / u.targets.length } : { x: W / 2 });
-    camTarget.x = u.x * 0.5 + foc.x * 0.5;
-    camTarget.y = (u.y - BODY_ON * 0.5) * 0.6 + H * 0.5 * 0.4;
+    // кадрируем по кастеру и целям (работает и в вертикальном поле, где сцена
+    // втрое выше кадра), затем не выпускаем камеру за края карты
+    const fx = support ? u.x : (u.targets.length ? u.targets.reduce((s, e) => s + e.x, 0) / u.targets.length : W / 2);
+    const fy = support ? u.y : (u.targets.length ? u.targets.reduce((s, e) => s + e.y, 0) / u.targets.length : u.y);
+    camTarget.x = (u.x + fx) / 2;
+    camTarget.y = (u.y + fy) / 2 - BODY_ON * 0.45;
     camTarget.zoom = 1.22;
+    clampCamTarget();
     cineT = 0; cineDur = 1.35;
     SFX.superCast();
   }
@@ -1514,6 +1642,51 @@ function applyHit(u, tgt, isSuper, mult0, noCounter, ability) {
 }
 
 // момент удара — разыгрываем способность по её данным (или базовую атаку)
+
+// Косметика способности БЕЗ урона. Нужна в реплее: там HP и статусы берутся из
+// серверного лога, а раньше блок эффектов вообще не выполнялся — у мага горел
+// заряд в руке, и он ничего не бросал. Возвращает вид эффекта, чтобы вызывающий
+// знал, надо ли отложить урон до прилёта снаряда.
+function spawnAbilityFx(u, tgts, isUlt, a) {
+  const vfx = a ? a.vfx : (u.role === 'melee' ? 'melee' : 'proj');
+  const color = HIT_COLOR[u.def.id] || '#fff';
+  switch (vfx) {
+    case 'meteors':
+      for (const e of enemiesOf(u)) spawnMeteors(e, u, true);
+      shake = Math.max(shake, 12); break;
+    case 'wave':
+      spawnSlashWave(u, tgts); shake = Math.max(shake, 16); break;
+    case 'holy':
+      spawnHolyWave(u, tgts, isUlt); shake = Math.max(shake, isUlt ? 16 : 10); break;
+    case 'firewhirl': {
+      if (tgts.length) {
+        const xs = tgts.map((t) => t.x), ys = tgts.map((t) => t.y);
+        spawnFireWhirl((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - BODY_ON * 0.45, isUlt);
+      }
+      spawnFireWhirl(u.x, u.y - BODY_ON * 0.45, false);
+      shake = Math.max(shake, isUlt ? 18 : 11); break;
+    }
+    case 'watervortex': {
+      if (tgts.length) {
+        const xs = tgts.map((t) => t.x), ys = tgts.map((t) => t.y);
+        spawnWaterVortex((Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2 - BODY_ON * 0.45, isUlt);
+      }
+      for (const t of tgts) spawnWaterVortex(t.x, t.y - BODY_ON * 0.45, false);
+      shake = Math.max(shake, isUlt ? 18 : 11); break;
+    }
+    case 'shards':
+      for (const t of tgts) spawnShards(t.x, t.y, color, isUlt); break;
+    case 'storm':
+      for (const t of tgts) spawnStorm(t);
+      shake = Math.max(shake, isUlt ? 14 : 9); break;
+    case 'proj':
+      break;   // снаряды пускает вызывающий — с переносом урона на момент прилёта
+    default:
+      for (const t of tgts) spawnSlash(u, t, isUlt); break;
+  }
+  return vfx;
+}
+
 function releaseHit(u) {
   // РЕПЛЕЙ: применяем урон/HP/статусы строго по серверному логу
   if (REPLAY.on && u._rEvents) {
@@ -1522,7 +1695,20 @@ function releaseHit(u) {
     const a0 = u.ability;
     const rtgts = [...new Set(evs.map((ev) => REPLAY.idMap[ev.targetId]).filter(Boolean))];
     if (a0 && a0.ult) { try { spawnSuperNova(u, rtgts); } catch (_) {} }
-    for (const ev of evs) { const tgt = REPLAY.idMap[ev.targetId]; if (tgt) applyReplayEvent(u, tgt, ev); }
+    const vfx = spawnAbilityFx(u, rtgts, !!(a0 && a0.ult), a0);
+    if (vfx === 'proj' && rtgts.length) {
+      // урон и цифры — по прилёту шара, иначе цель дёргается раньше выстрела
+      const byTgt = new Map();
+      for (const ev of evs) {
+        const t = REPLAY.idMap[ev.targetId];
+        if (!t) continue;
+        if (!byTgt.has(t)) byTgt.set(t, []);
+        byTgt.get(t).push(ev);
+      }
+      for (const [t, list] of byTgt) spawnProjectile(u, t, !!(a0 && a0.ult), a0 ? (a0.mult ?? 1) : 1, a0, list);
+    } else {
+      for (const ev of evs) { const tgt = REPLAY.idMap[ev.targetId]; if (tgt) applyReplayEvent(u, tgt, ev); }
+    }
     return;
   }
   const a = u.ability;
@@ -1998,9 +2184,9 @@ function drawShards() {
   }
 }
 
-function spawnProjectile(u, tgt, isSuper, mult, ability) {
+function spawnProjectile(u, tgt, isSuper, mult, ability, replayEvents) {
   const ds = depthScale(u.y), dt2 = depthScale(tgt.y);
-  const sx = u.x + u.face * 42, sy = u.y - BODY_ON * ds * 0.62;
+  const sx = u.x + u.face * 42 * FX_K, sy = u.y - BODY_ON * ds * 0.62;
   const ex = tgt.x, ey = tgt.y - BODY_ON * dt2 * 0.5;
   const dist = Math.hypot(ex - sx, ey - sy);
   const type = u.def.id === 'frostmourne' ? 'ice' : (u.def.id === 'sovereign' ? 'blood' : 'arcane');
@@ -2008,10 +2194,10 @@ function spawnProjectile(u, tgt, isSuper, mult, ability) {
   spawnImpact(sx, sy, { color });   // вспышка выброса у руки
   SFX.cast();
   projectiles.push({
-    attacker: u, target: tgt, isSuper, mult: mult ?? (isSuper ? 2.6 : 1), ability, type, color, big: isSuper,
+    attacker: u, target: tgt, isSuper, mult: mult ?? (isSuper ? 2.6 : 1), ability, type, color, big: isSuper, replayEvents,
     sx, sy, ex, ey, t: 0, dur: Math.max(0.42, Math.min(0.75, dist / 900)), trail: [],
     spin: Math.random() * 6.28,
-    orbs: [0, 1, 2].map((i) => ({ ph: (i / 3) * 6.28, r: 9 + Math.random() * 6 })),
+    orbs: [0, 1, 2].map((i) => ({ ph: (i / 3) * 6.28, r: (9 + Math.random() * 6) * FX_K })),
   });
 }
 
@@ -2026,7 +2212,9 @@ function updateProjectiles(dt) {
     for (const t of p.trail) t.a -= dt * 3.5;
     if (k >= 1) {
       if (p.type === 'ice') SFX.ice(); else SFX.arcaneHit();   // импакт по стихии
-      applyHit(p.attacker, p.target, p.isSuper, p.mult, false, p.ability); projectiles.splice(i, 1);
+      if (p.replayEvents) for (const ev of p.replayEvents) applyReplayEvent(p.attacker, p.target, ev);   // урон из серверного лога — по прилёту
+      else applyHit(p.attacker, p.target, p.isSuper, p.mult, false, p.ability);
+      projectiles.splice(i, 1);
     }
   }
 }
@@ -2036,7 +2224,7 @@ function drawProjectiles() {
     const n = p.trail.length;
     const prev = n >= 2 ? p.trail[n - 2] : { x: p.sx, y: p.sy };
     const ang = Math.atan2(p.y - prev.y, p.x - prev.x) || Math.atan2(p.ey - p.sy, p.ex - p.sx);
-    const r = p.big ? 14 : 10;
+    const r = (p.big ? 14 : 10) * FX_K;
     // 1) стрик-хвост (аддитивно, сужается и светлеет к голове)
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -2087,7 +2275,7 @@ function drawProjectiles() {
     for (const o of p.orbs) {
       const oa = o.ph + p.t * 12;
       ctx.globalAlpha = 0.8; ctx.fillStyle = p.type === 'ice' ? '#ffffff' : p.color;
-      ctx.beginPath(); ctx.arc(p.x + Math.cos(oa) * o.r, p.y + Math.sin(oa) * o.r * 0.7, 2.1, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x + Math.cos(oa) * o.r, p.y + Math.sin(oa) * o.r * 0.7, 2.1 * FX_K, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -2415,9 +2603,9 @@ function updateUnit(u, dt) {
     if (aoe && ens.length) {
       // выходит в центр вражеского строя и бьёт всех
       tx = ens.reduce((s, e) => s + e.hx, 0) / ens.length;
-      ty = ens.reduce((s, e) => s + e.hy, 0) / ens.length + 20;
+      ty = ens.reduce((s, e) => s + e.hy, 0) / ens.length + 20 * FX_K;
     } else if (u.target) {
-      tx = u.target.hx - u.face * 150; ty = u.target.hy;
+      tx = u.target.hx - u.face * 150 * FX_K; ty = u.target.hy;   // дистанция удара — в масштабе сцены, иначе наезжает на цель
     } else { tx = u.hx; ty = u.hy; }
     u.x = u.hx + (tx - u.hx) * ease(k);
     u.y = u.hy + (ty - u.hy) * ease(k);
@@ -2462,7 +2650,9 @@ function ease(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
 let bgKey = 'forest';
 
 function draw() {
-  ctx.clearRect(0, 0, W, H);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, CW, CH);
+  ctx.translate(offX, offY);        // сцена 1280×720 по центру канваса любой формы
   let sx = 0, sy = 0;
   if (shake > 0.4) { sx = (Math.random() - .5) * shake; sy = (Math.random() - .5) * shake; }
   ctx.save(); ctx.translate(sx, sy);
@@ -2472,9 +2662,8 @@ function draw() {
   ctx.scale(cam.zoom, cam.zoom);
   ctx.translate(-cam.x, -cam.y);
 
-  // фон
-  const bg = IMG[BACKGROUNDS[bgKey]];
-  if (bg) drawCover(bg); else { ctx.fillStyle = '#2a2018'; ctx.fillRect(-20, -20, W + 40, H + 40); }
+  // фон активной сцены (у вертикальной — своя карта)
+  drawSceneBg(IMG[BACKGROUNDS[bgKey + SCENES[sceneKey].bg]] || IMG[BACKGROUNDS[bgKey]]);
 
   // затемнение сцены во время супера (spotlight — герои поверх остаются яркими)
   if (cineDur > 0) {
@@ -2514,6 +2703,9 @@ function draw() {
   drawMotes(true);   // частицы перед героями (парой ярких)
 
   ctx.restore();
+  // интерфейс — в координатах КАНВАСА (прижат к краям экрана), а не сцены:
+  // вертикальное поле в 3 раза выше кадра, полосы команд ушли бы за экран
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   drawVignette();
   drawHUD();
   drawSuperFx();
@@ -2527,7 +2719,7 @@ function drawSuperFx() {
     ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = superFlash * 0.45;
     ctx.fillStyle = superFlashColor;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, CW, CH);
     ctx.restore();
   }
   if (banner) {
@@ -2536,7 +2728,7 @@ function drawSuperFx() {
     const scale = 0.82 + Math.min(1, k / 0.12) * 0.18;
     ctx.save();
     ctx.globalAlpha = a;
-    ctx.translate(W / 2, H * 0.24);
+    ctx.translate(CW / 2, CH * 0.24);
     ctx.scale(scale, scale);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.font = '900 46px Georgia, serif';
@@ -2576,10 +2768,21 @@ function drawMotes(front) {
   ctx.globalAlpha = 1;
 }
 function drawVignette() {
-  const g = ctx.createRadialGradient(W / 2, H * 0.46, H * 0.30, W / 2, H * 0.5, H * 0.82);
+  const g = ctx.createRadialGradient(CW / 2, CH * 0.46, CH * 0.30, CW / 2, CH * 0.5, CH * 0.82);
   g.addColorStop(0, 'rgba(0,0,0,0)');
   g.addColorStop(1, 'rgba(0,0,0,0.42)');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, CW, CH);
+}
+// Держим видимое окно внутри карты: мир → канвас идёт как
+// canvas = off + (W/2,H/2) + zoom*(world − cam), отсюда границы по cam.
+function clampCamTarget() {
+  const z = camTarget.zoom || 1;
+  const ax = offX + W / 2, bx = CW - offX - W / 2;
+  const ay = offY + H / 2, by = CH - offY - H / 2;
+  const loX = ax / z, hiX = W - bx / z;
+  camTarget.x = loX <= hiX ? Math.min(Math.max(camTarget.x, loX), hiX) : W / 2 - (bx - ax) / (2 * z);
+  const loY = ay / z, hiY = H - by / z;
+  camTarget.y = loY <= hiY ? Math.min(Math.max(camTarget.y, loY), hiY) : H / 2 - (by - ay) / (2 * z);
 }
 function updateCinematic(dt) {
   if (cineDur > 0) {
@@ -2600,9 +2803,23 @@ function drawCover(im) {
   ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
 }
 
+// Фон сцены + достройка свободных полей, когда канвас не 16:9 (вертикальный
+// телефон). Поля заливаем ПРОДОЛЖЕНИЕМ той же картинки: тянем её крайние
+// строки/столбцы наружу — стыка не видно, и ни фон, ни герои не сдвигаются.
+// Фон сцены. Канвас может быть не 16:9 (layoutStage подгоняет его под кадр),
+// поэтому картинку растягиваем на весь канвас — сцена и герои остаются на своих
+// мировых координатах, меняется только видимая область.
+function drawSceneBg(im) {
+  const x0 = -offX, y0 = -offY, x1 = CW - offX, y1 = CH - offY;   // края канваса в мир-координатах
+  if (!im) { ctx.fillStyle = '#2a2018'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); return; }
+  const s = Math.max((W + 40) / im.width, (H + 40) / im.height);
+  const w = im.width * s, h = im.height * s;
+  ctx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+}
+
 // Псевдо-перспектива: чем ниже на экране (ближе), тем крупнее; выше (дальше) — мельче.
 // Компенсирует ощущение, что дальние герои «выше» передних.
-const DEPTH = { yBack: 400, yFront: 620, sBack: 0.92, sFront: 1.10 };
+// DEPTH теперь берётся из активной сцены (SCENES.land / SCENES.port)
 function depthScale(y) {
   const t = (y - DEPTH.yBack) / (DEPTH.yFront - DEPTH.yBack);
   return DEPTH.sBack + (DEPTH.sFront - DEPTH.sBack) * Math.max(0, Math.min(1, t));
@@ -2651,15 +2868,21 @@ function drawUnit(u) {
     const cw = img.width / sheet.cols, ch = img.height / sheet.rows;
     const f = sheetFrame;
     const cx = (f % sheet.cols) * cw, cy = Math.floor(f / sheet.cols) * ch;
-    const sc = SPRITE_H / ch * dsc * (HERO_SCALE[u.def.id] || 1);
+    // Габариты листа из sheet-fit.js: k — осторожная поправка размера (лист атаки
+    // нарисован мельче стойки), bottom — линия ног, cx — центр тела. Позы вроде
+    // прыжка-приседа не трогаются: там замеры расходятся и k = 1.
+    const fit = SHEET_FIT[sheet.src];
+    const sc = SPRITE_H / ch * (fit ? fit.k : 1) * dsc * (HERO_SCALE[u.def.id] || 1);
     const dw = cw * sc, dh = ch * sc;
-    const foot = 17 * sc;   // компенсируем отступ PAD в кадре — ноги на землю
-    ctx.drawImage(img, cx, cy, cw, ch, -dw / 2, -dh + foot, dw, dh);
+    const foot = (fit ? (ch - fit.bottom) : (FOOT_PAD[u.def.id] == null ? 17 : FOOT_PAD[u.def.id])) * sc;
+    const offCx = fit ? (fit.cx - cw / 2) * sc : 0;   // центр тела на позицию героя
+    // полпикселя внутрь: без этого при увеличении в кадр затягивает соседний кадр листа
+    ctx.drawImage(img, cx + 0.5, cy + 0.5, cw - 1, ch - 1, -dw / 2 - offCx, -dh + foot, dw, dh);
     if (u.flash > 0) {
       // светлеет только персонаж (прозрачные области ничего не добавляют — фон не белим)
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = u.alpha * Math.min(1, u.flash * 2);
-      ctx.drawImage(img, cx, cy, cw, ch, -dw / 2, -dh + foot, dw, dh);
+      ctx.drawImage(img, cx + 0.5, cy + 0.5, cw - 1, ch - 1, -dw / 2 - offCx, -dh + foot, dw, dh);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = u.alpha;
     }
@@ -2847,18 +3070,18 @@ function teamHp(side) {
 }
 
 function drawHUD() {
-  // портреты + HP полосы команд
+  // портреты + HP полосы команд (координаты канваса — всегда у верхнего края)
   drawTeamBar('left', 40, teamHp('left'));
-  drawTeamBar('right', W - 40, teamHp('right'));
+  drawTeamBar('right', CW - 40, teamHp('right'));
   // раунд
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(20,12,8,.85)';
-  roundRect(W / 2 - 70, 20, 140, 46, 10); ctx.fill();
+  roundRect(CW / 2 - 70, 20, 140, 46, 10); ctx.fill();
   ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#f0d9a0'; ctx.font = '700 15px Georgia, serif';
-  ctx.fillText('ROUND', W / 2, 38);
-  ctx.font = '900 22px Georgia, serif'; ctx.fillText(String(round), W / 2, 60);
+  ctx.fillText('ROUND', CW / 2, 38);
+  ctx.font = '900 22px Georgia, serif'; ctx.fillText(String(round), CW / 2, 60);
   ctx.restore();
   drawTurnStrip();
 }
@@ -2875,7 +3098,7 @@ function drawTurnStrip() {
   if (!seq.length) return;
   const gap = 9, curD = 44, d = 34;
   const totalW = seq.reduce((w, _u, i) => w + (i === 0 ? curD : d) + gap, -gap);
-  let x = W / 2 - totalW / 2;
+  let x = CW / 2 - totalW / 2;
   const yTop = 74;
   seq.forEach((u, i) => {
     const dd = i === 0 ? curD : d;
@@ -2923,12 +3146,12 @@ function roundRect(x, y, w, h, r) {
 function drawOutcome() {
   ctx.save();
   ctx.globalAlpha = Math.min(0.75, overT);
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, CH);
   ctx.globalAlpha = Math.min(1, overT * 1.5);
   ctx.textAlign = 'center';
   ctx.fillStyle = winner === 'left' ? '#ffd24a' : '#e5484d';
   ctx.font = '900 72px Georgia, serif';
-  ctx.fillText(winner === 'left' ? 'VICTORY' : 'DEFEAT', W / 2, H / 2);
+  ctx.fillText(winner === 'left' ? 'VICTORY' : 'DEFEAT', CW / 2, CH / 2);
   ctx.restore();
 }
 
@@ -3038,7 +3261,19 @@ function loop() {
 }
 
 // ---------- управление ----------
-function setSpeed(s) { speed = s; }
+function setSpeed(s) { speed = Math.max(1, Math.min(3, +s || 1)); }
+// Пропуск боя (мост AoB): докручиваем симуляцию до конца без отрисовки и звука.
+// Реплей детерминирован, поэтому итог тот же; ba:battleEnded родителю уйдёт из
+// stepSim как обычно. Звук итога проигрываем уже после прокрутки.
+function skipBattle() {
+  if (over) return;
+  const wasMuted = muted; muted = true;
+  cineDur = 0; timeScale = 1; hitStop = 0;
+  for (let i = 0; i < 60 * 900 && !over; i++) stepSim(STEP);   // потолок — 15 минут боя
+  muted = wasMuted; acc = 0; hitStop = 0; cineDur = 0; timeScale = 1;
+  cam.x = camTarget.x = W / 2; cam.y = camTarget.y = H / 2; cam.zoom = camTarget.zoom = 1;
+  if (over && !muted) { if (winner === 'left') SFX.win(); else SFX.lose(); }
+}
 function restart() { REPLAY.on = false; REPLAY.ti = 0; over = false; winner = null; overT = 0; round = 1; floaters.length = 0; impacts.length = 0; projectiles.length = 0; shards.length = 0; slashes.length = 0; waves.length = 0; heals.length = 0; meteors.length = 0; lavas.length = 0; charges.length = 0; deaths.length = 0; storms.length = 0; superNovae.length = 0; auras.length = 0; holy.length = 0; firewhirls.length = 0; watervortices.length = 0; soulgates.length = 0; atkRot.left = 0; atkRot.right = 0; banner = null; superFlash = 0;
   cineDur = 0; hitStop = 0; timeScale = 1;
   cam.x = W / 2; cam.y = H / 2; cam.zoom = 1; camTarget.x = W / 2; camTarget.y = H / 2; camTarget.zoom = 1;
@@ -3704,14 +3939,23 @@ window.showView = showView;
 
 window.addEventListener('DOMContentLoaded', async () => {
   loadProgress();
+  preloadCore();   // фон и эффекты грузим сразу, параллельно с инициализацией
+  // канвас подстраивается под форму контейнера (поворот телефона, открытие боя)
+  layoutStage();
+  try {
+    const host = cvs.parentElement;
+    if (host && window.ResizeObserver) new ResizeObserver(() => layoutStage()).observe(host);
+  } catch (_) {}
+  window.addEventListener('resize', layoutStage);
+  window.addEventListener('orientationchange', () => setTimeout(layoutStage, 60));
   await apiInit();
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-tip]')) hideTip(); });
   // тап по бейджу статуса в бою — показать что это и что делает
   cvs.addEventListener('click', (e) => {
     if (!statusHits.length) return;
     const r = cvs.getBoundingClientRect();
-    const canvasX = (e.clientX - r.left) * (W / r.width);
-    const canvasY = (e.clientY - r.top) * (H / r.height);
+    const canvasX = (e.clientX - r.left) * (CW / r.width) - offX;    // канвас → координаты сцены
+    const canvasY = (e.clientY - r.top) * (CH / r.height) - offY;
     const wx = viewX + (canvasX - viewSX - W / 2) / viewZoom;
     const wy = viewY + (canvasY - viewSY - H / 2) / viewZoom;
     const pad = 6;
@@ -3758,24 +4002,28 @@ window.addEventListener('DOMContentLoaded', async () => {
   // ── МОСТ AGE-OF-BLOOD ──────────────────────────────────────────────
   // Приём команды извне (URL ?teamL=&teamR= или postMessage) + авто-старт боя.
   // Id — уже в формате battle-arena (перевод из AoB делает вызывающая сторона).
-  const launchBattle = (teamL, teamR) => {
+  const launchBattle = async (teamL, teamR) => {
     const clean = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((s) => String(s).trim()).filter(Boolean).filter((id) => HERO[id]).slice(0, 3);
     const L = clean(teamL), R = clean(teamR);
     if (!L.length || !R.length) return false;
     TEAM.left = [L[0] || null, L[1] || null, L[2] || null];
     TEAM.right = [R[0] || null, R[1] || null, R[2] || null];
+    await Promise.all([preloadCore(), preloadHeroes([...L, ...R])]);
     audioOn(); showView('battle'); restart();
     try { window.parent && window.parent.postMessage({ type: 'ba:battleStarted' }, '*'); } catch (_) {}
     return true;
   };
   try {
     const qp = new URLSearchParams(location.search);
+    if (qp.get('speed')) setSpeed(qp.get('speed'));   // сохранённая скорость игрока (AoB)
     if (qp.has('teamL') && qp.has('teamR')) launchBattle(qp.get('teamL'), qp.get('teamR'));
   } catch (_) {}
   window.addEventListener('message', (ev) => {
     const d = ev && ev.data;
     if (d && d.type === 'ba:startBattle') launchBattle(d.teamL, d.teamR);
     else if (d && d.type === 'ba:replay') launchReplay(d);
+    else if (d && d.type === 'ba:setSpeed') setSpeed(d.speed);   // кнопка ускорения в AoB
+    else if (d && d.type === 'ba:skip') skipBattle();             // кнопка «Пропустить» в AoB
   });
   window.BA_startBattle = launchBattle;
   window.BA_replay = launchReplay;

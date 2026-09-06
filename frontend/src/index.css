@@ -13034,7 +13034,11 @@ img.hub-squad-row__pw-icon { width: 14px; height: 14px; object-fit: contain; }
   body:has(.app--tab-home),
   body:has(.loading-screen),
   body:has(.app--in-battle),
-  body:has(.battle-result) {
+  body:has(.battle-result),
+  /* Бой на движке арены в ландшафте телефона (портал в body, fixed на весь экран):
+     телефон горизонтально шире 768px и ловит эту колонку — бой сжимался до 480px
+     с тёмными полями по бокам. */
+  body:has(.battle-scene--fullscreen) {
     max-width: none;
     transform: none;
     box-shadow: none;

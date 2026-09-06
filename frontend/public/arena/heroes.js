@@ -943,6 +943,10 @@ export const CLASS_META = {
 export const BACKGROUNDS = {
   desert: 'assets/bg/desert.webp',
   forest: 'assets/bg/forest.webp',
+  // вертикальные карты (телефон в книжной ориентации): поле уходит вглубь,
+  // команды стоят в три ряда — см. SCENES.port в engine.js
+  desert_v: 'assets/bg/desert_portrait.webp',
+  forest_v: 'assets/bg/forest_portrait.webp',
 };
 
 // VFX sprites (Viktor Hahn, CC-BY 4.0 — see CREDITS.txt). 5x5 = 25 frames.
