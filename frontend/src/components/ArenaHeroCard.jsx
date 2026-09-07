@@ -28,7 +28,10 @@ export default function ArenaHeroCard({
 
   return (
     <div className={`ba-card ba-card--${r}${inTeam ? ' inplay' : ''}${selected ? ' selected' : ''}${locked ? ' ba-card--locked' : ''}`} onClick={onClick}>
-      <img className="pic" src={pic} alt={nm} style={locked ? { filter: 'grayscale(1) brightness(.5)' } : undefined} onError={(e) => { e.target.onerror = null; e.target.src = fallbackPortrait || '/images/heroes/placeholder.png'; }} />
+      {/* Ленивая загрузка обязательна: карточка героя — полноразмерный арт
+          (540×720, ~570 КБ), а в «Полной коллекции» их 54 — это ~30 МБ разом,
+          отсюда долгое открытие вкладки. С lazy грузятся только видимые. */}
+      <img className="pic" src={pic} alt={nm} loading="lazy" decoding="async" style={locked ? { filter: 'grayscale(1) brightness(.5)' } : undefined} onError={(e) => { e.target.onerror = null; e.target.src = fallbackPortrait || '/images/heroes/placeholder.png'; }} />
       {locked ? <div style={{ position: 'absolute', inset: 0, zIndex: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, color: '#cbd5e6', textShadow: '0 2px 4px #000' }}>🔒</div> : null}
       <img className="frame" src={`/images/battle-arena/ui/${frame}.png`} alt="" />
       {isCommander ? <div className="hcmd" title={commanderLabel || 'Commander'}>👑</div> : null}

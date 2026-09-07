@@ -1009,7 +1009,7 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
                   {slotBadge}
                   <button type="button" className="squad-card__remove" title={t('heroes.removeFromSquad')}
                     onClick={(e) => { e.stopPropagation(); removeFrom(slot); }}>✕</button>
-                  <img className="squad-card__img" src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
+                  <img className="squad-card__img" src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name} loading="lazy" decoding="async"
                     onError={(e) => {
                       // полный рост может отсутствовать — падаем на портрет, затем на заглушку
                       if (!e.target.dataset.fb) { e.target.dataset.fb = '1'; e.target.src = heroCodexPortraitSrc(h); }
@@ -1047,7 +1047,7 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
                     className={`squad-picker__hero${busySlot ? ' squad-picker__hero--busy' : ''}`}
                     disabled={busySlot}
                     onClick={() => { assignTo(h.uid, pickerSlot); setPickerSlot(null); }}>
-                    <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name}
+                    <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name} loading="lazy" decoding="async"
                       onError={(e) => {
                         if (!e.target.dataset.fb) { e.target.dataset.fb = '1'; e.target.src = heroCodexPortraitSrc(h); }
                         else e.target.src = '/images/heroes/placeholder.png';

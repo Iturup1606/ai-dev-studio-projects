@@ -31,6 +31,15 @@ const { dayKey: utcDateKey } = require('./utils/date-key');
 
 // 2.0.22 (решение владельца): босс появляется в 00:00 и виден ВЕСЬ день —
 // одно окно на сутки вместо трёх часовых. «Так удобнее»: не нужно ловить час.
+/**
+ * Версия арта мировых боссов. Service worker кэширует /images/* стратегией
+ * CacheFirst на 30 дней, поэтому без ?v= заменённая картинка до игроков просто
+ * не доезжает — ровно это и случилось с прозрачными артами (в рамке продолжала
+ * висеть старая версия с запечённой бежевой карточкой). Бампить при ЛЮБОЙ
+ * замене файла в /images/monsters/world-boss/.
+ */
+const WORLD_BOSS_ART_VER = '2';
+
 const WINDOW_HOURS_UTC = [0];
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 
@@ -345,7 +354,7 @@ function upcomingBosses(now = Date.now(), days = 3) {
       id: boss.id,
       name: boss.name,
       nameKey: `worldBoss.name.${boss.id}`,
-      art: `/images/monsters/world-boss/${boss.id}.webp`,
+      art: `/images/monsters/world-boss/${boss.id}.webp?v=${WORLD_BOSS_ART_VER}`,
       weakTo: boss.weakTo,
       role: boss.role,
       element: boss.element,
@@ -644,7 +653,7 @@ function publicWorldBoss(world, userId, now = Date.now(), { teamPower = 0, nameO
       role: boss.role,
       element: boss.element,
       weakTo: boss.weakTo,
-      art: `/images/monsters/world-boss/${boss.id}.webp`,
+      art: `/images/monsters/world-boss/${boss.id}.webp?v=${WORLD_BOSS_ART_VER}`,
       stance: `/images/monsters/battle-stance/${boss.id}.webp`,
       // Досье: слабости, защита и особенности копии — видно ДО боя.
       dossier: bossDossier(boss),

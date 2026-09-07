@@ -85,9 +85,14 @@ export function heroCardInsertSrc(templateIdOrHero) {
   return assetUrl(`/images/battle-arena/heroes/${templateId}/card.webp`);
 }
 
-/** Lightweight card thumbnail — same portrait webp as codex (single source in /images/heroes/). */
+/**
+ * Миниатюра для слотов отряда. Раньше отдавала кодексный портрет — в «Боевом
+ * отряде» из-за этого стояли стойки, а не карточки героев (решение владельца:
+ * в отряде должны быть карточки). Берём тот же card.webp, что и карточка героя;
+ * <img> в слотах помечены loading="lazy", поэтому вес не бьёт по открытию.
+ */
 export function heroCardThumbSrc(templateIdOrHero) {
-  return heroCodexPortraitSrc(templateIdOrHero);
+  return heroCardInsertSrc(templateIdOrHero);
 }
 
 /** Side-view art for battle arena — never frontal codex portrait. */
