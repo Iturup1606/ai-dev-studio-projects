@@ -99,14 +99,19 @@ export const PASSIVE_LEVEL_STEP = 0.15;
 // Уровни, на которых растёт СИЛА навыка. Остальные платят иным: 3 — короче
 // перезарядка, 5 — удар задевает вторую цель и эффекты пробивают сопротивление.
 // Зеркало backend/combat-engine.js.
-export const SKILL_DAMAGE_LEVELS = [1, 2, 4];
+// 2.1.x (решение владельца): урон растёт и ЗА пятым уровнем. Раньше силовых
+// ступеней было три ([1,2,4]) — с 4-го уровня процент замирал, и уровни 6–10
+// покупались за алмазы впустую. Добавлены ступени 6/8/10, потолок поднят с ×2.5
+// до ×3.4, иначе он съедал новые ступени (при базе 120%: 264% → 312/360/408%).
+export const SKILL_DAMAGE_LEVELS = [1, 2, 4, 6, 8, 10];
+export const SKILL_DAMAGE_CAP_MULT = 3.4;
 export const SKILL_COOLDOWN_LEVEL = 3;
 export const SKILL_SPLASH_LEVEL = 5;
 function skillDamageSteps(level) {
   return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
 }
 
-export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
+export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = SKILL_DAMAGE_CAP_MULT) {
   const lv = Math.max(0, Number(skill?.level) || 0);
   // Две раздельные дорожки (2.0.19): уровни игрока идут крупным шагом, «уровни»
   // монстров выше пятого — прежней пологой кривой. Прежний максимум из двух

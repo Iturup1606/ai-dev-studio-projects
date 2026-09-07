@@ -1418,7 +1418,12 @@ const SKILL_MAX_LEVEL = 10;
  *   5       — одиночный удар задевает вторую цель, а эффекты навыка
  *             срабатывают гарантированно.
  */
-const SKILL_DAMAGE_LEVELS = [1, 2, 4];
+// 2.1.x (решение владельца): урон растёт и ЗА пятым уровнем. Раньше силовых
+// ступеней было три — с 4-го процент замирал, и уровни 6–10 покупались впустую.
+// Зеркало frontend/src/utils/skillStats.js.
+const SKILL_DAMAGE_LEVELS = [1, 2, 4, 6, 8, 10];
+/** Потолок силовой шкалы. Поднят с 2.5 — иначе он съедал новые ступени. */
+const SKILL_DAMAGE_CAP_MULT = 3.4;
 /** Сколько «силовых» ступеней пройдено к этому уровню навыка. */
 function skillDamageSteps(level) {
   return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
@@ -1445,7 +1450,7 @@ const SKILL_STEP_HERO = 0.40;  // сила эффекта и урон, за СИ
 const SKILL_STEP_SOFT = 0.05;  // хил и длительность — растут мягче
 const SKILL_STEP_DEEP = 0.03;  // прежний шаг: «уровни» монстров выше пятого
 
-function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = 2.5) {
+function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = SKILL_DAMAGE_CAP_MULT) {
   const lv = Math.max(0, skill?.level || 0);
   // Две РАЗДЕЛЬНЫЕ дорожки, а не максимум из двух. Пока шаг игрока был мелким
   // (0.08), максимум работал правильно: на уровнях выше пятого перевешивала

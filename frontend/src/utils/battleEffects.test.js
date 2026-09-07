@@ -12,7 +12,11 @@ describe('statusIconSrc · cache-bust', () => {
   });
 
   it('fallback-иконки battle-fx тоже версионируются', () => {
-    expect(statusIconSrc('haste')).toBe(`/images/battle-fx/status-haste.webp?v=${FX_VER}`);
+    // haste раньше уходил в этот фолбэк — но файла status-haste.webp не было
+    // никогда, и бейдж «Ускорение» рисовался битым. Теперь у него настоящая
+    // иконка v3-пака; фолбэк проверяем на статусе, которого нет в карте.
+    expect(statusIconSrc('haste')).toBe(`/images/vfx/effects/ic_spd_up.webp?v=${FX_VER}`);
+    expect(statusIconSrc('unknown_status')).toBe(`/images/battle-fx/status-unknown_status.webp?v=${FX_VER}`);
   });
 
   it('у каждого статуса из STATUS_META иконка с cache-bust', () => {

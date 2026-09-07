@@ -132,25 +132,17 @@ export default function ArenaBattleView({
     postToArena({ type: 'ba:skip' });   // движок докрутит реплей и пришлёт ba:battleEnded
   };
 
-  // ТЕЛЕФОН (любая ориентация): бой на ВЕСЬ экран — портал в body, fixed 100dvh.
-  // Движок сам выбирает поле по форме экрана: книжный — вертикальная карта и
-  // тройка в три ряда, альбомный — прежняя сцена 16:9 (layoutStage в engine.js).
-  // ДЕСКТОП — бой рамкой по центру колонки, на весь экран не разворачиваем.
-  const MQ = '(max-width: 900px), (orientation: landscape) and (max-height: 640px)';
-  const [screenIsSmall, setScreenIsSmall] = useState(
-    () => typeof window !== 'undefined' && window.matchMedia && window.matchMedia(MQ).matches,
-  );
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return undefined;
-    const mq = window.matchMedia(MQ);
-    const on = () => setScreenIsSmall(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  // Мировой босс — всегда на весь экран (решение владельца): его бой шёл врезкой
-  // между шапкой босса и полосой урона, сцена выходила крошечной. Остальные
-  // режимы на десктопе остаются рамкой по центру колонки.
-  const fullscreen = screenIsSmall || outcomeContext?.mode === 'worldBoss';
+  // Бой ВСЕГДА на весь экран — портал в body, fixed 100dvh. Движок сам выбирает
+  // поле по форме экрана: книжный — вертикальная карта и тройка в три ряда,
+  // альбомный — сцена 16:9 (layoutStage в engine.js).
+  //
+  // На десктопе бой раньше был рамкой по центру колонки и выходил крошечным:
+  // приложение свёрстано под телефонную ширину, поэтому поднимать max-width у
+  // .arena-battle-frame бесполезно — сцену зажимала РОДИТЕЛЬСКАЯ колонка, а не
+  // своя ширина. Полный экран обходит колонку целиком и заодно включает на
+  // десктопе персистентный движок (быстрый вход в бой), который раньше работал
+  // только на телефоне.
+  const fullscreen = true;
 
   // Серверный лог боя (по-действийный). Если он есть — арена ВОСПРОИЗВОДИТ его
   // (детерминизм: HP/цели/статусы из лога), иначе — сама симулирует по составам.

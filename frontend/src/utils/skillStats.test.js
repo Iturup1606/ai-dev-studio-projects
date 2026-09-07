@@ -47,19 +47,22 @@ describe('карточка навыка: контроль с числами (1.9
   it('у замедления виден процент, который растёт с уровнем', () => {
     expect(chipKeys(webSkill(0))).toContain('slow');
     expect(chip(webSkill(0), 'slow').value).toBe(18); // −18% скорости на 0 ур
-    expect(chip(webSkill(0), 'slow').labelParams).toEqual({ a: 18, b: 40 });
+    // b — потолок 10-го уровня: 18 × 3.4 = 61 (2.1.x, урон растёт и за пятым).
+    expect(chip(webSkill(0), 'slow').labelParams).toEqual({ a: 18, b: 61 });
     expect(chip(webSkill(0), 'slow').labelKey).toBe('skillChip.slowPct');
-    expect(chip(webSkill(5), 'slow').value).toBe(40); // 18 × 2.2 на 5 ур (2.0.19)
-    expect(chip(webSkill(5), 'slow').labelKey).toBe('skillChip.slowPctMax');
+    expect(chip(webSkill(5), 'slow').value).toBe(40); // 18 × 2.2 на 5 ур
+    // Пятый больше не потолок — «Max»-подпись теперь у десятого.
+    expect(chip(webSkill(10), 'slow').labelKey).toBe('skillChip.slowPctMax');
   });
 
   it('силовые уровни двигают число, а 3-й и 5-й платят иным', () => {
-    // 2.0.19: силу растят уровни 1, 2 и 4 — отсюда четыре разных значения на
-    // шести уровнях. Третий укорачивает перезарядку, пятый добавляет вторую
-    // цель и пробивает сопротивление: числом на этом чипе они не видны.
+    // 2.1.x: силу растят уровни 1, 2, 4, 6, 8 и 10 — отсюда семь разных значений
+    // на одиннадцати уровнях (0 и шесть ступеней). Третий укорачивает
+    // перезарядку, пятый добавляет вторую цель и пробивает сопротивление:
+    // числом на этом чипе они не видны.
     const seen = new Set();
     for (let lv = 0; lv <= SKILL_MAX_LEVEL; lv += 1) seen.add(chip(webSkill(lv), 'slow').value);
-    expect(seen.size).toBe(4);
+    expect(seen.size).toBe(7);
     expect(chip(webSkill(3), 'slow').value).toBe(chip(webSkill(2), 'slow').value);
     expect(chip(webSkill(5), 'slow').value).toBe(chip(webSkill(4), 'slow').value);
   });
@@ -133,10 +136,11 @@ describe('карточка навыка: урон без потолка (2.0.19)
 });
 
 describe('прирост за уровень', () => {
-  it('пятый уровень даёт +120% (2.0.19), а не прежние +40%', () => {
-    // Силовых ступеней три (уровни 1, 2, 4), а не пять.
-    expect(skillLevelScale({ level: SKILL_MAX_LEVEL })).toBeCloseTo(1 + SKILL_STEP_HERO * 3, 5);
-    expect(skillEffectBonusPct({ level: SKILL_MAX_LEVEL })).toBe(120);
+  it('максимальный уровень даёт +240% (2.1.x): урон растёт и за пятым', () => {
+    // Силовых ступеней шесть (уровни 1, 2, 4, 6, 8, 10). Раньше их было три, и
+    // с 4-го уровня процент замирал — уровни 6–10 покупались впустую.
+    expect(skillLevelScale({ level: SKILL_MAX_LEVEL })).toBeCloseTo(1 + SKILL_STEP_HERO * 6, 5);
+    expect(skillEffectBonusPct({ level: SKILL_MAX_LEVEL })).toBe(240);
   });
 
   it('кнопка улучшения показывает прирост следующего уровня', () => {
@@ -172,7 +176,7 @@ describe('чипы баффов — числа как в бою', () => {
     expect(c0.value).toBe(8);            // 8 × pow(1.0)
     const c5 = chip({ name: 'Blood Frenzy', level: 5 }, 'buffAtk');
     expect(c5.value).toBe(18);           // 8 × pow(2.2) = 17.6 → 18
-    expect(c0.valueMax).toBe(18);        // на карточке видно, куда растёт
+    expect(c0.valueMax).toBe(27);        // потолок 10-го уровня: 8 × 3.4 = 27.2 → 27
   });
 
   it('крит: +10% → +22%', () => {
@@ -222,7 +226,7 @@ describe('чипы баффов — числа как в бою', () => {
     const chips = skillStatChips({ name: 'Hellblade Rush', desc: 'Huge SPD spike for 1 turn', damagePct: 316, cooldown: 4, level: 0 });
     const haste = chips.find((c) => c.key === 'haste');
     expect(haste.value).toBe(18);       // +18% к скорости — столько же, сколько отнимает slow
-    expect(haste.valueMax).toBe(40);    // на 5 уровне навыка
+    expect(haste.valueMax).toBe(61);    // на 10 уровне навыка: 18 × 3.4
     expect(chips.map((c) => c.key)).toEqual(['dmg', 'haste', 'cd']);
   });
 
