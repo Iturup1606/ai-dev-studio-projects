@@ -427,8 +427,21 @@ function mapServerStatus(s) {
   const M = { freeze: 'frozen', anti_heal: 'wither', dot: 'burn', mark: 'expose', buff_crit: 'buff' };
   return (s in M) ? M[s] : s;
 }
-function pickReplayAbility(at, isSuper, actionType) {
+// Имена навыков сервера и способностей арены совпадают один в один (196/196,
+// см. scripts/audit-hero-skill-fx.mjs) — сравниваем в нижнем регистре и без
+// внешних пробелов, чтобы правка регистра в каталоге не роняла эффект молча.
+function normSkillName(s) { return String(s || '').trim().toLowerCase(); }
+function pickReplayAbility(at, isSuper, actionType, skillName) {
   const abs = (at.def && at.def.abilities) || [];
+  // ГЛАВНОЕ: берём ту способность, которую применил сервер. Пока выбирали по
+  // порядку, Storm Herald на «Chain Lightning» (vfx storm — молния сверху)
+  // всегда получал первую урончащую — «Glaive Discharge» с vfx melee, то есть
+  // махал глефой. Так у 20 героев, у которых на разных навыках разные эффекты.
+  const want = normSkillName(skillName);
+  if (want) {
+    const exact = abs.find((a) => normSkillName(a.name) === want);
+    if (exact) return exact;
+  }
   if (isSuper) return abs.find((a) => a.ult) || abs[abs.length - 1] || null;
   if (actionType === 'buff' || actionType === 'support' || actionType === 'heal') return abs.find((a) => a.mult === 0) || abs[0] || null;
   return abs.find((a) => !a.ult && a.mult > 0) || abs[0] || null;
@@ -3363,7 +3376,10 @@ function stepSim(dt) {
             // выставлялся только в restart(), поэтому в бою вечно висел «ROUND 1».
             if (turn.round > 0) round = turn.round;
             const isSuper = turn.actionType === 'ultimate' || (turn.events || []).some((e) => e.actionType === 'ultimate');
-            const ab = pickReplayAbility(at, isSuper, turn.actionType);
+            // skillName берём и с самого хода, и с его событий: у составных
+            // ходов (несколько целей) имя лежит на первом событии.
+            const skillName = turn.skillName || (turn.events || []).map((e) => e.skillName).find(Boolean);
+            const ab = pickReplayAbility(at, isSuper, turn.actionType, skillName);
             at._rEvents = turn.events;
             startAttack(at, ab);
             actor = at;
