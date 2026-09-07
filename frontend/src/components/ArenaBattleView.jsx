@@ -104,10 +104,14 @@ export default function ArenaBattleView({
   }, [battleResult]);
 
   const src = useMemo(() => {
-    if (replay) return '/arena/index.html?embedded=1&replay=1';
+    // v= — cache-buster движка арены. До фикса vercel.json rewrite отдавал по
+    // /arena/index.html саму SPA (город) — и браузеры успели закешировать её под
+    // этим URL. Бамп версии меняет URL и заставляет взять свежий движок, а не
+    // протухший SPA из HTTP-кеша. Бампить при замене arena/index.html или движка.
+    if (replay) return '/arena/index.html?embedded=1&replay=1&v=2';
     const A = (battleResult?.teamAResult || []).map((u) => toBa(u.templateId)).filter(Boolean);
     const B = (battleResult?.teamBResult || []).map((u) => toBa(u.templateId)).filter(Boolean);
-    const q = new URLSearchParams({ embedded: '1', teamL: A.join(','), teamR: B.join(','), speed: String(speedRef.current) });
+    const q = new URLSearchParams({ embedded: '1', teamL: A.join(','), teamR: B.join(','), speed: String(speedRef.current), v: '2' });
     return `/arena/index.html?${q.toString()}`;
   }, [battleResult, replay]);
 
