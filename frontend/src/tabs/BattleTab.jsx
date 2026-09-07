@@ -18,7 +18,7 @@ import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import BattleEnergyBadge, { formatLeft, useCountdown } from '../components/BattleEnergyBadge';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
-import ArenaBattleView, { canRenderInArena } from '../components/ArenaBattleView';
+import ArenaBattleView, { canRenderInArena, warmArenaEngine } from '../components/ArenaBattleView';
 import PvpOpponentList from '../components/PvpOpponentList';
 import DisabledCtaHint, {
   pveFightDisabledReason,
@@ -605,6 +605,20 @@ export default function BattleTab({
   }, [battleMeta, onResetResult]);
 
   const enemyPreview = pvePreview?.enemies || [];
+
+  // Прогрев спрайтов боя. Состав этажа известен уже здесь — пока игрок читает
+  // список врагов и целится в «В бой», движок арены успевает скачать и
+  // декодировать листы участников (6 героев ≈ 3.8 МБ). К моменту старта они в
+  // кэше, и бой открывается без паузы. Ключ строкой — чтобы эффект не срабатывал
+  // на каждый рендер из-за новых массивов.
+  const warmKey = useMemo(() => [
+    ...selected.map((h) => (typeof h === 'string' ? h : h?.templateId)),
+    ...enemyPreview.map((e) => e?.templateId),
+  ].filter(Boolean).join(','), [selected, enemyPreview]);
+  useEffect(() => {
+    if (warmKey) warmArenaEngine(warmKey.split(','));
+  }, [warmKey]);
+
   const isBossFloor = selectedFloor && selectedFloor % 10 === 0;
   const dungeonEmpty = !!dungeonEnergy && dungeonEnergy.current <= 0;
   // Рефарм (1.7.0): бой доступен на любом этаже до maxUnlocked включительно.

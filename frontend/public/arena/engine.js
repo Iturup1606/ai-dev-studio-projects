@@ -377,15 +377,35 @@ function measureFootPad(h) {
   } catch (_) { FOOT_PAD[h.id] = 17; }
 }
 
+// Блокирующе ждём только то, без чего нельзя показать первый кадр: idle+attack
+// (+портрет). Листы super догружаются В ФОНЕ — они нужны лишь в момент ульты, а
+// pickSheet штатно откатывается на attack, пока super не в кэше (см. ~1460).
+// Это снимает треть старта: 6 участников × super ≈ 2.2 МБ и ~24 млн пикселей.
 async function preloadHeroes(ids) {
   const srcs = new Set();
+  const deferred = new Set();
   for (const id of ids || []) {
     const h = HERO[id]; if (!h) continue;
     if (h.portrait) srcs.add(h.portrait);
-    for (const k of ['idle', 'attack', 'super']) if (h.sheets && h.sheets[k]) srcs.add(h.sheets[k].src);
+    for (const k of ['idle', 'attack']) if (h.sheets && h.sheets[k]) srcs.add(h.sheets[k].src);
+    if (h.sheets && h.sheets.super) deferred.add(h.sheets.super.src);
   }
   await Promise.all([...srcs].filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImg(s); }));
   for (const id of ids || []) measureFootPad(HERO[id]);
+  for (const s of deferred) {
+    if (s in IMG) continue;
+    loadImg(s).then((im) => { IMG[s] = im; }).catch(() => {});
+  }
+}
+
+/**
+ * Прогрев спрайтов до нажатия «В бой»: AoB присылает состав, пока игрок ещё
+ * смотрит экран этажа. К моменту старта картинки уже в IMG — бой открывается
+ * мгновенно. Ошибки глушим: прогрев не должен ломать вход в бой.
+ */
+function warmHeroes(ids) {
+  preloadCore().catch(() => {});
+  preloadHeroes(ids).catch(() => {});
 }
 
 // ---------- расстановка 3v3 ----------
@@ -4027,6 +4047,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     else if (d && d.type === 'ba:replay') launchReplay(d);
     else if (d && d.type === 'ba:setSpeed') setSpeed(d.speed);   // кнопка ускорения в AoB
     else if (d && d.type === 'ba:skip') skipBattle();             // кнопка «Пропустить» в AoB
+    // Прогрев спрайтов состава ДО нажатия «В бой» (AoB шлёт с экрана этажа).
+    else if (d && d.type === 'ba:warm') warmHeroes([...(d.teamL || []), ...(d.teamR || [])]);
   });
   window.BA_startBattle = launchBattle;
   window.BA_replay = launchReplay;

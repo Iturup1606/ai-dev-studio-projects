@@ -17,6 +17,67 @@ import './BattleScene.css';
  */
 const toBa = (templateId) => arenaIdMap[templateId] || String(templateId || '').replace(/^ba_/, '');
 
+/**
+ * ПЕРСИСТЕНТНЫЙ iframe движка (телефон/fullscreen).
+ *
+ * Раньше на каждый бой ArenaBattleView монтировался заново → iframe создавался
+ * заново → движок повторно качал и ДЕКОДИЛ листы участников (6 героев ≈ 3.8 МБ,
+ * ~56 млн пикселей, ~215 МБ сырого битмапа). Отсюда «бой долго открывается».
+ *
+ * Теперь iframe живёт вне React-дерева (в body) и переживает размонтирование:
+ * кэш картинок движка не сбрасывается, второй и последующие бои стартуют
+ * мгновенно. Перемещать iframe по DOM нельзя (reparent = перезагрузка), поэтому
+ * он всегда position:fixed на весь экран, а показ/скрытие — через opacity и
+ * z-index. Контейнер боя в этом режиме делаем прозрачным (класс ниже), чтобы
+ * сцена была видна, а кнопки/панель исхода остались поверх.
+ */
+const ENGINE_SRC = '/arena/index.html?embedded=1&replay=1&v=2';
+let engineHost = null;
+let engineFrame = null;
+
+function ensureEngineFrame() {
+  if (typeof document === 'undefined') return null;
+  if (engineFrame) return engineFrame;
+  engineHost = document.createElement('div');
+  engineHost.className = 'arena-engine-host';
+  engineHost.setAttribute('aria-hidden', 'true');
+  engineHost.style.cssText = 'position:fixed;inset:0;opacity:0;pointer-events:none;z-index:-1;';
+  engineFrame = document.createElement('iframe');
+  engineFrame.title = 'Battle';
+  engineFrame.className = 'arena-battle-iframe';
+  engineFrame.setAttribute('allow', 'autoplay');
+  engineFrame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#0c0e14;';
+  engineFrame.src = ENGINE_SRC;
+  engineHost.appendChild(engineFrame);
+  document.body.appendChild(engineHost);
+  return engineFrame;
+}
+
+function postToEngine(msg) {
+  const win = engineFrame && engineFrame.contentWindow;
+  if (!win) return false;
+  try { win.postMessage(msg, '*'); return true; } catch (_) { return false; }
+}
+
+function showEngine(on) {
+  if (!engineHost) return;
+  engineHost.style.opacity = on ? '1' : '0';
+  engineHost.style.zIndex = on ? '999' : '-1';
+  engineHost.style.pointerEvents = 'none';   // клики всегда у React-оверлея
+}
+
+/**
+ * Прогрев спрайтов состава ДО входа в бой — зовём с экрана выбора этажа, пока
+ * игрок читает список врагов. К моменту «В бой» картинки уже декодированы.
+ */
+export function warmArenaEngine(templateIds) {
+  const ids = (templateIds || []).map((id) => toBa(id)).filter(Boolean);
+  if (!ids.length) return;
+  ensureEngineFrame();
+  const send = () => postToEngine({ type: 'ba:warm', teamL: ids, teamR: [] });
+  if (!send()) setTimeout(send, 600);   // движок мог ещё не подняться
+}
+
 // Скорость боя (×1/×2/×3) помним между боями: в подземельях этажи идут подряд,
 // и сбрасывать её на каждом было бы раздражающе. Движок арены принимает 1..3.
 const SPEED_KEY = 'aob.battleSpeed';
@@ -52,10 +113,12 @@ export default function ArenaBattleView({
   speedRef.current = speed;
   const [skipping, setSkipping] = useState(false);
   useEffect(() => { setSkipping(false); }, [battleResult]);
+  // Сообщение уходит и во встроенный iframe (десктоп), и в персистентный движок
+  // (телефон) — активен всегда ровно один, второй молча игнорирует.
   const postToArena = (msg) => {
     const win = iframeRef.current && iframeRef.current.contentWindow;
-    if (!win) return;
-    try { win.postMessage(msg, '*'); } catch (_) {}
+    if (win) { try { win.postMessage(msg, '*'); } catch (_) {} }
+    postToEngine(msg);
   };
   const cycleSpeed = () => {
     const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
@@ -129,6 +192,29 @@ export default function ArenaBattleView({
     push();
   };
 
+  // Телефон + реплей → играем в ПЕРСИСТЕНТНОМ движке (он переживает переход
+  // между боями, поэтому кэш спрайтов не сбрасывается). Десктоп и бои без лога
+  // остаются на встроенном iframe — там прежнее поведение.
+  const useDetached = fullscreen && !!replay;
+
+  useEffect(() => {
+    if (!useDetached) return undefined;
+    ensureEngineFrame();
+    showEngine(true);
+    // Новый бой уходит сообщением в живой движок — без перезагрузки iframe.
+    let tries = 0;
+    let timer = 0;
+    const push = () => {
+      postToEngine({ ...replay, speed: speedRef.current });
+      if (++tries < 5) timer = setTimeout(push, 300);
+    };
+    push();
+    return () => {
+      clearTimeout(timer);
+      showEngine(false);
+    };
+  }, [useDetached, replay]);
+
   useEffect(() => {
     const onMsg = (ev) => {
       const d = ev && ev.data;
@@ -144,16 +230,21 @@ export default function ArenaBattleView({
   const winner = battleResult?.winner; // A | B | draw — серверный итог
 
   const view = (
-    <div className={`battle-scene battle-scene--arena-engine${fullscreen ? ' battle-scene--fullscreen' : ''}`}>
+    <div className={`battle-scene battle-scene--arena-engine${fullscreen ? ' battle-scene--fullscreen' : ''}${useDetached ? ' battle-scene--engine-detached' : ''}`}>
       <div className="arena-battle-frame">
-        <iframe
-          ref={iframeRef}
-          title="Battle"
-          src={src}
-          onLoad={sendReplay}
-          className="arena-battle-iframe"
-          allow="autoplay"
-        />
+        {/* В detached-режиме сцену рисует персистентный iframe под этим слоем
+            (см. ensureEngineFrame): контейнер прозрачный, кнопки и панель исхода
+            остаются поверх. Здесьiframe не монтируем — иначе он грузился бы второй раз. */}
+        {!useDetached && (
+          <iframe
+            ref={iframeRef}
+            title="Battle"
+            src={src}
+            onLoad={sendReplay}
+            className="arena-battle-iframe"
+            allow="autoplay"
+          />
+        )}
 
       {done && (
         <div className="battle-result-overlay" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', pointerEvents: 'none' }}>
