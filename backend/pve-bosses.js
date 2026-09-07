@@ -3,6 +3,52 @@
  */
 
 const { bossStanceImage, MONSTER_STAT_SCALE, monsterWeakness } = require('./pve-monsters');
+const HEROES_CFG = require('../shared/heroes-config.json');
+const HERO_BY_ID = new Map((HEROES_CFG.heroes || []).map((h) => [h.heroId, h]));
+
+/**
+ * Рубежные боссы подземелья — МИФИКИ (решение владельца): старые boss_*-монстры
+ * из боя убраны, на 10/20/30/40/50 (и дальше по кругу) в центре стоит мифический
+ * герой — со своим артом battle-arena, стихией и китом навыков.
+ *
+ * Боссовая прокачка НЕ тронута: statMult/hpBudget/dmgMult считаются прежними
+ * формулами, меняется только личность врага (base/скиллы берём у героя). Поэтому
+ * кривая сложности этажей остаётся той же, что была откалибрована симами.
+ */
+const MYTHIC_BOSSES = ['ba_dragonlord', 'ba_tempestgod', 'ba_chaos', 'ba_phoenix', 'ba_gaia'];
+
+const BASE_KEYS = ['str', 'int', 'sta', 'agi', 'acc'];
+const baseSum = (b) => BASE_KEYS.reduce((s, k) => s + (Number(b && b[k]) || 0), 0);
+
+function mythicBossDefForFloor(floor) {
+  const tier = Math.max(1, Math.floor(Number(floor) / 10));   // 10→1, 20→2, …
+  const id = MYTHIC_BOSSES[(tier - 1) % MYTHIC_BOSSES.length];
+  const h = HERO_BY_ID.get(id);
+  if (!h || !h.base) return null;
+
+  // Бюджет статов оставляем боссовым. Сырая база мифика крупнее шаблонной, и без
+  // приведения рубеж становился толще откалиброванного (F10: 28.4к HP вместо
+  // коридора ~12–26к) — сложность уехала бы вверх на всех босс-этажах. Приводим
+  // сумму базы мифика к сумме базы прежнего босса того же рубежа: меняется ЛИЧНОСТЬ
+  // врага (арт, стихия, кит навыков), а не стена.
+  const key = floor <= 50 ? floor : (((Math.floor(floor / 10) - 1) % 5) + 1) * 10;
+  const ref = SUPER_MONSTER_TEMPLATES[key] || SUPER_MONSTER_TEMPLATES[10];
+  const k = ref && ref.base ? baseSum(ref.base) / Math.max(1, baseSum(h.base)) : 1;
+  const base = {};
+  for (const bk of BASE_KEYS) base[bk] = Math.max(1, Math.round((Number(h.base[bk]) || 0) * k));
+
+  return {
+    templateId: id,
+    isHero: true,
+    name: h.name,
+    nameKey: null,                         // имя мифика клиент берёт из hero-i18n
+    element: h.backendElement || h.element || 'neutral',
+    role: h.combatRole || 'attacker',
+    base,
+    skills: h.skills || [],
+    image: h.battleSide || h.portrait || null,
+  };
+}
 
 const WEEKLY_BOSS_MODIFIERS = [
   { id: 'poison_miasma', name: 'Ядовитая аура', icon: '☠️', onHitStatus: 'poison', duration: 2 },
@@ -112,6 +158,11 @@ function weeklyBossModifier(now = Date.now()) {
 }
 
 function superMonsterTemplateForFloor(floor, now = Date.now()) {
+  // Мифик-рубеж (2.1.x): в центре босс-этажа стоит мифический герой. Старые
+  // boss_*-шаблоны остаются как фолбэк — если мифика вдруг нет в каталоге, бой
+  // соберётся по-прежнему, а не упадёт.
+  const mythic = mythicBossDefForFloor(floor);
+  if (mythic) return { ...mythic, weeklyModifier: weeklyBossModifier(now) };
   const key = floor <= 50 ? floor : (((Math.floor(floor / 10) - 1) % 5) + 1) * 10;
   const template = SUPER_MONSTER_TEMPLATES[key] || SUPER_MONSTER_TEMPLATES[10];
   return { ...template, weeklyModifier: weeklyBossModifier(now) };
@@ -278,8 +329,10 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
   const skillCdBySlot = { 1: 3, 2: 4, 3: 5, 4: 0 };
   return [{
     templateId: def.templateId,
-    monsterId: def.templateId,
-    unitType: 'monster',
+    // Мифик-босс — это ГЕРОЙ: не ставим monsterId/unitType 'monster', иначе клиент
+    // пошёл бы за монстро-стойкой /images/monsters/battle-stance/<id>.webp, которой
+    // у героя нет. Без них арт резолвится штатно в battle-arena лист героя.
+    ...(def.isHero ? {} : { monsterId: def.templateId, unitType: 'monster' }),
     name: def.name,
     nameKey: def.nameKey || null,
     element: def.element,
@@ -291,7 +344,7 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     weakTo: monsterWeakness(def.templateId, def.role),
     isBoss: true,
     weeklyModifier: weekly,
-    image: bossStanceImage(def.templateId),
+    image: def.isHero ? def.image : bossStanceImage(def.templateId),
     skills: def.skills.map(s => ({
       ...s,
       damagePct: s.damagePct ?? skillDamagePctBySlot[s.slot] ?? 140,

@@ -1091,18 +1091,24 @@ describe('tower win-rate simulator', () => {
   });
 
   it('milestone bosses expose real battle sprites', () => {
-    for (const [floor, file] of [
-      [10, 'boss_gravemaw_colossus.webp'],
-      [20, 'boss_bloodroot_matriarch.webp'],
-      [30, 'boss_abyssal_chain_tyrant.webp'],
-      [40, 'boss_frosthorn_behemoth.webp'],
-      [50, 'boss_stormscale_devourer.webp'],
+    // 2.1.x (решение владельца): на рубежах стоят МИФИКИ, а не boss_*-монстры.
+    // Босс — герой, поэтому арт берётся из battle-arena, а monsterId/unitType
+    // 'monster' не проставляются: иначе клиент искал бы монстро-стойку, которой
+    // у героя нет.
+    for (const [floor, heroId] of [
+      [10, 'ba_dragonlord'],
+      [20, 'ba_tempestgod'],
+      [30, 'ba_chaos'],
+      [40, 'ba_phoenix'],
+      [50, 'ba_gaia'],
     ]) {
       const boss = buildSuperMonsterTeam(floor, 10)[0];
-      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', 'images', 'monsters', 'battle-stance', file);
-      assert.equal(fs.existsSync(asset), true, `F${floor} boss sprite missing`);
-      assert.match(boss.image, new RegExp(`/monsters/battle-stance/${file}`));
-      assert.equal(boss.unitType, 'monster');
+      assert.equal(boss.templateId, heroId, `F${floor} boss must be ${heroId}`);
+      assert.equal(boss.monsterId, undefined, `F${floor} boss must not be a monster`);
+      assert.equal(boss.unitType, undefined, `F${floor} boss must not be a monster`);
+      assert.match(boss.image, new RegExp(`/images/battle-arena/heroes/${heroId}/`));
+      const asset = path.join(__dirname, '..', '..', 'frontend', 'public', boss.image.split('?')[0].replace(/^\//, ''));
+      assert.equal(fs.existsSync(asset), true, `F${floor} boss sprite missing: ${boss.image}`);
     }
   });
 
