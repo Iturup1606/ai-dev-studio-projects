@@ -2527,6 +2527,9 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     dur1: '1 turn', durN: '{n} turns', noCd: 'No CD', cd: 'CD {n}',
     passive: 'Passive', passiveAtk: 'ATK +{n}%', passiveDef: 'DEF +{n}%',
     passiveHp: 'HP +{n}%', passiveSpd: 'SPD +{n}%', passiveCrit: 'Crit +{n}%',
+    passiveAtkGrow: 'ATK +{n}% → +{b}%', passiveDefGrow: 'DEF +{n}% → +{b}%',
+    passiveHpGrow: 'HP +{n}% → +{b}%', passiveSpdGrow: 'SPD +{n}% → +{b}%',
+    passiveCritGrow: 'Crit +{n}% → +{b}%',
   },
   expertiseStat: { str: 'ATK', int: 'INT', sta: 'HP', agi: 'SPD', acc: 'CRIT' },
   statUpgrade: {

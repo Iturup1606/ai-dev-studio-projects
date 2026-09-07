@@ -2536,6 +2536,9 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     dur1: '1 ход', durN: '{n} хода', noCd: 'Без КД', cd: 'КД {n}',
     passive: 'Пассивно', passiveAtk: 'Атака +{n}%', passiveDef: 'Защита +{n}%',
     passiveHp: 'Здоровье +{n}%', passiveSpd: 'Скорость +{n}%', passiveCrit: 'Крит +{n}%',
+    passiveAtkGrow: 'Атака +{n}% → +{b}%', passiveDefGrow: 'Защита +{n}% → +{b}%',
+    passiveHpGrow: 'Здоровье +{n}% → +{b}%', passiveSpdGrow: 'Скорость +{n}% → +{b}%',
+    passiveCritGrow: 'Крит +{n}% → +{b}%',
   },
   expertiseStat: { str: 'Атака', int: 'Интеллект', sta: 'Здоровье', agi: 'Скорость', acc: 'Крит' },
   statUpgrade: {

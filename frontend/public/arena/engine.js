@@ -3040,18 +3040,21 @@ function drawFloater(f) {
   ctx.textAlign = 'center';
   if (f.frozen) { ctx.font = '30px serif'; ctx.fillText('❄️', f.x, f.y); ctx.restore(); return; }
   let t, color, size;
-  if (f.dodge) { t = 'DODGE'; color = '#bfe3ff'; size = 26; }
-  else if (f.immune) { t = 'IMMUNE'; color = '#ffe9a8'; size = 22; }
-  else if (f.dispel) { t = 'DISPEL'; color = '#ff8ac0'; size = 22; }
-  else if (f.stun) { t = 'STUNNED'; color = '#ffe14a'; size = 24; }
-  else if (f.shield) { t = 'SHIELD ' + f.dmg; color = '#9fd8ff'; size = 24; }
-  else if (f.counter) { t = 'COUNTER!'; color = '#ffce6a'; size = 24; }
-  else if (f.dbl) { t = '×2'; color = '#7fe0ff'; size = 24; }
-  else if (f.heal) { t = '+' + f.dmg; color = '#57e08a'; size = 30; }
-  else if (f.dot) { t = '-' + f.dmg; color = f.fire ? '#ff7a3c' : f.blood ? '#ff5a72' : '#c77bff'; size = 26; }
-  else if (f.thorns) { t = '⟲ -' + f.dmg; color = '#8fe0a0'; size = 24; }
-  else if (f.block) { t = 'BLOCK -' + f.dmg; color = '#93c5ff'; size = 27; }
-  else { t = (f.super ? 'SUPER ' : '') + '-' + f.dmg; color = f.super ? '#ff5bd0' : f.crit ? '#ffdb4a' : '#ff7a7a'; size = f.super ? 46 : f.crit ? 40 : 30; }
+  // Размеры кегля в мир-координатах сцены (1280×720). На телефоне сцена ужимается
+  // ~0.3×, поэтому старые 24–46px читались как ~8–14px. Подняты ~1.7×, чтобы
+  // урон/хил/ожог/супер были видны; супер и крит — самые крупные.
+  if (f.dodge) { t = 'DODGE'; color = '#bfe3ff'; size = 42; }
+  else if (f.immune) { t = 'IMMUNE'; color = '#ffe9a8'; size = 38; }
+  else if (f.dispel) { t = 'DISPEL'; color = '#ff8ac0'; size = 38; }
+  else if (f.stun) { t = 'STUNNED'; color = '#ffe14a'; size = 40; }
+  else if (f.shield) { t = 'SHIELD ' + f.dmg; color = '#9fd8ff'; size = 40; }
+  else if (f.counter) { t = 'COUNTER!'; color = '#ffce6a'; size = 40; }
+  else if (f.dbl) { t = '×2'; color = '#7fe0ff'; size = 40; }
+  else if (f.heal) { t = '+' + f.dmg; color = '#57e08a'; size = 50; }
+  else if (f.dot) { t = '-' + f.dmg; color = f.fire ? '#ff7a3c' : f.blood ? '#ff5a72' : '#c77bff'; size = 46; }
+  else if (f.thorns) { t = '⟲ -' + f.dmg; color = '#8fe0a0'; size = 42; }
+  else if (f.block) { t = 'BLOCK -' + f.dmg; color = '#93c5ff'; size = 46; }
+  else { t = (f.super ? 'SUPER ' : '') + '-' + f.dmg; color = f.super ? '#ff5bd0' : f.crit ? '#ffdb4a' : '#ff7a7a'; size = f.super ? 82 : f.crit ? 68 : 52; }
   const age = 1 - f.life;                          // поп-масштаб при появлении
   const pop = age < 0.12 ? 1.5 - 0.5 * (age / 0.12) : 1;
   ctx.font = `900 ${size * pop}px Georgia, serif`;

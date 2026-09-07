@@ -2525,6 +2525,9 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     dur1: '1 回合', durN: '{n} 回合', noCd: '无冷却', cd: '冷却 {n}',
     passive: '被动', passiveAtk: '攻击 +{n}%', passiveDef: '防御 +{n}%',
     passiveHp: '生命 +{n}%', passiveSpd: '速度 +{n}%', passiveCrit: '暴击 +{n}%',
+    passiveAtkGrow: '攻击 +{n}% → +{b}%', passiveDefGrow: '防御 +{n}% → +{b}%',
+    passiveHpGrow: '生命 +{n}% → +{b}%', passiveSpdGrow: '速度 +{n}% → +{b}%',
+    passiveCritGrow: '暴击 +{n}% → +{b}%',
   },
   expertiseStat: { str: '攻击', int: '智力', sta: '生命', agi: '速度', acc: '暴击' },
   statUpgrade: {
