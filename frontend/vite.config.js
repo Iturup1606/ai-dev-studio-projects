@@ -63,7 +63,10 @@ export default defineConfig({
         // app-shell there — the admin route must always hit the network for the
         // current index.html, or a returning player's old SW renders the game
         // instead of the login screen.
-        navigateFallbackDenylist: [/^\/api/, /^\/health/, /^\/admin/],
+        // /arena is the standalone battle engine loaded in an iframe: without it
+        // here the SW's navigateFallback served the SPA (город) for the iframe's
+        // document request, so the battle rendered the home screen + controls.
+        navigateFallbackDenylist: [/^\/api/, /^\/health/, /^\/admin/, /^\/arena/],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/battle-.+\.(js|css)$/i,
