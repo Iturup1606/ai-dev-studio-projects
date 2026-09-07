@@ -459,6 +459,16 @@ function applyReplayEvent(u, tgt, ev) {
   const dmg = Math.max(0, raw);
   const isSuper = /super|ultimate|mythic/.test(ev.actionType || '');
   if (ev.kind === 'dodge') { floaters.push({ x: tgt.x, y: topY, vy: -55, life: 1, dodge: true }); SFX.dodge(); return; }
+  // Пропуск хода по контролю: 4% всех событий боя, и до сих пор он выглядел
+  // просто как «герой постоял». Теперь над ним висит STUNNED.
+  if (ev.kind === 'skip') { floaters.push({ x: tgt.x, y: topY, vy: -50, life: 1, stun: true }); return; }
+  // Снятие баффов: сервер помечает удар флагом, движок его не читал — снятые
+  // баффы продолжали висеть бейджами до конца их срока.
+  if (ev.dispelledBuffs && tgt.hp > 0) {
+    tgt.status = tgt.status.filter((s) => !BUFF_STATUSES.has(s.type));
+    floaters.push({ x: tgt.x, y: topY - 30, vy: -46, life: 1, dispel: true });
+    spawnAura(tgt, 'fx_debuffaura', 0.7, '#ff5aa0');
+  }
   // ЛЕЧЕНИЕ. Сервер шлёт его как отрицательный damage, а Math.max(0, …) выше
   // обнулял число — игрок видел, как полоска HP молча подрастает, и спрашивал,
   // сколько же восполнилось. Теперь цифра и зелёное кольцо на месте.
@@ -472,12 +482,29 @@ function applyReplayEvent(u, tgt, ev) {
   const fxSheet = FXTYPE_SHEET[ev.fxType];
   if (fxSheet && tgt.hp > 0) spawnAura(tgt, fxSheet[0], isSuper ? 0.95 : 0.75, fxSheet[1]);
   if (dmg > 0) {
-    tgt.hurt = 0.25; tgt.flash = 0.18;
-    floaters.push({ x: tgt.x + (Math.random() * 2 - 1) * 16, y: topY, vy: -60, life: 1, dmg, super: isSuper });
-    spawnImpact(tgt.x, tgt.y - BODY_ON * depthScale(tgt.hy) * 0.5, { big: isSuper, color: HIT_COLOR[u.def.id] || '#ffffff' });
-    shake = Math.max(shake, isSuper ? 14 : 3);
-    const away = (tgt.x >= u.x ? 1 : -1); tgt.ox = (tgt.ox || 0) + away * (isSuper ? 26 : 9);
-    if (u.role === 'melee') SFX.hit(isSuper);
+    // Крит и тик ожога/яда сервер помечает отдельным kind, а рисовались они
+    // одинаковыми красными цифрами: крит не отличался от обычного удара, а
+    // урон по времени выглядел так, будто кто-то бьёт незаметно.
+    const isDot = ev.kind === 'dot' || ev.actionType === 'status_tick';
+    const isCrit = ev.kind === 'crit';
+    const f = { x: tgt.x + (Math.random() * 2 - 1) * 16, y: topY, vy: -60, life: 1, dmg };
+    if (isDot) {
+      f.dot = true;
+      if (ev.fxType === 'fire') f.fire = true;
+      else if (ev.fxType === 'physical' || mapServerStatus(ev.statusApply) === 'bleed') f.blood = true;
+    } else if (isCrit) f.crit = true;
+    else f.super = isSuper;
+    floaters.push(f);
+    // Тик по времени бьёт не ударом: без замаха, тряски и отброса.
+    if (!isDot) {
+      tgt.hurt = 0.25; tgt.flash = 0.18;
+      spawnImpact(tgt.x, tgt.y - BODY_ON * depthScale(tgt.hy) * 0.5, { big: isSuper, color: HIT_COLOR[u.def.id] || '#ffffff' });
+      shake = Math.max(shake, isSuper ? 14 : 3);
+      const away = (tgt.x >= u.x ? 1 : -1); tgt.ox = (tgt.ox || 0) + away * (isSuper ? 26 : 9);
+      if (u.role === 'melee') SFX.hit(isSuper);
+    } else {
+      tgt.flash = 0.12;
+    }
   }
   // авторитетный HP с сервера
   if (ev.targetHpLeft != null) tgt.hp = Math.max(0, Math.round(ev.targetHpLeft));

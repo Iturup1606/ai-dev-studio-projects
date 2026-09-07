@@ -85,6 +85,24 @@ if (!/function applyReplayEvent[\s\S]*?raw < 0/.test(engine)) {
   problems.push('applyReplayEvent не разбирает отрицательный damage — цифра лечения не показывается');
 }
 
+// ── 5. виды событий боя (kind) → обработка в реплее ─────────────────────────
+// Список снят с настоящих логов simulateBattle, а не из чтения кода: именно так
+// нашлось, что heal (29% событий), regen, dot, skip и crit рисовались либо
+// ничем, либо обычными красными цифрами.
+const REPLAY_KINDS = ['heal', 'power', 'buff', 'regen', 'dot', 'aoe', 'skip', 'attack', 'dodge', 'crit'];
+const replayFn = (engine.match(/function applyReplayEvent[\s\S]*?\n\}/) || [''])[0];
+const HANDLED_BY_DAMAGE = new Set(['power', 'aoe', 'attack', 'buff']); // обычный урон/бафф-статус
+for (const k of REPLAY_KINDS) {
+  if (HANDLED_BY_DAMAGE.has(k)) continue;
+  const covered = k === 'heal' || k === 'regen'
+    ? /raw < 0/.test(replayFn)
+    : new RegExp(`kind === '${k}'`).test(replayFn);
+  if (!covered) problems.push(`событие kind '${k}' приходит с сервера, но applyReplayEvent его не разбирает`);
+}
+if (!/dispelledBuffs/.test(replayFn)) {
+  problems.push('флаг dispelledBuffs не читается — снятые баффы висят бейджами до конца срока');
+}
+
 if (problems.length) {
   console.error(`✗ эффекты боя: ${problems.length} пробел(ов)`);
   for (const p of problems) console.error('  •', p);
