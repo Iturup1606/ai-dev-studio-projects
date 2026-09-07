@@ -3198,6 +3198,9 @@ function stepSim(dt) {
             if (a && a.hp > 0) { turn = tn; at = a; break; }
           }
           if (turn && at) {
+            // Счётчик раундов в реплее берём из серверного лога: раньше round
+            // выставлялся только в restart(), поэтому в бою вечно висел «ROUND 1».
+            if (turn.round > 0) round = turn.round;
             const isSuper = turn.actionType === 'ultimate' || (turn.events || []).some((e) => e.actionType === 'ultimate');
             const ab = pickReplayAbility(at, isSuper, turn.actionType);
             at._rEvents = turn.events;
