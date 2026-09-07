@@ -448,7 +448,20 @@ function applyReplayEvent(u, tgt, ev) {
   if (ev.targetHpLeft != null) tgt.hp = Math.max(0, Math.round(ev.targetHpLeft));
   else if (dmg > 0) tgt.hp = Math.max(0, tgt.hp - dmg);
   if (ev.targetHpLeft != null && tgt.hp > (tgt.maxhp || 0)) tgt.maxhp = tgt.hp;
-  if (ev.statusApply) { const st = mapServerStatus(ev.statusApply); if (st && tgt.hp > 0) addStatus(tgt, st, ev.statusDuration || 2); }
+  if (ev.statusApply) {
+    const st = mapServerStatus(ev.statusApply);
+    if (st && tgt.hp > 0) {
+      // Щиту обязателен запас поглощения: drawShieldAuras рисует барьер только
+      // при amt > 0. Реплей ставил статус без amt — поэтому в бою пропали
+      // защитные круги (в собственной симуляции движка щит создаётся через
+      // addShield с объёмом). Урон в реплее берётся из серверного лога
+      // (targetHpLeft), так что это число — чисто визуальное и на исход не влияет.
+      const amt = st === 'shield'
+        ? (Number(ev.shieldAmount) || Math.round((tgt.maxhp || 0) * 0.12) || 1)
+        : undefined;
+      addStatus(tgt, st, ev.statusDuration || 2, amt);
+    }
+  }
 }
 // Активные действия задают «ход» героя (выпад + анимация). Пассивки, тики
 // статусов и реакции (шипы/вампиризм/обман смерти/мификовые проки) не рисуют
