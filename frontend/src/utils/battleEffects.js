@@ -128,7 +128,7 @@ const STATUS_VFX_ICON = {
   shield: 'ic_shield', regen: 'ic_regen', buff: 'ic_atk_up', buff_crit: 'ic_crit_up',
   blind: 'ic_acc_down', silence: 'ic_silence', freeze: 'ic_freeze', curse: 'ic_curse',
   mark: 'ic_mark', anti_heal: 'ic_heal_down', evasion: 'ic_evasion', dot: 'ic_burn',
-  taunt: 'fx_taunt', thorns: 'ic_reflect',
+  taunt: 'fx_taunt', thorns: 'ic_reflect', haste: 'ic_spd_up',
   // на случай, если бэкенд логирует более гранулярные статусы:
   atk_up: 'ic_atk_up', def_up: 'ic_def_up', spd_up: 'ic_spd_up', crit_up: 'ic_crit_up',
   acc_up: 'ic_acc_up', lifesteal: 'ic_lifesteal', reflect: 'ic_reflect', heal: 'ic_heal',

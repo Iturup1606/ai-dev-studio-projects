@@ -20,7 +20,7 @@
     "simulate:season30": "node scripts/simulate-season-economy.js",
     "simulate:all": "npm run simulate:first60 && npm run simulate:season30",
     "vercel:setup": "bash scripts/vercel-setup.sh",
-    "assets:audit": "node scripts/audit-hero-assets.mjs && node scripts/audit-hero-battle-stances.mjs && node scripts/audit-battle-sprite-urls.mjs && node scripts/audit-battle-anim.mjs && node scripts/audit-equipment-assets.mjs && node scripts/audit-misc-assets.mjs && node scripts/audit-scene-assets.mjs && node scripts/run-bbox-audit.js",
+    "assets:audit": "node scripts/audit-hero-assets.mjs && node scripts/audit-hero-battle-stances.mjs && node scripts/audit-battle-sprite-urls.mjs && node scripts/audit-battle-anim.mjs && node scripts/audit-battle-full.mjs && node scripts/audit-equipment-assets.mjs && node scripts/audit-misc-assets.mjs && node scripts/audit-scene-assets.mjs && node scripts/run-bbox-audit.js",
     "assets:generate": "python3 scripts/generate-misc-game-assets.py && node frontend/scripts/prune-hero-assets.js && node frontend/scripts/prune-png-duplicates.js"
   },
   "dependencies": {
