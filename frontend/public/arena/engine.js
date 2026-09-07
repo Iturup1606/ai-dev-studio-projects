@@ -421,7 +421,10 @@ let over = false, winner = null, overT = 0;
 // ── РЕПЛЕЙ серверного лога (детерминизм: визуал = серверный исход) ──
 const REPLAY = { on: false, turns: [], ti: 0, idMap: {}, winner: null };
 function mapServerStatus(s) {
-  const M = { freeze: 'frozen', anti_heal: 'wither', dot: 'burn', mark: 'expose', silence: null, blind: null, haste: null, buff_crit: 'buff' };
+  // silence/blind/haste раньше обнулялись — до движка они не доходили вообще, и
+  // эти эффекты в бою были невидимы. Теперь проходят как есть: ниже у каждого
+  // свои иконка и цвет, а на исход они не влияют (в реплее всё решает лог).
+  const M = { freeze: 'frozen', anti_heal: 'wither', dot: 'burn', mark: 'expose', buff_crit: 'buff' };
   return (s in M) ? M[s] : s;
 }
 function pickReplayAbility(at, isSuper, actionType) {
@@ -1443,8 +1446,8 @@ function combatStatsFor(h, lvl) {
   return base;
 }
 // тип урона: магия (от ИНТ) vs физический (от СИЛЫ)
-const MAG_VFX = new Set(['proj', 'shards', 'storm', 'meteors', 'watervortex']);
-const PHYS_VFX = new Set(['melee', 'wave', 'holy', 'firewhirl']);
+const MAG_VFX = new Set(['proj', 'shards', 'storm', 'meteors', 'watervortex', 'nuke']);
+const PHYS_VFX = new Set(['melee', 'wave', 'holy', 'firewhirl', 'quake']);
 // доля магического урона в ките (0 = чистый боец, 1 = чистый маг) — определяет ГЛАВНЫЙ стат
 function magAffFor(h) {
   const dmg = (h.abilities || []).filter((a) => a.mult > 0);
@@ -1707,6 +1710,13 @@ function spawnAbilityFx(u, tgts, isUlt, a) {
       for (const t of tgts) spawnWaterVortex(t.x, t.y - BODY_ON * 0.45, false);
       shake = Math.max(shake, isUlt ? 18 : 11); break;
     }
+    case 'quake':                                 // тектонический раскол — камни + лава по всем
+      for (const e of enemiesOf(u)) spawnMeteors(e, u, true);
+      for (const t of tgts) spawnShards(t.x, t.y, '#b08a5a', isUlt);
+      shake = Math.max(shake, isUlt ? 22 : 14); break;
+    case 'nuke':                                  // чумная вспышка — гроза + споры по всем
+      for (const t of tgts) { spawnStorm(t); spawnShards(t.x, t.y, '#8fd66a', isUlt); }
+      shake = Math.max(shake, isUlt ? 20 : 13); break;
     case 'shards':
       for (const t of tgts) spawnShards(t.x, t.y, color, isUlt); break;
     case 'storm':
@@ -1816,6 +1826,15 @@ function releaseHit(u) {
       shake = Math.max(shake, isUlt ? 18 : 11);
       break;
     }
+    case 'quake':                                 // тектонический раскол — камни + лава по всем
+      for (const e of enemiesOf(u)) spawnMeteors(e, u, true);
+      for (const t of tgts) { spawnShards(t.x, t.y, '#b08a5a', isUlt); applyHit(u, t, isUlt, mult, false, a); }
+      shake = Math.max(shake, isUlt ? 22 : 14);
+      break;
+    case 'nuke':                                  // чумная вспышка — гроза + споры по всем
+      for (const t of tgts) { spawnStorm(t); spawnShards(t.x, t.y, '#8fd66a', isUlt); applyHit(u, t, isUlt, mult, false, a); }
+      shake = Math.max(shake, isUlt ? 20 : 13);
+      break;
     case 'shards':
       for (const t of tgts) { spawnShards(t.x, t.y, color, isUlt); applyHit(u, t, isUlt, mult, false, a); }
       break;
@@ -2348,13 +2367,15 @@ function drawCharges() {
 }
 
 // ---------- статусы (баффы/дебаффы) ----------
-const STATUS_ICON = {
-  frozen: '❄️', slow: '🐌', rage: '🔥', curse: '☠️', regen: '💚', vamp: '🩸',
-};
+// Цвет и значок есть у КАЖДОГО статуса, который может прийти из боя: раньше
+// poison/evasion/thorns падали в дефолт drawStatusIcon и рисовались белым
+// пятном, а silence/blind/haste обнулялись в mapServerStatus и не доходили
+// до движка вовсе.
 const STATUS_COLOR = {
   frozen: '#7fd8ff', slow: '#6fe3d2', rage: '#ff9a3c', curse: '#c77bff', regen: '#57e08a', vamp: '#ff6a6a',
   burn: '#ff5a2a', shield: '#9fd8ff', buff: '#ffcf5a', stun: '#ffe14a', taunt: '#ff8a3c', bleed: '#e03050', wither: '#c66',
   fortify: '#8fb4ff', expose: '#ff5aa0', immune: '#ffe9a8',
+  poison: '#6fcf97', silence: '#e85d5d', blind: '#9aa3ad', haste: '#8fe3c8', evasion: '#7ec8e8', thorns: '#8fd6a0',
 };
 function hasStatus(u, type) { return u.status.some((s) => s.type === type); }
 function addStatus(u, type, n, amt) {
@@ -3061,6 +3082,40 @@ function drawStatusIcon(type, cx, cy, r, col) {
     ctx.lineWidth = 1.8;
     for (let i = 0; i < 6; i++) { ctx.rotate(Math.PI / 3); ctx.beginPath(); ctx.moveTo(0, -r * 0.42); ctx.lineTo(0, -r); ctx.stroke(); }
     ctx.beginPath(); ctx.arc(0, 0, r * 0.4, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'poison') {               // яд — капля с пузырьками (не путать с bleed)
+    ctx.beginPath(); ctx.moveTo(0, -r); ctx.bezierCurveTo(r * 0.9, r * 0.1, r * 0.6, r, 0, r);
+    ctx.bezierCurveTo(-r * 0.6, r, -r * 0.9, r * 0.1, 0, -r); ctx.fill();
+    ctx.fillStyle = '#12100a';
+    ctx.beginPath(); ctx.arc(-r * 0.22, r * 0.34, r * 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(r * 0.26, r * 0.1, r * 0.14, 0, Math.PI * 2); ctx.fill();
+  } else if (type === 'silence') {              // немота — круг с перечёркиванием
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-r * 0.58, r * 0.58); ctx.lineTo(r * 0.58, -r * 0.58); ctx.stroke();
+  } else if (type === 'blind') {                // ослепление — закрытый глаз
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, -r * 0.35, r * 0.95, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.72, r * 0.5); ctx.lineTo(-r * 0.95, r * 0.85);
+    ctx.moveTo(0, r * 0.62); ctx.lineTo(0, r);
+    ctx.moveTo(r * 0.72, r * 0.5); ctx.lineTo(r * 0.95, r * 0.85); ctx.stroke();
+  } else if (type === 'haste') {                // ускорение — двойной шеврон вправо
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.75, -r * 0.7); ctx.lineTo(-r * 0.05, 0); ctx.lineTo(-r * 0.75, r * 0.7);
+    ctx.moveTo(r * 0.1, -r * 0.7); ctx.lineTo(r * 0.8, 0); ctx.lineTo(r * 0.1, r * 0.7); ctx.stroke();
+  } else if (type === 'evasion') {              // уклонение — дуга ухода со стрелкой
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, r * 0.15, r * 0.85, Math.PI * 1.15, Math.PI * 1.95); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(r * 0.28, -r * 0.95); ctx.lineTo(r * 0.88, -r * 0.55); ctx.lineTo(r * 0.2, -r * 0.25); ctx.closePath(); ctx.fill();
+  } else if (type === 'thorns') {               // шипы — кольцо с наружными зубцами
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.42, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 6; i++) {
+      ctx.rotate(Math.PI / 3);
+      ctx.beginPath(); ctx.moveTo(-r * 0.24, -r * 0.5); ctx.lineTo(0, -r * 1.05); ctx.lineTo(r * 0.24, -r * 0.5); ctx.closePath(); ctx.fill();
+    }
   } else {
     ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
   }
