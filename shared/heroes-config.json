@@ -2326,7 +2326,7 @@
           "src": "/images/battle-arena/heroes/ba_tempest/idle.webp",
           "cols": 5,
           "rows": 5,
-          "frames": 10,
+          "frames": 25,
           "fps": 9,
           "hit": null
         },
