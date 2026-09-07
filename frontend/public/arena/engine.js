@@ -433,12 +433,44 @@ function pickReplayAbility(at, isSuper, actionType) {
   if (actionType === 'buff' || actionType === 'support' || actionType === 'heal') return abs.find((a) => a.mult === 0) || abs[0] || null;
   return abs.find((a) => !a.ult && a.mult > 0) || abs[0] || null;
 }
+// Стихия эффекта, которую присылает сервер (fxType), — в лист движка. Раньше
+// поле игнорировалось целиком: сервер сообщал «молния», а на экране не было
+// ничего похожего. physical/ultimate опущены намеренно — там уже играют взмах
+// и супернова, второй эффект поверх только мешал бы.
+const FXTYPE_SHEET = {
+  fire: ['fx_fire', null], ice: ['fx_burst', null], lightning: ['fx_spark', null],
+  water: ['fx_water', null], wind: ['fx_wind', null], poison: ['fx_poison', null],
+  earth: ['fx_quake', null], nature: ['fx_nature', null],
+  holy: ['fx_fire', '#ffe066'], dark: ['fx_burst', '#9a6ae0'],
+  arcane: ['fx_burst', '#b06aff'], curse: ['fx_debuffaura', '#c060ff'],
+  heal: ['fx_heal', null], shield: ['fx_buffaura', '#9fd8ff'], buff: ['fx_strength', null],
+};
+// Аура под статус: дебафф — фиолетово-розовое кольцо в цвет статуса, бафф —
+// свой лист. Без этого статус в реплее появлялся только бейджем над HP.
+const STATUS_AURA = {
+  shield: ['fx_buffaura', null], fortify: ['fx_mana', null], regen: ['fx_heal', null],
+  buff: ['fx_strength', null], rage: ['fx_strength', null], immune: ['fx_buffaura', '#ffe9a8'],
+  evasion: ['fx_wind', null], haste: ['fx_wind', null], thorns: ['fx_nature', null],
+};
 function applyReplayEvent(u, tgt, ev) {
   if (!tgt) return;
   const topY = tgt.y - BODY_ON * 0.95;
-  const dmg = Math.max(0, Math.round(ev.damage || 0));
+  const raw = Math.round(ev.damage || 0);
+  const dmg = Math.max(0, raw);
   const isSuper = /super|ultimate|mythic/.test(ev.actionType || '');
   if (ev.kind === 'dodge') { floaters.push({ x: tgt.x, y: topY, vy: -55, life: 1, dodge: true }); SFX.dodge(); return; }
+  // ЛЕЧЕНИЕ. Сервер шлёт его как отрицательный damage, а Math.max(0, …) выше
+  // обнулял число — игрок видел, как полоска HP молча подрастает, и спрашивал,
+  // сколько же восполнилось. Теперь цифра и зелёное кольцо на месте.
+  if (raw < 0) {
+    const healed = -raw;
+    floaters.push({ x: tgt.x + (Math.random() * 2 - 1) * 12, y: topY, vy: -58, life: 1, dmg: healed, heal: true });
+    spawnHealFx(tgt);
+    SFX.heal();
+  }
+  // Стихия эффекта с сервера — поверх всего остального.
+  const fxSheet = FXTYPE_SHEET[ev.fxType];
+  if (fxSheet && tgt.hp > 0) spawnAura(tgt, fxSheet[0], isSuper ? 0.95 : 0.75, fxSheet[1]);
   if (dmg > 0) {
     tgt.hurt = 0.25; tgt.flash = 0.18;
     floaters.push({ x: tgt.x + (Math.random() * 2 - 1) * 16, y: topY, vy: -60, life: 1, dmg, super: isSuper });
@@ -463,6 +495,11 @@ function applyReplayEvent(u, tgt, ev) {
         ? (Number(ev.shieldAmount) || Math.round((tgt.maxhp || 0) * 0.12) || 1)
         : undefined;
       addStatus(tgt, st, ev.statusDuration || 2, amt);
+      // Аура под статус. Дебафф красим в его же цвет из STATUS_COLOR, чтобы
+      // ожог, яд и проклятие отличались друг от друга не только бейджем.
+      const aura = STATUS_AURA[st];
+      if (aura) spawnAura(tgt, aura[0], 0.8, aura[1]);
+      else if (DEBUFFS.has(st)) spawnAura(tgt, 'fx_debuffaura', 0.7, STATUS_COLOR[st] || '#c060ff');
     }
   }
 }
@@ -1191,7 +1228,10 @@ function buildOrder() {
 }
 
 // ---------- система способностей (кит: 2 активки + ульта + пассивка) ----------
-const DEBUFFS = new Set(['burn', 'curse', 'slow', 'frozen', 'stun', 'bleed', 'wither', 'expose']);
+// poison/silence/blind добавлены вместе с их проходом в движок: без этого
+// «очищение» их не снимало, резонанс не считал целью с дебаффом, и ауры
+// дебаффа на них не появлялось — то есть три дебаффа были невидимы во всём.
+const DEBUFFS = new Set(['burn', 'curse', 'slow', 'frozen', 'stun', 'bleed', 'wither', 'expose', 'poison', 'silence', 'blind']);
 const BUFF_STATUSES = new Set(['buff', 'rage', 'shield', 'fortify', 'regen', 'immune']);   // для диспела
 function hasPassive(u, id) { return u.def.passive && u.def.passive.id === id; }
 function abilityReady(u, a) {
@@ -1686,6 +1726,32 @@ function applyHit(u, tgt, isSuper, mult0, noCounter, ability) {
 function spawnAbilityFx(u, tgts, isUlt, a) {
   const vfx = a ? a.vfx : (u.role === 'melee' ? 'melee' : 'proj');
   const color = HIT_COLOR[u.def.id] || '#fff';
+  // ПОДДЕРЖКА (лечение/щит/бафф, mult === 0). Обычный бой разбирает её в
+  // releaseHit, но реплей выходит из функции раньше — и лечение с баффами
+  // сваливалось сюда в default, то есть лекарь «рубил» союзника мечом вместо
+  // зелёного круга. Здесь только косметика: HP, щиты и статусы в реплее
+  // ставит серверный лог через applyReplayEvent.
+  if (a && a.mult === 0) {
+    const buffSt = (a.onHit || []).map((e) => e.st);
+    const dur = isUlt ? 1.1 : 0.9;
+    if (a.revive) {
+      const dead = units.filter((o) => o.side === u.side && o.hp <= 0);
+      if (dead.length) {
+        spawnAura(dead[0], 'fx_revive', isUlt ? 1.15 : 0.95);
+        superFlash = Math.max(superFlash, 0.55); superFlashColor = '#a9ffc9';
+      }
+    }
+    for (const t of tgts) {
+      if (t.hp <= 0) continue;
+      if (a.heal) { spawnAura(t, 'fx_heal', dur); spawnHealFx(t); }
+      else if (a.shield) spawnAura(t, 'fx_buffaura', dur, shieldHexOf(u));
+      else if (buffSt.includes('buff') || buffSt.includes('rage')) spawnAura(t, 'fx_strength', dur);
+      else if (buffSt.includes('fortify')) spawnAura(t, 'fx_mana', dur);
+      else spawnAura(t, 'fx_buffaura', dur, color === '#fff' ? '#ffd24a' : color);
+    }
+    SFX.heal();
+    return 'support';
+  }
   switch (vfx) {
     case 'meteors':
       for (const e of enemiesOf(u)) spawnMeteors(e, u, true);

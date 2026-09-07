@@ -105,6 +105,8 @@ export const PASSIVE_LEVEL_STEP = 0.15;
 // до ×3.4, иначе он съедал новые ступени (при базе 120%: 264% → 312/360/408%).
 export const SKILL_DAMAGE_LEVELS = [1, 2, 4, 6, 8, 10];
 export const SKILL_DAMAGE_CAP_MULT = 3.4;
+// Потолок глубокой кривой (монстры) за геройским не поехал — см. combat-engine.js.
+export const SKILL_DEEP_CAP_MULT = 2.5;
 export const SKILL_COOLDOWN_LEVEL = 3;
 export const SKILL_SPLASH_LEVEL = 5;
 function skillDamageSteps(level) {
@@ -118,7 +120,7 @@ export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = SKILL_D
   // после подъёма шага начал усиливать и монстров глубоких этажей.
   const steps = perLevel === SKILL_STEP_HERO ? skillDamageSteps(lv) : Math.min(lv, SKILL_MAX_LEVEL);
   if (lv <= SKILL_MAX_LEVEL) return Math.min(cap, 1 + perLevel * steps);
-  return Math.min(cap, 1 + SKILL_STEP_DEEP * lv);
+  return Math.min(Math.min(cap, SKILL_DEEP_CAP_MULT), 1 + SKILL_STEP_DEEP * lv);
 }
 
 // Зеркало backend/combat-engine.js (1.9.60): рост контроля по уровню навыка.

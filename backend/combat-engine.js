@@ -1424,6 +1424,14 @@ const SKILL_MAX_LEVEL = 10;
 const SKILL_DAMAGE_LEVELS = [1, 2, 4, 6, 8, 10];
 /** Потолок силовой шкалы. Поднят с 2.5 — иначе он съедал новые ступени. */
 const SKILL_DAMAGE_CAP_MULT = 3.4;
+/**
+ * Потолок ГЛУБОКОЙ кривой (монстры: level = floor/2 до 40) остался прежним.
+ * Он не должен ехать за геройским: подъём 2.5 → 3.4 задумывался для прокачки
+ * игрока, а не для сложности PvE. Сегодня разницы не видно (на 40 уровне выходит
+ * 2.2, ниже обоих потолков), но потолок — про то, что будет при следующем
+ * расширении этажей, а не про то, что упирается сейчас.
+ */
+const SKILL_DEEP_CAP_MULT = 2.5;
 /** Сколько «силовых» ступеней пройдено к этому уровню навыка. */
 function skillDamageSteps(level) {
   return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
@@ -1463,7 +1471,7 @@ function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = SKILL_DAMAGE_C
   // и прокачка контролёров молча обесценилась бы.
   const steps = perLevel === SKILL_STEP_HERO ? skillDamageSteps(lv) : Math.min(lv, SKILL_MAX_LEVEL);
   if (lv <= SKILL_MAX_LEVEL) return Math.min(cap, 1 + perLevel * steps);
-  return Math.min(cap, 1 + SKILL_STEP_DEEP * lv);
+  return Math.min(Math.min(cap, SKILL_DEEP_CAP_MULT), 1 + SKILL_STEP_DEEP * lv);
 }
 
 // 1.9.60 (заказ владельца: «все навыки должны иметь числовые значения для
@@ -3229,6 +3237,8 @@ module.exports = {
   SKILL_COOLDOWN_LEVEL,
   SKILL_SPLASH_LEVEL,
   SKILL_DAMAGE_LEVELS,
+  SKILL_DAMAGE_CAP_MULT,
+  SKILL_DEEP_CAP_MULT,
   SKILL_MAX_LEVEL,
   SKILL_STEP_HERO,
   SKILL_STEP_SOFT,
