@@ -137,16 +137,20 @@ export default function ArenaBattleView({
   // тройка в три ряда, альбомный — прежняя сцена 16:9 (layoutStage в engine.js).
   // ДЕСКТОП — бой рамкой по центру колонки, на весь экран не разворачиваем.
   const MQ = '(max-width: 900px), (orientation: landscape) and (max-height: 640px)';
-  const [fullscreen, setFullscreen] = useState(
+  const [screenIsSmall, setScreenIsSmall] = useState(
     () => typeof window !== 'undefined' && window.matchMedia && window.matchMedia(MQ).matches,
   );
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return undefined;
     const mq = window.matchMedia(MQ);
-    const on = () => setFullscreen(mq.matches);
+    const on = () => setScreenIsSmall(mq.matches);
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
+  // Мировой босс — всегда на весь экран (решение владельца): его бой шёл врезкой
+  // между шапкой босса и полосой урона, сцена выходила крошечной. Остальные
+  // режимы на десктопе остаются рамкой по центру колонки.
+  const fullscreen = screenIsSmall || outcomeContext?.mode === 'worldBoss';
 
   // Серверный лог боя (по-действийный). Если он есть — арена ВОСПРОИЗВОДИТ его
   // (детерминизм: HP/цели/статусы из лога), иначе — сама симулирует по составам.
