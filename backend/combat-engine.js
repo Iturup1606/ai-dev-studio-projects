@@ -553,9 +553,7 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
     + statusPower(attacker, 'buff_crit', currentRound) * 0.1
     // Крит-пассивки battle-arena (assassin/venomfang/shadowstep) — аддитивно
     // к шансу, как в доноре; общий потолок CRIT_CHANCE_CAP действует и на них.
-    + (attacker.passiveId === 'assassin' ? 0.2
-      : attacker.passiveId === 'venomfang' ? 0.15
-        : attacker.passiveId === 'shadowstep' ? 0.12 : 0);
+    + passiveNum(attacker.passiveId, 'crit', 'pct');
   // 1.9.1: точность поднята ×3 вместе с остальными статами — коэффициент делим
   // на тот же множитель, чтобы кривая крита осталась прежней.
   //
@@ -719,6 +717,40 @@ const DOT_TICK_STATUSES = new Set(['burn', 'poison', 'dot', 'bleed']);
  * Статусы донора → наши имена: frozen → freeze, остальные совпадают
  * (burn/curse/slow/stun/bleed/wither/expose/poison уже есть в движке).
  */
+/**
+ * Пассивки battle-arena: числа и условия — из общей таблицы shared/passives.json.
+ *
+ * Раньше они стояли в этом файле литералами, и карточка героя показать их не
+ * могла: игрок видел только общие прибавки «Атака +10%, Здоровье +5%»,
+ * одинаковые почти у всех — отсюда жалоба «навыки как будто одинаковые».
+ * Теперь бой и подпись читают одно и то же число, разойтись им негде.
+ */
+const PASSIVE_DEFS = require('../shared/passives.json').passives;
+const PASSIVE_AURA_ATK = Object.entries(PASSIVE_DEFS).filter(([, d]) => d.kind === 'auraAtk');
+const PASSIVE_AURA_DEF = Object.entries(PASSIVE_DEFS).filter(([, d]) => d.kind === 'auraDef');
+
+/** Число механики, если у бойца именно эта пассивка (иначе 0). */
+function passiveNum(pid, kind, field) {
+  const d = pid ? PASSIVE_DEFS[pid] : null;
+  return d && d.kind === kind ? (Number(d[field]) || 0) : 0;
+}
+
+/** Сработало ли условие усиливающей пассивки на этом ударе. */
+function passiveTriggerFires(def, ctx) {
+  switch (def.trigger) {
+    case 'targetHpBelow': return ctx.tgtHpFrac < def.arg;
+    case 'selfHpBelow': return ctx.atkHpFrac < def.arg;
+    case 'selfHpAbove': return ctx.atkHpFrac > def.arg;
+    case 'targetDebuffed': return ctx.tgtHas(BA_DEBUFFS);
+    case 'targetStunSlow': return ctx.tgtHas(BA_STUN_SLOW);
+    case 'targetSlowFrozen': return ctx.tgtHas(BA_SLOW_FROZEN);
+    case 'targetCurseWither': return ctx.tgtHas(BA_CURSE_WITHER);
+    case 'targetCursePoison': return ctx.tgtHas(BA_CURSE_POISON);
+    case 'targetBleedBurn': return ctx.tgtHas(BA_BLEED_BURN);
+    default: return false;
+  }
+}
+
 const BA_PASSIVE_IDS = new Set([
   // усиление урона атакующего
   'execute', 'berserk', 'resonance', 'static', 'undertow', 'stormreap',
@@ -1789,24 +1821,20 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const tgtHas = (types) => hasActiveStatus(target, types, round);
       const tgtHpFrac = target.maxHp > 0 ? target.curHp / target.maxHp : 1;
       const atkHpFrac = attacker.maxHp > 0 ? attacker.curHp / attacker.maxHp : 1;
-      if (baPid === 'execute' && tgtHpFrac < 0.5) baPassiveMult *= 1.2;        // добивание слабых
-      if (baPid === 'deathmark' && tgtHpFrac < 0.3) baPassiveMult *= 1.25;     // метка смерти
-      if (baPid === 'berserk' && atkHpFrac < 0.5) baPassiveMult *= 1.25;       // берсерк на низком HP
-      if (baPid === 'demonwrath' && atkHpFrac < 0.5) baPassiveMult *= 1.15;    // гнев демона
-      if (baPid === 'luminance' && atkHpFrac > 0.7) baPassiveMult *= 1.12;     // свечение на высоком HP
-      if (baPid === 'resonance' && tgtHas(BA_DEBUFFS)) baPassiveMult *= 1.3;   // по целям с дебаффом
-      if (baPid === 'static' && tgtHas(BA_STUN_SLOW)) baPassiveMult *= 1.3;    // статический заряд
-      if (baPid === 'stormreap' && tgtHas(BA_STUN_SLOW)) baPassiveMult *= 1.25;
-      if (baPid === 'temporal' && tgtHas(BA_STUN_SLOW)) baPassiveMult *= 1.1;
-      if ((baPid === 'undertow' || baPid === 'frostaura') && tgtHas(BA_SLOW_FROZEN)) baPassiveMult *= 1.25;
-      if ((baPid === 'lichlord' || baPid === 'plaguemark') && tgtHas(BA_CURSE_WITHER)) baPassiveMult *= 1.25;
-      if (baPid === 'miasma' && tgtHas(BA_CURSE_POISON)) baPassiveMult *= 1.06;
-      if (baPid === 'predator' && tgtHas(BA_BLEED_BURN)) baPassiveMult *= 1.2;
+      // Условие и множитель — из общей таблицы (shared/passives.json). Раньше
+      // они стояли здесь литералами, и карточка героя не могла показать, что
+      // именно делает пассивка: игрок видел только «Атака +10%», одинаковую у
+      // всех. Теперь бой и подпись читают одно число.
+      const pd = PASSIVE_DEFS[baPid];
+      if (pd && pd.kind === 'damage' && passiveTriggerFires(pd, { tgtHpFrac, atkHpFrac, tgtHas })) {
+        baPassiveMult *= pd.mult;
+      }
     }
     // Ауры атаки: пока жив держатель на стороне атакующего — бьёт вся команда.
     const baAttackerTeam = sideTeam(attacker);
-    if (baAttackerTeam.some((o) => o.curHp > 0 && o.passiveId === 'warbanner')) baPassiveMult *= 1.12;
-    if (baAttackerTeam.some((o) => o.curHp > 0 && o.passiveId === 'warcry')) baPassiveMult *= 1.08;
+    for (const [pid, def] of PASSIVE_AURA_ATK) {
+      if (baAttackerTeam.some((o) => o.curHp > 0 && o.passiveId === pid)) baPassiveMult *= def.mult;
+    }
     let dmg = Math.max(1, Math.round(dmgRaw * counterMult * buffMult * markMult * curseMult * slowDmgMult * baPassiveMult));
     // Пороговые/условные множители навыков — все строго ДО HIT_CAP (кап остаётся
     // финальной линией защиты баланса). Клампы: mult ≤ 2, pct от maxHp ≤ 0.15.
@@ -1927,12 +1955,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (!noDefensePct) {
       let baTakenMult = 1;
       const tgtPid = target.passiveId;
-      if (tgtPid === 'bonearmor' || tgtPid === 'guardian') baTakenMult *= 0.85;
-      if (tgtPid === 'sandarmor') baTakenMult *= 0.92;
-      if (tgtPid === 'frostguard' || tgtPid === 'ironshell') baTakenMult *= 0.9;
+      const selfDef = PASSIVE_DEFS[tgtPid];
+      if (selfDef && selfDef.kind === 'selfDef') baTakenMult *= selfDef.taken;
       const baTargetTeam = sideTeam(target);
-      if (baTargetTeam.some((o) => o.curHp > 0 && o.passiveId === 'dawnward')) baTakenMult *= 0.92;
-      if (baTargetTeam.some((o) => o.curHp > 0 && o.passiveId === 'aegisward')) baTakenMult *= 0.9;
+      for (const [pid, def] of PASSIVE_AURA_DEF) {
+        if (baTargetTeam.some((o) => o.curHp > 0 && o.passiveId === pid)) baTakenMult *= def.taken;
+      }
       if (baTakenMult < 1) dmg = Math.max(1, Math.round(dmg * baTakenMult));
     }
     if (seasonModifier?.role === target.role && seasonModifier.damageTakenMult) {
@@ -2026,8 +2054,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       + 0.15 * statusPower(attacker, 'vamp', round)
       // Пассивки battle-arena: lifesteal 15% / soulreap 5% от наносимого урона
       // (донор applyHit). Идут в общий кап вампиризма 0.45.
-      + (attacker.passiveId === 'lifesteal' ? 0.15 : 0)
-      + (attacker.passiveId === 'soulreap' ? 0.05 : 0)
+      + passiveNum(attacker.passiveId, 'lifesteal', 'pct')
       + (skillBehavior.lifesteal ? 0.08 : 0);
     let lifestealHeal = 0;
     if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
@@ -2080,7 +2107,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         ? liveAllies.reduce((m, o) => (o.curHp / o.maxHp) < (m.curHp / m.maxHp) ? o : m, liveAllies[0])
         : null;
       if (low) {
-        const heal = Math.round(dmg * 0.3 * antiHealFactor(low, round) * sdHealScale());
+        const heal = Math.round(dmg * PASSIVE_DEFS.bloodpact.pct * antiHealFactor(low, round) * sdHealScale());
         if (heal > 0) {
           low.curHp = Math.min(low.maxHp, low.curHp + heal);
           // Лечение от пассивки видно в логе, как и обычный вампиризм.
@@ -2103,17 +2130,18 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         }
       }
     }
-    if (attacker.passiveId === 'chill' && dmg > 0 && target.curHp > 0 && rng() < 0.25) {
-      // Мерзлота: 25% шанс замедлить цель на 2 раунда — через общий rng
-      // движка; попадает в behaviorStatuses события удара.
-      applyBehaviorStatus('slow', 2, 1);
+    const chillDef = PASSIVE_DEFS[attacker.passiveId];
+    if (chillDef && chillDef.kind === 'onHitStatus' && dmg > 0 && target.curHp > 0 && rng() < chillDef.chance) {
+      // Мерзлота: шанс замедлить цель — через общий rng движка; попадает в
+      // behaviorStatuses события удара. Числа — из shared/passives.json.
+      applyBehaviorStatus(chillDef.status, chillDef.turns, 1);
     }
 
     // Бафф 'thorns' (reflect-навыки) добавляется к экипировочному thornsPct;
     // общий кап отражения остаётся 0.35. Пассивка thorns battle-arena (18%) —
     // в тот же пул под тем же капом.
     const thornsPct = (target.thornsPct || 0) + statusPower(target, 'thorns', round) * 0.08
-      + (target.passiveId === 'thorns' ? 0.18 : 0);
+      + passiveNum(target.passiveId, 'thorns', 'pct');
     let thornsDamage = 0;
     if (thornsPct > 0 && dmg > 0 && attacker.curHp > 0) {
       const reflect = Math.max(1, Math.round(dmg * Math.min(0.35, thornsPct)));
@@ -2403,7 +2431,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (!keeper) return;
     for (const al of team) {
       if (al.curHp <= 0) continue;
-      const heal = Math.round(al.maxHp * 0.08 * antiHealFactor(al, round) * sdHealScale());
+      const heal = Math.round(al.maxHp * PASSIVE_DEFS.soulward.pct * antiHealFactor(al, round) * sdHealScale());
       if (heal <= 0) continue;
       al.curHp = Math.min(al.maxHp, al.curHp + heal);
       log.push({
@@ -2438,9 +2466,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const live = team.filter((f) => f.curHp > 0);
       if (!live.length) continue;
       const has = (id) => live.some((f) => f.passiveId === id);
-      const teamPct = (has('naturebond') ? 0.03 : 0)
-        + (has('starblessing') ? 0.02 : 0)
-        + (has('timeless') ? 0.03 : 0);
+      const teamPct = (has('naturebond') ? PASSIVE_DEFS.naturebond.pct : 0)
+        + (has('starblessing') ? PASSIVE_DEFS.starblessing.pct : 0)
+        + (has('timeless') ? PASSIVE_DEFS.timeless.pct : 0);
       const healAndLog = (f, amount, sourceName) => {
         if (amount <= 0) return;
         f.curHp = Math.min(f.maxHp, f.curHp + amount);
@@ -2462,14 +2490,14 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         });
       };
       for (const f of live) {
-        const pct = teamPct + (f.passiveId === 'moonborn' ? 0.04 : 0);
+        const pct = teamPct + (f.passiveId === 'moonborn' ? PASSIVE_DEFS.moonborn.pct : 0);
         if (pct <= 0) continue;
         healAndLog(f, Math.round(f.maxHp * pct * antiHealFactor(f, round) * sdHealScale()), f.passiveName);
       }
       const valorHolder = live.find((f) => f.passiveId === 'valor');
       if (valorHolder) {
         const low = live.reduce((m, f2) => (f2.curHp / f2.maxHp) < (m.curHp / m.maxHp) ? f2 : m, live[0]);
-        healAndLog(low, Math.round(valorHolder.maxHp * 0.03 * antiHealFactor(low, round) * sdHealScale()), valorHolder.passiveName);
+        healAndLog(low, Math.round(valorHolder.maxHp * PASSIVE_DEFS.valor.pct * antiHealFactor(low, round) * sdHealScale()), valorHolder.passiveName);
       }
     }
   }
@@ -3237,6 +3265,7 @@ module.exports = {
   SKILL_COOLDOWN_LEVEL,
   SKILL_SPLASH_LEVEL,
   SKILL_DAMAGE_LEVELS,
+  PASSIVE_DEFS,
   SKILL_DAMAGE_CAP_MULT,
   SKILL_DEEP_CAP_MULT,
   SKILL_MAX_LEVEL,

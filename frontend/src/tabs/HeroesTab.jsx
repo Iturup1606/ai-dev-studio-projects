@@ -36,7 +36,7 @@ import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
 import {
-  skillStatChips, formatSkillStatsLine, skillNextLevelHint,
+  skillStatChips, formatSkillStatsLine, skillNextLevelHint, skillTaxonomy,
   SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL,
 } from '../utils/skillStats';
 import { heroSkillText } from '../utils/heroSkillText';
@@ -552,6 +552,19 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
               <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
               <div className="skill-card-info">
                 <p className="skill-name">{heroSkillText(s, 'name', t)}</p>
+                {/* Паспорт навыка: тип · школа · цель. Без него умения читались
+                    одинаково — «Наносит N% урона», и только число разное
+                    (жалоба «все навыки как будто одинаковые»). */}
+                {(() => {
+                  const tax = skillTaxonomy(s, { role: String(hero.combatRole || hero.role || '').toLowerCase() });
+                  return (
+                    <div className="skill-tax" aria-label={t('heroes.skillPassport')}>
+                      <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillTax.type.${tax.type}`)}</span>
+                      <span className={`skill-tax__badge skill-tax__badge--school skill-tax__badge--${tax.school}`}>{t(`skillTax.school.${tax.school}`)}</span>
+                      <span className="skill-tax__badge skill-tax__badge--target">{t(`skillTax.target.${tax.target}`)}</span>
+                    </div>
+                  );
+                })()}
                 <p className={`skill-sub ${expanded ? 'skill-sub--full' : ''}`}>
                   {expanded && !locked ? descText : preview}
                 </p>

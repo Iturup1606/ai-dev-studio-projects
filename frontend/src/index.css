@@ -14587,3 +14587,27 @@ body:has(.admin-viewer-bar) #root {
 /* Ячейка ручного места в таблице закрытия сезона (2.0.22). */
 .admin-pin-cell { display: inline-flex; gap: 4px; align-items: center; }
 .admin-pin-cell button { white-space: nowrap; }
+
+/* Паспорт навыка: тип · школа · цель (2.1.x).
+   Без этой строки умения читались одинаково — «Наносит N% урона», и только
+   число разное (жалоба «все навыки как будто одинаковые»). */
+.skill-tax { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 4px; }
+.skill-tax__badge {
+  font-size: 10px; line-height: 1.5; padding: 1px 6px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16); background: rgba(255, 255, 255, 0.06);
+  color: var(--text-dim, #b9b2a4); white-space: nowrap;
+}
+.skill-tax__badge--passive { border-color: rgba(160, 130, 255, 0.5); color: #c9b6ff; }
+.skill-tax__badge--active { border-color: rgba(255, 200, 110, 0.5); color: #ffd489; }
+.skill-tax__badge--heal { border-color: rgba(120, 220, 150, 0.45); color: #93e3ae; }
+.skill-tax__badge--magic { border-color: rgba(140, 170, 255, 0.45); color: #a8bcff; }
+.skill-tax__badge--attack { border-color: rgba(255, 140, 120, 0.45); color: #ff9f8c; }
+.skill-tax__badge--control { border-color: rgba(190, 160, 255, 0.45); color: #cbb2ff; }
+.skill-tax__badge--support { border-color: rgba(255, 220, 140, 0.45); color: #ffe0a0; }
+.skill-tax__badge--target { border-color: rgba(255, 255, 255, 0.22); }
+
+/* Механика пассивки — лицо способности, поэтому шире и заметнее статовых чипов. */
+.skill-stat-chip--passiveMech {
+  flex-basis: 100%; white-space: normal; text-align: left;
+  border-color: rgba(200, 170, 255, 0.45); color: #d8c9ff;
+}
