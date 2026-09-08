@@ -2728,6 +2728,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     bossAttackDone: '⚔️ Attack complete',
     skip: 'Skip',
     upgradeTeam: 'Strengthen squad',
+    engineError: 'The battle could not be loaded. Check your connection and try again.',
+    engineRetry: 'Retry',
   },
   ui: {
     room: { builders: 'Builders', upgrades: 'Upgrades', display: 'Display', institute: 'Institute', altar: 'Altar', forge: 'Forge', shop: 'Shop', market: 'Market' },

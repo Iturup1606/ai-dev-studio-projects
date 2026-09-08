@@ -2726,6 +2726,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     bossAttackDone: '⚔️ 攻击结束',
     skip: '跳过',
     upgradeTeam: '强化队伍',
+    engineError: '战斗加载失败。请检查网络后重试。',
+    engineRetry: '重试',
   },
   ui: {
     room: { builders: '建筑工', upgrades: '升级', display: '展示', institute: '研究院', altar: '祭坛', forge: '铁匠铺', shop: '商店', market: '市场' },

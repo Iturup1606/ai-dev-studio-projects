@@ -2737,6 +2737,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     bossAttackDone: '⚔️ Атака завершена',
     skip: 'Пропустить',
     upgradeTeam: 'Усилить отряд',
+    engineError: 'Бой не загрузился. Проверьте соединение и попробуйте ещё раз.',
+    engineRetry: 'Повторить',
   },
   ui: {
     room: { builders: 'Строители', upgrades: 'Улучшения', display: 'Витрина', institute: 'Институт', altar: 'Алтарь', forge: 'Кузница', shop: 'Магазин', market: 'Рынок' },
