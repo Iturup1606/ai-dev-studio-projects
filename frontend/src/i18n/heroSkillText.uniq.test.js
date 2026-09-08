@@ -6,17 +6,28 @@
 // совпадали дословно. Здесь сторожим, что каждое описание своё.
 import { describe, it, expect } from 'vitest';
 import ru from './locales/ru.js';
+import en from './locales/en.js';
+import zh from './locales/zh.js';
 import cfg from '../../../shared/heroes-config.json';
 
-const entries = [];
-for (const hero of cfg.heroes) {
-  const block = ru.heroSkill?.[hero.heroId];
-  if (!block) continue;
-  for (const s of hero.skills || []) {
-    const row = block[s.slot];
-    if (row) entries.push({ hero: hero.heroId, slot: s.slot, ...row });
+// Все три языка держим по одному правилу: у каждого навыка своё описание,
+// чисел внутри нет (их считает карточка). Английский и китайский переписаны
+// вслед за русским — иначе игрок на другом языке видел бы старый шаблон
+// «Deal N% damage to an enemy».
+const LOCALES = { ru, en, zh };
+const rowsOf = (dict) => {
+  const out = [];
+  for (const hero of cfg.heroes) {
+    const block = dict.heroSkill?.[hero.heroId];
+    if (!block) continue;
+    for (const s of hero.skills || []) {
+      const row = block[s.slot];
+      if (row) out.push({ hero: hero.heroId, slot: s.slot, ...row });
+    }
   }
-}
+  return out;
+};
+const entries = rowsOf(ru);
 
 describe('описания навыков', () => {
   it('есть у каждого навыка каждого героя', () => {
@@ -42,6 +53,20 @@ describe('описания навыков', () => {
     // болезнь, от которой лечили HP-вес снаряжения и потолок навыков.
     for (const e of entries) {
       expect(/\d/.test(e.desc), `${e.hero}/${e.slot}: «${e.desc}»`).toBe(false);
+    }
+  });
+
+  it('английский и китайский переписаны вслед за русским', () => {
+    for (const [lang, dict] of Object.entries(LOCALES)) {
+      const rows = rowsOf(dict);
+      expect(rows.length, `${lang}: описаний меньше, чем навыков`).toBe(entries.length);
+      const seen = new Set();
+      for (const e of rows) {
+        expect(e.desc, `${lang} ${e.hero}/${e.slot}: пустое описание`).toBeTruthy();
+        expect(/\d/.test(e.desc), `${lang} ${e.hero}/${e.slot}: «${e.desc}» — числа живут в чипах`).toBe(false);
+        expect(seen.has(e.desc), `${lang} ${e.hero}/${e.slot} повторяет чужое описание`).toBe(false);
+        seen.add(e.desc);
+      }
     }
   });
 
