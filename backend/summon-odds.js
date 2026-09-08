@@ -2,30 +2,29 @@
  * Summon odds — the single source of truth for both the displayed table and the
  * actual rolls. Rates are per RARITY, worst→best getting rarer.
  *
- * Owner-set drop rates (crystal/card altar): mythic 0.4, legendary 2.6, epic 10,
- * then rare/uncommon/common fill the rest. Fixes the earlier bug where legendary
- * (1.4) was more common than epic (1.2).
+ * Owner-set drop rates (crystal/card altar): mythic 0, legendary 2.6, epic 10,
+ * then rare/common fill the rest.
+ *
+ * UNCOMMON УБРАН ИЗ ПРИЗЫВА (2.0.26, решение владельца). Необычных героев в
+ * ростере не осталось (каталог: legendary/epic/rare/common), а пустой пул
+ * uncommon в pickFromRarityPool падал в tier-5 (легендарки) — то есть 27% строки
+ * «uncommon» на деле выдавали ЛЕГЕНДАРКУ. Отсюда жалоба «много легендарных».
+ * Долю uncommon (и бывшие 0.4% мификов) добрали rare/common.
  *
  * INVARIANT: chances sum to exactly 100. Enforced by tests/summon-odds.test.js.
  */
 const SUMMON_ODDS = [
   /**
-   * Мифики убраны из призыва (2.0.21, решение владельца перед сменой сезона).
-   *
-   * Они больше не переживают сезон, и выпадать из алтаря им незачем: игрок
-   * платил бы за героя, который сгорит на сбросе. Мифик остаётся наградой за
-   * место в сезонном рейтинге — то есть за результат, а не за удачу.
-   *
-   * Их 0.4% отданы легендарным: сумма обязана оставаться ровно 100 (это
-   * сторожит tests/summon-odds.test.js), и терять эту долю в пользу общего
-   * мусора значило бы молча ухудшить призыв.
+   * Мифики убраны из призыва (2.0.21, решение владельца перед сменой сезона):
+   * они не переживают сезон, платить за сгорающего на сбросе героя незачем.
+   * Строку держим на 0 (а не удаляем), т.к. мифик остаётся наградой за место в
+   * сезонном рейтинге и редкость по-прежнему «известная».
    */
   { rarity: 'mythic', chance: 0 },
-  { rarity: 'legendary', chance: 3.0 },
+  { rarity: 'legendary', chance: 2.6 },
   { rarity: 'epic', chance: 10 },
-  { rarity: 'rare', chance: 15 },
-  { rarity: 'uncommon', chance: 27 },
-  { rarity: 'common', chance: 45 },
+  { rarity: 'rare', chance: 30 },
+  { rarity: 'common', chance: 57.4 },
 ];
 
 /** Worst→best. Lets forceMin floors compare and the client order the table. */

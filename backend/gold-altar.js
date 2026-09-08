@@ -11,14 +11,16 @@
 // для совместимости (см. deprecated у /api/summon/buy-card-gold в server.js).
 const GOLD_SUMMON_COST = { single: 200000, multi: 2000000 };
 
-// Та же лестница common/uncommon/rare (тиры 2/3/4), верхние тиры — эпик 3%
-// и легенда 0.3%. Сумма шансов ровно 100 (инвариант, проверяется тестом).
+// Лестница common/rare (тиры 2/4), верхние тиры — эпик 3% и легенда 0.3%.
+// Сумма шансов ровно 100 (инвариант, проверяется тестом).
+// 2.0.26: UNCOMMON (tier 3) убран — необычных героев в ростере нет, а пустой
+// tier-3 пул уводил фолбэк pickFromTierPool аж в мификов (tier 6). Его 27%
+// добрали rare/common.
 const GOLD_SUMMON_RATES = [
   { rarity: 'legendary', chance: 0.3 },
   { rarity: 'epic', chance: 3 },
-  { tier: 4, chance: 15 },
-  { tier: 3, chance: 27 },
-  { tier: 2, chance: 54.7 },
+  { tier: 4, chance: 30 },
+  { tier: 2, chance: 66.7 },
 ];
 
 // Пити-страховка от невезения: каждый 40-й золотой призыв — гарантированный
@@ -36,7 +38,7 @@ const GOLD_SUMMON_PITY_MAX = 40;
 const GOLD_CARD_COST = 200000;
 const GOLD_CARD_COOLDOWN_MS = 2 * 24 * 60 * 60 * 1000;
 
-const GOLD_TIER_RARITY = { 2: 'common', 3: 'uncommon', 4: 'rare' };
+const GOLD_TIER_RARITY = { 2: 'common', 4: 'rare' };
 
 /** Публичная таблица шансов для /api/summon/odds — фронт рендерит её как есть. */
 function goldOddsDisplay() {
