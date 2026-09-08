@@ -1105,6 +1105,23 @@ function expireStatuses(fighters, currentRound) {
  */
 const SKILLS_FROM_ROUND = 2;
 
+/**
+ * СУПЕР-НАВЫК (слот 3) — не раньше четвёртого раунда (решение владельца).
+ *
+ * Замер до правки: супер срабатывал в РАУНДЕ 2 в 100% боёв — то есть при
+ * первой же возможности, сразу после снятия запрета на навыки. Бой начинался
+ * с самого сильного удара, и первые раунды не значили ничего.
+ *
+ * Почему гейт именно на слоте 3: ярость-ульта в chooseAction висит на слоте 4,
+ * но активного слота 4 нет НИ У ОДНОГО из 54 героев нового ростера — там
+ * пассивка, а она из выбора действия отфильтрована. Значит фактический «супер»
+ * у всех — слот 3 (открывается на 5 уровне, самый большой процент урона,
+ * перезарядка 4). Правило общее для героев и для боссов: chooseAction один
+ * на всех.
+ */
+const SUPER_SLOT = 3;
+const SUPER_FROM_ROUND = 4;
+
 function chooseAction(attacker, options = {}, rng = Math.random) {
   const { skillsBlocked = false, round = SKILLS_FROM_ROUND } = options;
   if (skillsBlocked || round < SKILLS_FROM_ROUND) return { type: 'attack', skill: null };
@@ -1152,7 +1169,8 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
     { slot: 3, skill: s3, unlock: 30, fallbackCd: 5, kind: 'power' },
     { slot: 2, skill: s2, unlock: 20, fallbackCd: 4, kind: 'aoe' },
     { slot: 1, skill: s1, unlock: 10, fallbackCd: 3, kind: 'power' },
-  ].filter((e) => e.skill && lvl >= (e.skill.unlockLevel || e.unlock) && (attacker.cds[e.slot] || 0) === 0);
+  ].filter((e) => e.skill && lvl >= (e.skill.unlockLevel || e.unlock) && (attacker.cds[e.slot] || 0) === 0
+    && !(e.slot === SUPER_SLOT && round < SUPER_FROM_ROUND));
 
   if (ready.length) {
     if (!attacker.skillLastUsed) attacker.skillLastUsed = {};
