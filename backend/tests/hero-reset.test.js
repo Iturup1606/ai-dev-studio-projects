@@ -213,20 +213,41 @@ describe('возврат от ФАКТИЧЕСКИ уплаченного (skill
   });
 
   it('resetSkills обнуляет счётчик уплаченного — карусель закрыта', () => {
-    const h = hero({ skills: [{ slot: 1, level: 3 }], skillCrystalsSpent: 900 });
+    // Значение записи берём реальным (полная цена трёх уровней): числа ниже
+    // минимально возможной цены этих уровней подхватывает пол возврата.
+    let spent = 0;
+    for (let l = 0; l < 3; l += 1) spent += skillUpgradeCost(l, 'crystals');
+    const h = hero({ skills: [{ slot: 1, level: 3 }], skillCrystalsSpent: spent });
     const refund = reset.resetSkills(h);
-    assert.equal(refund.crystals, Math.floor(900 * 0.75));
+    assert.equal(refund.crystals, Math.floor(spent * 0.75));
     assert.equal(h.skillCrystalsSpent, 0, 'счётчик обнулён');
     assert.equal(reset.resetSkills(h).crystals, 0, 'повторный сброс того же героя не платит второй раз');
   });
 
   it('герой без поля (прокачан до учёта) — прежняя формула-фолбэк', () => {
-    const withField = hero({ skills: [{ slot: 1, level: 4 }], skillCrystalsSpent: 100 });
     const legacy = hero({ skills: [{ slot: 1, level: 4 }] });
-    // У обоих одинаковые навыки; у первого фолбэк не используется даже когда
-    // поле меньше «честной» цены — поле приоритетно (оно и есть честная цена).
-    assert.equal(reset.skillsRefund(withField).crystals, Math.floor(100 * 0.75));
     assert.ok(reset.skillsRefund(legacy).crystals > Math.floor(100 * 0.75),
       'без поля считаем по ценам таблицы, как раньше');
+  });
+
+  it('обрывочная запись об оплате не режет возврат ниже пола', () => {
+    // Жалоба владельца: «сброс обещает 75%, а отдаёт втрое меньше». Счётчик
+    // уплаченного покрывает не все уровни — он появился позже прокачки и не
+    // переезжает при слиянии дубликатов (уровни там берутся максимумом по
+    // слоту). Пол — цена этих уровней с САМОЙ большой скидкой лаборатории:
+    // дешевле их не купил бы никто.
+    const { BUILDING_MAX_DISCOUNT } = require('../building-bonuses');
+    const skills = [{ slot: 1, level: 4 }];
+    const torn = hero({ skills, skillCrystalsSpent: 100 });
+    let full = 0;
+    for (let l = 0; l < 4; l += 1) full += Math.round(skillUpgradeCost(l, 'crystals') * (1 - BUILDING_MAX_DISCOUNT));
+    assert.equal(reset.skillsRefund(torn).crystals, Math.floor(full * 0.75), 'возврат считается от пола, а не от обрывка');
+
+    // Запись ВЫШЕ пола по-прежнему главнее: платил без скидки — вернём от
+    // уплаченного, а не от минимальной цены.
+    let honest = 0;
+    for (let l = 0; l < 4; l += 1) honest += skillUpgradeCost(l, 'crystals');
+    const paidFull = hero({ skills, skillCrystalsSpent: honest });
+    assert.equal(reset.skillsRefund(paidFull).crystals, Math.floor(honest * 0.75));
   });
 });

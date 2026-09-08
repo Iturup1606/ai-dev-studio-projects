@@ -16,6 +16,7 @@ const storage = require('../storage');
 const freeSkillReset = require('../free-skill-reset');
 const { defaultStatLevels } = require('../hero-stats');
 const { upgradeCostFor } = require('../hero-stats');
+const { skillUpgradeCost } = require('../economy');
 
 function mkUser() {
   return { id: 'promo_test_user', resources: { crystals: 1000 } };
@@ -39,7 +40,18 @@ test.after(() => { try { fs.unlinkSync(TMP_DATA); } catch { /* ok */ } });
 
 test('сброс обнуляет навыки+экспертизу и возвращает РОВНО вложенное (100%)', () => {
   const user = mkUser();
-  const hero = mkHero({ spent: 777, statLevels: { ...defaultStatLevels(), attack: 4, health: 2 } });
+  // Записанное уплаченное берём СОГЛАСОВАННЫМ с уровнями навыков героя
+  // (3 и 2 уровня по таблице цен). Произвольное число ниже минимально
+  // возможной цены этих уровней подхватывает пол возврата в hero-reset:
+  // он существует ровно затем, чтобы обрывочная запись не резала выплату
+  // (жалоба «обещают 75%, отдают втрое меньше»).
+  const spent = (() => {
+    let sum = 0;
+    for (let l = 0; l < 3; l += 1) sum += skillUpgradeCost(l, 'crystals');
+    for (let l = 0; l < 2; l += 1) sum += skillUpgradeCost(l, 'crystals');
+    return sum;
+  })();
+  const hero = mkHero({ spent, statLevels: { ...defaultStatLevels(), attack: 4, health: 2 } });
   const before = { level: hero.level, stars: hero.stars, gear: { ...hero.gear } };
 
   const expectedStats = (() => {
@@ -51,7 +63,7 @@ test('сброс обнуляет навыки+экспертизу и возв�
 
   const res = freeSkillReset.apply(user, hero);
   assert.equal(res.ok, true);
-  assert.equal(res.refund.crystals, 777 + expectedStats, 'возврат = spent навыков + точная цена экспертизы');
+  assert.equal(res.refund.crystals, spent + expectedStats, 'возврат = spent навыков + точная цена экспертизы');
   assert.ok(hero.skills.every((s) => s.level === 0), 'навыки обнулены');
   assert.equal(hero.skillCrystalsSpent, 0, 'spent закрыт (карусель невозможна)');
   assert.deepEqual(hero.statLevels, defaultStatLevels(), 'экспертиза к базе');
