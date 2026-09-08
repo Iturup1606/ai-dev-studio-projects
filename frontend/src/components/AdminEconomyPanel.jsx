@@ -214,6 +214,8 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [revenue, setRevenue] = useState(null);
   const [telegram, setTelegram] = useState(null);
   const [summonStats, setSummonStats] = useState(null);
+  const [starCap, setStarCap] = useState(null);
+  const [starCapBusy, setStarCapBusy] = useState(false);
   const [tickets, setTickets] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
@@ -377,6 +379,20 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(true); setError('');
     try { setSummonStats(await adminGet('/api/admin/summon-stats')); } catch (e) { fail(e); }
     setBusy(false);
+  }
+
+  // Срез звёзд epic/legendary до 1 у всех игроков (правка бага пустого uncommon-пула).
+  async function runStarCap(dryRun) {
+    if (!dryRun && !window.confirm(
+      'Обрезать звёзды ВСЕХ эпических и легендарных героев до 1 у ВСЕХ игроков?\n\n'
+      + 'Причина: баг пустого uncommon-пула надул легендарки. У кого 0 звёзд — останется 0.\n'
+      + 'Сожжённые при фьюзе карты НЕ возвращаются. Действие НЕОБРАТИМО.\n\n'
+      + 'Совет: сначала нажми «Проверить (dry-run)» — увидишь, скольких игроков затронет.'
+    )) return;
+    setStarCapBusy(true); setError('');
+    try { setStarCap(await adminRequest('/api/admin/star-cap-legendaries', { dryRun: !!dryRun })); }
+    catch (e) { fail(e); }
+    setStarCapBusy(false);
   }
 
   async function loadTickets() {
@@ -1236,6 +1252,31 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
             </p>
           </>
         )}
+
+        {/* Правка бага перелива: срез звёзд epic/legendary до 1 у ВСЕХ игроков. */}
+        <div className="admin-summon__starcap" style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+          <h3>Срез звёзд epic/legendary (баг перелива)</h3>
+          <p>
+            Пока не было uncommon-героев, ~27% призывов выдавали легендарку вместо них — игроки набили лишние карты и звёзды.
+            Кнопка режет звёзды эпических и легендарных героев до 1 у ВСЕХ игроков (у кого 0 — остаётся 0).
+            Rare/common/mythic не трогаются. Необратимо; карты за фьюз не возвращаются.
+          </p>
+          <div className="admin-economy__row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" disabled={starCapBusy} onClick={() => runStarCap(true)}>Проверить (dry-run)</button>
+            <button type="button" disabled={starCapBusy} onClick={() => runStarCap(false)} style={{ background: '#7a1f16', color: '#fff' }}>
+              Обрезать звёзды у всех
+            </button>
+          </div>
+          {starCap && (
+            <p className="admin-summon__meta">
+              {starCap.dryRun ? 'Предпросмотр (без записи)' : 'Готово'}: просканировано игроков {fmt(starCap.totalPlayers)}
+              {' · '}затронуто {fmt(starCap.playersAffected)}
+              {' · '}срезано героев {fmt(starCap.heroesCapped)}
+              {starCap.alreadyDone ? ` · уже обработано ранее ${fmt(starCap.alreadyDone)}` : ''}
+              {starCap.saveFailed ? ` · ⚠ ошибок записи ${fmt(starCap.saveFailed)}` : ''}
+            </p>
+          )}
+        </div>
       </section>
 
       <section className="admin-economy__panel admin-tickets" data-group="players">

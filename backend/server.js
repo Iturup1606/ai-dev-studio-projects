@@ -624,6 +624,7 @@ const {
   refreshHeroRosterSnapshot,
   STARTER_HERO_IDS,
 } = require('./hero-migration');
+const { STAR_CAP_VERSION, capEpicLegendaryStars } = require('./star-cap-migration');
 
 // Design class → combat role. The stat-only inferRole misreads STR-heavy tanks
 // (Dragonblood Warden, Blood Titan, Abyssal Leviathan) as assassins, so the class
@@ -2802,6 +2803,56 @@ app.get('/api/admin/telegram', adminAuth, guardAsync(async (_req, res) => {
 app.get('/api/admin/summon-stats', adminAuth, guardAsync(async (_req, res) => {
   const src = await loadAdminUsers(storage, users, 'summon-stats');
   res.json({ ...buildSummonStats(src.map), declared: summonOddsConfig({ mythicChance: remoteConfig.cfg('summon.mythicChance', undefined), legendaryChance: remoteConfig.cfg('summon.legendaryChance', undefined) }).odds, dataQuality: dataQuality(src) });
+}));
+
+// Одноразовая правка перелива звёзд (owner). Баг пустого uncommon-пула отдавал
+// ~27% призывов легендаркой вместо uncommon — игроки набили лишние карты/звёзды.
+// Режем звёзды epic/legendary до 1 у ВСЕХ игроков (у кого 0 — остаётся 0). Снимок
+// базы обязан быть ПОЛНЫМ (иначе часть игроков не попала бы под правку → 503).
+// Идемпотентно/резюмируемо: срез 2+→1, повтор не меняет; обработанных (флаг
+// starCapVersion) пропускаем, чтобы честно набитые ПОСЛЕ правки звёзды не резать.
+// dryRun:true — только посчитать, без записи.
+app.post('/api/admin/star-cap-legendaries', adminAuth, requireRole(ROLES.OWNER), guardAsync(async (req, res) => {
+  const dryRun = !!(req.body && req.body.dryRun);
+  const src = await loadAdminUsers(storage, users, 'star-cap', { fresh: true });
+  if (!src.complete) {
+    return res.status(503).json({
+      error: 'База игроков прочиталась не полностью — правка отменена, иначе часть игроков не попала бы под неё',
+      code: 'USERS_SOURCE_INCOMPLETE',
+      dataQuality: dataQuality(src),
+    });
+  }
+  const map = src.map || {};
+  const kv = !!(storage.useKv && storage.saveUser);
+  let totalPlayers = 0, alreadyDone = 0, playersAffected = 0, heroesCapped = 0, saveFailed = 0;
+  const changedIds = [];
+  for (const [id, u] of Object.entries(map)) {
+    if (!u || !u.id) continue;
+    totalPlayers += 1;
+    if ((u.starCapVersion || 0) >= STAR_CAP_VERSION) { alreadyDone += 1; continue; }
+    const changed = capEpicLegendaryStars(u, RARITY_BY_TEMPLATE);
+    if (changed === 0) continue;                 // нечего резать — не пишем
+    playersAffected += 1;
+    heroesCapped += changed;
+    if (dryRun) continue;
+    u.starCapVersion = STAR_CAP_VERSION;
+    if (kv) {
+      try {
+        await storage.saveUser(id, u);
+        if (users[id] && users[id] !== u) {       // прогретую копию синхронизируем
+          capEpicLegendaryStars(users[id], RARITY_BY_TEMPLATE);
+          users[id].starCapVersion = STAR_CAP_VERSION;
+        }
+      } catch (e) { saveFailed += 1; console.error('[star-cap] saveUser', id, e.message); }
+    } else {
+      changedIds.push(id);                        // файловый режим: map===users, пишем пачкой
+    }
+  }
+  if (!dryRun && !kv && changedIds.length) {
+    try { await saveDataToDisk(...changedIds); }
+    catch (e) { saveFailed += changedIds.length; console.error('[star-cap] saveDataToDisk', e.message); }
+  }
+  res.json({ ok: saveFailed === 0, dryRun, totalPlayers, alreadyDone, playersAffected, heroesCapped, saveFailed, dataQuality: dataQuality(src) });
 }));
 
 // Обращения игроков: список для панели и пометка «отвечено».
