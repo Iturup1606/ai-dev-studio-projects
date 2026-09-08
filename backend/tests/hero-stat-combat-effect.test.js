@@ -12,6 +12,7 @@ const {
 } = require('../combat-engine');
 const {
   battleExtrasFromStatLevels, getStatBonusValue, applyStatLevelsToStats, defaultStatLevels,
+  STAT_RAW_GAIN, STAT_STEP,
 } = require('../hero-stats');
 
 const RUNS = 400;
@@ -113,14 +114,18 @@ describe('характеристики доезжают до боя', () => {
   });
 
   it('атака и здоровье: уровни доезжают до статов героя', () => {
-    // 2.0.27: атака отдаёт в бой ровно то, что обещает витрина (~50 урона за
-    // уровень → 28 силы), и считается со второго уровня. Раньше было +1 силы —
-    // экран обещал «+400 урона», а доезжало полтора.
+    // 2.0.27: атака отдаёт в бой ровно то, что обещает витрина, и считается со
+    // второго уровня. Раньше было +1 силы — экран обещал «+400 урона», а
+    // доезжало полтора.
+    //
+    // 2.1.x: сырая прибавка 28 → 9. Она ложится в статы ДО scaleHeroStats, и
+    // шкала ×3 множила обещание ещё раз: экран говорил «+50 урона», бой давал
+    // +151. Теперь 9 × 3 × 1.8 ≈ 49 — ровно подпись.
     const lv = { ...defaultStatLevels(), attack: 20, health: 20 };
     const stats = applyStatLevelsToStats({ str: 10, int: 10, sta: 10, agi: 10, acc: 10 }, lv);
-    assert.equal(stats.str, 10 + 19 * 28, 'сила за уровни атаки');
+    assert.equal(stats.str, 10 + 19 * STAT_RAW_GAIN.attack.str, 'сила за уровни атаки');
     assert.equal(stats.sta, 30, '+1 sta за уровень здоровья');
-    assert.equal(getStatBonusValue('health', 20), 1000, 'подпись HP считается от уровня');
+    assert.equal(getStatBonusValue('health', 20), 20 * STAT_STEP.health, 'подпись HP считается от уровня');
   });
 
   it('интеллект и скорость/точность из слитой экспертизы тоже дают сырые статы', () => {
@@ -130,7 +135,7 @@ describe('характеристики доезжают до боя', () => {
     const stats = applyStatLevelsToStats({ str: 10, int: 10, sta: 10, agi: 10, acc: 10 }, lv);
     // Интеллект — вторая строка, чинившаяся в 2.0.27: как и атака, отдаёт
     // обещанное витриной и считается со второго уровня.
-    assert.equal(stats.int, 10 + 14 * 28);
+    assert.equal(stats.int, 10 + 14 * STAT_RAW_GAIN.intellect.int);
     assert.equal(stats.agi, 25);
     assert.equal(stats.acc, 25);
   });

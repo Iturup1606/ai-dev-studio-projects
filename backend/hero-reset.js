@@ -22,7 +22,7 @@
  * /api/hero/skill/upgrade — здесь ЗЕРКАЛО ЦЕНЫ стоило бы денег.
  */
 const { heroLevelUpCost, skillUpgradeCost } = require('./economy');
-const { buildingDiscount } = require('./building-bonuses');
+const { buildingDiscount, BUILDING_MAX_DISCOUNT } = require('./building-bonuses');
 const { getResearchEffect } = require('./research');
 const { heroLevelUpWood } = require('./hero-progression');
 const {
@@ -70,6 +70,19 @@ function levelRefund(hero, user = null) {
   return { gold: share(gold), wood: share(wood) };
 }
 
+/** Цена уровней навыков героя по таблице, с заданной скидкой. */
+function skillsPriceAt(hero, discount) {
+  const off = 1 - discount;
+  let crystals = 0;
+  for (const s of hero?.skills || []) {
+    const lvl = Math.max(0, Math.floor(Number(s?.level) || 0));
+    for (let l = 0; l < lvl; l += 1) {
+      crystals += Math.round(skillUpgradeCost(l, 'crystals') * off);
+    }
+  }
+  return crystals;
+}
+
 /** Сколько алмазов вернётся за сброс навыков. Навыки качаются только за них. */
 function skillsRefund(hero, user = null, rate = REFUND_RATE) {
   // Возврат от ФАКТИЧЕСКИ уплаченного (поле копит роут прокачки). Расчёт по
@@ -79,16 +92,26 @@ function skillsRefund(hero, user = null, rate = REFUND_RATE) {
   // скидкой — получал 56% вместо 75%. Для старых героев без поля — прежняя
   // формула (лучшая оценка, которую мы имеем).
   const spent = Math.floor(Number(hero?.skillCrystalsSpent) || 0);
-  if (spent > 0) return { crystals: share(spent, rate) };
-  const off = 1 - skillDiscount(user);
-  let crystals = 0;
-  for (const s of hero?.skills || []) {
-    const lvl = Math.max(0, Math.floor(Number(s?.level) || 0));
-    for (let l = 0; l < lvl; l += 1) {
-      crystals += Math.round(skillUpgradeCost(l, 'crystals') * off);
-    }
-  }
-  return { crystals: share(crystals, rate) };
+  /**
+   * ПОЛ ВОЗВРАТА (2.1.x). Жалоба владельца: «полная прокачка навыков героя —
+   * 20 000, при сбросе обещают 75%, а отдают 9 500 вместо 15 000».
+   *
+   * Причина: счётчик уплаченного покрывает не все уровни, которые у героя
+   * есть. Он появился позже самой прокачки (у старых героев часть уровней
+   * куплена до учёта), и его не переносит слияние дубликатов — там уровни
+   * навыков берутся МАКСИМУМОМ по слоту (server.js), а счётчик остаётся от
+   * победителя. Уровни на герое есть, записи об оплате нет — и «75%»
+   * превращались в произвольную долю.
+   *
+   * Пол — МИНИМАЛЬНО ВОЗМОЖНАЯ цена этих уровней: полная таблица со САМОЙ
+   * большой скидкой лаборатории (BUILDING_MAX_DISCOUNT). Дешевле их не мог
+   * купить никто, поэтому возврат ниже пола — всегда недоплата. Сверху
+   * ничего не добавляем: карусель «купил со скидкой — сбросил без неё»
+   * по-прежнему закрыта, ведь пол считается по МАКСИМАЛЬНОЙ скидке.
+   */
+  const floorPaid = skillsPriceAt(hero, BUILDING_MAX_DISCOUNT);
+  if (spent > 0) return { crystals: share(Math.max(spent, floorPaid), rate) };
+  return { crystals: share(skillsPriceAt(hero, skillDiscount(user)), rate) };
 }
 
 /** Сколько алмазов вернётся за сброс улучшений характеристик. */

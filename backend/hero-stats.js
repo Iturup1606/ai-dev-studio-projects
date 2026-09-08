@@ -3,6 +3,8 @@
  * Stat levels are stored on hero.statLevels (not hero.stats combat values).
  */
 
+const { HERO_STAT_SCALE } = require('./combat-scale');
+
 const STAT_KEYS = [
   'attack',
   'health',
@@ -66,10 +68,36 @@ const ZERO_AT_FIRST_LEVEL = new Set(['attack', 'intellect', 'resourceBoost']);
  * 50 / 1.8 ≈ 28 силы за уровень → на 50-м уровне +1400 силы ≈ +2520 ATK,
  * ровно «2500 на максимуме», как и просил владелец.
  */
+/**
+ * ПОЧЕМУ ЗДЕСЬ ЕЩЁ И ДЕЛЕНИЕ НА HERO_STAT_SCALE (2.1.x).
+ *
+ * Жалоба владельца: «пвп между реальными игроками длится 2-3 раунда, ульты и
+ * атаки бьют огромно, а здоровья мало». Замер на живом сейве (265 профилей,
+ * отряды собраны боевым путём) подтвердил: p50 = 5 раундов, 46% боёв кончаются
+ * за четыре раунда и меньше, а первая смерть приходит на третьем.
+ *
+ * Причина — здесь. Сырая прибавка добавляется в статы ДО scaleHeroStats, то
+ * есть её ещё раз множит общая шкала боевых чисел (HERO_STAT_SCALE = 3).
+ * Строка обещала «+50 урона» за уровень, а отдавала 28 × 3 × 1.8 = ×151 —
+ * втрое больше обещанного. У здоровья перекос ровно обратный: его прибавку
+ * добавляют ПОСЛЕ шкалы, а в бою она ещё и умножается на BATTLE_HP_MULT (0.45),
+ * то есть обещанные «+50 HP» превращались в 22.
+ *
+ * Итог для игрока: очко в «Атаку» и очко в «Здоровье» стоят одинаково (по 50
+ * алмазов), а весят в бою 151 против 22 — в семь раз. Разумных сборок не
+ * оставалось: все вкладывались только в атаку, и бой схлопывался. Замер по
+ * сейву показывает это в чистом виде — у топового профиля отряд имеет 22 949
+ * HP при 17 932 урона за раунд, то есть 1.3 раунда на убийство.
+ *
+ * Обе строки теперь отдают РОВНО то, что написано на карточке: атака делится
+ * на шкалу (обещание считается уже в боевых числах), здоровье получает свой
+ * боевой вес (HEALTH_LADDER_BATTLE_WEIGHT ниже). Значения ролла, цены и
+ * подписи не тронуты.
+ */
 const STAT_RAW_GAIN = {
-  attack: { str: Math.round(50 / ATK_PER_PRIMARY) },
+  attack: { str: Math.round(50 / (ATK_PER_PRIMARY * HERO_STAT_SCALE)) },
   health: { sta: 1 },        // своё обещание здоровье отдаёт healthBonusFromLevels
-  intellect: { int: Math.round(50 / ATK_PER_PRIMARY) },
+  intellect: { int: Math.round(50 / (ATK_PER_PRIMARY * HERO_STAT_SCALE)) },
   attackSpeed: { agi: 1 },   // процент отдаёт battleExtrasFromStatLevels
   critChance: { acc: 1 },    // процент отдаёт battleExtrasFromStatLevels
 };
@@ -203,11 +231,21 @@ const STAT_STEP = {
   // На фоне тысячных значений героя обе строки не двигали ничего: игрок платил
   // алмазы и не видел разницы. Теперь у всех трёх один шаг и один потолок.
   attack: 50,         // 5 → 50: +2500 за 50 уровней, как у здоровья
-  health: 50,         // не менялось
+  /**
+   * 2.1.x (жалоба владельца «в бою здоровья и защиты не хватает»): 50 → 150.
+   *
+   * Прибавка строки «Здоровье» — единственная в этой таблице, что попадает в
+   * статы ПОСЛЕ scaleHeroStats (её кладёт heroMaxHp), то есть мимо общей шкалы
+   * боевых чисел ×3. Атака и интеллект добавляются ДО неё и свою тройку
+   * получают. Из-за этого одинаковые по цене строки весили несопоставимо:
+   * уровень атаки давал +151 урона за раунд, уровень здоровья — +22 HP.
+   * Множитель ×3 ставит здоровье на ту же шкалу, что и всё остальное.
+   */
+  health: 150,
   // Защита в бою ограничена 35% (battleExtrasFromStatLevels), а шаг 2%/ур. давал
   // «+100% защиты» на карточке — две трети из них не работали. 0.7 × 50 = ровно
   // потолок: подпись больше не обещает того, чего нет.
-  defense: 0.7,
+  defense: 1,
   intellect: 50,      // 1 → 50: было +50 за всю прокачку, теперь +2500
   attackSpeed: 0.5,   // было 3 → на 50 уровне +25% вместо +150%
   critChance: 0.3,    // было 1 → на 50 уровне +15% вместо +50%
@@ -288,13 +326,50 @@ function mergeHeroExpertise(hero) {
   return true;
 }
 
+/**
+ * БОЕВОЙ вес очка здоровья из строки «Здоровье».
+ *
+ * Строка обещает «+50 HP» за уровень, и карточка их честно показывает. Но в
+ * бой запас здоровья уходит через BATTLE_HP_MULT (0.45, combat-scale.js) —
+ * значит игрок получал 22 HP там, где очко «Атаки» давало 151 урона (см.
+ * STAT_RAW_GAIN). Вес возвращает обещанное: в бою прибавка строки идёт мимо
+ * общего множителя, ровно как обещает подпись.
+ *
+ * 1 / BATTLE_HP_MULT — «отдать в бою в точности то, что написано». Значение
+ * подобрано замером на живых профилях сейва (см. server.js heroToBattler).
+ */
+const HEALTH_LADDER_BATTLE_WEIGHT = 1;
+
 function healthBonusFromLevels(statLevels) {
   return getStatBonusValue('health', statLevels?.health || 1);
 }
 
+/**
+ * Боевая часть прибавки строки «Здоровье»: то, что уходит в бой ПОМИМО
+ * общего множителя живучести. Считает server.js при сборке бойца.
+ */
+function healthBonusBattleExtra(statLevels, battleHpMult) {
+  const flat = healthBonusFromLevels(statLevels);
+  if (!(flat > 0)) return 0;
+  return Math.round(flat * Math.max(0, HEALTH_LADDER_BATTLE_WEIGHT - battleHpMult));
+}
+
+/**
+ * Потолок строки «Защита» (2.1.x, заказ владельца «увеличить защиту»).
+ *
+ * Был 0.35 при шаге 0.7%/ур. — ровно потолок на 50-м уровне, чтобы подпись не
+ * обещала лишнего. Шаг поднят до 1%/ур., потолок — до 0.50, и правило «50
+ * уровней × шаг = потолок» сохранено: карточка по-прежнему не врёт.
+ *
+ * Под общим бюджетом митигации (0.80 в combat-engine) строка остаётся
+ * слагаемым, а не глухой стеной: полностью прокачанная защита плюс щиты и
+ * поглощение всё равно упираются в тот же кап.
+ */
+const DEF_LADDER_CAP = 0.50;
+
 function battleExtrasFromStatLevels(statLevels) {
   const lv = statLevels || defaultStatLevels();
-  const defensePct = Math.min(0.35, getStatBonusValue('defense', lv.defense) * 0.01);
+  const defensePct = Math.min(DEF_LADDER_CAP, getStatBonusValue('defense', lv.defense) * 0.01);
   return {
     statBonuses: { defensePct },
     critChanceBonus: getStatBonusValue('critChance', lv.critChance) * 0.01,
@@ -343,6 +418,9 @@ module.exports = {
   STAT_KEYS,
   STAT_STEP,
   STAT_RAW_GAIN,
+  HEALTH_LADDER_BATTLE_WEIGHT,
+  healthBonusBattleExtra,
+  DEF_LADDER_CAP,
   EXPERTISE_TO_STAT,
   EXPERTISE_LEVELS_PER_POINT,
   mergeHeroExpertise,

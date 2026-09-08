@@ -19,11 +19,21 @@ const assert = require('node:assert/strict');
 
 const {
   STAT_RAW_GAIN, STAT_STEP, getStatBonusValue,
-  applyStatLevelsToStats, battleExtrasFromStatLevels, defaultStatLevels,
+  applyStatLevelsToStats, battleExtrasFromStatLevels, defaultStatLevels, DEF_LADDER_CAP,
 } = require('../hero-stats');
+const { HERO_STAT_SCALE } = require('../combat-scale');
 
-/** ATK так считают и карточка (mapHeroForPublic), и движок. */
-const atkOf = (s) => Math.round((s.str || 0) * 1.8 + (s.int || 0) * 1.1);
+/**
+ * ATK так считают и карточка (mapHeroForPublic), и движок — по статам ПОСЛЕ
+ * общей шкалы боевых чисел.
+ *
+ * 2.1.x: раньше здесь сравнивали сырые статы, до scaleHeroStats. Из-за этого
+ * тест не замечал, что строка «Атака» отдаёт втрое больше обещанного: сырая
+ * прибавка попадает в статы ДО шкалы и множится ею ещё раз. Владелец задавал
+ * «2500 на максимуме», а игрок получал 7143 — и вкладываться во что-либо,
+ * кроме атаки, стало бессмысленно (жалоба «бой длится 2-3 раунда»).
+ */
+const atkOf = (s) => Math.round(((s.str || 0) * 1.8 + (s.int || 0) * 1.1) * HERO_STAT_SCALE);
 const levels = (over) => ({ ...defaultStatLevels(), ...over });
 
 describe('атака: обещание экрана доходит до боя', () => {
@@ -62,7 +72,7 @@ describe('атака: обещание экрана доходит до боя',
 
 describe('интеллект: то же самое для магов', () => {
   const mage = { str: 50, int: 100, sta: 100, agi: 50, acc: 50 };
-  const atkMage = (s) => Math.round((s.int || 0) * 1.8 + (s.str || 0) * 1.1);
+  const atkMage = (s) => Math.round(((s.int || 0) * 1.8 + (s.str || 0) * 1.1) * HERO_STAT_SCALE);
 
   it('прибавка совпадает с подписью', () => {
     const at1 = atkMage(applyStatLevelsToStats(mage, levels({ intellect: 1 })));
@@ -79,8 +89,10 @@ describe('строки, у которых боевой путь уже был �
     for (const lvl of [1, 10, 50]) {
       const pct = battleExtrasFromStatLevels(levels({ defense: lvl })).statBonuses.defensePct * 100;
       const shown = getStatBonusValue('defense', lvl);
-      // Потолок 35% — выше него подпись и не обещает (шаг 0.7 × 50 = 35).
-      assert.ok(Math.abs(pct - Math.min(35, shown)) < 0.05, `уровень ${lvl}: бой ${pct}%, экран ${shown}%`);
+      // Потолок — выше него подпись и не обещает (шаг × 50 уровней = потолок).
+      const cap = DEF_LADDER_CAP * 100;
+      assert.ok(Math.abs(pct - Math.min(cap, shown)) < 0.05, `уровень ${lvl}: бой ${pct}%, экран ${shown}%`);
+      assert.equal(Math.round(STAT_STEP.defense * 50 * 10) / 10, cap, 'подпись на 50-м уровне обязана совпасть с потолком');
     }
   });
 
@@ -93,7 +105,9 @@ describe('строки, у которых боевой путь уже был �
 
 describe('таблицы связаны, а не совпали случайно', () => {
   it('сырая прибавка атаки выведена из витринного шага', () => {
-    assert.equal(STAT_RAW_GAIN.attack.str, Math.round(STAT_STEP.attack / 1.8));
-    assert.equal(STAT_RAW_GAIN.intellect.int, Math.round(STAT_STEP.intellect / 1.8));
+    // Делится и на шкалу боевых чисел: сырая прибавка ложится в статы ДО
+    // scaleHeroStats, и без деления обещание экрана утраивалось в бою.
+    assert.equal(STAT_RAW_GAIN.attack.str, Math.round(STAT_STEP.attack / (1.8 * HERO_STAT_SCALE)));
+    assert.equal(STAT_RAW_GAIN.intellect.int, Math.round(STAT_STEP.intellect / (1.8 * HERO_STAT_SCALE)));
   });
 });
