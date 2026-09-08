@@ -954,7 +954,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/chr_meteor.webp",
           "name": "Meteor Storm",
-          "desc": "Deal 200% damage to all enemies.",
+          "desc": "Deal 200% damage to all enemies; applies slow.",
           "unlockLevel": 5,
           "damagePct": 200,
           "healPct": 0,
@@ -964,7 +964,8 @@
             "aoe": true,
             "extraAttack": {
               "chance": 1
-            }
+            },
+            "slow": true
           },
           "nameKey": "heroSkill.chronarch_of_the_void.3.name",
           "descKey": "heroSkill.chronarch_of_the_void.3.desc"
@@ -983,8 +984,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "resonance",
-            "passiveAtk": 0.1,
-            "passiveCrit": 0.05
+            "passiveAtk": 0.12,
+            "passiveSpd": 0.12
           },
           "nameKey": "heroSkill.chronarch_of_the_void.4.name",
           "descKey": "heroSkill.chronarch_of_the_void.4.desc"
