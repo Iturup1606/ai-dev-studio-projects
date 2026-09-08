@@ -624,7 +624,38 @@ const {
   refreshHeroRosterSnapshot,
   STARTER_HERO_IDS,
 } = require('./hero-migration');
-const { STAR_CAP_VERSION, capEpicLegendaryStars } = require('./star-cap-migration');
+const { STAR_CAP_VERSION, setEpicLegendaryOneStar } = require('./star-cap-migration');
+
+// Правка перелива (баг пустого uncommon-пула): epic/legendary → 1 звезда (stars=2)
+// + карты-дубли epic/legendary оставляем по 1, лишние убираем. Одноразово на
+// игрока (флаг starCapVersion). Применяется и лениво (при загрузке), и кнопкой в
+// админке (bulk по всей базе). Необратимо.
+function trimEpicLegendaryCards(user, apply) {
+  let removed = 0;
+  for (const tpl of Object.keys(RARITY_BY_TEMPLATE)) {
+    const r = RARITY_BY_TEMPLATE[tpl];
+    if (r !== 'epic' && r !== 'legendary') continue;
+    const have = backpackCount(user, 'card', tpl);
+    if (have > 1) { if (apply) backpackRemoveItem(user, 'card', tpl, have - 1); removed += have - 1; }
+  }
+  return removed;
+}
+function countStarRemediation(u) {
+  let heroes = 0;
+  for (const h of (u.heroes || [])) {
+    if (!h) continue;
+    const r = h.rarity || RARITY_BY_TEMPLATE[h.templateId];
+    if ((r === 'epic' || r === 'legendary') && (Number(h.stars) || 0) !== 2) heroes += 1;
+  }
+  return { heroes, cards: trimEpicLegendaryCards(u, false) };
+}
+function applyStarRemediationOnce(u) {
+  if ((u.starCapVersion || 0) >= STAR_CAP_VERSION) return { heroes: 0, cards: 0, applied: false };
+  const heroes = setEpicLegendaryOneStar(u, RARITY_BY_TEMPLATE);
+  const cards = trimEpicLegendaryCards(u, true);
+  u.starCapVersion = STAR_CAP_VERSION;
+  return { heroes, cards, applied: true };
+}
 
 // Design class → combat role. The stat-only inferRole misreads STR-heavy tanks
 // (Dragonblood Warden, Blood Titan, Abyssal Leviathan) as assassins, so the class
@@ -1082,6 +1113,14 @@ function migratePlayerProfile(u) {
     console.log(`🔄 Игрок ${u.id}: миграция героев на каталог v${require('./hero-migration').HERO_MIGRATION_VERSION}`);
   }
   reconcileHeroRoster(u, migrationCtx);
+
+  // Авто-правка перелива (баг пустого uncommon-пула): epic/legendary → 1 звезда
+  // + карты-дубли по 1. Одноразово на игрока (флаг), сразу при загрузке, без
+  // ручного действия. Кнопка в админке — немедленный проход по всей базе.
+  const starFix = applyStarRemediationOnce(u);
+  if (starFix.heroes || starFix.cards) {
+    console.log(`⭐ Игрок ${u.id}: 1 звезда у epic/legendary — героев ${starFix.heroes}, карт убрано ${starFix.cards}`);
+  }
 
   (u.heroes || []).forEach((h) => {
     if (!h) return;
@@ -2805,12 +2844,12 @@ app.get('/api/admin/summon-stats', adminAuth, guardAsync(async (_req, res) => {
   res.json({ ...buildSummonStats(src.map), declared: summonOddsConfig({ mythicChance: remoteConfig.cfg('summon.mythicChance', undefined), legendaryChance: remoteConfig.cfg('summon.legendaryChance', undefined) }).odds, dataQuality: dataQuality(src) });
 }));
 
-// Одноразовая правка перелива звёзд (owner). Баг пустого uncommon-пула отдавал
-// ~27% призывов легендаркой вместо uncommon — игроки набили лишние карты/звёзды.
-// Режем звёзды epic/legendary до 1 у ВСЕХ игроков (у кого 0 — остаётся 0). Снимок
-// базы обязан быть ПОЛНЫМ (иначе часть игроков не попала бы под правку → 503).
-// Идемпотентно/резюмируемо: срез 2+→1, повтор не меняет; обработанных (флаг
-// starCapVersion) пропускаем, чтобы честно набитые ПОСЛЕ правки звёзды не резать.
+// Одноразовая правка перелива (owner). Баг пустого uncommon-пула отдавал ~27%
+// призывов легендаркой вместо uncommon — игроки набили лишние карты/звёзды.
+// Ставит epic/legendary ровно 1 звезду (stars=2) и оставляет по 1 карте-дублю,
+// лишние убирает — у ВСЕХ игроков. Снимок базы обязан быть ПОЛНЫМ (иначе часть
+// игроков не попала бы под правку → 503). Резюмируемо: обработанных (флаг
+// starCapVersion) пропускаем, чтобы честно набитое ПОСЛЕ правки не трогать.
 // dryRun:true — только посчитать, без записи.
 app.post('/api/admin/star-cap-legendaries', adminAuth, requireRole(ROLES.OWNER), guardAsync(async (req, res) => {
   const dryRun = !!(req.body && req.body.dryRun);
@@ -2824,35 +2863,36 @@ app.post('/api/admin/star-cap-legendaries', adminAuth, requireRole(ROLES.OWNER),
   }
   const map = src.map || {};
   const kv = !!(storage.useKv && storage.saveUser);
-  let totalPlayers = 0, alreadyDone = 0, playersAffected = 0, heroesCapped = 0, saveFailed = 0;
+  let totalPlayers = 0, alreadyDone = 0, playersAffected = 0, heroesCapped = 0, cardsRemoved = 0, saveFailed = 0;
   const changedIds = [];
   for (const [id, u] of Object.entries(map)) {
     if (!u || !u.id) continue;
     totalPlayers += 1;
     if ((u.starCapVersion || 0) >= STAR_CAP_VERSION) { alreadyDone += 1; continue; }
-    const changed = capEpicLegendaryStars(u, RARITY_BY_TEMPLATE);
-    if (changed === 0) continue;                 // нечего резать — не пишем
+    if (dryRun) {
+      const c = countStarRemediation(u);
+      if (c.heroes || c.cards) { playersAffected += 1; heroesCapped += c.heroes; cardsRemoved += c.cards; }
+      continue;
+    }
+    const r = applyStarRemediationOnce(u);   // ставит stars=2, чистит карты, ставит флаг
+    if (!r.heroes && !r.cards) continue;      // нечего менять — не пишем
     playersAffected += 1;
-    heroesCapped += changed;
-    if (dryRun) continue;
-    u.starCapVersion = STAR_CAP_VERSION;
+    heroesCapped += r.heroes;
+    cardsRemoved += r.cards;
     if (kv) {
       try {
         await storage.saveUser(id, u);
-        if (users[id] && users[id] !== u) {       // прогретую копию синхронизируем
-          capEpicLegendaryStars(users[id], RARITY_BY_TEMPLATE);
-          users[id].starCapVersion = STAR_CAP_VERSION;
-        }
+        if (users[id] && users[id] !== u) applyStarRemediationOnce(users[id]); // прогретую копию тоже
       } catch (e) { saveFailed += 1; console.error('[star-cap] saveUser', id, e.message); }
     } else {
-      changedIds.push(id);                        // файловый режим: map===users, пишем пачкой
+      changedIds.push(id);                    // файловый режим: map===users, пишем пачкой
     }
   }
   if (!dryRun && !kv && changedIds.length) {
     try { await saveDataToDisk(...changedIds); }
     catch (e) { saveFailed += changedIds.length; console.error('[star-cap] saveDataToDisk', e.message); }
   }
-  res.json({ ok: saveFailed === 0, dryRun, totalPlayers, alreadyDone, playersAffected, heroesCapped, saveFailed, dataQuality: dataQuality(src) });
+  res.json({ ok: saveFailed === 0, dryRun, totalPlayers, alreadyDone, playersAffected, heroesCapped, cardsRemoved, saveFailed, dataQuality: dataQuality(src) });
 }));
 
 // Обращения игроков: список для панели и пометка «отвечено».

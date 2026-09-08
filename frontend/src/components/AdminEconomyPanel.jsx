@@ -381,12 +381,12 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     setBusy(false);
   }
 
-  // Срез звёзд epic/legendary до 1 у всех игроков (правка бага пустого uncommon-пула).
+  // Правка перелива у всех игроков: epic/legendary → 1 звезда + карты-дубли по 1.
   async function runStarCap(dryRun) {
     if (!dryRun && !window.confirm(
-      'Обрезать звёзды ВСЕХ эпических и легендарных героев до 1 у ВСЕХ игроков?\n\n'
-      + 'Причина: баг пустого uncommon-пула надул легендарки. У кого 0 звёзд — останется 0.\n'
-      + 'Сожжённые при фьюзе карты НЕ возвращаются. Действие НЕОБРАТИМО.\n\n'
+      'Поставить ВСЕМ эпическим и легендарным героям ровно 1 звезду и оставить по 1 карте-дублю (лишние убрать) — у ВСЕХ игроков?\n\n'
+      + 'Причина: баг пустого uncommon-пула надул легендарки и карты.\n'
+      + 'Действие НЕОБРАТИМО (исходные звёзды и лишние карты не вернуть).\n\n'
       + 'Совет: сначала нажми «Проверить (dry-run)» — увидишь, скольких игроков затронет.'
     )) return;
     setStarCapBusy(true); setError('');
@@ -1253,25 +1253,26 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
           </>
         )}
 
-        {/* Правка бага перелива: срез звёзд epic/legendary до 1 у ВСЕХ игроков. */}
+        {/* Правка бага перелива: epic/legendary → 1 звезда + карты-дубли по 1, у ВСЕХ. */}
         <div className="admin-summon__starcap" style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-          <h3>Срез звёзд epic/legendary (баг перелива)</h3>
+          <h3>1 звезда у epic/legendary + чистка карт (баг перелива)</h3>
           <p>
             Пока не было uncommon-героев, ~27% призывов выдавали легендарку вместо них — игроки набили лишние карты и звёзды.
-            Кнопка режет звёзды эпических и легендарных героев до 1 у ВСЕХ игроков (у кого 0 — остаётся 0).
-            Rare/common/mythic не трогаются. Необратимо; карты за фьюз не возвращаются.
+            Кнопка ставит эпическим и легендарным героям ровно <b>1 звезду</b> и оставляет по <b>1 карте-дублю</b> (лишние убирает) у ВСЕХ игроков.
+            Rare/common/mythic не трогаются. Необратимо.
           </p>
           <div className="admin-economy__row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" disabled={starCapBusy} onClick={() => runStarCap(true)}>Проверить (dry-run)</button>
             <button type="button" disabled={starCapBusy} onClick={() => runStarCap(false)} style={{ background: '#7a1f16', color: '#fff' }}>
-              Обрезать звёзды у всех
+              Применить у всех
             </button>
           </div>
           {starCap && (
             <p className="admin-summon__meta">
               {starCap.dryRun ? 'Предпросмотр (без записи)' : 'Готово'}: просканировано игроков {fmt(starCap.totalPlayers)}
               {' · '}затронуто {fmt(starCap.playersAffected)}
-              {' · '}срезано героев {fmt(starCap.heroesCapped)}
+              {' · '}героев {fmt(starCap.heroesCapped)}
+              {' · '}карт убрано {fmt(starCap.cardsRemoved)}
               {starCap.alreadyDone ? ` · уже обработано ранее ${fmt(starCap.alreadyDone)}` : ''}
               {starCap.saveFailed ? ` · ⚠ ошибок записи ${fmt(starCap.saveFailed)}` : ''}
             </p>

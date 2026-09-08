@@ -1,43 +1,39 @@
-// Одноразовая правка перелива звёзд (2.0.26).
+// Одноразовая правка перелива после бага пустого uncommon-пула (2.0.26).
 //
-// Баг: uncommon-героев в ростере не осталось, но строка uncommon держала 27%
-// в таблицах призыва. Пустой пул uncommon в pickFromRarityPool падал в tier-5
-// (легендарки), а золотой алтарь пустым tier-3 уходил в мификов — то есть
-// >четверти призывов вместо uncommon выдавали легендарку. Игроки набили лишние
-// карты и прокачали звёзды epic/legendary.
+// Баг: uncommon-героев в ростере нет, но строка uncommon держала 27% в таблицах
+// призыва. Пустой пул uncommon в pickFromRarityPool падал в tier-5 (легендарки),
+// а золотой алтарь пустым tier-3 уходил в мификов — >четверти призывов вместо
+// uncommon выдавали легендарку. Игроки набили лишние карты и звёзды.
 //
-// Решение владельца («сделать легче всем»): после фикса шансов снимаем перелив —
-// у epic и legendary героев максимум 1 звезда. У кого было 0 звёзд — остаётся 0
-// (режем только 2+ → 1). rare/common/mythic не трогаем. Сожжённые при фьюзе
-// карты НЕ возвращаем — это необратимо.
+// Решение владельца: у epic и legendary героев оставить РОВНО 1 звезду. Поле
+// hero.stars единично-базовое (свежий = 1 = «0 звёзд», карточка рисует stars−1),
+// поэтому «1 звезда на экране» = stars=2. Ставим stars=2 всем epic/legendary
+// (у кого было больше — срезаем, у кого 0 звёзд — тоже станет 1, вернуть исходное
+// нельзя). rare/common/mythic и их звёзды не трогаем. Карты-дубли epic/legendary
+// подрезаются отдельно в server.js (оставляем 1). Всё необратимо.
 //
-// Применяется лениво при нормализации игрока (см. server.js), один раз на
-// игрока по флагу user.starCapVersion.
-const STAR_CAP_VERSION = 1;
+// v1 резал stars до 1 (= 0 звёзд на экране) — оказалось не то. v2 ставит stars=2
+// (= 1 звезда) и чистит карты; версия поднята, чтобы прогналось заново по всем.
+const STAR_CAP_VERSION = 2;
+
+// stars=2 → карточка показывает 1 звезду (heroStarCount = stars − 1).
+const ONE_STAR = 2;
 
 /**
- * Режет звёзды epic/legendary героев до 1 (2+ → 1; 0 и 1 не трогаем).
+ * Ставит epic/legendary героям ровно 1 звезду на экране (hero.stars = 2).
  * @returns {number} сколько героев изменено
  */
-function capEpicLegendaryStars(user, rarityByTemplate = {}) {
+function setEpicLegendaryOneStar(user, rarityByTemplate = {}) {
   let changed = 0;
   for (const h of (user.heroes || [])) {
     if (!h) continue;
     const rarity = h.rarity || rarityByTemplate[h.templateId];
-    if ((rarity === 'epic' || rarity === 'legendary') && (Number(h.stars) || 0) > 1) {
-      h.stars = 1;
+    if ((rarity === 'epic' || rarity === 'legendary') && (Number(h.stars) || 0) !== ONE_STAR) {
+      h.stars = ONE_STAR;
       changed += 1;
     }
   }
   return changed;
 }
 
-/** Прогоняет правку ровно один раз на игрока (флаг user.starCapVersion). */
-function applyStarCapOnce(user, rarityByTemplate) {
-  if ((user.starCapVersion || 0) >= STAR_CAP_VERSION) return 0;
-  const changed = capEpicLegendaryStars(user, rarityByTemplate);
-  user.starCapVersion = STAR_CAP_VERSION;
-  return changed;
-}
-
-module.exports = { STAR_CAP_VERSION, capEpicLegendaryStars, applyStarCapOnce };
+module.exports = { STAR_CAP_VERSION, ONE_STAR, setEpicLegendaryOneStar };
