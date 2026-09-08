@@ -173,6 +173,16 @@ export function useGameActions(ctx) {
     return data;
   }, [userId, setUser]);
 
+  /**
+   * Акция: бесплатный сброс навыков И экспертизы с полным возвратом (3 на игрока).
+   * Ошибку пробрасываем — кнопка показывает её на месте (PROMO_ENDED/EXHAUSTED).
+   */
+  const handlePromoFreeReset = useCallback(async (heroUid) => {
+    const data = await api('/api/hero/free-reset', { userId, heroUid });
+    setUser(data.user);
+    return data;
+  }, [userId, setUser]);
+
   const handleStarUp = useCallback(async (heroUid) => {
     try {
       const data = await api('/api/hero/star-up', { userId, heroUid });
@@ -527,5 +537,5 @@ export function useGameActions(ctx) {
     }
   }, [confirm, userId, t, setUser, setError]);
 
-  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleHeroReset, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
+  return { startExpedition, claimExpedition, claimQuest, claimReturningQuest, handleSummon, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleSkillUp, handleStatUpgrade, handleHeroReset, handlePromoFreeReset, handleStarUp, handleBuyBattles, handleFuse, handleDestroy, handleExpandBackpack, handlePve, handlePvp, handleDailyClaim, handleMapBattle, resetMapBattle, handleTowerFight, resetTowerResult, territoryAttack, resetTerritoryBattle, territoryCollect, territoryCollectAll, territoryRelease, territoryExpand, handleMaterialCraft, handleUseCrafted, handleCraftRandom, revealCraftedItem, handleSellEquip };
 }

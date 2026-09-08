@@ -406,6 +406,7 @@ const { applyForgeToBonus, forgeBonusFromBase } = require('./gear-forging');
 const market = require('./market');
 const marketListings = require('./market-listings');
 const heroReset = require('./hero-reset');
+const freeSkillReset = require('./free-skill-reset');
 const exchange = require('./exchange');
 const {
   newItemUid, recipeIdOf, recipeOf, migrateEquipmentToUids,
@@ -3576,6 +3577,8 @@ function publicState(user, { lite = false } = {}) {
     // Остаток дневного лимита наградных алмазов (для подсказки «лимит исчерпан»).
     crystalDayLeft: crystalDayRemaining(user),
     crystalDayCap: ECON_DAY_CRYSTAL_CAP_TOTAL,
+    // Акция бесплатного сброса навыков и экспертизы (кнопка на карточке героя).
+    promos: { freeSkillReset: freeSkillReset.promoPublicState(user) },
     income: mergeIncomeWithTerritory(
       calcIncome(user.buildings, user),
       calcTerritoryPassivePerSec(user, territoryHelpers()),
@@ -8192,6 +8195,60 @@ app.post('/api/hero/reset/:what', guardAsync(async (req, res) => {
         const result = {
           status: 200,
           body: { refund, reset: heroReset.resetSummary(hero, user), user: publicState(user) },
+        };
+        markResult(result);
+        await saveDataToDisk(user.id);
+        return result;
+      },
+    );
+    res.status(status).json(body);
+  } catch (e) {
+    respondPersistError(res, e);
+  }
+}));
+
+/**
+ * Акция: БЕСПЛАТНЫЙ сброс навыков и экспертизы героя (free-skill-reset.js).
+ *
+ * От платного /api/hero/reset/:what отличается: возврат ПОЛНЫЙ (rate 1.0),
+ * сбрасывает обе лестницы разом, лимит — 3 попытки НА ИГРОКА, окно 7 дней
+ * (remote-config promo.freeSkillReset*). Возврат идёт тем же applyResourceChange,
+ * что у hero_reset_* — в дневной кап наградных алмазов НЕ засчитывается
+ * (кап режет только capRewardCrystals на арене — проверено при постановке).
+ */
+app.post('/api/hero/free-reset', guardAsync(async (req, res) => {
+  try {
+    const { status, body } = await withIdempotentResult(
+      req.body?.userId,
+      req.securityContext?.requestId,
+      async (user, markResult) => {
+        if (!user) return { status: 404, body: { error: 'not found' } };
+        const hero = (user.heroes || []).find((h) => h && h.uid === req.body?.heroUid);
+        if (!hero) return { status: 404, body: { error: 'Герой не найден', code: 'HERO_NOT_FOUND' } };
+        if (market.isLockedByMarket(user, hero.uid)) {
+          return {
+            status: 400,
+            body: { error: 'Герой выставлен на рынке — снимите лот', code: 'MARKET_ALREADY_LISTED' },
+          };
+        }
+
+        const applied = freeSkillReset.apply(user, hero);
+        if (!applied.ok) return { status: applied.status, body: applied.body };
+        if (applied.refund.crystals > 0) {
+          ac.applyResourceChange(user, { crystals: applied.refund.crystals }, {
+            actionType: 'promo_free_skill_reset',
+            requestId: req.securityContext?.requestId,
+            meta: { heroUid: hero.uid },
+          });
+        }
+        const result = {
+          status: 200,
+          body: {
+            refund: applied.refund,
+            promo: freeSkillReset.promoPublicState(user),
+            reset: heroReset.resetSummary(hero, user),
+            user: publicState(user),
+          },
         };
         markResult(result);
         await saveDataToDisk(user.id);
