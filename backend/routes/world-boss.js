@@ -584,7 +584,18 @@ function registerWorldBossRoutes(app, deps) {
       // Снапшот до мутаций: если saveWorld упадёт, фантомные попытка/урон не
       // должны жить в памяти инстанса — они доезжали бы до KV ЛЮБЫМ поздним
       // сейвом, давая «урон всплыл сам» (аудит 04.09).
+      //
+      // Копия ВСЕГО мира, а не одних суток: persistWorldBoss на конфликте
+      // подменяет объект состояния в держателе (worldBossHolder.set), и
+      // ссылка `live` после этого висит в воздухе — восстановление «на месте»
+      // чинило бы отцепленный объект, а в памяти инстанса оставался бы
+      // фантом.
       const backup = JSON.parse(JSON.stringify(live));
+      const worldBackup = JSON.parse(JSON.stringify(world()));
+      const restoreWorld = () => {
+        if (adoptWorldBoss) adoptWorldBoss(worldBackup);
+        else { for (const k of Object.keys(live)) delete live[k]; Object.assign(live, backup); }
+      };
       if (!wb.spendAttack(live, user.id, now)) {
         return {
           status: 429,
@@ -598,12 +609,32 @@ function registerWorldBossRoutes(app, deps) {
       });
       // Запись ДО ответа: не прошла — честный 503 и повтор, а не урон,
       // которого нет в общем запасе.
+      //
+      // ЖАЛОБА, из-за которой появилась проверка res.ok (2.1.x): «бьём босса,
+      // потом попытки возвращаются, а урона нет; у одного зачлась одна атака,
+      // остальные откатились». CAS-запись НЕ бросает исключение, когда
+      // кончились повторы — она возвращает { ok: false, conflict: true }.
+      // Прежний код смотрел только на исключение, отвечал игроку 200 с уроном
+      // и оставлял в памяти инстанса состояние, которого в KV нет. Ближайший
+      // refresh перечитывал KV — и попытка с уроном исчезали разом. Под
+      // параллельными атаками (окно события) шесть повторов кончаются легко,
+      // поэтому «зачлась только первая».
+      let saved;
       try {
-        await saveWorld();
+        saved = await saveWorld();
       } catch (e) {
-        for (const k of Object.keys(live)) delete live[k];
-        Object.assign(live, backup);
+        restoreWorld();
         throw e;
+      }
+      if (saved && saved.ok === false) {
+        restoreWorld();
+        return {
+          status: 503,
+          body: {
+            error: 'Не удалось записать урон — попробуйте ещё раз',
+            code: 'WORLD_BOSS_SAVE_CONFLICT',
+          },
+        };
       }
     }
 
