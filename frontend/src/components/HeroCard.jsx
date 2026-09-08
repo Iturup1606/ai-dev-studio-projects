@@ -1,4 +1,5 @@
 import React from 'react';
+import { heroStarCount } from '../utils/heroStars';
 import { createPortal } from 'react-dom';
 import LazyImg from './LazyImg';
 import SkillIcon from './SkillIcon';
@@ -11,7 +12,7 @@ import { useI18n } from '../i18n';
 import './HeroCard.css';
 
 function StarRow({ stars, maxStars }) {
-  const progress = Math.max(0, (stars || 1) - 1);
+  const progress = heroStarCount(stars);
   const goldFilled = Math.min(progress, 5);
   const blueFilled = Math.min(Math.max(0, progress - 5), 5);
   const hasBlueTier = (maxStars || 5) > 5;

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
+import { heroStarCount } from '../utils/heroStars';
 import { createPortal } from 'react-dom';
 import ElementIcon, { ElementBadge } from '../components/ElementIcon';
 import { useI18n } from '../i18n';
@@ -174,8 +175,8 @@ export function CodexDetail({ hero, onClose, owned = true }) {
           )}
           <div className="codex-dstars">
             {(() => {
-              // Как на карточке: заполнено = stars - 1 (база = 0). Не-owned = 0.
-              const filledStars = owned ? Math.max(0, (hero.stars || 1) - 1) : 0;
+              // Правило общее с карточкой героя — см. utils/heroStars.js.
+              const filledStars = owned ? heroStarCount(hero.stars) : 0;
               return [1, 2, 3, 4, 5].map((i) => (
                 <span
                   key={i}
@@ -592,7 +593,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                     <div className="skill-levels" aria-label={t('heroes.skillLevelsTitle')}>
                       <p className="skill-levels__title">{t('heroes.skillLevelsTitle')}</p>
                       {Array.from({ length: SKILL_MAX_LEVEL }, (_, i) => i + 1).map((lv) => {
-                        const lvChips = skillStatChips({ ...s, level: lv }, { role: heroRole });
+                        const lvChips = skillStatChips({ ...s, level: lv }, { role: heroRole, perLevel: true });
                         const isCurrent = curLevel === lv;
                         const isNext = !maxed && lv === curLevel + 1;
                         return (

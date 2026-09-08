@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react';
+import { heroStarsText } from '../utils/heroStars';
 import ResourceIcon from '../components/ResourceIcon';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import AllianceOnboarding from '../components/AllianceOnboarding';
@@ -282,7 +283,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
                   onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
                 />
                 <span className="squad-card__lvl">{h.level}</span>
-                <span className="squad-card__stars">{'★'.repeat(h.stars || 1)}</span>
+                <span className="squad-card__stars">{heroStarsText(h.stars)}</span>
               </span>
             );
           })}

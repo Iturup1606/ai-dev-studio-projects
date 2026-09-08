@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
+import { heroStarsText } from '../utils/heroStars';
 import { createPortal } from 'react-dom';
 import { ElementBadge } from '../components/ElementIcon';
 import { useI18n } from '../i18n';
@@ -369,7 +370,7 @@ function ReportHero({ hero, t }) {
         onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
       />
       {hero.stars > 0 && (
-        <span className="pvp-report__stars">{'★'.repeat(Math.min(5, hero.stars))}</span>
+        <span className="pvp-report__stars">{heroStarsText(hero.stars)}</span>
       )}
       {hero.power > 0 && <span className="pvp-report__power">{fmt(hero.power)}</span>}
     </span>
@@ -392,7 +393,7 @@ function ReportRoster({ title, team, t }) {
         <span key={i} className="pvp-report__member">
           <span className="pvp-report__member-name">{h.nameKey ? t(h.nameKey) : h.name}</span>
           {h.stars > 0 && (
-            <span className="pvp-report__member-stars">{'★'.repeat(Math.min(5, h.stars))}</span>
+            <span className="pvp-report__member-stars">{heroStarsText(h.stars)}</span>
           )}
           {h.power > 0 && <span className="pvp-report__member-power">{fmt(h.power)}</span>}
         </span>
@@ -1024,7 +1025,7 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
                       else e.target.src = '/images/heroes/placeholder.png';
                     }} />
                   <span className="squad-card__lvl">{h.level}</span>
-                  <span className="squad-card__stars">{'★'.repeat(h.stars || 1)}</span>
+                  <span className="squad-card__stars">{heroStarsText(h.stars)}</span>
                 </span>
               );
             })}

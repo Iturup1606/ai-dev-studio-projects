@@ -511,7 +511,15 @@ export function leadershipChip(skill, { role } = {}) {
   };
 }
 
-export function skillPassiveChips(skill, { role } = {}) {
+/**
+ * @param {object} opts
+ * @param {boolean} [opts.perLevel] — режим списка «рост по уровням». Там каждая
+ *   строка уже подписана своим уровнем, поэтому стрелка «сейчас → на максимуме»
+ *   не нужна: одинаковое «→ +25%» на всех строках читалось как «этот уровень
+ *   даёт от 12 до 25» (жалоба владельца «ничего понять не могу»). Заодно не
+ *   повторяем строку механики — она от уровня не зависит и висит в шапке.
+ */
+export function skillPassiveChips(skill, { role, perLevel = false } = {}) {
   const b = inferSkillBehavior(skill);
   if (!b.passive) return [];
   // Уровень навыка усиливает пассивку той же шкалой, что и активные умения
@@ -526,17 +534,18 @@ export function skillPassiveChips(skill, { role } = {}) {
     const cur = Math.round(base * powCur * 100);
     const max = Math.round(base * powMax * 100);
     if (cur <= 0) return;
+    const showGrow = !perLevel && max > cur;
     chips.push({
       key,
       icon,
-      label: max > cur ? `${ru(cur)} → +${max}%` : ru(cur),
-      labelKey: max > cur ? `${labelKey}Grow` : labelKey,
+      label: showGrow ? `${ru(cur)} → +${max}%` : ru(cur),
+      labelKey: showGrow ? `${labelKey}Grow` : labelKey,
       labelParams: { n: cur, b: max },
       value: cur,
       valueMax: max,
     });
   };
-  const mech = passiveMechanicChip(skill);
+  const mech = perLevel ? null : passiveMechanicChip(skill);
   if (mech) chips.push(mech);
   push('passiveAtk', '⚔️', 'skillChip.passiveAtk', (n) => `Атака +${n}%`, Number(b.passiveAtk) || 0);
   push('passiveDef', '🛡️', 'skillChip.passiveDef', (n) => `Защита +${n}%`, Number(b.passiveDef) || 0);
@@ -550,7 +559,7 @@ export function skillPassiveChips(skill, { role } = {}) {
 }
 
 export function skillStatChips(skill, context) {
-  const passive = skillPassiveChips(skill, { role: context?.role });
+  const passive = skillPassiveChips(skill, { role: context?.role, perLevel: context?.perLevel });
   if (passive.length) return passive;
   const s = skillCombatStats(skill);
   const chips = [];
