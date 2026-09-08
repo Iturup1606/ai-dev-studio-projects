@@ -3154,6 +3154,15 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     avatarUpdated: '头像已更新',
     errAvatarUpload: '无法上传头像',
   },
+  // 作为关卡首领的神话英雄名称（pve-bosses.js，nameKey heroName.<heroId>）。
+  // 其余英雄名称取自目录。
+  heroName: {
+    ba_dragonlord: '永恒之焰·瓦伊特拉克斯',
+    ba_tempestgod: '风暴王冠·泽菲罗斯',
+    ba_chaos: '湮灭者·祖尔马伦',
+    ba_phoenix: '不灭之焰·奥蕾莉亚',
+    ba_gaia: '永恒绽放·盖亚',
+  },
   // 1.8.2：后端怪物/首领名称与技能（pve-monsters.js、pve-bosses.js）——
   // nameKey monster.name.<id>，skillNameKey monster.skill.<id>.<slot>。
   // 英雄技能（shared/heroes-config.json）：nameKey/descKey heroSkill.<heroId>.<slot>.*。

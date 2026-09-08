@@ -3167,6 +3167,15 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     avatarUpdated: 'Аватар обновлён',
     errAvatarUpload: 'Не удалось загрузить аватар',
   },
+  // Имена героев-мификов, выступающих рубежными боссами (pve-bosses.js,
+  // nameKey heroName.<heroId>). Остальные герои берут имя из каталога.
+  heroName: {
+    ba_dragonlord: 'Вайтракс Вечнопламенный',
+    ba_tempestgod: 'Зефирос, Грозовая Корона',
+    ba_chaos: 'Зул’Маррен Несотворённый',
+    ba_phoenix: 'Аурелия, Неугасаемое Пламя',
+    ba_gaia: 'Гея Вечноцветущая',
+  },
   // 1.8.2: имена/скилы монстров и боссов из backend (pve-monsters.js,
   // pve-bosses.js) — nameKey monster.name.<id>, skillNameKey monster.skill.<id>.<slot>.
   // Навыки героев (shared/heroes-config.json): nameKey/descKey heroSkill.<heroId>.<slot>.*.
