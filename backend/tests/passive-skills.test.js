@@ -330,7 +330,10 @@ test('лог боя показывает контратаку и наложен�
   // ba_shadowpaw). Контратака на уклонение (Veil Riposte) в новых китах тоже
   // не встречается — механика движка жива, поэтому behavior counterOnDodge
   // ставим явно, как это сделал бы конфиг.
-  const paw = byId('ba_shadowpaw');
+  // 2.1.x: уязвимость (expose) уехала со второго слота ba_shadowpaw вместе с
+  // переносом поддержки. Берём героя, у которого она осталась в УДАРНОМ навыке
+  // и у которого есть кровотечение, — ba_dragonlord несёт оба статуса.
+  const paw = byId('ba_dragonlord');
   const duelist = byId('ba_tempest');
   const mkUnit = (h, name, over = {}) => ({
     ...fighter(h), name, stats: { ...fighter(h).stats, ...(over.stats || {}) }, maxHp: 400000,

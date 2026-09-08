@@ -1176,10 +1176,19 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
 
   if (ready.length) {
     if (!attacker.skillLastUsed) attacker.skillLastUsed = {};
+    // При РАВЕНСТВЕ очереди вперёд идёт бьющий навык, и только потом
+    // поддержка (2.1.x). С переносом утилити во второй слот (лечение, щит,
+    // снятие дебаффов у каждого героя) прежний тай-брейк «старший слот»
+    // открывал бой поддержкой: в первом же ходу все навыки «ни разу не
+    // применялись», и выбор падал на утилити. В коротких боях герой так и
+    // умирал, не ударив ни разу ни одним навыком — замер на кастере DoT
+    // против мирового босса: 10 боёв, 10 применений поддержки, ноль ударных.
+    const dealsDamage = (e) => Number(e.skill?.damagePct || 0) > 0;
     const pick = ready.reduce((best, e) => {
       const a = attacker.skillLastUsed[e.slot] ?? -Infinity;   // ни разу — вперёд очереди
       const b = attacker.skillLastUsed[best.slot] ?? -Infinity;
       if (a !== b) return a < b ? e : best;
+      if (dealsDamage(e) !== dealsDamage(best)) return dealsDamage(e) ? e : best;
       return e.slot > best.slot ? e : best;
     }, ready[0]);
     attacker.cds[pick.slot] = skillCooldownRounds(pick.skill, pick.fallbackCd, attacker);

@@ -2082,9 +2082,13 @@ describe('combat v2 mechanics', () => {
   it('HERO template load preserves catalog skill behavior', () => {
     const heroesConfig = require('../../shared/heroes-config.json');
     const spearman = heroesConfig.heroes.find((h) => h.heroId === 'ba_dawnguard');
-    // ba_dawnguard: Sunrise — союзное лечение с regen (kit battle-arena).
-    const hold = spearman.skills.find((s) => s.name === 'Sunrise');
-    assert.ok(hold && (hold.healPct > 0 || hold.behavior?.regen));
+    // Второй слот — утилитарный у всех героев (2.1.x): лечение, щит, снятие
+    // дебаффов. Ищем по СЛОТУ, а не по имени навыка: имя переписывается вместе
+    // с текстами, и пин по строке ломался на каждом переименовании.
+    const hold = spearman.skills.find((s) => s.slot === 2 && !s.passive);
+    assert.ok(hold, 'у ba_dawnguard нет второго слота');
+    assert.ok(hold.healPct > 0 || hold.behavior?.regen || hold.behavior?.shield,
+      'второй слот обязан поддерживать отряд, а не бить');
   });
 
   it('season combat modifier is exposed', () => {

@@ -116,17 +116,23 @@ describe('skill behavior fixes', () => {
     assert.equal(pact.selfCurse, true, 'must flag self DEF down');
   });
 
-  it("Web Snare only slows/stuns — no teamHeal/cleanse/buffEvasion", () => {
-    // Ребейз пина «Widow's Web»: старая widow_matriarch заменена на
-    // ba_arachnid, её сеть — Web Snare. Регрессия та же: паутина не должна
-    // внезапно лечить/чистить/давать уклонение своей команде.
-    const hero = heroesConfig.heroes.find((h) => h.heroId === 'ba_arachnid');
-    const skill = hero.skills.find((s) => s.name === 'Web Snare');
-    const behavior = resolveSkillBehavior(skill);
-    assert.equal(behavior.slow, true);
-    assert.equal(behavior.teamHeal, false, 'must not heal own team');
-    assert.equal(behavior.cleanse, false, 'must not cleanse own team');
-    assert.equal(behavior.buffEvasion, false, 'must not grant evasion');
+  it('ударный навык не лечит и не чистит свою команду', () => {
+    // Пин «Widow's Web» → «Web Snare» → инвариант (2.1.x). Имя навыка —
+    // содержимое: второй слот у всех героев стал утилитарным, и привязка к
+    // строке ломалась при каждом переименовании. Регрессия, ради которой пин
+    // и заводился, формулируется без имён: навык, который БЬЁТ, не должен
+    // втихую лечить, чистить или давать своим уклонение — иначе контроль
+    // превращается в скрытую поддержку.
+    const offensive = heroesConfig.heroes.flatMap((h) => (h.skills || [])
+      .filter((s) => !s.passive && Number(s.damagePct || 0) > 0)
+      .map((s) => ({ hero: h.heroId, skill: s })));
+    assert.ok(offensive.length > 50, 'ударных навыков в каталоге подозрительно мало');
+    for (const { hero, skill } of offensive) {
+      const behavior = resolveSkillBehavior(skill);
+      assert.equal(behavior.teamHeal, false, `${hero}/${skill.slot}: ударный навык лечит команду`);
+      assert.equal(behavior.cleanse, false, `${hero}/${skill.slot}: ударный навык чистит команду`);
+      assert.equal(behavior.buffEvasion, false, `${hero}/${skill.slot}: ударный навык даёт уклонение`);
+    }
   });
 
   it('selfCurse applies curse to the caster in battle', () => {
