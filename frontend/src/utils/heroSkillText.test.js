@@ -20,7 +20,11 @@ describe('heroSkillText', () => {
     const skill = cfg.heroes[0].skills[0];
     expect(heroSkillText(skill, 'name', tRu)).toBe(ru.heroSkill[cfg.heroes[0].heroId][1].name);
     expect(heroSkillText(skill, 'name', tRu)).toBe('Кровавый взмах');
-    expect(heroSkillText(skill, 'desc', tRu)).toContain('урона');
+    // 2.1.x: описания переписаны — у каждого героя своё, без процентов внутри
+    // текста (числа считает skillStatChips и они не устаревают). Поэтому
+    // сверяем со словарём, а не со словом «урона» из старого шаблона.
+    expect(heroSkillText(skill, 'desc', tRu)).toBe(ru.heroSkill[cfg.heroes[0].heroId][1].desc);
+    expect(heroSkillText(skill, 'desc', tRu)).not.toMatch(/\d/);
   });
 
   it('без ключа или без перевода — фолбэк на исходный английский', () => {
