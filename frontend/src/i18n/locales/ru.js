@@ -2742,6 +2742,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     bossAttackDone: '⚔️ Атака завершена',
     skip: 'Пропустить',
     upgradeTeam: 'Усилить отряд',
+    engineError: 'Бой не загрузился. Проверьте соединение и попробуйте ещё раз.',
+    engineRetry: 'Повторить',
   },
   ui: {
     room: { builders: 'Строители', upgrades: 'Улучшения', display: 'Витрина', institute: 'Институт', altar: 'Алтарь', forge: 'Кузница', shop: 'Магазин', market: 'Рынок' },
@@ -3169,6 +3171,15 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     errImageLarge: 'Изображение слишком большое — выберите картинку попроще',
     avatarUpdated: 'Аватар обновлён',
     errAvatarUpload: 'Не удалось загрузить аватар',
+  },
+  // Имена героев-мификов, выступающих рубежными боссами (pve-bosses.js,
+  // nameKey heroName.<heroId>). Остальные герои берут имя из каталога.
+  heroName: {
+    ba_dragonlord: 'Вайтракс Вечнопламенный',
+    ba_tempestgod: 'Зефирос, Грозовая Корона',
+    ba_chaos: 'Зул’Маррен Несотворённый',
+    ba_phoenix: 'Аурелия, Неугасаемое Пламя',
+    ba_gaia: 'Гея Вечноцветущая',
   },
   // 1.8.2: имена/скилы монстров и боссов из backend (pve-monsters.js,
   // pve-bosses.js) — nameKey monster.name.<id>, skillNameKey monster.skill.<id>.<slot>.

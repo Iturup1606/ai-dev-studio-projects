@@ -564,11 +564,26 @@ function buildReplayTurns(log) {
   }
   return turns;
 }
+// Ключ активного реплея: фронт шлёт его повторно, пока не получит ack
+// (ba:battleStarted) — дубликаты одного и того же реплея не должны
+// перезапускать бой посреди показа.
+let activeReplayKey = null;
+let replayLoading = false;
 async function launchReplay(payload) {
   const { teamL, teamR, idsL = [], idsR = [], log = [], winner: w, speed: sp } = payload || {};
   const clean = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((s) => String(s).trim()).filter(Boolean).filter((id) => HERO[id]).slice(0, 3);
   const L = clean(teamL), R = clean(teamR);
   if (!L.length || !R.length) return false;
+  const replayKey = JSON.stringify([L, R, log.length, w || null]);
+  if (replayKey === activeReplayKey && (replayLoading || REPLAY.on)) return true;
+  activeReplayKey = replayKey;
+  replayLoading = true;
+  // ack для ArenaBattleView — СРАЗУ, до тяжёлой прогрузки спрайтов: реплей
+  // принят, переотправки прекращаются, watchdog фронта разоружается. Иначе на
+  // медленной сети ack после мегабайт листов приходил позже watchdog'а и фронт
+  // убивал здоровый, просто ещё качающийся движок. nonce эхом отличает
+  // подтверждение этого реплея от ack предыдущего боя.
+  try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleStarted', replay: true, nonce: (payload && payload.nonce) || null }, '*'); } catch (_) {}
   if (sp) setSpeed(sp);                          // скорость игрока приходит вместе с реплеем
   TEAM.left = [L[0] || null, L[1] || null, L[2] || null];
   TEAM.right = [R[0] || null, R[1] || null, R[2] || null];
@@ -585,6 +600,7 @@ async function launchReplay(payload) {
   REPLAY.ti = 0;
   REPLAY.winner = w || null;
   REPLAY.on = true;
+  replayLoading = false;
   return true;
 }
 const floaters = []; // всплывающие числа урона
@@ -4233,6 +4249,10 @@ window.addEventListener('DOMContentLoaded', async () => {
   window.BA_startBattle = launchBattle;
   window.BA_replay = launchReplay;
   try { if (window.__BA_PENDING_REPLAY) { launchReplay(window.__BA_PENDING_REPLAY); window.__BA_PENDING_REPLAY = null; } } catch (_) {}
+  // Рукопожатие с ArenaBattleView: слушатель сообщений зарегистрирован — движок
+  // готов принимать реплей. Без этого сигнала реплей, отправленный на медленной
+  // сети до регистрации слушателя, терялся в about:blank (чёрный экран боя).
+  try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:ready' }, '*'); } catch (_) {}
   checkLoginStreak();
   collectPassiveIncome();
   // вкладки внутри «Герои» (Расстановка / Коллекция)

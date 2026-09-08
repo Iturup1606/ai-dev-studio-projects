@@ -185,12 +185,25 @@ function normalizedBase(tpl, avgBase) {
  * Внутри полосы — рост +0.5%/этаж (ощутимость прогресса без обрыва винрейта).
  * Дальше 3-й полосы — рост ×1.22 на полосу: «до сотни легко, потом растёт»
  * (решение владельца); замеры глубины — в basic.test.js (F200, F100 frost).
+ *
+ * Перекалибровка под бой 2.1.x (командир + RARITY_SKILL_MULT у обеих сторон):
+ * референс-отряд при прежних целях стал выносить полосы в 97–100% (ступень
+ * босс-этажа исчезла — 0 п.п.). Замеры на живом пути, 150–200 боёв на точку,
+ * сиды basic.test.js, нейтральная неделя:
+ *   F10: T1000→96%  T1050→89%  T1080→87%  T1150→54%  → T=1070 (~88%)
+ *   F20: T580→100%  T700→75%   T720→63%   T740→42%   → T=720 (63%)
+ *   F30: T448→99%   T510→81%   T530→68%   T545→43% (400 боёв, сид теста) → T=545
  */
 // Внутри полосы — рост +0.5%/этаж: на боссовом (10-м) этаже он даёт ×1.045,
 // поэтому табличные значения ниже подобраны с этой поправкой (замеры выше
 // сняты при нулевом внутриполосном росте).
 const TOWER_BAND_TARGET_PLAIN = { 1: 400, 2: 500, 3: 500 };
-const TOWER_BAND_TARGET_BOSS = { 1: 865, 2: 580, 3: 448 };
+const TOWER_BAND_TARGET_BOSS = { 1: 1070, 2: 720, 3: 545 };
+// Глубокие полосы (4+) растут от ЯКОРЯ 448, а не от table[3]: полосы 1–3
+// перекалиброваны под бой 2.1.x (замеры выше), а глубокая кривая «до сотни
+// легко, потом растёт» (решение владельца) сохранена бит-в-бит — замер
+// F100 frost-неделя: якорь 448 → 81.5%, якорь 545 → 50% (коридор ≥80%).
+const TOWER_BAND_DEEP_BASE = 448;
 const TOWER_BAND_TARGET_GROWTH = 1.22;   // рост целевой мощи на полосу после 3-й
 const TOWER_BAND_INTRA_SLOPE = 0.005;    // рост внутри полосы, доля за этаж
 
@@ -200,7 +213,7 @@ function towerTargetPower(floor, isBossFloor = false) {
   const table = isBossFloor ? TOWER_BAND_TARGET_BOSS : TOWER_BAND_TARGET_PLAIN;
   const base = band <= 3
     ? table[band]
-    : table[3] * Math.pow(TOWER_BAND_TARGET_GROWTH, band - 3);
+    : TOWER_BAND_DEEP_BASE * Math.pow(TOWER_BAND_TARGET_GROWTH, band - 3);
   return base * (1 + TOWER_BAND_INTRA_SLOPE * ((f - 1) % 10));
 }
 
@@ -412,6 +425,7 @@ module.exports = {
   TOWER_LEVEL_SLOPE,
   TOWER_BAND_TARGET_PLAIN,
   TOWER_BAND_TARGET_BOSS,
+  TOWER_BAND_DEEP_BASE,
   TOWER_BAND_TARGET_GROWTH,
   TOWER_BAND_INTRA_SLOPE,
   towerAnchorBase,

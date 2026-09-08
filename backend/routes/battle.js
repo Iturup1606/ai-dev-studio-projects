@@ -442,7 +442,7 @@ function registerBattleRoutes(app, deps) {
   }));
 
   // Список соперников по рейтингу — для ручного выбора цели на арене.
-  app.get('/api/battle/pvp-opponents/:userId', async (req, res) => {
+  app.get('/api/battle/pvp-opponents/:userId', guardAsync(async (req, res) => {
     const user = users[req.params.userId];
     if (!user) return res.status(404).json({ error: 'not found' });
     const lock = ac.assertActionAllowed(user, 'pvp');
@@ -451,9 +451,12 @@ function registerBattleRoutes(app, deps) {
     // Список = 10 соперников выше по рейтингу + 10 ниже (limit делится пополам).
     const limit = Math.min(40, Math.max(2, Number(req.query?.limit) || 20));
     res.json(await listPvpOpponents(req.params.userId, { limit }));
-  });
+  }));
 
-  app.post('/api/battle/pve-preview', async (req, res) => {
+  // guardAsync: async-хендлер без обёртки при KV-сбое в createPveBattleSession
+  // вешал запрос навсегда (Express 4 не ловит async-ошибки) — у игрока «атака
+  // не грузилась». Теперь сбой хранилища = честный 503, фронт покажет ретрай.
+  app.post('/api/battle/pve-preview', guardAsync(async (req, res) => {
     const { userId, worldIdx, stageIdx, floor, waveNum, mode } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
@@ -542,7 +545,7 @@ function registerBattleRoutes(app, deps) {
       } : null,
       crystalDayLeft: require('../economy-limits').crystalDayRemaining(user), // 0 → дневной лимит алмазов исчерпан (подсказка в UI)
     });
-  });
+  }));
 
   app.post('/api/battle/pve', guardAsync(async (req, res) => {
     const { userId, focusTargetName, battleId } = req.body;

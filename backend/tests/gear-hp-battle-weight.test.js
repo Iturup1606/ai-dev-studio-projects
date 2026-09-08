@@ -30,10 +30,22 @@ describe('боевой вес здоровья со снаряжения', () =>
     // видит игрок в карточке, остаются в прежней шкале — вес применяется
     // только при переводе бонуса в боевые статы.
     assert.equal(HP_POINT_SCALE, 1, 'шкала значения HP у предмета менялась бы в карточке');
-    const roll = rollEquipmentItem({ id: 'test_ring', slot: 'ring', rarity: 'legendary', color: 'red' });
-    const bonus = gearBonusForWearer(roll, { str: 177, int: 100, sta: 164, agi: 60, acc: 70, hp: 4543, atk: 177, def: 0, spd: 60, crit: 5 });
-    // hp в бонусе — это то самое число, что печатает карточка
-    assert.ok(Number.isFinite(bonus.hp), 'бонус вещи по-прежнему несёт hp одним числом');
+    // Ролл без сида флакал: в ~30% прогонов вещь выпадала без hp-свойства и
+    // проверка падала на случайности, а не на регрессии. Роллим с фиксированным
+    // PRNG до первой вещи с hp (она обязана выпасть — иначе сломан сам ролл),
+    // и уже у неё проверяем инвариант «hp — то самое число из карточки».
+    let s = 0x9e3779b9;
+    const rng = () => {
+      s = (Math.imul(s, 1664525) + 1013904223) >>> 0;
+      return s / 0x100000000;
+    };
+    const wearer = { str: 177, int: 100, sta: 164, agi: 60, acc: 70, hp: 4543, atk: 177, def: 0, spd: 60, crit: 5 };
+    let bonus = null;
+    for (let attempt = 0; attempt < 50 && !Number.isFinite(bonus?.hp); attempt += 1) {
+      const roll = rollEquipmentItem({ id: 'test_ring', slot: 'ring', rarity: 'legendary', color: 'red' }, rng);
+      bonus = gearBonusForWearer(roll, wearer);
+    }
+    assert.ok(Number.isFinite(bonus?.hp), 'бонус вещи по-прежнему несёт hp одним числом (50 сидированных роллов без hp — сломан ролл)');
   });
 
   it('остальные статы веса НЕ получают', () => {

@@ -203,7 +203,10 @@ const MAP_UNDEAD_STANCES = UNDEAD_MONSTER_IDS;
  */
 const MAP_WORLD_THEMES = [
   { art: 'undead', boss: 'gravemaw_colossus_prime' },
-  { art: 'monsters', boss: 'varkhan_world_devourer' },
+  // morvella вместо varkhan: varkhan выпилен из события «Мировой босс»
+  // (WORLD_BOSSES = gravemaw/tharos/morvella), а контракт карты — все три
+  // босса из того события. Статы/имя/4 навыка/слабость/арт у morvella есть.
+  { art: 'monsters', boss: 'morvella_blood_eclipse' },
   { art: 'monsters', boss: 'tharos_abyssal_leviathan' },
 ];
 
@@ -263,6 +266,16 @@ const MONSTER_WEAKNESS = {
   boss_abyssal_chain_tyrant: 'assassin',
   boss_frosthorn_behemoth: 'cavalry',
   boss_stormscale_devourer: 'tank',
+  // Мифик-боссы рубежей (2.1.x): классы слабостей — как у сменённых ими
+  // шаблонных боссов того же рубежа, чтобы выученные контр-составы игроков
+  // не ломались. Иначе fallback по роли схлопывал пятерых в три класса
+  // (cavalry/mage/mage/support/support → assassin×4) и «универсальный отряд»
+  // снова проходил всё.
+  ba_dragonlord: 'mage',
+  ba_tempestgod: 'archer',
+  ba_chaos: 'assassin',
+  ba_phoenix: 'cavalry',
+  ba_gaia: 'tank',
   // Мировые боссы Карты — слабости те же, что в событии «Мировой босс»
   // (world-boss.js): игрок, разобравшийся с боссом на карте, знает, чем бить
   // его же в событии.

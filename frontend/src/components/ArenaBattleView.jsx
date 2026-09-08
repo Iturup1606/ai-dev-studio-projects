@@ -34,10 +34,59 @@ const toBa = (templateId) => arenaIdMap[templateId] || String(templateId || '').
 const ENGINE_SRC = '/arena/index.html?embedded=1&replay=1&v=2';
 let engineHost = null;
 let engineFrame = null;
+let engineRetry = 0;
+
+// ── Готовность движка (рукопожатие ba:ready) ──────────────────────────────
+// Движок шлёт ba:ready один раз на загрузку документа — после регистрации
+// слушателя message. До сигнала реплей в iframe уходит вслепую и на медленной
+// сети тонул в ещё не поднявшемся документе (чёрный экран боя). Флаг нужен
+// гейту авто-старта (BattleTab) и старту доставки; сама доставка надёжна и без
+// него — см. цикл переотправок до ack ba:battleStarted.
+let engineReady = false;
+const engineReadyWaiters = new Set();
+const engineMsgListeners = new Set();
+const frameLoadListeners = new Set();
+
+export function isArenaEngineReady() {
+  return engineReady && !!engineFrame;
+}
+
+/** Подписка на готовность движка: если уже готов — колбэк сразу. Возвращает отписку. */
+export function subscribeArenaEngineReady(fn) {
+  if (isArenaEngineReady()) { fn(); return () => {}; }
+  engineReadyWaiters.add(fn);
+  return () => engineReadyWaiters.delete(fn);
+}
+
+function onEngineMessage(fn) {
+  engineMsgListeners.add(fn);
+  return () => engineMsgListeners.delete(fn);
+}
+
+function dispatchEngineMessage(d) {
+  if (!d || typeof d !== 'object') return;
+  if (d.type === 'ba:ready') {
+    engineReady = true;
+    [...engineReadyWaiters].forEach((fn) => { try { fn(); } catch (_) {} });
+    engineReadyWaiters.clear();
+  }
+  [...engineMsgListeners].forEach((fn) => { try { fn(d); } catch (_) {} });
+}
+
+// Единый window-слушатель: ставится с первым созданием iframe (прогрев идёт с
+// экрана этажа — сигнал готовности ловим ещё до входа в бой).
+let engineWindowListenerOn = false;
+function ensureEngineWindowListener() {
+  if (engineWindowListenerOn || typeof window === 'undefined') return;
+  engineWindowListenerOn = true;
+  window.addEventListener('message', (ev) => dispatchEngineMessage(ev && ev.data));
+}
 
 function ensureEngineFrame() {
   if (typeof document === 'undefined') return null;
+  ensureEngineWindowListener();
   if (engineFrame) return engineFrame;
+  engineReady = false;
   engineHost = document.createElement('div');
   engineHost.className = 'arena-engine-host';
   engineHost.setAttribute('aria-hidden', 'true');
@@ -47,10 +96,37 @@ function ensureEngineFrame() {
   engineFrame.className = 'arena-battle-iframe';
   engineFrame.setAttribute('allow', 'autoplay');
   engineFrame.style.cssText = 'width:100%;height:100%;border:0;display:block;background:#0c0e14;';
-  engineFrame.src = ENGINE_SRC;
+  engineFrame.src = engineRetry ? `${ENGINE_SRC}&retry=${engineRetry}` : ENGINE_SRC;
+  // Перезагрузка документа (пересоздание, навигация) — повод дотолкнуть
+  // ожидающий реплей; готовность поднимет ba:ready из нового документа.
+  engineFrame.onload = () => {
+    [...frameLoadListeners].forEach((fn) => { try { fn(); } catch (_) {} });
+  };
   engineHost.appendChild(engineFrame);
   document.body.appendChild(engineHost);
   return engineFrame;
+}
+
+/** Полное пересоздание движка (watchdog/«Повторить»): битый или протухший документ выбрасываем. */
+function recreateEngineFrame() {
+  engineReady = false;
+  engineRetry += 1;
+  if (engineHost && engineHost.parentNode) engineHost.parentNode.removeChild(engineHost);
+  engineHost = null;
+  engineFrame = null;
+  return ensureEngineFrame();
+}
+
+/** Сброс модульного состояния движка — только для тестов (vitest), прод не зовёт. */
+export function __resetArenaEngineForTests() {
+  if (engineHost && engineHost.parentNode) engineHost.parentNode.removeChild(engineHost);
+  engineHost = null;
+  engineFrame = null;
+  engineReady = false;
+  engineRetry = 0;
+  engineReadyWaiters.clear();
+  engineMsgListeners.clear();
+  frameLoadListeners.clear();
 }
 
 function postToEngine(msg) {
@@ -89,6 +165,22 @@ const readSpeed = () => {
   } catch (_) { return 1; }
 };
 
+/** Рендер через движок battle-arena? Опт-аут: ?arenaEngine=0 или aob_arena_engine='0'. */
+export function prefersArenaEngine() {
+  try {
+    const qp = new URLSearchParams(window.location.search);
+    if (qp.get('arenaEngine') === '0' || window.localStorage.getItem('aob_arena_engine') === '0') return false;
+  } catch (_) { /* no-op */ }
+  return true;
+}
+
+/** React-подписка на готовность движка (гейт авто-старта в BattleTab). */
+export function useArenaEngineReady() {
+  const [ready, setReady] = useState(isArenaEngineReady());
+  useEffect(() => subscribeArenaEngineReady(() => setReady(true)), []);
+  return ready;
+}
+
 export default function ArenaBattleView({
   battleResult,
   outcomeContext,
@@ -105,6 +197,16 @@ export default function ArenaBattleView({
   const { t } = useI18n();
   const iframeRef = useRef(null);
   const [done, setDone] = useState(false);
+  // Движок не подтвердил старт боя даже после пересоздания iframe → вместо
+  // вечного чёрного экрана показываем оверлей с «Повторить»/«Назад».
+  const [engineError, setEngineError] = useState(false);
+  const [deliveryNonce, setDeliveryNonce] = useState(0);
+  useEffect(() => { setEngineError(false); }, [battleResult]);
+  const retryEngine = () => {
+    setEngineError(false);
+    recreateEngineFrame();
+    setDeliveryNonce((n) => n + 1); // перезапускает эффект доставки реплея
+  };
 
   // Управление боем — кнопки React ПОД боем (не поверх сцены): ускорение и
   // пропуск. Своя панель движка (×N/↻/🔊) в embedded-режиме скрыта (arena/index.html).
@@ -153,6 +255,9 @@ export default function ArenaBattleView({
     if (!Array.isArray(log) || !log.length) return null;
     return {
       type: 'ba:replay',
+      // nonce эхом возвращается в ack ba:battleStarted — отличаем подтверждение
+      // ЭТОГО боя от ack предыдущего, доигрывающего в том же движке.
+      nonce: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       teamL: A.map((u) => toBa(u.templateId)).filter(Boolean),
       teamR: B.map((u) => toBa(u.templateId)).filter(Boolean),
       idsL: A.map((u) => u.combatantId),
@@ -193,27 +298,68 @@ export default function ArenaBattleView({
   // остаются на встроенном iframe — там прежнее поведение.
   const useDetached = fullscreen && !!replay;
 
+  // Доставка реплея в персистентный движок по рукопожатию: первый пуш — сразу
+  // (если движок уже сигналил ba:ready) или по сигналу готовности, дальше —
+  // переотправка раз в 500мс, пока движок не подтвердит приём (ba:battleStarted
+  // с нашим nonce). Повторные пуши безопасны: движок дедупит одинаковый реплей.
+  // Watchdog щадящий: ack уходит движком сразу после поднятия слушателя, ДО
+  // прогрузки спрайтов, поэтому 30с без ack = движок действительно не поднялся
+  // (битый документ/протухший кэш) → iframe пересоздаётся; ещё 30с → оверлей
+  // ошибки с «Повторить»/«Назад» вместо вечного чёрного экрана.
   useEffect(() => {
     if (!useDetached) return undefined;
     ensureEngineFrame();
     showEngine(true);
-    // Новый бой уходит сообщением в живой движок — без перезагрузки iframe.
-    let tries = 0;
-    let timer = 0;
+    let stopped = false;
+    let acked = false;
+    let pushTimer = 0;
+    let watchdog1 = 0;
+    let watchdog2 = 0;
     const push = () => {
+      if (stopped || acked) return;
       postToEngine({ ...replay, speed: speedRef.current });
-      if (++tries < 5) timer = setTimeout(push, 300);
+      pushTimer = setTimeout(push, 500);
     };
-    push();
+    const start = () => { if (!stopped && !acked) push(); };
+    let offReady = () => {};
+    if (isArenaEngineReady()) start();
+    else offReady = subscribeArenaEngineReady(start);
+    // Перезагрузка документа iframe — доталкиваем реплей вне очереди 500мс.
+    frameLoadListeners.add(push);
+    const offMsg = onEngineMessage((d) => {
+      if (d && d.type === 'ba:battleStarted' && (!d.nonce || d.nonce === replay.nonce)) {
+        acked = true;
+        clearTimeout(pushTimer);
+        clearTimeout(watchdog1);
+        clearTimeout(watchdog2);
+      }
+    });
+    watchdog1 = setTimeout(() => {
+      if (acked || stopped) return;
+      recreateEngineFrame(); // документ не отвечает — выбрасываем и собираем заново
+    }, 30000);
+    watchdog2 = setTimeout(() => {
+      if (acked || stopped) return;
+      setEngineError(true);
+    }, 60000);
     return () => {
-      clearTimeout(timer);
+      stopped = true;
+      clearTimeout(pushTimer);
+      clearTimeout(watchdog1);
+      clearTimeout(watchdog2);
+      frameLoadListeners.delete(push);
+      offReady();
+      offMsg();
       showEngine(false);
     };
-  }, [useDetached, replay]);
+  }, [useDetached, replay, deliveryNonce]);
 
   useEffect(() => {
     const onMsg = (ev) => {
       const d = ev && ev.data;
+      // Роутим сигналы движка в модульное рукопожатие (ba:ready → engineReady,
+      // ba:battleStarted → ack цикла доставки).
+      dispatchEngineMessage(d);
       if (d && d.type === 'ba:battleEnded') {
         // пауза, чтобы досмотреть добивание, затем — панель исхода
         setTimeout(() => setDone(true), 1200);
@@ -241,6 +387,20 @@ export default function ArenaBattleView({
             allow="autoplay"
           />
         )}
+
+      {engineError && !done && (
+        <div className="arena-engine-error" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, background: 'rgba(12,14,20,0.94)', zIndex: 6, padding: 24, textAlign: 'center' }}>
+          <p className="arena-engine-error__text" style={{ margin: 0 }}>
+            {t('battleScene.engineError')}
+          </p>
+          <button type="button" className="btn btn-gold arena-engine-error__retry" onClick={retryEngine}>
+            ⟳ {t('battleScene.engineRetry')}
+          </button>
+          <button type="button" className="btn btn-ghost arena-engine-error__back" onClick={onBackToArena || onDone}>
+            {backLabel || t('battleScene.backArena')}
+          </button>
+        </div>
+      )}
 
       {done && (
         <div className="battle-result-overlay" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', pointerEvents: 'none' }}>
