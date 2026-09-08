@@ -1,0 +1,106 @@
+import React from 'react';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { render, act, screen } from '@testing-library/react';
+import { I18nProvider } from '../i18n';
+import ArenaBattleView, { __resetArenaEngineForTests, isArenaEngineReady } from './ArenaBattleView';
+
+// Рукопожатие готовности движка: реплей не уходит в iframe до ba:ready,
+// переотправляется до ack ba:battleStarted; watchdog пересоздаёт движок и
+// вместо вечного чёрного экрана показывает оверлей с «Повторить».
+
+function mkBattleResult() {
+  return {
+    winner: 'A',
+    teamAResult: [
+      { templateId: 'ba_dawnguard', combatantId: 'A-a-0' },
+      { templateId: 'ba_silverwind', combatantId: 'A-b-1' },
+    ],
+    teamBResult: [
+      { templateId: 'ba_inferno', combatantId: 'B-c-0' },
+      { templateId: 'ba_timewarden', combatantId: 'B-d-1' },
+    ],
+    log: [
+      { actionType: 'attack', kind: 'attack', attackerId: 'A-a-0', targetId: 'B-c-0', damage: 42, round: 1 },
+    ],
+  };
+}
+
+const engineFrame = () => document.querySelector('.arena-engine-host iframe');
+const sendToWindow = (data) => act(() => {
+  window.dispatchEvent(new MessageEvent('message', { data }));
+});
+
+function renderView() {
+  return render(
+    <I18nProvider initialLocale="ru">
+      <ArenaBattleView battleResult={mkBattleResult()} outcomeContext={{ mode: 'dungeon', floor: 1 }} onDone={() => {}} />
+    </I18nProvider>,
+  );
+}
+
+describe('ArenaBattleView — рукопожатие движка (чёрный экран)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    __resetArenaEngineForTests();
+  });
+  afterEach(() => {
+    __resetArenaEngineForTests();
+    vi.useRealTimers();
+  });
+
+  it('реплей не уходит до ba:ready, уходит после, останавливается по ack', () => {
+    renderView();
+    const frame = engineFrame();
+    expect(frame).toBeTruthy();
+    const posts = [];
+    frame.contentWindow.postMessage = (msg) => posts.push(msg);
+
+    // Движок молчит — реплей не отправляется, флаг готовности не поднят.
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(posts.filter((m) => m.type === 'ba:replay')).toHaveLength(0);
+    expect(isArenaEngineReady()).toBe(false);
+
+    // Движок поднялся и сигналит готовность → реплей уходит, дальше — ретраи до ack.
+    sendToWindow({ type: 'ba:ready' });
+    expect(isArenaEngineReady()).toBe(true);
+    act(() => { vi.advanceTimersByTime(1200); });
+    const replays = posts.filter((m) => m.type === 'ba:replay');
+    expect(replays.length).toBeGreaterThanOrEqual(2); // старт + переотправка раз в 500мс
+    expect(replays[0].teamL).toEqual(['dawnguard', 'silverwind']);
+    expect(replays[0].nonce).toBeTruthy();
+
+    // ack со своим nonce → переотправки прекращаются.
+    const nonce = replays[0].nonce;
+    const before = posts.length;
+    sendToWindow({ type: 'ba:battleStarted', replay: true, nonce });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(posts.length).toBe(before);
+  });
+
+  it('watchdog: 30с без ack → движок пересоздан, 60с → оверлей с «Повторить»', () => {
+    renderView();
+    const firstFrame = engineFrame();
+    sendToWindow({ type: 'ba:ready' }); // доставка пошла, но ack не приходит
+
+    act(() => { vi.advanceTimersByTime(30000); });
+    const secondFrame = engineFrame();
+    expect(secondFrame).not.toBe(firstFrame);
+    expect(secondFrame.src).toContain('retry=1');
+
+    act(() => { vi.advanceTimersByTime(30000); });
+    expect(screen.getByText(/Бой не загрузился/)).toBeTruthy();
+    expect(screen.getByText(/Повторить/)).toBeTruthy();
+  });
+
+  it('«Повторить» пересоздаёт движок и прячет оверлей', () => {
+    renderView();
+    sendToWindow({ type: 'ba:ready' });
+    act(() => { vi.advanceTimersByTime(60000); });
+    expect(screen.getByText(/Бой не загрузился/)).toBeTruthy();
+
+    const before = engineFrame();
+    act(() => { screen.getByText(/Повторить/).click(); });
+    expect(screen.queryByText(/Бой не загрузился/)).toBeNull();
+    expect(engineFrame()).not.toBe(before);
+  });
+});

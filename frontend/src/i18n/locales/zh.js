@@ -2726,6 +2726,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     bossAttackDone: '⚔️ 攻击结束',
     skip: '跳过',
     upgradeTeam: '强化队伍',
+    engineError: '战斗加载失败。请检查网络后重试。',
+    engineRetry: '重试',
   },
   ui: {
     room: { builders: '建筑工', upgrades: '升级', display: '展示', institute: '研究院', altar: '祭坛', forge: '铁匠铺', shop: '商店', market: '市场' },
@@ -3151,6 +3153,15 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     errImageLarge: '图片过大——请选择更简单的图片',
     avatarUpdated: '头像已更新',
     errAvatarUpload: '无法上传头像',
+  },
+  // 作为关卡首领的神话英雄名称（pve-bosses.js，nameKey heroName.<heroId>）。
+  // 其余英雄名称取自目录。
+  heroName: {
+    ba_dragonlord: '永恒之焰·瓦伊特拉克斯',
+    ba_tempestgod: '风暴王冠·泽菲罗斯',
+    ba_chaos: '湮灭者·祖尔马伦',
+    ba_phoenix: '不灭之焰·奥蕾莉亚',
+    ba_gaia: '永恒绽放·盖亚',
   },
   // 1.8.2：后端怪物/首领名称与技能（pve-monsters.js、pve-bosses.js）——
   // nameKey monster.name.<id>，skillNameKey monster.skill.<id>.<slot>。

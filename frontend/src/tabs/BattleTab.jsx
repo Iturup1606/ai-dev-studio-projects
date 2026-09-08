@@ -18,7 +18,7 @@ import BattleTeamPowerPanel from '../components/BattleTeamPowerPanel';
 import ResourceRewardLine from '../components/ResourceRewardLine';
 import BattleEnergyBadge, { formatLeft, useCountdown } from '../components/BattleEnergyBadge';
 import PvpSeasonPanel from '../components/PvpSeasonPanel';
-import ArenaBattleView, { canRenderInArena, warmArenaEngine } from '../components/ArenaBattleView';
+import ArenaBattleView, { canRenderInArena, warmArenaEngine, prefersArenaEngine, useArenaEngineReady } from '../components/ArenaBattleView';
 import PvpOpponentList from '../components/PvpOpponentList';
 import DisabledCtaHint, {
   pveFightDisabledReason,
@@ -110,12 +110,7 @@ export function BattleAnimationView(props) {
   // Опт-аут (нативный рендер): ?arenaEngine=0 или localStorage aob_arena_engine='0'.
   // Бои с монстрами/боссами без пары в battle-arena сами уходят в фолбэк
   // (canRenderInArena === false).
-  let useArena = true;
-  try {
-    const qp = new URLSearchParams(window.location.search);
-    if (qp.get('arenaEngine') === '0' || window.localStorage.getItem('aob_arena_engine') === '0') useArena = false;
-  } catch (_) { /* no-op */ }
-  if (useArena && canRenderInArena(props.battleResult)) {
+  if (prefersArenaEngine() && canRenderInArena(props.battleResult)) {
     return (
       <Suspense fallback={<div className="battle-scene battle-scene--loading" aria-busy="true" />}>
         <ArenaBattleView {...props} fmt={fmt} />
@@ -641,15 +636,28 @@ export default function BattleTab({
   // Авто-старт следующего боя после «дальше»/«повтор»: как только preview этажа
   // готов — запускаем бой, минуя экран выбора. Если бой недоступен (нет энергии,
   // этаж заблокирован, ошибка загрузки) — снимаем флаг и показываем экран выбора.
+  //
+  // Авто-старт ждёт готовности движка (ba:ready): бой, начатый до поднятия
+  // iframe-движка, на медленной сети давал чёрный экран — реплей тонул в ещё не
+  // зарегистрированном слушателе. Ждём не дольше 10с: дальше запускаем, цикл
+  // переотправок в ArenaBattleView догонит движок сам. Ручная кнопка «В бой»
+  // не гейтится — рукопожатие покрывает и ранний ответ.
+  const arenaEngineReady = useArenaEngineReady();
+  const engineWaitStartRef = useRef(0);
   useEffect(() => {
-    if (!autoAdvance || battleResult || battleMode !== 'monsters') return;
+    if (!autoAdvance || battleResult || battleMode !== 'monsters') { engineWaitStartRef.current = 0; return; }
     if (pvePreviewError) { setAutoAdvance(false); return; }
     if (!pvePreview) return; // preview ещё грузится — ждём
     if (pveFightDisabled) { setAutoAdvance(false); return; }
+    if (prefersArenaEngine() && !arenaEngineReady) {
+      if (!engineWaitStartRef.current) engineWaitStartRef.current = Date.now();
+      if (Date.now() - engineWaitStartRef.current < 10000) return; // движок ещё не поднялся — ждём сигнал
+    }
+    engineWaitStartRef.current = 0;
     setAutoAdvance(false);
     onPve(null, selectedFloor, pvePreview.battleId);
   }, [autoAdvance, battleResult, battleMode, pvePreview, pvePreviewError,
-    pveFightDisabled, selectedFloor, onPve]);
+    pveFightDisabled, selectedFloor, onPve, arenaEngineReady]);
 
   if (battleMode === 'world') {
     return (

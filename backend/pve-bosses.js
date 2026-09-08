@@ -41,7 +41,7 @@ function mythicBossDefForFloor(floor) {
     templateId: id,
     isHero: true,
     name: h.name,
-    nameKey: null,                         // имя мифика клиент берёт из hero-i18n
+    nameKey: `heroName.${id}`,               // имя мифика — из heroName i18n (фолбэк — name)
     element: h.backendElement || h.element || 'neutral',
     role: h.combatRole || 'attacker',
     base,
@@ -347,9 +347,20 @@ function buildSuperMonsterTeam(floor, teamAvgLevel = 5, now = Date.now(), opts =
     image: def.isHero ? def.image : bossStanceImage(def.templateId),
     skills: def.skills.map(s => ({
       ...s,
-      damagePct: s.damagePct ?? skillDamagePctBySlot[s.slot] ?? 140,
-      healPct: s.healPct ?? 0,
-      cooldown: s.cooldown ?? skillCdBySlot[s.slot] ?? 3,
+      // Мифик-босс: личность героя (арт/имя/стихия/эффекты навыков) остаётся,
+      // но ЧИСЛА кита — бюджет старого монстрового шаблона. Геройские значения
+      // (первичка 200%/cd2 против монстровых 150%/cd3, хил и ревайв у
+      // phoenix/gaia) давали рубежу +78% DPS и превращали босс-этаж в стену:
+      // винрейт стартового отряда F10 упал 100% → 9% (бисект по коммитам —
+      // слом ровно на вводе мифик-боссов). Приведение только суммы базы
+      // (выше) бюджет урона не держало — держим и его.
+      damagePct: def.isHero
+        ? (skillDamagePctBySlot[s.slot] ?? 140)
+        : (s.damagePct ?? skillDamagePctBySlot[s.slot] ?? 140),
+      healPct: def.isHero ? 0 : (s.healPct ?? 0),
+      cooldown: def.isHero
+        ? (skillCdBySlot[s.slot] ?? 3)
+        : (s.cooldown ?? skillCdBySlot[s.slot] ?? 3),
       level: s.unlockLevel <= skillLvl ? skillLvl : 0,
     })),
   }];
