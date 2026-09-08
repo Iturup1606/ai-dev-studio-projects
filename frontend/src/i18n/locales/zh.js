@@ -2509,6 +2509,18 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     universal: { strength: '属性均衡，无明显弱点', tip: '很好地填补小队中任何缺失的位置' },
     attacker: { strength: '正面交锋中的高伤害', tip: '需要保护才能有时间打出伤害' },
   },
+  leadership: {
+    aura: {
+      mage: '担任队长的法师：全队伤害额外 +{n}%',
+      cavalry: '担任队长的骑兵：全队伤害额外 +{n}%',
+      assassin: '担任队长的刺客：全队伤害额外 +{n}%',
+      archer: '担任队长的弓手：全队伤害额外 +{n}%，受到伤害额外 −{d}%',
+    },
+    bond: {
+      tank: '队长依靠：自身与队长受到伤害额外 −{n}%',
+      support: '队长依靠：自身与队长伤害额外 +{n}%',
+    },
+  },
   skillTax: {
     type: { active: '主动', passive: '被动' },
     school: {

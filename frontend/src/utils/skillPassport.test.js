@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest';
 import cfg from '../../../shared/heroes-config.json';
 import passivesTable from '../../../shared/passives.json';
-import { passiveMechanicChip, skillTaxonomy } from './skillStats';
+import { passiveMechanicChip, skillTaxonomy, leadershipChip } from './skillStats';
 import ru from '../i18n/locales/ru.js';
 
 const passiveSkills = cfg.heroes
@@ -60,5 +60,30 @@ describe('паспорт навыка и механика пассивки', () 
       expect(ru.skillTax.school[tax.school]).toBeTruthy();
       expect(ru.skillTax.target[tax.target]).toBeTruthy();
     }
+  });
+
+  it('в пассивке снизу есть строка про роль в отряде — у каждого героя своя', () => {
+    // Заказ владельца: у ведущих — «дополнительно всему отряду», у остальных —
+    // «дополнительно себе и ведущему». Механика в бою была всегда
+    // (combat-engine applyCommanderAura), но на карточке её не было ни строкой.
+    const seen = new Set();
+    for (const { hero, skill } of passiveSkills) {
+      const role = (hero.combatRole || '').toLowerCase();
+      const chip = leadershipChip(skill, { role });
+      expect(chip, `${hero.heroId} (${role}): нет строки про роль в отряде`).toBeTruthy();
+      const tpl = chip.labelKey.split('.').reduce((a, k) => a?.[k], ru);
+      expect(tpl, `нет текста для ${chip.labelKey}`).toBeTruthy();
+      seen.add(chip.labelKey);
+    }
+    // Роли дают разные строки — иначе она снова читается как «у всех одно и то же».
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+  });
+
+  it('числа командирской строки — из таблицы, по которой считает бой', () => {
+    const lead = passivesTable.leadership;
+    expect(leadershipChip({}, { role: 'cavalry' }).labelParams.n)
+      .toBe(Math.round(lead.aura.cavalry.atk * 100));
+    expect(leadershipChip({}, { role: 'tank' }).labelParams.n)
+      .toBe(Math.round(lead.bond.tank.def * 100));
   });
 });

@@ -528,7 +528,8 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
       {skills.map((s) => {
         const locked = hero.level < s.unlockLevel;
         const expanded = expandedSlot === s.slot;
-        const chips = skillStatChips(s);
+        const heroRole = String(hero.combatRole || hero.role || '').toLowerCase();
+        const chips = skillStatChips(s, { role: heroRole });
         // Текст навыка — через i18n (nameKey/descKey из конфига), иконка и
         // поведение по-прежнему считаются от английских s.name/s.desc.
         const descText = heroSkillText(s, 'desc', t);
@@ -556,7 +557,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                     одинаково — «Наносит N% урона», и только число разное
                     (жалоба «все навыки как будто одинаковые»). */}
                 {(() => {
-                  const tax = skillTaxonomy(s, { role: String(hero.combatRole || hero.role || '').toLowerCase() });
+                  const tax = skillTaxonomy(s, { role: heroRole });
                   return (
                     <div className="skill-tax" aria-label={t('heroes.skillPassport')}>
                       <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillTax.type.${tax.type}`)}</span>
@@ -591,7 +592,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                     <div className="skill-levels" aria-label={t('heroes.skillLevelsTitle')}>
                       <p className="skill-levels__title">{t('heroes.skillLevelsTitle')}</p>
                       {Array.from({ length: SKILL_MAX_LEVEL }, (_, i) => i + 1).map((lv) => {
-                        const lvChips = skillStatChips({ ...s, level: lv });
+                        const lvChips = skillStatChips({ ...s, level: lv }, { role: heroRole });
                         const isCurrent = curLevel === lv;
                         const isNext = !maxed && lv === curLevel + 1;
                         return (

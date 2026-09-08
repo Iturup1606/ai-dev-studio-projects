@@ -3,6 +3,7 @@
 import passivesTable from '../../../shared/passives.json';
 
 const PASSIVE_DEFS = passivesTable.passives;
+const LEADERSHIP = passivesTable.leadership;
 
 const TEAM_HEAL_RE = /аур|команд|всех|союзник|team|party|отряд/i;
 const MARK_RE = /метк|печат|mark|охот|слабост/i;
@@ -463,7 +464,37 @@ export function passiveMechanicChip(skill) {
   }
 }
 
-export function skillPassiveChips(skill) {
+/**
+ * ВТОРАЯ СТРОКА ПАССИВКИ: что герой даёт отряду по своей роли (2.1.x).
+ *
+ * Заказ владельца по референсу: у командиров — «ведущий такой-то роли:
+ * дополнительно столько-то всему отряду», у остальных — «дополнительно себе и
+ * командиру». В бою это работало с самого начала (combat-engine
+ * applyCommanderAura), но на карточке не было ни строкой: игрок не знал, что
+ * роль героя вообще меняет отряд.
+ *
+ * Числа — из shared/passives.json (leadership), оттуда же их берёт бой.
+ */
+export function leadershipChip(skill, { role } = {}) {
+  const r = String(role || '').toLowerCase();
+  if (!r) return null;
+  const aura = LEADERSHIP.aura[r];
+  const bond = LEADERSHIP.bond[r];
+  const src = aura || bond;
+  if (!src) return null;
+  const pct = (v) => Math.round((Number(v) || 0) * 100);
+  if (!src.atk && !src.def) return null;
+  // Ключ на роль целиком: название роли внутри фразы склоняется по-своему в
+  // каждом языке, собирать её из кусков — верный способ получить кривой текст.
+  return {
+    key: 'leadership',
+    icon: aura ? '🏳️' : '🤝',
+    labelKey: `leadership.${aura ? 'aura' : 'bond'}.${r}`,
+    labelParams: { n: pct(src.atk || src.def), d: pct(src.def) },
+  };
+}
+
+export function skillPassiveChips(skill, { role } = {}) {
   const b = inferSkillBehavior(skill);
   if (!b.passive) return [];
   // Уровень навыка усиливает пассивку той же шкалой, что и активные умения
@@ -496,11 +527,13 @@ export function skillPassiveChips(skill) {
   push('passiveSpd', '💨', 'skillChip.passiveSpd', (n) => `Скорость +${n}%`, Number(b.passiveSpd) || 0);
   push('passiveCrit', '💥', 'skillChip.passiveCrit', (n) => `Крит +${n}%`, Number(b.passiveCrit) || 0);
   chips.push({ key: 'passive', icon: '♾️', label: 'Пассивно', labelKey: 'skillChip.passive', dim: true });
+  const lead = leadershipChip(skill, { role });
+  if (lead) chips.push(lead);
   return chips;
 }
 
 export function skillStatChips(skill, context) {
-  const passive = skillPassiveChips(skill);
+  const passive = skillPassiveChips(skill, { role: context?.role });
   if (passive.length) return passive;
   const s = skillCombatStats(skill);
   const chips = [];

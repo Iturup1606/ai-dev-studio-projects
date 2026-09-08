@@ -2511,6 +2511,18 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     universal: { strength: 'Balanced stats with no obvious weaknesses', tip: 'Covers any missing role in the squad well' },
     attacker: { strength: 'High damage in a direct clash', tip: 'Needs cover to have time to deal its damage' },
   },
+  leadership: {
+    aura: {
+      mage: 'Leading Mage: +{n}% damage for the whole squad in addition',
+      cavalry: 'Leading Cavalry: +{n}% damage for the whole squad in addition',
+      assassin: 'Leading Assassin: +{n}% damage for the whole squad in addition',
+      archer: 'Leading Archer: +{n}% damage and −{d}% incoming damage for the whole squad in addition',
+    },
+    bond: {
+      tank: 'Leader\u2019s anchor: −{n}% incoming damage for self and the leader in addition',
+      support: 'Leader\u2019s anchor: +{n}% damage for self and the leader in addition',
+    },
+  },
   skillTax: {
     type: { active: 'Active', passive: 'Passive' },
     school: {

@@ -357,20 +357,15 @@ function skillRarityMult(rarity) {
 // (commanderDmgMult), def — passiveDefPct (снижение входящего). Оба НЕ входят в
 // estimateBattlerPower и кап DoT, поэтому отображаемая мощь и «единая мощь»
 // (squadPowers === powerA) остаются согласованными — иначе бой врал бы про силу.
-const COMMANDER_AURA = {
-  mage: { atk: 0.10 },              // магическое командование
-  cavalry: { atk: 0.12 },          // натиск
-  assassin: { atk: 0.10 },         // клинок лидера
-  archer: { atk: 0.08, def: 0.08 }, // залповая слаженность + строй
-};
+// 2.1.x: числа переехали в shared/passives.json (leadership.aura) — карточка
+// героя показывает эту строку в пассивке, и брать её ей больше неоткуда, кроме
+// как из таблицы, по которой считает бой.
+const COMMANDER_AURA = require('../shared/passives.json').leadership.aura;
 // Бонд опоры (заказ владельца: «у лекарей, саппортов, танков — увеличивает себе
 // и командиру атаку или защиту»). Интринзик, у КАЖДОГО танка/саппорта, поэтому в
 // системе командира участвуют все герои, а не только те 6, у кого есть бафф-навык.
 // Разные роли — разные способности: танк даёт защиту, саппорт — атаку.
-const BOND_BUFF = {
-  tank: { def: 0.10 },     // танк укрепляет себя и командира
-  support: { atk: 0.10 },  // саппорт усиливает атаку себе и командиру
-};
+const BOND_BUFF = require('../shared/passives.json').leadership.bond;
 function applyBuffTo(f, buff) {
   if (!f || !buff) return;
   if (buff.atk) f.commanderDmgMult = (Number(f.commanderDmgMult) || 1) * (1 + buff.atk);
@@ -3266,6 +3261,8 @@ module.exports = {
   SKILL_SPLASH_LEVEL,
   SKILL_DAMAGE_LEVELS,
   PASSIVE_DEFS,
+  COMMANDER_AURA,
+  BOND_BUFF,
   SKILL_DAMAGE_CAP_MULT,
   SKILL_DEEP_CAP_MULT,
   SKILL_MAX_LEVEL,
