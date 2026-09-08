@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState, useMemo } from 'react';
 import { api } from '../utils/api';
 import { heroThumbSrc } from '../data/heroesCatalog';
+import { warmArenaEngine } from './ArenaBattleView';
 import { useI18n } from '../i18n';
 import GameButton from './GameButton';
 import { squadMiningReason } from './DisabledCtaHint';
@@ -30,6 +31,17 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
   }, [userId, t]);
 
   useEffect(() => { if (open && !data) load(); }, [open, data, load]);
+
+  // Прогрев спрайтов арены (2.1.x). Список соперников уже несёт их составы —
+  // греем движок, пока игрок выбирает цель. Раньше прогрев стоял только в
+  // подземелье, и PvP уходил в бой с холодным движком (чёрный экран).
+  const warmKey = useMemo(
+    () => (data?.opponents || [])
+      .flatMap((o) => (o.heroes || []).map((h) => h.templateId))
+      .filter(Boolean).slice(0, 12).join(','),
+    [data],
+  );
+  useEffect(() => { if (warmKey) warmArenaEngine(warmKey.split(',')); }, [warmKey]);
 
   const attack = useCallback(async (opponentId) => {
     setPendingId(opponentId);

@@ -2777,6 +2777,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     bossAttackDone: '⚔️ 攻击结束',
     skip: '跳过',
     upgradeTeam: '强化队伍',
+    loading: '正在载入战斗…',
     engineError: '战斗加载失败。请检查网络后重试。',
     engineRetry: '重试',
   },

@@ -1209,6 +1209,15 @@ export function WorldDetail({ world, worldIdx, userId, progress, mapDailyAttempt
 
   const enemyPreview = stagePreview?.enemies || [];
 
+  // Прогрев спрайтов боя (2.1.x). Раньше он стоял ТОЛЬКО в подземелье, и башня,
+  // карта мира и PvP уходили в бой с холодным движком — 3.2 МБ листов после
+  // нажатия «В бой». Состав известен уже здесь, из превью этажа/этапа.
+  const mapWarmKey = useMemo(
+    () => enemyPreview.map((e) => e?.templateId).filter(Boolean).join(','),
+    [enemyPreview],
+  );
+  useEffect(() => { if (mapWarmKey) warmArenaEngine(mapWarmKey.split(',')); }, [mapWarmKey]);
+
   // 1.9.39: карты независимы, у каждой свои 1–10. Старые снапшоты приходят с
   // -1 у второй и третьей карты (наследие цепочки «пройди предыдущую») —
   // приводим к 0, иначе открытая по уровню героя карта выглядит запертой.
@@ -1430,6 +1439,17 @@ export function TowerTab({
   }, [userId, selectedFloor, towerResult, floorPreviewRetry, t]);
 
   const enemyPreview = floorPreview?.enemies || [];
+
+  // Прогрев спрайтов боя (2.1.x). Раньше он стоял ТОЛЬКО в подземелье, и башня,
+  // карта мира и PvP уходили в бой с холодным движком — 3.2 МБ листов после
+  // нажатия «В бой». Состав известен уже здесь, из превью этажа/этапа.
+  // battleTeam здесь — uid'ы героев, а движку нужны templateId: сопоставляем
+  // через ростер, иначе прогрев греет пустоту.
+  const towerWarmKey = useMemo(() => [
+    ...(battleTeam || []).map((uid) => (heroes || []).find((h) => h.uid === uid)?.templateId),
+    ...enemyPreview.map((e) => e?.templateId),
+  ].filter(Boolean).join(','), [battleTeam, heroes, enemyPreview]);
+  useEffect(() => { if (towerWarmKey) warmArenaEngine(towerWarmKey.split(',')); }, [towerWarmKey]);
 
   const maxUnlocked = towerFloor + 1; // следующий доступный этаж
   const floors = Array.from({ length: Math.max(TOWER_VISIBLE_RANGE, maxUnlocked + 5) }, (_, i) => i + 1)

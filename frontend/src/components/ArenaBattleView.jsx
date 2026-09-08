@@ -31,7 +31,7 @@ const toBa = (templateId) => arenaIdMap[templateId] || String(templateId || '').
  * z-index. Контейнер боя в этом режиме делаем прозрачным (класс ниже), чтобы
  * сцена была видна, а кнопки/панель исхода остались поверх.
  */
-const ENGINE_SRC = '/arena/index.html?embedded=1&replay=1&v=2';
+const ENGINE_SRC = '/arena/index.html?embedded=1&replay=1&v=3';
 let engineHost = null;
 let engineFrame = null;
 let engineRetry = 0;
@@ -146,6 +146,24 @@ function showEngine(on) {
  * Прогрев спрайтов состава ДО входа в бой — зовём с экрана выбора этажа, пока
  * игрок читает список врагов. К моменту «В бой» картинки уже декодированы.
  */
+/**
+ * Поднять движок ЗАРАНЕЕ, в простое (2.1.x).
+ *
+ * iframe создавался при первом бое: до первого кадра игрок ждал внешний
+ * telegram-web-app.js, index.html, engine.js и heroes.js — почти полмегабайта
+ * скриптов, и всё это ПОСЛЕ нажатия «В бой». Теперь документ поднимается,
+ * пока игрок ходит по городу, и к бою уже готов принимать реплей.
+ *
+ * Зовём из простоя (requestIdleCallback), чтобы не мешать первой отрисовке
+ * самого приложения.
+ */
+export function prewarmArenaEngine() {
+  if (typeof window === 'undefined' || engineFrame) return;
+  const boot = () => { try { ensureEngineFrame(); } catch (_) {} };
+  if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(boot, { timeout: 4000 });
+  else setTimeout(boot, 1500);
+}
+
 export function warmArenaEngine(templateIds) {
   const ids = (templateIds || []).map((id) => toBa(id)).filter(Boolean);
   if (!ids.length) return;
@@ -201,7 +219,17 @@ export default function ArenaBattleView({
   // вечного чёрного экрана показываем оверлей с «Повторить»/«Назад».
   const [engineError, setEngineError] = useState(false);
   const [deliveryNonce, setDeliveryNonce] = useState(0);
-  useEffect(() => { setEngineError(false); }, [battleResult]);
+  /**
+   * Первый кадр боя ещё не нарисован (2.1.x).
+   *
+   * Раньше iframe показывался сразу, а движок в это время качал мегабайты
+   * спрайтов — и игрок смотрел ЧЁРНЫЙ ПРЯМОУГОЛЬНИК, не отличая загрузку от
+   * поломки. Теперь на это время сверху лежит заставка со счётчиком: вход в
+   * бой мгновенный визуально, а сцена проступает, как только движок сообщит
+   * ba:battleFirstFrame.
+   */
+  const [firstFrame, setFirstFrame] = useState(false);
+  useEffect(() => { setEngineError(false); setFirstFrame(false); }, [battleResult]);
   const retryEngine = () => {
     setEngineError(false);
     recreateEngineFrame();
@@ -272,10 +300,10 @@ export default function ArenaBattleView({
     // /arena/index.html саму SPA (город) — и браузеры успели закешировать её под
     // этим URL. Бамп версии меняет URL и заставляет взять свежий движок, а не
     // протухший SPA из HTTP-кеша. Бампить при замене arena/index.html или движка.
-    if (replay) return '/arena/index.html?embedded=1&replay=1&v=2';
+    if (replay) return '/arena/index.html?embedded=1&replay=1&v=3';
     const A = (battleResult?.teamAResult || []).map((u) => toBa(u.templateId)).filter(Boolean);
     const B = (battleResult?.teamBResult || []).map((u) => toBa(u.templateId)).filter(Boolean);
-    const q = new URLSearchParams({ embedded: '1', teamL: A.join(','), teamR: B.join(','), speed: String(speedRef.current), v: '2' });
+    const q = new URLSearchParams({ embedded: '1', teamL: A.join(','), teamR: B.join(','), speed: String(speedRef.current), v: '3' });
     return `/arena/index.html?${q.toString()}`;
   }, [battleResult, replay]);
 
@@ -327,6 +355,9 @@ export default function ArenaBattleView({
     // Перезагрузка документа iframe — доталкиваем реплей вне очереди 500мс.
     frameLoadListeners.add(push);
     const offMsg = onEngineMessage((d) => {
+      if (d && d.type === 'ba:battleFirstFrame' && (!d.nonce || d.nonce === replay.nonce)) {
+        setFirstFrame(true);   // сцена нарисована — снимаем заставку загрузки
+      }
       if (d && d.type === 'ba:battleStarted' && (!d.nonce || d.nonce === replay.nonce)) {
         acked = true;
         clearTimeout(pushTimer);
@@ -360,6 +391,7 @@ export default function ArenaBattleView({
       // Роутим сигналы движка в модульное рукопожатие (ba:ready → engineReady,
       // ba:battleStarted → ack цикла доставки).
       dispatchEngineMessage(d);
+      if (d && d.type === 'ba:battleFirstFrame') setFirstFrame(true);
       if (d && d.type === 'ba:battleEnded') {
         // пауза, чтобы досмотреть добивание, затем — панель исхода
         setTimeout(() => setDone(true), 1200);
@@ -387,6 +419,24 @@ export default function ArenaBattleView({
             allow="autoplay"
           />
         )}
+
+      {!firstFrame && !engineError && !done && (
+        <div
+          className="arena-battle-loading"
+          style={{
+            position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
+            alignItems: 'center', justifyContent: 'center', gap: 14,
+            background: 'radial-gradient(120% 90% at 50% 30%, #1a130c 0%, #0b0806 75%)',
+            zIndex: 5, pointerEvents: 'none',
+          }}
+          aria-live="polite"
+        >
+          <div className="arena-battle-loading__spinner" aria-hidden />
+          <p className="arena-battle-loading__text" style={{ margin: 0 }}>
+            {t('battleScene.loading')}
+          </p>
+        </div>
+      )}
 
       {engineError && !done && (
         <div className="arena-engine-error" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, background: 'rgba(12,14,20,0.94)', zIndex: 6, padding: 24, textAlign: 'center' }}>

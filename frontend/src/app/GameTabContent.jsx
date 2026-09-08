@@ -2,6 +2,7 @@ import React, { Suspense, useEffect } from 'react';
 import { CastleHubScreen, AltarPanel, CastleRoomShell, QueueTimer, CastleUpgradesSection, CastleDisplaySection, InstituteSection } from '../tabs/CastleTab';
 import { canShowDailyLogin } from './appConstants';
 import { CASTLE_ROOMS } from './gameUiShared';
+import { prewarmArenaEngine } from '../components/ArenaBattleView';
 import { uiAsset } from '../utils/imageAssets';
 import { TAB_ICONS } from '../constants/tabIcons';
 import { api } from '../utils/api.js';
@@ -39,6 +40,12 @@ function RedirectToTown({ onRedirect }) {
 }
 
 export default function GameTabContent(props) {
+  // Движок боя поднимаем заранее, в простое: его документ и скрипты (внешний
+  // telegram-web-app.js, index.html, engine.js, heroes.js ≈ 0.5 МБ) грузились
+  // ПОСЛЕ нажатия «В бой» и давали чёрный экран на старте. Прогрев идёт с
+  // любого экрана игры — не только из подземелья.
+  useEffect(() => { prewarmArenaEngine(); }, []);
+
   const { activeEquipmentCatalog, activeSquad, activeTab, avatarRevision, battleBossChestDrop, battleChestDrop, battleCombatReport, battleIsNewFloor, battleMeta, battleMode, battleResult, battleReward, battleTeam, battleTeamSnapshot, bumpAvatarRevision, castleSubView, claimExpedition, claimQuest, claimReturningQuest, claimingQuestId, craftConfig, dailyQuests, displayResources, displaySlots, equipBonus, equipmentCatalog, expedition, expeditionTimeLeft, fightBusy, goToCastleUpgrade, handleStatUpgrade, handleBuyBattles, handleCraft, handleCraftRandom, revealCraftedItem, handleDisplayAssign, handleDestroy, handleExpandBackpack, handleFuse, handleGoldSummon, handleBuyGoldCard, handleLevelUp, handleMapBattle, handleMaterialCraft, handlePve, handlePvp, handleSellEquip, handleShopNavigate, handleSkillUp, handleHeroReset, handlePromoFreeReset, handleStarUp, handleSummon, handleTowerFight, handleUseCrafted, lastPulls, localBonus, lord, lordAvatarSrc, lordNick, lossesDisplay, mapBattleMeta, mapBattleResult, mapProgress, mapWorldUnlock, navigate, navigateTo, onboardingStep, opponentName, power, powerBreakdown, progressGoals, pvpOutcome, reportError, resetMapBattle, resetTerritoryBattle, resetTowerResult, returningClaimingId, setActiveTab, setBattleBossChestDrop, setBattleChestDrop, setBattleCombatReport, setBattleIsNewFloor, setBattleMeta, setBattleMode, setBattleResult, setBattleReward, setBattleTeamSnapshot, setCastleSubView, setDisplaySlots, setLastPulls, setLordNick, setPvpOutcome, setShowDaily, setShowMail, setShowSeasonPass, setSoonModal, setTowerFightError, setUser, startExpedition, t, territoryAttack, territoryAttackBusy, territoryBattleMeta, territoryBattleResult, territoryCollect, territoryCollectAll, territoryExpand, territoryRelease, toggleHeroTeam, updateHeroSquads, towerFightError, towerResult, user, userId, winsDisplay } = props;
 
   let content;

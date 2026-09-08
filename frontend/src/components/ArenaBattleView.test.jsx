@@ -77,6 +77,22 @@ describe('ArenaBattleView — рукопожатие движка (чёрный 
     expect(posts.length).toBe(before);
   });
 
+  it('до первого кадра висит заставка, а не чёрный экран', () => {
+    // Жалоба владельца: «при нажатии на бой должно сразу заходить, а не чёрный
+    // экран». Ack (ba:battleStarted) движок шлёт СРАЗУ, до прогрузки спрайтов —
+    // по нему судить о готовности картинки нельзя. Заставку снимает отдельный
+    // сигнал ba:battleFirstFrame, который движок шлёт после первой отрисовки.
+    renderView();
+    sendToWindow({ type: 'ba:ready' });
+    expect(screen.getByText('Загрузка боя…')).toBeTruthy();
+
+    sendToWindow({ type: 'ba:battleStarted', nonce: null });
+    expect(screen.queryByText('Загрузка боя…'), 'ack приходит до спрайтов — заставку он снимать не должен').toBeTruthy();
+
+    sendToWindow({ type: 'ba:battleFirstFrame', nonce: null });
+    expect(screen.queryByText('Загрузка боя…')).toBeNull();
+  });
+
   it('watchdog: 30с без ack → движок пересоздан, 60с → оверлей с «Повторить»', () => {
     renderView();
     const firstFrame = engineFrame();

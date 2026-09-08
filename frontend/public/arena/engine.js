@@ -351,6 +351,68 @@ function preloadCore() {
 }
 async function preload() { await preloadCore(); }
 
+/**
+ * ОБЯЗАТЕЛЬНОЕ ЯДРО КОНКРЕТНОГО БОЯ (2.1.x).
+ *
+ * preloadCore ждёт ВСЁ: четыре фона (0.8 МБ) и все 23 эффекта (2.9 МБ) —
+ * 3.7 МБ до первого кадра, хотя в бою участвуют шесть героев и десяток
+ * эффектов. Отсюда чёрный экран на телефоне: движок уже показан, а качает
+ * ещё мегабайты.
+ *
+ * Ждём ровно то, что этот бой нарисует: фон текущей ориентации, эффекты по
+ * fxType/статусам ИЗ САМОГО ЛОГА и супер-лист каждого участника. Остальное
+ * догружается в фоне — к следующему бою оно уже в кэше.
+ *
+ * Почему не «просто ничего не ждать»: без листа эффекта drawSheetFrame молча
+ * выходит, и игрок видит бой без взрывов и лечения (жалоба «эффектов нет»,
+ * из-за неё ядро когда-то и сделали блокирующим). Здесь эффекты те же — их
+ * просто меньше.
+ */
+function bgSrcsForNow() {
+  // Ориентацию решает форма контейнера: книжная — вертикальные карты.
+  const portrait = (() => {
+    try { const r = cvs.getBoundingClientRect(); return r.height > r.width; } catch (_) { return false; }
+  })();
+  // Ждём ТОЛЬКО карту текущей ориентации: вторая приедет с остатком ядра, а
+  // поворот телефона в бою — редкость, ради которой не стоит держать игрока
+  // перед чёрным экраном лишние сотни килобайт.
+  const key = portrait ? (BACKGROUNDS[bgKey + '_v'] ? bgKey + '_v' : bgKey) : bgKey;
+  return [BACKGROUNDS[key]].filter(Boolean);
+}
+
+function vfxSrcsForBattle(ids, log) {
+  const names = new Set(['shield', 'heal']);       // щит и лечение рисуются в любом бою
+  for (const ev of log || []) {
+    const f = FXTYPE_SHEET[ev && ev.fxType]; if (f) names.add(f[0]);
+    const a = STATUS_AURA[ev && ev.statusApply]; if (a) names.add(a[0]);
+  }
+  for (const id of ids || []) {
+    const cfg = HERO_FX[id] || THEME_SHEET[SUPER_THEME[id]] || THEME_SHEET.holy;
+    if (cfg && cfg.b) names.add(cfg.b);
+  }
+  return [...names].map((n) => VFX[n] && VFX[n].src).filter(Boolean);
+}
+
+/** Ждём только нужное этому бою. Остаток ядра — отдельно, ПОСЛЕ первого кадра. */
+async function preloadBattleCore(ids, log) {
+  const must = [...new Set([...bgSrcsForNow(), ...vfxSrcsForBattle(ids, log)])];
+  await Promise.all(must.filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImg(s); }));
+}
+
+/**
+ * Догрузка остатка ядра — в простое и только после первого кадра.
+ *
+ * Раньше остаток стартовал сразу после обязательного набора и отбирал канал у
+ * спрайтов участников, которые ещё качались: на телефоне это и есть разница
+ * между «бой пошёл» и «бой пошёл через пять секунд». К следующему бою всё
+ * равно окажется в кэше — торопиться некуда.
+ */
+function preloadCoreRestIdle() {
+  const go = () => { preloadCore().catch(() => {}); };
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 8000 });
+  else setTimeout(go, 2000);
+}
+
 // Догрузка спрайтов конкретных героев (6 участников боя) — только не в кэше.
 // Подошва героя: сколько пустых строк под ногами в кадре листа. Раньше движок
 // брал константу 17 px, но у листов реально 5–15 — все герои проваливались в
@@ -587,9 +649,14 @@ async function launchReplay(payload) {
   if (sp) setSpeed(sp);                          // скорость игрока приходит вместе с реплеем
   TEAM.left = [L[0] || null, L[1] || null, L[2] || null];
   TEAM.right = [R[0] || null, R[1] || null, R[2] || null];
-  // ждём и общие эффекты/фон, и спрайты участников — иначе первые ходы идут без VFX
-  await Promise.all([preloadCore(), preloadHeroes([...L, ...R])]);
+  // Ждём ровно то, что нарисует ЭТОТ бой: фон текущей ориентации, эффекты из
+  // его лога и спрайты шести участников. Остальное ядро едет фоном.
+  await Promise.all([preloadBattleCore([...L, ...R], log), preloadHeroes([...L, ...R])]);
   audioOn(); showView('battle'); restart();     // строит юнитов, сбрасывает бой
+  // Первый кадр готов — фронт снимает заставку загрузки (иначе он не отличает
+  // «движок качает спрайты» от «движок сломался» и держит чёрный экран).
+  try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleFirstFrame', nonce: (payload && payload.nonce) || null }, '*'); } catch (_) {}
+  preloadCoreRestIdle();                        // остальное ядро — уже не мешая бою
   // карта combatantId → юнит (по стороне и порядку)
   const LU = units.filter((u) => u.side === 'left');
   const RU = units.filter((u) => u.side === 'right');
@@ -4158,7 +4225,10 @@ window.showView = showView;
 
 window.addEventListener('DOMContentLoaded', async () => {
   loadProgress();
-  preloadCore();   // фон и эффекты грузим сразу, параллельно с инициализацией
+  // Ядро (фоны + все эффекты, 3.7 МБ) — в ПРОСТОЕ. Движок теперь поднимается
+  // заранее, с экрана города (prewarmArenaEngine), и качать здесь мегабайты
+  // наперегонки с самим приложением незачем: бою хватит своего набора.
+  preloadCoreRestIdle();
   // канвас подстраивается под форму контейнера (поворот телефона, открытие боя)
   layoutStage();
   try {
@@ -4167,7 +4237,54 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch (_) {}
   window.addEventListener('resize', layoutStage);
   window.addEventListener('orientationchange', () => setTimeout(layoutStage, 60));
-  await apiInit();
+
+  // ── МОСТ AGE-OF-BLOOD: поднимаем ПЕРВЫМ, до всего остального ─────────────
+  //
+  // Раньше слушатель message и сигнал ba:ready стояли ПОСЛЕ `await apiInit()`
+  // — сетевого запроса авторизации арены. На серверлесс-бэкенде он отвечает
+  // ~2.5 с (замер на проде), и всё это время реплей от AoB уходил в документ
+  // без слушателя: игрок смотрел чёрный экран ровно столько, сколько шёл
+  // чужой боту запрос. Бою эта авторизация не нужна вовсе — в embedded-режиме
+  // ни город, ни ресурсы не показываются.
+  //
+  // Теперь мост поднимается сразу после layoutStage, а apiInit уходит в фон.
+  const launchBattle = async (teamL, teamR) => {
+    const clean = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((s) => String(s).trim()).filter(Boolean).filter((id) => HERO[id]).slice(0, 3);
+    const L = clean(teamL), R = clean(teamR);
+    if (!L.length || !R.length) return false;
+    TEAM.left = [L[0] || null, L[1] || null, L[2] || null];
+    TEAM.right = [R[0] || null, R[1] || null, R[2] || null];
+    await Promise.all([preloadBattleCore([...L, ...R], []), preloadHeroes([...L, ...R])]);
+    audioOn(); showView('battle'); restart();
+    try { window.parent && window.parent.postMessage({ type: 'ba:battleStarted' }, '*'); } catch (_) {}
+    try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleFirstFrame' }, '*'); } catch (_) {}
+    preloadCoreRestIdle();
+    return true;
+  };
+  window.addEventListener('message', (ev) => {
+    const d = ev && ev.data;
+    if (d && d.type === 'ba:startBattle') launchBattle(d.teamL, d.teamR);
+    else if (d && d.type === 'ba:replay') launchReplay(d);
+    else if (d && d.type === 'ba:setSpeed') setSpeed(d.speed);   // кнопка ускорения в AoB
+    else if (d && d.type === 'ba:skip') skipBattle();             // кнопка «Пропустить» в AoB
+    // Прогрев спрайтов состава ДО нажатия «В бой» (AoB шлёт с экрана этажа).
+    else if (d && d.type === 'ba:warm') warmHeroes([...(d.teamL || []), ...(d.teamR || [])]);
+  });
+  window.BA_startBattle = launchBattle;
+  window.BA_replay = launchReplay;
+  try { if (window.__BA_PENDING_REPLAY) { launchReplay(window.__BA_PENDING_REPLAY); window.__BA_PENDING_REPLAY = null; } } catch (_) {}
+  try {
+    const qp0 = new URLSearchParams(location.search);
+    if (qp0.get('speed')) setSpeed(qp0.get('speed'));   // сохранённая скорость игрока (AoB)
+    if (qp0.has('teamL') && qp0.has('teamR')) launchBattle(qp0.get('teamL'), qp0.get('teamR'));
+  } catch (_) {}
+  // Рукопожатие с ArenaBattleView: слушатель зарегистрирован — движок готов.
+  try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:ready' }, '*'); } catch (_) {}
+
+  // Авторизация арены — в фоне: её ждёт только СВОЙ интерфейс игры (город,
+  // ресурсы, ростер), который в embedded-режиме скрыт целиком.
+  const apiInitP = apiInit();
+  await apiInitP;
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-tip]')) hideTip(); });
   // тап по бейджу статуса в бою — показать что это и что делает
   cvs.addEventListener('click', (e) => {
@@ -4218,41 +4335,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     audioOn(); showView('battle'); restart();
   };
   const tb = document.getElementById('toBattle'); if (tb) tb.onclick = startBattle;
-  // ── МОСТ AGE-OF-BLOOD ──────────────────────────────────────────────
-  // Приём команды извне (URL ?teamL=&teamR= или postMessage) + авто-старт боя.
-  // Id — уже в формате battle-arena (перевод из AoB делает вызывающая сторона).
-  const launchBattle = async (teamL, teamR) => {
-    const clean = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((s) => String(s).trim()).filter(Boolean).filter((id) => HERO[id]).slice(0, 3);
-    const L = clean(teamL), R = clean(teamR);
-    if (!L.length || !R.length) return false;
-    TEAM.left = [L[0] || null, L[1] || null, L[2] || null];
-    TEAM.right = [R[0] || null, R[1] || null, R[2] || null];
-    await Promise.all([preloadCore(), preloadHeroes([...L, ...R])]);
-    audioOn(); showView('battle'); restart();
-    try { window.parent && window.parent.postMessage({ type: 'ba:battleStarted' }, '*'); } catch (_) {}
-    return true;
-  };
-  try {
-    const qp = new URLSearchParams(location.search);
-    if (qp.get('speed')) setSpeed(qp.get('speed'));   // сохранённая скорость игрока (AoB)
-    if (qp.has('teamL') && qp.has('teamR')) launchBattle(qp.get('teamL'), qp.get('teamR'));
-  } catch (_) {}
-  window.addEventListener('message', (ev) => {
-    const d = ev && ev.data;
-    if (d && d.type === 'ba:startBattle') launchBattle(d.teamL, d.teamR);
-    else if (d && d.type === 'ba:replay') launchReplay(d);
-    else if (d && d.type === 'ba:setSpeed') setSpeed(d.speed);   // кнопка ускорения в AoB
-    else if (d && d.type === 'ba:skip') skipBattle();             // кнопка «Пропустить» в AoB
-    // Прогрев спрайтов состава ДО нажатия «В бой» (AoB шлёт с экрана этажа).
-    else if (d && d.type === 'ba:warm') warmHeroes([...(d.teamL || []), ...(d.teamR || [])]);
-  });
-  window.BA_startBattle = launchBattle;
-  window.BA_replay = launchReplay;
-  try { if (window.__BA_PENDING_REPLAY) { launchReplay(window.__BA_PENDING_REPLAY); window.__BA_PENDING_REPLAY = null; } } catch (_) {}
-  // Рукопожатие с ArenaBattleView: слушатель сообщений зарегистрирован — движок
-  // готов принимать реплей. Без этого сигнала реплей, отправленный на медленной
-  // сети до регистрации слушателя, терялся в about:blank (чёрный экран боя).
-  try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:ready' }, '*'); } catch (_) {}
+  // (мост AoB и ba:ready подняты выше — до apiInit)
   checkLoginStreak();
   collectPassiveIncome();
   // вкладки внутри «Герои» (Расстановка / Коллекция)

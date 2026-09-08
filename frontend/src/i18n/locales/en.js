@@ -2779,6 +2779,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     bossAttackDone: '⚔️ Attack complete',
     skip: 'Skip',
     upgradeTeam: 'Strengthen squad',
+    loading: 'Loading battle…',
     engineError: 'The battle could not be loaded. Check your connection and try again.',
     engineRetry: 'Retry',
   },

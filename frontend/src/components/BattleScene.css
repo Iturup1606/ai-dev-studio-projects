@@ -3785,3 +3785,21 @@
     radial-gradient(circle at 50% 0%, rgba(255, 226, 168, 0.2) 0%, rgba(255, 226, 168, 0) 60%),
     linear-gradient(180deg, rgba(61, 42, 21, 0.92) 0%, rgba(27, 17, 8, 0.92) 100%);
 }
+
+/* Заставка входа в бой (2.1.x). Раньше на месте ещё не нарисованной сцены был
+   чёрный прямоугольник: движок качал спрайты, а игрок не понимал, идёт
+   загрузка или всё сломалось. */
+.arena-battle-loading__spinner {
+  width: 42px; height: 42px; border-radius: 50%;
+  border: 3px solid rgba(201, 161, 90, 0.25);
+  border-top-color: #f0d78a;
+  animation: arena-battle-spin 0.9s linear infinite;
+}
+.arena-battle-loading__text {
+  color: #e8dcc0; font-size: 14px; letter-spacing: 0.04em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+@keyframes arena-battle-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .arena-battle-loading__spinner { animation-duration: 2.4s; }
+}
