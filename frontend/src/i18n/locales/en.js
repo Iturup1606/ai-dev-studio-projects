@@ -2514,9 +2514,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   leadership: {
     aura: {
       mage: 'Leading Mage: +{n}% damage for the whole squad in addition',
-      cavalry: 'Leading Cavalry: +{n}% damage for the whole squad in addition',
-      assassin: 'Leading Assassin: +{n}% damage for the whole squad in addition',
-      archer: 'Leading Archer: +{n}% damage and −{d}% incoming damage for the whole squad in addition',
+      attacker: 'Leading Attacker: +{n}% damage for the whole squad in addition',
+      attackerDef: 'Leading Attacker: +{n}% damage and −{d}% incoming damage for the whole squad in addition',
     },
     bond: {
       tank: 'Leader\u2019s anchor: −{n}% incoming damage for self and the leader in addition',

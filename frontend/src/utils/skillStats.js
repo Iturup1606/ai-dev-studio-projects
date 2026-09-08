@@ -484,12 +484,26 @@ export function leadershipChip(skill, { role } = {}) {
   if (!src) return null;
   const pct = (v) => Math.round((Number(v) || 0) * 100);
   if (!src.atk && !src.def) return null;
-  // Ключ на роль целиком: название роли внутри фразы склоняется по-своему в
-  // каждом языке, собирать её из кусков — верный способ получить кривой текст.
+  /**
+   * Подпись — по классу, КОТОРЫЙ ВИДИТ ИГРОК, а не по внутренней боевой роли.
+   *
+   * Замечание владельца: «у нас кавалерии нет, и лучника — атакеры и AoE».
+   * И правда: в карточке героя классов четыре — атакер, танк, маг, саппорт
+   * (heroes-config, поле class), а cavalry/assassin/archer живут только внутри
+   * движка и все показываются атакерами. Первая версия строки называла классы,
+   * которых в игре не существует.
+   *
+   * Число при этом остаётся СВОИМ у каждой боевой роли (кавалерия 12%, ассасин
+   * 10%, лучник 8%) — врать про величину нельзя, а называть внутреннюю кухню
+   * незачем.
+   */
+  const shown = aura
+    ? (r === 'mage' ? 'mage' : (src.def ? 'attackerDef' : 'attacker'))
+    : r;
   return {
     key: 'leadership',
     icon: aura ? '🏳️' : '🤝',
-    labelKey: `leadership.${aura ? 'aura' : 'bond'}.${r}`,
+    labelKey: `leadership.${aura ? 'aura' : 'bond'}.${shown}`,
     labelParams: { n: pct(src.atk || src.def), d: pct(src.def) },
   };
 }
