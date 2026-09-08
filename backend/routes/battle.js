@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { PVP_DAMAGE_SCALE, PVP_HP_SCALE } = require('../combat-scale');
 const { resolveDefenders } = require('../defense-squad');
 const { hashBattleLog } = require('../battle-log');
 const {
@@ -904,6 +905,14 @@ function registerBattleRoutes(app, deps) {
       // упирается в предел. Заодно защита снова что-то значит на арене: игрок
       // вкладывался в неё, а на арене она не работала вовсе.
       noDefensePct: false,
+      // Темп арены (2.1.x, решение владельца: «бьют по 20к, надо 2к; раундов
+      // выживания надо 20, сейчас 2-3, чтоб было в пвп»). Обе ручки живут
+      // ТОЛЬКО здесь: общий делитель урона ломает PvE — башня уже идёт 39-44
+      // раунда, и при ÷4 и глубже бои перестают заканчиваться добиванием,
+      // упираются в предел и решаются по проценту HP (винрейт рубежей
+      // подскакивает с 85% до 100%). Замеры — в combat-scale.js.
+      damageScale: PVP_DAMAGE_SCALE,
+      hpScale: PVP_HP_SCALE,
     }));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';

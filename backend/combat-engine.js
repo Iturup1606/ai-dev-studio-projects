@@ -7,6 +7,8 @@ const { designateCommander, isSupportRole } = require('./commander');
 // Одно правило выбора основного стата на оба калькулятора мощи — иначе они
 // снова разъедутся (см. комментарий в estimateBattlerPower).
 const { powerUsesInt } = require('./hero-power');
+// Общий делитель урона — одна ручка на длину боя, см. combat-scale.js.
+const { DAMAGE_SCALE } = require('./combat-scale');
 const {
   classifySkillAction,
   resolveSkillBehavior,
@@ -1598,12 +1600,16 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const sdHitCapPct = (basePct) => (budgetMode || round < suddenDeathFrom
     ? basePct
     : Math.min(1, basePct + Math.min(0.5, 0.04 * sdStep())));
+  // Запас здоровья этого боя: PvP поднимает его (см. PVP_HP_SCALE), остальные
+  // режимы считают как прежде.
+  const hpScale = Number(options.hpScale) > 0 ? Number(options.hpScale) : 1;
   const prep = (list, side) => list.map((h, index) => ({
     ...h,
     combatantId: `${side}-${h.uid || h.templateId || h.name || 'unit'}-${index}`,
-    curHp: useCurrentHp
+    curHp: Math.max(1, Math.round((useCurrentHp
       ? Math.max(1, Math.min(h.maxHp, Number.isFinite(h.hp) ? Math.round(h.hp) : h.maxHp))
-      : Math.max(1, Math.round(h.maxHp || 1)),
+      : Math.max(1, Math.round(h.maxHp || 1))) * hpScale)),
+    maxHp: Math.max(1, Math.round((h.maxHp || 1) * hpScale)),
     side,
     // Статы КОПИРУЕМ (2.0.11). Спред выше поверхностный, поэтому боец получал
     // ту же ссылку, что и герой снаружи, — а applyPassives пишет в неё
@@ -1612,6 +1618,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // заново на каждый бой), а вот симуляторы баланса строят отряд ОДИН раз и
     // гоняют сотни боёв — калибровка сложности поехала бы вверх.
     stats: { ...(h.stats || {}) },
+    // Делитель урона этого боя (PvP его понижает, см. PVP_DAMAGE_SCALE).
+    // Живёт на бойце, а не глобально: иначе два одновременных боя
+    // разных режимов затирали бы масштаб друг другу.
+    damageScale: Number(options.damageScale) > 0 ? Number(options.damageScale) : DAMAGE_SCALE,
     role: h.role || inferRole(h.stats),
     skills: h.skills || [],
     level: h.level || 1,
@@ -1778,6 +1788,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   }
 
   function pushHit(attacker, target, dmgRaw, isCrit, kind, skillName, actionType, skill = null, isRiposte = false) {
+    // ДЕЛИТЕЛЬ УРОНА — здесь, а не в resolveHit. Через resolveHit проходят не
+    // все удары: замер показал, что обычная атака делилась правильно (÷9.7), а
+    // площадная почти нет (÷1.8) — площадь и часть навыков считают урон своим
+    // путём. pushHit же — единственная точка, через которую проходит КАЖДЫЙ
+    // удар, поэтому масштаб применяется ровно один раз и ко всему.
+    const dmgScale = attacker?.damageScale || DAMAGE_SCALE;
+    if (dmgScale !== 1) dmgRaw = Math.max(0, Math.round(dmgRaw * dmgScale));
     // Что именно повесил behavior-путь — для лога (2.0.11). Раньше в событии
     // стоял только статус из fx, и по логу нельзя было доказать, что метка,
     // анти-хил или замедление вообще применились: аудит ловил их лишь по
