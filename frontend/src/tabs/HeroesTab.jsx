@@ -648,7 +648,13 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
             </button>
             {!locked && (() => {
               const opt = skillCosts[s.slot] || {};
-              const maxed = opt.maxed || (s.level ?? 0) >= 5;
+              // Потолок берём из SKILL_MAX_LEVEL, а не числом (2.1.x, жалоба
+              // владельца «навыки прокачиваются только до 5 уровня»): здесь
+              // стояла пятёрка, оставшаяся от старой шкалы. Сервер и шкала
+              // урона давно считают до десяти (economy MAX_SKILL_LEVEL = 10,
+              // ступени 6/8/10 добавлены вместе с подъёмом потолка), а кнопка
+              // гасла на пятом — купленные ступени были недостижимы.
+              const maxed = opt.maxed || (s.level ?? 0) >= SKILL_MAX_LEVEL;
               const cost = opt.crystals ?? null;
               const canAfford = cost == null || (resources?.crystals ?? 0) >= cost;
               return (
@@ -659,7 +665,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                   disabled={maxed || !canAfford}
                 >
                   <span className="skill-card__upgrade-lvl">
-                    {maxed ? `${t('common.max')} · ${s.level ?? 5}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
+                    {maxed ? `${t('common.max')} · ${s.level ?? SKILL_MAX_LEVEL}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
                   </span>
                   {/* Что именно даст следующий уровень — иначе игрок платит
                       алмазы вслепую и не видит, за что. Для чистого контроля
