@@ -50,6 +50,10 @@ const SCHEMA = {
     type: 'number', min: 0.05, max: 3, group: 'Сложность',
     label: 'Прирост сложности за этаж', hint: 'В крутой зоне. Больше — резче стена.',
   },
+  'dungeon.tailSlope': {
+    type: 'number', min: 0.02, max: 0.045, group: 'Сложность',
+    label: 'Прирост сложности хвоста данжа', hint: 'После 500 этажа, за этаж. Меньше — мягче глубокие этажи (длиннее бои).',
+  },
   'pvp.dailyLimit': {
     type: 'number', min: 1, max: 100, group: 'PvP',
     label: 'Боёв арены в день', hint: 'Дневной пул PvP-боёв.',

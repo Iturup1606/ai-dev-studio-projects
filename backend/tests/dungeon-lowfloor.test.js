@@ -24,20 +24,22 @@ test('эффективная сложность: лёгкая зона F1–10, 
   // 1.9.1 (решение владельца): «до 500 этажа средне-легко, дальше по чуть-чуть».
   // Раньше кривая ломалась дважды (F80 и F110) и после F110 шла по 0.5 dd за
   // этаж — развитый отряд упирался в стену уже к F150–200. Теперь зон три:
-  // лёгкая F1–10 (0.30/этаж), средняя F10–500 (0.178/этаж) и хвост (0.045/этаж).
+  // лёгкая F1–10 (0.30/этаж), средняя F10–500 (0.178/этаж) и хвост (0.040/этаж
+  // — смягчён с 0.045: на глубоком фронтире бой шёл 2-4 раунда и HP/навыки не
+  // успевали отыграть, замер tail-variants; оверрайд — dungeon.tailSlope).
   assert.equal(dungeonEffectiveDifficulty(1), 0.3);
   assert.equal(dungeonEffectiveDifficulty(10), 3);
   // Стык F10→F11 без скачка.
   assert.ok(Math.abs(dungeonEffectiveDifficulty(11) - (3 + 0.178)) < 1e-9);
   // Середина: dd(F500) = 3 + 490×0.178 = 90.22 — это ~0.85 мощи максимального отряда.
   assert.ok(Math.abs(dungeonEffectiveDifficulty(500) - 90.22) < 1e-9, `dd(500)=${dungeonEffectiveDifficulty(500)}`);
-  // Хвост за F500 — вчетверо пологее середины, стык без скачка.
+  // Хвост за F500 — мягче середины, стык без скачка.
   const midStep = dungeonEffectiveDifficulty(300) - dungeonEffectiveDifficulty(299);
   const tailStep = dungeonEffectiveDifficulty(700) - dungeonEffectiveDifficulty(699);
   assert.ok(Math.abs(midStep - 0.178) < 1e-9);
-  assert.ok(Math.abs(tailStep - 0.045) < 1e-9);
+  assert.ok(Math.abs(tailStep - 0.040) < 1e-9);
   assert.ok(tailStep < midStep, 'после F500 сложность должна расти медленнее');
-  assert.ok(Math.abs(dungeonEffectiveDifficulty(501) - (90.22 + 0.045)) < 1e-9);
+  assert.ok(Math.abs(dungeonEffectiveDifficulty(501) - (90.22 + 0.040)) < 1e-9);
   // Монотонно неубывающая на всём диапазоне.
   let prev = -1;
   for (let f = 1; f <= 1000; f += 1) {
