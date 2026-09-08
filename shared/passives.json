@@ -1,0 +1,107 @@
+{
+  "_comment": [
+    "ЕДИНЫЙ ИСТОЧНИК ПАССИВНЫХ СПОСОБНОСТЕЙ (2.1.x).",
+    "",
+    "Жалоба владельца: «навыки как будто одинаковые, пассивки должны быть у каждого",
+    "героя свои». Механики РАЗНЫЕ и были такими всегда (37 разных пассивок на 54",
+    "героя), но карточка показывала только общие прибавки к статам — «Атака +10%,",
+    "Здоровье +5%», почти одинаковые у всех. Сама способность — вампиризм, добивание,",
+    "шипы, аура — на экран не попадала вовсе.",
+    "",
+    "Коэффициенты жили литералами в combat-engine.js. Здесь они собраны один раз:",
+    "бой читает их отсюда, карточка описывает их отсюда же. Разойтись негде — это",
+    "и есть причина, по которой таблица лежит в shared, а не продублирована на",
+    "клиенте (копии формул на клиенте — известный источник багов «интерфейс врёт»).",
+    "",
+    "kind — как работает; остальные поля — числа этой механики.",
+    "trigger — условие срабатывания (для подписи и для боя одно и то же)."
+  ],
+  "passives": {
+    "execute":      { "kind": "damage", "mult": 1.2,  "trigger": "targetHpBelow", "arg": 0.5 },
+    "deathmark":    { "kind": "damage", "mult": 1.25, "trigger": "targetHpBelow", "arg": 0.3 },
+    "berserk":      { "kind": "damage", "mult": 1.25, "trigger": "selfHpBelow",   "arg": 0.5 },
+    "demonwrath":   { "kind": "damage", "mult": 1.15, "trigger": "selfHpBelow",   "arg": 0.5 },
+    "luminance":    { "kind": "damage", "mult": 1.12, "trigger": "selfHpAbove",   "arg": 0.7 },
+    "resonance":    { "kind": "damage", "mult": 1.3,  "trigger": "targetDebuffed" },
+    "static":       { "kind": "damage", "mult": 1.3,  "trigger": "targetStunSlow" },
+    "stormreap":    { "kind": "damage", "mult": 1.25, "trigger": "targetStunSlow" },
+    "temporal":     { "kind": "damage", "mult": 1.1,  "trigger": "targetStunSlow" },
+    "undertow":     { "kind": "damage", "mult": 1.25, "trigger": "targetSlowFrozen" },
+    "frostaura":    { "kind": "damage", "mult": 1.25, "trigger": "targetSlowFrozen" },
+    "lichlord":     { "kind": "damage", "mult": 1.25, "trigger": "targetCurseWither" },
+    "plaguemark":   { "kind": "damage", "mult": 1.25, "trigger": "targetCurseWither" },
+    "miasma":       { "kind": "damage", "mult": 1.06, "trigger": "targetCursePoison" },
+    "predator":     { "kind": "damage", "mult": 1.2,  "trigger": "targetBleedBurn" },
+
+    "warbanner":    { "kind": "auraAtk", "mult": 1.12 },
+    "warcry":       { "kind": "auraAtk", "mult": 1.08 },
+    "dawnward":     { "kind": "auraDef", "taken": 0.92 },
+    "aegisward":    { "kind": "auraDef", "taken": 0.9 },
+
+    "bonearmor":    { "kind": "selfDef", "taken": 0.85 },
+    "guardian":     { "kind": "selfDef", "taken": 0.85 },
+    "sandarmor":    { "kind": "selfDef", "taken": 0.92 },
+    "frostguard":   { "kind": "selfDef", "taken": 0.9 },
+    "ironshell":    { "kind": "selfDef", "taken": 0.9 },
+
+    "lifesteal":    { "kind": "lifesteal", "pct": 0.15 },
+    "soulreap":     { "kind": "lifesteal", "pct": 0.05 },
+    "bloodpact":    { "kind": "teamLifesteal", "pct": 0.3 },
+    "thorns":       { "kind": "thorns", "pct": 0.18 },
+    "chill":        { "kind": "onHitStatus", "chance": 0.25, "status": "slow", "turns": 2 },
+    "aegisgen":     { "kind": "shieldOnHit", "turns": 2 },
+
+    "naturebond":   { "kind": "tickHeal", "pct": 0.03, "scope": "team" },
+    "timeless":     { "kind": "tickHeal", "pct": 0.03, "scope": "team" },
+    "starblessing": { "kind": "tickHeal", "pct": 0.02, "scope": "team" },
+    "moonborn":     { "kind": "tickHeal", "pct": 0.04, "scope": "self" },
+    "valor":        { "kind": "tickHeal", "pct": 0.03, "scope": "lowest" },
+    "soulward":     { "kind": "onAllyDeath", "pct": 0.08 },
+
+    "assassin":     { "kind": "crit", "pct": 0.2 },
+    "venomfang":    { "kind": "crit", "pct": 0.15 },
+    "shadowstep":   { "kind": "crit", "pct": 0.12 }
+  },
+  "_leadership_comment": [
+    "КОМАНДИРСКАЯ СТРОКА ПАССИВКИ (2.1.x, заказ владельца по референсу).",
+    "",
+    "Механика в бою была с самого начала (combat-engine applyCommanderAura), но на",
+    "карточке её не было ни строкой: игрок не знал, что роль героя меняет отряд.",
+    "В референсе владельца это вторая строка пассивки — «Ведущий Пехотинец или",
+    "Кавалерия: увеличивает защиту всех союзных героев на 16.5% в дополнение».",
+    "",
+    "aura — герой ВЕДУЩИЙ отряда: бонус получает весь отряд.",
+    "bond — герой НЕ ведущий: бонус получают он сам и ведущий.",
+    "atk — множитель исходящего урона, def — снижение входящего.",
+    "Числа читает бой отсюда же, поэтому подпись не может соврать."
+  ],
+  "leadership": {
+    "_aura_comment": [
+      "Числа РАЗНЫЕ по ролям — и это решение владельца «разные роли — разные",
+      "способности» (его сторожит basic.test.js «роли различаются способностями»).",
+      "",
+      "Пробовали свести их к одному числу: игрок видит кавалерию, ассасина и",
+      "лучника ОДНИМ классом «атакер», и разные проценты в пассивке читаются как",
+      "ошибка. Замер показал, что цена этого — баланс, а не косметика: при 10% у",
+      "всех башня F20 уходит с лёгкой зоны на 57.8% винрейта (коридор теста",
+      "рушится), а у лучника пропадает отрядная защита, на которой держатся бои",
+      "стартовых отрядов — доля боёв, доходящих до предела раундов, падает с 89%",
+      "до 4%, то есть длина боя на низу меняется кратно.",
+      "",
+      "Поэтому число оставлено своим, а противоречие снято подписью: строка",
+      "говорит «Ведущий отряда», без имени класса. Тогда 12% у одного атакера и",
+      "10% у другого читаются как особенность ГЕРОЯ, а не как разнобой внутри",
+      "класса."
+    ],
+    "aura": {
+      "mage": { "atk": 0.10 },
+      "cavalry": { "atk": 0.12 },
+      "assassin": { "atk": 0.10 },
+      "archer": { "atk": 0.08, "def": 0.08 }
+    },
+    "bond": {
+      "tank": { "def": 0.10 },
+      "support": { "atk": 0.10 }
+    }
+  }
+}

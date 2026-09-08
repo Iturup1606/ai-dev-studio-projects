@@ -262,6 +262,7 @@ export default {
     skills: '技能',
     unlockLevelShort: '({n}级)',
     skillParams: '技能参数',
+    skillPassport: '技能档案',
     mythicTrait: '神话特性：{name}',
     mythicRule: '神话规则：属性与最强传说持平，优势在技能。同队两名神话会互相压制——特性熄灭，生命下降。',
     notOpen: '未解锁',
@@ -2508,6 +2509,51 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     universal: { strength: '属性均衡，无明显弱点', tip: '很好地填补小队中任何缺失的位置' },
     attacker: { strength: '正面交锋中的高伤害', tip: '需要保护才能有时间打出伤害' },
   },
+  leadership: {
+    aura: {
+      leader: '担任队长：全队伤害额外 +{n}%',
+      leaderDef: '担任队长：全队伤害额外 +{n}%，受到伤害额外 −{d}%',
+    },
+    bond: {
+      tank: '队长依靠：自身与队长受到伤害额外 −{n}%',
+      support: '队长依靠：自身与队长伤害额外 +{n}%',
+    },
+  },
+  skillTax: {
+    type: { active: '主动', passive: '被动' },
+    school: {
+      attack: '伤害', magic: '法术', heal: '治疗',
+      support: '辅助', control: '控制', passive: '被动',
+    },
+    target: {
+      enemyOne: '单个敌人', enemyGroup: '敌方群体',
+      allySquad: '友方小队', allyGroup: '友方群体', self: '自身',
+    },
+  },
+  passiveMech: {
+    targetHpBelow: '对生命低于 {t}% 的目标伤害 +{n}%',
+    selfHpBelow: '自身生命低于 {t}% 时伤害 +{n}%',
+    selfHpAbove: '自身生命高于 {t}% 时伤害 +{n}%',
+    targetDebuffed: '对处于减益的目标伤害 +{n}%',
+    targetStunSlow: '对被眩晕和减速的目标伤害 +{n}%',
+    targetSlowFrozen: '对被减速和冰冻的目标伤害 +{n}%',
+    targetCurseWither: '对被诅咒和枯萎的目标伤害 +{n}%',
+    targetCursePoison: '对被诅咒和中毒的目标伤害 +{n}%',
+    targetBleedBurn: '对流血和燃烧的目标伤害 +{n}%',
+    auraAtk: '英雄存活时，全体友军伤害 +{n}%',
+    auraDef: '英雄存活时，全体友军受到伤害 −{n}%',
+    selfDef: '自身受到伤害 −{n}%',
+    lifesteal: '造成伤害的 {n}% 转化为生命',
+    teamLifesteal: '造成伤害的 {n}% 治疗伤势最重的友军',
+    thorns: '受到伤害的 {n}% 反弹给攻击者',
+    onHitStatus: '攻击时有 {n}% 几率使目标减速 {turns} 回合',
+    shieldOnHit: '每次攻击获得护盾 — 持续 {turns} 回合',
+    tickHeal_team: '每回合治疗全队其生命的 {n}%',
+    tickHeal_self: '每回合治疗自身生命的 {n}%',
+    tickHeal_lowest: '每回合治疗伤势最重的友军 {n}%',
+    onAllyDeath: '友军阵亡时治疗小队 {n}% 生命',
+    crit: '暴击率 +{n}%',
+  },
   skillChip: {
     dmgAbs: '伤害 {n}', dmgPct: '伤害 {n}%', healPct: '治疗 {n}%',
     dmgAbsCapped: '伤害 {n}（上限）', dmgPctCapped: '伤害 {n}%（上限）',
@@ -3037,7 +3083,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     pityNote: '每 {n} 次召唤 — 必得一名传说英雄。',
     rarity: {
       mythic: '神话', legendary: '传说', epic: '史诗',
-      rare: '稀有', uncommon: '非凡', common: '普通',
+      rare: '稀有', common: '普通',
     },
   },
   pvp: {
@@ -3217,7 +3263,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     chronarch_of_the_void: {
       1: { name: "虚空齐射", desc: "对最虚弱的敌人造成 175% 伤害." },
       2: { name: "虚空崩解", desc: "对一名敌人造成 90% 伤害; 施加：易伤、诅咒; 驱散增益." },
-      3: { name: "流星风暴", desc: "对所有敌人造成 200% 伤害." },
+      3: { name: "流星风暴", desc: "对所有敌人造成 200% 伤害; 施加：减速." },
       4: { name: "虚空共鸣", desc: "对有减益效果的目标伤害+30%" },
       passive: { name: "虚空共鸣", desc: "对有减益效果的目标伤害+30%" },
     },

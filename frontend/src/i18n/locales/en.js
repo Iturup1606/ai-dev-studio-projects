@@ -262,6 +262,7 @@ export default {
     skills: 'Skills',
     unlockLevelShort: '(Lv. {n})',
     skillParams: 'Skill parameters',
+    skillPassport: 'Skill passport',
     mythicTrait: 'Mythic trait: {name}',
     mythicRule: 'Mythic rule: stats match the strongest legendary — the edge is in skills. Two mythics in one squad smother each other: the trait goes dark and health drops.',
     notOpen: 'Not unlocked',
@@ -2510,6 +2511,51 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     universal: { strength: 'Balanced stats with no obvious weaknesses', tip: 'Covers any missing role in the squad well' },
     attacker: { strength: 'High damage in a direct clash', tip: 'Needs cover to have time to deal its damage' },
   },
+  leadership: {
+    aura: {
+      leader: 'Squad leader: +{n}% damage for the whole squad in addition',
+      leaderDef: 'Squad leader: +{n}% damage and −{d}% incoming damage for the whole squad in addition',
+    },
+    bond: {
+      tank: 'Leader\u2019s anchor: −{n}% incoming damage for self and the leader in addition',
+      support: 'Leader\u2019s anchor: +{n}% damage for self and the leader in addition',
+    },
+  },
+  skillTax: {
+    type: { active: 'Active', passive: 'Passive' },
+    school: {
+      attack: 'Damage', magic: 'Magic', heal: 'Healing',
+      support: 'Support', control: 'Control', passive: 'Passive',
+    },
+    target: {
+      enemyOne: 'Single enemy', enemyGroup: 'Enemy group',
+      allySquad: 'Ally squad', allyGroup: 'Ally group', self: 'Self',
+    },
+  },
+  passiveMech: {
+    targetHpBelow: '+{n}% damage to targets below {t}% HP',
+    selfHpBelow: '+{n}% damage while own HP is below {t}%',
+    selfHpAbove: '+{n}% damage while own HP is above {t}%',
+    targetDebuffed: '+{n}% damage to debuffed targets',
+    targetStunSlow: '+{n}% damage to stunned and slowed targets',
+    targetSlowFrozen: '+{n}% damage to slowed and frozen targets',
+    targetCurseWither: '+{n}% damage to cursed and withered targets',
+    targetCursePoison: '+{n}% damage to cursed and poisoned targets',
+    targetBleedBurn: '+{n}% damage to bleeding and burning targets',
+    auraAtk: '+{n}% damage for all allies while this hero lives',
+    auraDef: '−{n}% incoming damage for all allies while this hero lives',
+    selfDef: '−{n}% incoming damage on self',
+    lifesteal: '{n}% of damage dealt returns as health',
+    teamLifesteal: '{n}% of damage dealt heals the most wounded ally',
+    thorns: '{n}% of damage taken returns to the attacker',
+    onHitStatus: '{n}% chance to slow the target for {turns} turns on hit',
+    shieldOnHit: 'Shield on every hit — for {turns} turns',
+    tickHeal_team: 'Each turn heals the whole squad for {n}% of its health',
+    tickHeal_self: 'Each turn heals self for {n}% of health',
+    tickHeal_lowest: 'Each turn heals the most wounded ally for {n}%',
+    onAllyDeath: 'An ally death heals the squad for {n}% of health',
+    crit: 'Crit chance +{n}%',
+  },
   skillChip: {
     dmgAbs: 'DMG {n}', dmgPct: 'DMG {n}%', healPct: 'Heal {n}%',
     dmgAbsCapped: 'DMG {n} (cap)', dmgPctCapped: 'DMG {n}% (cap)',
@@ -3039,7 +3085,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     pityNote: 'Every {n} summons — a guaranteed legendary hero.',
     rarity: {
       mythic: 'Mythic', legendary: 'Legendary', epic: 'Epic',
-      rare: 'Rare', uncommon: 'Uncommon', common: 'Common',
+      rare: 'Rare', common: 'Common',
     },
   },
   pvp: {
@@ -3219,7 +3265,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     chronarch_of_the_void: {
       1: { name: "Void Volley", desc: "Deal 175% damage to the weakest enemy." },
       2: { name: "Void Unravel", desc: "Deal 90% damage to an enemy; applies expose, curse; dispels buffs." },
-      3: { name: "Meteor Storm", desc: "Deal 200% damage to all enemies." },
+      3: { name: "Meteor Storm", desc: "Deal 200% damage to all enemies; applies slow." },
       4: { name: "Void Resonance", desc: "+30% damage to debuffed targets" },
       passive: { name: "Void Resonance", desc: "+30% damage to debuffed targets" },
     },

@@ -1,5 +1,10 @@
 /** Форматирование числовых параметров навыков для UI. */
 
+import passivesTable from '../../../shared/passives.json';
+
+const PASSIVE_DEFS = passivesTable.passives;
+const LEADERSHIP = passivesTable.leadership;
+
 const TEAM_HEAL_RE = /аур|команд|всех|союзник|team|party|отряд/i;
 const MARK_RE = /метк|печат|mark|охот|слабост/i;
 const LIFESTEAL_RE = /вампир|похищ|lifesteal|кровопий|высасыв/i;
@@ -359,7 +364,154 @@ export function skillNextLevelHint(skill) {
  * с описанием про защиту получил бы чип «Щит −15% урона», хотя никакого щита нет —
  * есть +10% к защите навсегда. Проценты берём прямо из behavior, а не из описания.
  */
-export function skillPassiveChips(skill) {
+/**
+ * ПАСПОРТ НАВЫКА: тип · школа · цель (2.1.x).
+ *
+ * В карточке не было главного — что это за навык и по кому он бьёт. Из-за
+ * этого умения читались одинаково: «Наносит N% урона», и только число разное.
+ * Три бейджа отвечают на вопросы «активный или пассивный», «чем действует» и
+ * «на кого» — как в референсе владельца.
+ *
+ * Всё выводится из УЖЕ существующей механики навыка (behavior, урон, лечение),
+ * а не из отдельного поля в конфиге: разъехаться подписи и бою негде.
+ */
+export function skillTaxonomy(skill, { role } = {}) {
+  const b = inferSkillBehavior(skill);
+  const st = skillCombatStats(skill);
+  const dmg = st.damagePct > 0;
+  const heal = st.healPct > 0 || b.teamHeal || b.regen;
+  const control = !!(b.stun || b.freeze || b.silence || b.slow || b.blind || b.taunt);
+  const support = !!(b.buffAtk || b.buffDef || b.buffCrit || b.buffEvasion || b.shield || b.cleanse || b.fortify);
+  const magicRole = role === 'mage' || role === 'support';
+
+  // У пассивки школа и цель читаются из её МЕХАНИКИ, а не из типа: иначе на
+  // карточке выходило «Пассивный · Пассивный · Сам герой» — бейджи повторяли
+  // друг друга и не говорили ничего (референс владельца показывает там
+  // «Пассивный · Поддержка · Группа Союзников»).
+  const pdef = b.passive && b.passiveId ? PASSIVE_DEFS[b.passiveId] : null;
+  if (pdef) {
+    const byKind = {
+      damage: { school: magicRole ? 'magic' : 'attack', target: 'enemyOne' },
+      crit: { school: magicRole ? 'magic' : 'attack', target: 'enemyOne' },
+      onHitStatus: { school: 'control', target: 'enemyOne' },
+      thorns: { school: 'control', target: 'self' },
+      auraAtk: { school: 'support', target: 'allyGroup' },
+      auraDef: { school: 'support', target: 'allyGroup' },
+      selfDef: { school: 'support', target: 'self' },
+      shieldOnHit: { school: 'support', target: 'self' },
+      lifesteal: { school: 'heal', target: 'self' },
+      teamLifesteal: { school: 'heal', target: 'allyGroup' },
+      onAllyDeath: { school: 'heal', target: 'allyGroup' },
+      tickHeal: {
+        school: 'heal',
+        target: pdef.scope === 'self' ? 'self' : 'allyGroup',
+      },
+    }[pdef.kind];
+    if (byKind) return { type: 'passive', school: byKind.school, target: byKind.target };
+  }
+
+  let school;
+  if (b.passive) school = 'passive';
+  else if (heal && !dmg) school = 'heal';
+  else if (dmg) school = magicRole ? 'magic' : 'attack';
+  else if (support) school = 'support';
+  else if (control) school = 'control';
+  else school = 'support';
+
+  let target;
+  if (b.passive) target = 'self';
+  else if (dmg) target = (b.aoe || b.splash) ? 'enemyGroup' : 'enemyOne';
+  else if (heal || support) target = (b.teamHeal || b.aoe) ? 'allyGroup' : 'allySquad';
+  else target = (b.aoe || b.splash) ? 'enemyGroup' : 'enemyOne';
+
+  return { type: b.passive ? 'passive' : 'active', school, target };
+}
+
+/**
+ * Механика пассивки — из общей таблицы shared/passives.json (её же читает бой).
+ *
+ * Жалоба владельца: «пассивки должны быть у каждого героя свои, а игроки
+ * говорят, что все навыки одинаковые». Механики и были разными — 37 штук на 54
+ * героя, — но на карточку попадали только общие прибавки к статам («Атака
+ * +10%, Здоровье +5%»), почти одинаковые у всех. Сама способность — вампиризм,
+ * добивание, шипы, аура отряда — не показывалась вовсе.
+ *
+ * Числа берём из таблицы, а не переписываем сюда: копия формулы на клиенте —
+ * известная причина багов «интерфейс врёт».
+ */
+export function passiveMechanicChip(skill) {
+  const b = inferSkillBehavior(skill);
+  const def = b.passiveId ? PASSIVE_DEFS[b.passiveId] : null;
+  if (!def) return null;
+  const pct = (v) => Math.round((Number(v) || 0) * 100);
+  const up = (mult) => Math.round(((Number(mult) || 1) - 1) * 100);
+  const key = (k, params) => ({ key: 'passiveMech', icon: '★', labelKey: `passiveMech.${k}`, labelParams: params });
+  switch (def.kind) {
+    case 'damage':
+      return key(def.trigger, { n: up(def.mult), t: pct(def.arg) });
+    case 'auraAtk': return key('auraAtk', { n: up(def.mult) });
+    case 'auraDef': return key('auraDef', { n: pct(1 - def.taken) });
+    case 'selfDef': return key('selfDef', { n: pct(1 - def.taken) });
+    case 'lifesteal': return key('lifesteal', { n: pct(def.pct) });
+    case 'teamLifesteal': return key('teamLifesteal', { n: pct(def.pct) });
+    case 'thorns': return key('thorns', { n: pct(def.pct) });
+    case 'onHitStatus': return key('onHitStatus', { n: pct(def.chance), turns: def.turns });
+    case 'shieldOnHit': return key('shieldOnHit', { turns: def.turns });
+    case 'tickHeal': return key(`tickHeal_${def.scope}`, { n: pct(def.pct) });
+    case 'onAllyDeath': return key('onAllyDeath', { n: pct(def.pct) });
+    case 'crit': return key('crit', { n: pct(def.pct) });
+    default: return null;
+  }
+}
+
+/**
+ * ВТОРАЯ СТРОКА ПАССИВКИ: что герой даёт отряду по своей роли (2.1.x).
+ *
+ * Заказ владельца по референсу: у командиров — «ведущий такой-то роли:
+ * дополнительно столько-то всему отряду», у остальных — «дополнительно себе и
+ * командиру». В бою это работало с самого начала (combat-engine
+ * applyCommanderAura), но на карточке не было ни строкой: игрок не знал, что
+ * роль героя вообще меняет отряд.
+ *
+ * Числа — из shared/passives.json (leadership), оттуда же их берёт бой.
+ */
+export function leadershipChip(skill, { role } = {}) {
+  const r = String(role || '').toLowerCase();
+  if (!r) return null;
+  const aura = LEADERSHIP.aura[r];
+  const bond = LEADERSHIP.bond[r];
+  const src = aura || bond;
+  if (!src) return null;
+  const pct = (v) => Math.round((Number(v) || 0) * 100);
+  if (!src.atk && !src.def) return null;
+  /**
+   * Подпись — по классу, КОТОРЫЙ ВИДИТ ИГРОК, а не по внутренней боевой роли.
+   *
+   * Замечание владельца: «у нас кавалерии нет, и лучника — атакеры и AoE».
+   * И правда: в карточке героя классов четыре — атакер, танк, маг, саппорт
+   * (heroes-config, поле class), а cavalry/assassin/archer живут только внутри
+   * движка и все показываются атакерами. Первая версия строки называла классы,
+   * которых в игре не существует.
+   *
+   * Число при этом остаётся СВОИМ у каждой боевой роли (кавалерия 12%, ассасин
+   * 10%, лучник 8%) — врать про величину нельзя, а называть внутреннюю кухню
+   * незачем.
+   */
+  // Подпись НЕ называет класс. Внутренних ролей игрок не видит (кавалерии и
+  // лучника в игре нет — есть атакер), а числа у них разные по решению
+  // владельца «разные роли — разные способности». Назови мы класс — 12% у
+  // одного атакера и 10% у другого читались бы как ошибка; «Ведущий отряда»
+  // делает число особенностью ГЕРОЯ, каковой оно и является.
+  const shown = aura ? (src.def ? 'leaderDef' : 'leader') : r;
+  return {
+    key: 'leadership',
+    icon: aura ? '🏳️' : '🤝',
+    labelKey: `leadership.${aura ? 'aura' : 'bond'}.${shown}`,
+    labelParams: { n: pct(src.atk || src.def), d: pct(src.def) },
+  };
+}
+
+export function skillPassiveChips(skill, { role } = {}) {
   const b = inferSkillBehavior(skill);
   if (!b.passive) return [];
   // Уровень навыка усиливает пассивку той же шкалой, что и активные умения
@@ -384,17 +536,21 @@ export function skillPassiveChips(skill) {
       valueMax: max,
     });
   };
+  const mech = passiveMechanicChip(skill);
+  if (mech) chips.push(mech);
   push('passiveAtk', '⚔️', 'skillChip.passiveAtk', (n) => `Атака +${n}%`, Number(b.passiveAtk) || 0);
   push('passiveDef', '🛡️', 'skillChip.passiveDef', (n) => `Защита +${n}%`, Number(b.passiveDef) || 0);
   push('passiveHp', '❤️', 'skillChip.passiveHp', (n) => `Здоровье +${n}%`, Number(b.passiveHp) || 0);
   push('passiveSpd', '💨', 'skillChip.passiveSpd', (n) => `Скорость +${n}%`, Number(b.passiveSpd) || 0);
   push('passiveCrit', '💥', 'skillChip.passiveCrit', (n) => `Крит +${n}%`, Number(b.passiveCrit) || 0);
   chips.push({ key: 'passive', icon: '♾️', label: 'Пассивно', labelKey: 'skillChip.passive', dim: true });
+  const lead = leadershipChip(skill, { role });
+  if (lead) chips.push(lead);
   return chips;
 }
 
 export function skillStatChips(skill, context) {
-  const passive = skillPassiveChips(skill);
+  const passive = skillPassiveChips(skill, { role: context?.role });
   if (passive.length) return passive;
   const s = skillCombatStats(skill);
   const chips = [];

@@ -36,7 +36,7 @@ import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
 import {
-  skillStatChips, formatSkillStatsLine, skillNextLevelHint,
+  skillStatChips, formatSkillStatsLine, skillNextLevelHint, skillTaxonomy,
   SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL,
 } from '../utils/skillStats';
 import { heroSkillText } from '../utils/heroSkillText';
@@ -528,7 +528,8 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
       {skills.map((s) => {
         const locked = hero.level < s.unlockLevel;
         const expanded = expandedSlot === s.slot;
-        const chips = skillStatChips(s);
+        const heroRole = String(hero.combatRole || hero.role || '').toLowerCase();
+        const chips = skillStatChips(s, { role: heroRole });
         // Текст навыка — через i18n (nameKey/descKey из конфига), иконка и
         // поведение по-прежнему считаются от английских s.name/s.desc.
         const descText = heroSkillText(s, 'desc', t);
@@ -552,6 +553,19 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
               <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
               <div className="skill-card-info">
                 <p className="skill-name">{heroSkillText(s, 'name', t)}</p>
+                {/* Паспорт навыка: тип · школа · цель. Без него умения читались
+                    одинаково — «Наносит N% урона», и только число разное
+                    (жалоба «все навыки как будто одинаковые»). */}
+                {(() => {
+                  const tax = skillTaxonomy(s, { role: heroRole });
+                  return (
+                    <div className="skill-tax" aria-label={t('heroes.skillPassport')}>
+                      <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillTax.type.${tax.type}`)}</span>
+                      <span className={`skill-tax__badge skill-tax__badge--school skill-tax__badge--${tax.school}`}>{t(`skillTax.school.${tax.school}`)}</span>
+                      <span className="skill-tax__badge skill-tax__badge--target">{t(`skillTax.target.${tax.target}`)}</span>
+                    </div>
+                  );
+                })()}
                 <p className={`skill-sub ${expanded ? 'skill-sub--full' : ''}`}>
                   {expanded && !locked ? descText : preview}
                 </p>
@@ -578,7 +592,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                     <div className="skill-levels" aria-label={t('heroes.skillLevelsTitle')}>
                       <p className="skill-levels__title">{t('heroes.skillLevelsTitle')}</p>
                       {Array.from({ length: SKILL_MAX_LEVEL }, (_, i) => i + 1).map((lv) => {
-                        const lvChips = skillStatChips({ ...s, level: lv });
+                        const lvChips = skillStatChips({ ...s, level: lv }, { role: heroRole });
                         const isCurrent = curLevel === lv;
                         const isNext = !maxed && lv === curLevel + 1;
                         return (
@@ -634,7 +648,13 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
             </button>
             {!locked && (() => {
               const opt = skillCosts[s.slot] || {};
-              const maxed = opt.maxed || (s.level ?? 0) >= 5;
+              // Потолок берём из SKILL_MAX_LEVEL, а не числом (2.1.x, жалоба
+              // владельца «навыки прокачиваются только до 5 уровня»): здесь
+              // стояла пятёрка, оставшаяся от старой шкалы. Сервер и шкала
+              // урона давно считают до десяти (economy MAX_SKILL_LEVEL = 10,
+              // ступени 6/8/10 добавлены вместе с подъёмом потолка), а кнопка
+              // гасла на пятом — купленные ступени были недостижимы.
+              const maxed = opt.maxed || (s.level ?? 0) >= SKILL_MAX_LEVEL;
               const cost = opt.crystals ?? null;
               const canAfford = cost == null || (resources?.crystals ?? 0) >= cost;
               return (
@@ -645,7 +665,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                   disabled={maxed || !canAfford}
                 >
                   <span className="skill-card__upgrade-lvl">
-                    {maxed ? `${t('common.max')} · ${s.level ?? 5}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
+                    {maxed ? `${t('common.max')} · ${s.level ?? SKILL_MAX_LEVEL}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
                   </span>
                   {/* Что именно даст следующий уровень — иначе игрок платит
                       алмазы вслепую и не видит, за что. Для чистого контроля
