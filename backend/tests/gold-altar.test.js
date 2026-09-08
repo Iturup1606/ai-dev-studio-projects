@@ -45,10 +45,13 @@ test('publicGoldSummonStatus отдаёт цену с сервера (клиен
   assert.equal(st.pityMax, 40);
 });
 
-test('таблица шансов соответствует решению владельца (легенда 0.3%, без мифика)', () => {
+test('таблица шансов соответствует решению владельца (легенда 0.3%, без мифика и uncommon)', () => {
   const table = Object.fromEntries(goldOddsDisplay().map((o) => [o.rarity, o.chance]));
-  assert.deepEqual(table, { legendary: 0.3, epic: 3, rare: 15, uncommon: 27, common: 54.7 });
+  // 2.0.26: uncommon убран (необычных героев нет; пустой tier-3 фолбэком уводил
+  // в мификов). Его 27% добрали rare/common.
+  assert.deepEqual(table, { legendary: 0.3, epic: 3, rare: 30, common: 66.7 });
   assert.equal(table.mythic, undefined, 'мифики через золото не выдаются');
+  assert.equal(table.uncommon, undefined, 'uncommon убран из золотого алтаря');
 });
 
 test('пити: 39 неудачных призывов счётчик растёт, 40-й — гарант-эпик со сбросом', () => {
@@ -79,8 +82,8 @@ test('пити сбрасывается естественной легендо�
 
 test('обычный дроп пити не сбрасывает', () => {
   const user = { goldSummonPity: 3 };
-  const t = rollGoldHeroWithPity(user, pickers, rngTo(0.3)); // uncommon (скобка 18.3–45.3)
-  assert.equal(t.rarity, 'uncommon');
+  const t = rollGoldHeroWithPity(user, pickers, rngTo(0.3)); // rare (скобка 3.3–33.3 после удаления uncommon)
+  assert.equal(t.rarity, 'rare');
   assert.equal(user.goldSummonPity, 4);
 });
 

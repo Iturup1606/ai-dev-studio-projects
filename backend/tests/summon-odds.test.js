@@ -12,14 +12,16 @@ describe('summon odds', () => {
   it('match the agreed table exactly', () => {
     const table = Object.fromEntries(SUMMON_ODDS.map((o) => [o.rarity, o.chance]));
     assert.deepEqual(table, {
-      // 2.0.21: мифики убраны из призыва — они больше не переживают сезон, и
-      // выпадать из алтаря им незачем. Их 0.4% отданы легендарным, сумма
-      // осталась ровно 100.
-      mythic: 0, legendary: 3, epic: 10, rare: 15, uncommon: 27, common: 45,
+      // 2.0.26: uncommon убран из призыва (необычных героев в ростере нет; пустой
+      // пул выдавал легендарку — жалоба «много легендарных»). Легенда 2.6, эпик
+      // 10, остальное — rare/common. Мифик остаётся 0 (награда за сезон). Сумма 100.
+      mythic: 0, legendary: 2.6, epic: 10, rare: 30, common: 57.4,
     });
-    // sanity: rarer tiers must have lower odds (epic > legendary > mythic)
+    // sanity: rarer tiers must have lower odds (common > rare > epic > legendary)
     assert.ok(table.epic > table.legendary, 'эпик обязан выпадать чаще легендарки');
+    assert.ok(table.rare > table.epic && table.common > table.rare, 'лестница common>rare>epic');
     assert.equal(table.mythic, 0, 'мифик из призыва убран — он награда за место в сезоне');
+    assert.equal(table.uncommon, undefined, 'uncommon убран из таблицы призыва');
   });
 
   it('every rarity is a known one, ordered best-first', () => {
