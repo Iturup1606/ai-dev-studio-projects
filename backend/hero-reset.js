@@ -31,7 +31,7 @@ const {
 
 /** Доля возврата. Четверть — плата за передумал. */
 const REFUND_RATE = 0.75;
-const share = (n) => Math.floor(Math.max(0, n) * REFUND_RATE);
+const share = (n, rate = REFUND_RATE) => Math.floor(Math.max(0, n) * rate);
 
 /** Скидка на уровни героя — исследование «обучение». Как в /api/hero/levelup. */
 const levelDiscount = (user) => (user ? getResearchEffect(user, 'training') : 0);
@@ -71,7 +71,7 @@ function levelRefund(hero, user = null) {
 }
 
 /** Сколько алмазов вернётся за сброс навыков. Навыки качаются только за них. */
-function skillsRefund(hero, user = null) {
+function skillsRefund(hero, user = null, rate = REFUND_RATE) {
   // Возврат от ФАКТИЧЕСКИ уплаченного (поле копит роут прокачки). Расчёт по
   // ТЕКУЩЕЙ скидке лаборатории искажал цену в обе стороны: после сезонного
   // ролловера (лаборатория = 1 ур., скидка 0) сброс возвращал ~100% уплаченного
@@ -79,7 +79,7 @@ function skillsRefund(hero, user = null) {
   // скидкой — получал 56% вместо 75%. Для старых героев без поля — прежняя
   // формула (лучшая оценка, которую мы имеем).
   const spent = Math.floor(Number(hero?.skillCrystalsSpent) || 0);
-  if (spent > 0) return { crystals: share(spent) };
+  if (spent > 0) return { crystals: share(spent, rate) };
   const off = 1 - skillDiscount(user);
   let crystals = 0;
   for (const s of hero?.skills || []) {
@@ -88,11 +88,11 @@ function skillsRefund(hero, user = null) {
       crystals += Math.round(skillUpgradeCost(l, 'crystals') * off);
     }
   }
-  return { crystals: share(crystals) };
+  return { crystals: share(crystals, rate) };
 }
 
 /** Сколько алмазов вернётся за сброс улучшений характеристик. */
-function statLevelsRefund(hero) {
+function statLevelsRefund(hero, rate = REFUND_RATE) {
   const base = defaultStatLevels();
   const lv = hero?.statLevels || {};
   let crystals = 0;
@@ -102,7 +102,7 @@ function statLevelsRefund(hero) {
       crystals += upgradeCostFor(key, l)?.crystals || 0;
     }
   }
-  return { crystals: share(crystals) };
+  return { crystals: share(crystals, rate) };
 }
 
 /** Обнулить уровни героя. Возвращает, сколько причитается. */

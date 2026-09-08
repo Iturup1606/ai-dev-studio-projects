@@ -44,6 +44,7 @@ import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBon
 import WalletConnectChip from '../components/WalletConnectChip';
 import BackpackModal from '../components/BackpackModal';
 import HeroResetButton from '../components/HeroResetButton';
+import PromoFreeResetButton from '../components/PromoFreeResetButton';
 import {
   fmt,
   fmtIncPerSec,
@@ -725,7 +726,7 @@ const STAT_UPGRADE_META = {
  * обеих. Осталась одна; очки экспертизы перенесены сервером (одно очко = два
  * уровня), поэтому ничего не потеряно.
  */
-export function ExpertiseSection({ hero, resources, onStatUpgrade, onHeroReset }) {
+export function ExpertiseSection({ hero, resources, onStatUpgrade, onHeroReset, promoReset }) {
   const { t } = useI18n();
   const [statMsg, setStatMsg] = useState('');
   const [statBusy, setStatBusy] = useState(null);
@@ -817,6 +818,17 @@ export function ExpertiseSection({ hero, resources, onStatUpgrade, onHeroReset }
             onReset={(what) => onHeroReset(hero.uid, what)}
           />
         )}
+        {promoReset?.promo?.active && promoReset.promo.left > 0 && (
+          // Акция: бесплатный сброс навыков И экспертизы с полным возвратом 💎.
+          // Попытки — на игрока (user.promos), не на героя; после окна акции
+          // кнопка скрыта, остаток сгорает.
+          <PromoFreeResetButton
+            left={promoReset.promo.left}
+            disabled={!(hero.skills || []).some((s) => Number(s?.level) > 0)
+              && Object.values(hero.statLevels || {}).every((v) => !v || v <= 1)}
+            onReset={() => promoReset.onReset(hero.uid)}
+          />
+        )}
       </div>
     </div>
   );
@@ -866,7 +878,7 @@ export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
 const RARITY_RANK = { mythic: 0, legendary: 1, epic: 2, rare: 3, uncommon: 4, common: 5 };
 
 export default function HeroesTab({
-  heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade, onHeroReset,
+  heroes: heroesProp, onLevelUp, onSkillUp, onStatUpgrade, onHeroReset, onPromoFreeReset, promos,
   heroDust, onStarUp, backpack, backpackItems, onFuse, onDestroy, resources,
   battleTeam, onTeamToggle, squads: squadsProp, onSquadsUpdate, squadPowers, research,
   userId, equipmentCatalog, equipmentRolls, forgeLevels, onUserUpdate,
@@ -1270,6 +1282,9 @@ export default function HeroesTab({
                       resources={resources}
                       onStatUpgrade={onStatUpgrade}
                       onHeroReset={onHeroReset}
+                      promoReset={onPromoFreeReset
+                        ? { promo: promos?.freeSkillReset || null, onReset: onPromoFreeReset }
+                        : null}
                     />
                   ),
                 }}

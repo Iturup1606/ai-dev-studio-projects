@@ -81,6 +81,18 @@ const SCHEMA = {
     type: 'number', min: 1, max: 10, group: 'Акции',
     label: 'Лимит покупок одного мифика', hint: 'Сколько раз за сутки можно купить одного и того же героя.',
   },
+  'promo.freeSkillReset': {
+    type: 'boolean', group: 'Акции',
+    label: 'Бесплатный сброс навыков', hint: 'Акция: бесплатный сброс навыков и экспертизы героя с полным возвратом алмазов.',
+  },
+  'promo.freeSkillResetEndsAt': {
+    type: 'number', min: 0, group: 'Акции',
+    label: 'Конец акции сброса навыков', hint: 'Unix ms. После этой даты кнопка скрывается, остаток попыток сгорает.',
+  },
+  'promo.freeSkillResetAttempts': {
+    type: 'number', min: 1, max: 10, group: 'Акции',
+    label: 'Попыток бесплатного сброса', hint: 'Сколько бесплатных сбросов на ИГРОКА даёт акция (не на героя).',
+  },
 };
 
 let cache = null;

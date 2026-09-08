@@ -1537,6 +1537,11 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     no: 'Cancel',
     failed: 'Reset failed',
   },
+  promoFreeReset: {
+    action: '🎁 Free skills + upgrades reset ({n} left)',
+    confirm: 'Reset this hero\'s skills and upgrades? Everything invested comes back (100% 💎). This cannot be undone for the current build.',
+    done: 'Returned {n} 💎 — skills and upgrades reset',
+  },
   // Bazaar (1.9.89): exchange, store and wallet in one screen.
   exchange: {
     swapTitle: 'Resource exchange',
