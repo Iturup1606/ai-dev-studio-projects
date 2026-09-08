@@ -217,18 +217,20 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/sto_chain.webp",
-          "name": "Chain Lightning",
-          "desc": "Deal 125% damage to two enemies; applies stun; dispels buffs.",
+          "icon": "/images/battle-arena/skills/stm_ward.webp",
+          "name": "Storm Ward",
+          "desc": "A dome of lightning: shield, footing and clean wounds.",
           "unlockLevel": 1,
-          "damagePct": 125,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "dispel": true,
-            "stun": true
+            "teamHeal": true,
+            "shield": true,
+            "fortify": true,
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_stormherald.2.name",
           "descKey": "heroSkill.ba_stormherald.2.desc"
@@ -355,16 +357,19 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/oce_stun.webp",
-          "name": "Stunning Lunge",
-          "desc": "Deal 140% damage to an enemy; applies stun.",
+          "icon": "/images/battle-arena/skills/dawnward.webp",
+          "name": "Corsair's Draught",
+          "desc": "The corsair drinks deep: the blood flows, the hand stays steady.",
           "unlockLevel": 1,
-          "damagePct": 140,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "stun": true
+            "cleanse": true,
+            "buffAtk": true,
+            "buffEvasion": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_ocean.2.name",
           "descKey": "heroSkill.ba_ocean.2.desc"
@@ -499,17 +504,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/fro_grip.webp",
-          "name": "Frost Grip",
-          "desc": "Deal 100% damage to the weakest enemy; applies freeze.",
+          "icon": "/images/battle-arena/skills/aegisward.webp",
+          "name": "Frost Aegis",
+          "desc": "Rime armors the squad and strips its curses.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 9,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "preferLowHp": true,
-            "freeze": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.frostmourne_empress.2.name",
           "descKey": "heroSkill.frostmourne_empress.2.desc"
@@ -792,14 +798,16 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/inf_rage.webp",
           "name": "Battle Frenzy",
-          "desc": "applies rage.",
+          "desc": "Frenzy drives the squad on: wounds close, curses burn off, blows land heavier.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 10,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "buffAtk": true
+            "buffAtk": true,
+            "cleanse": true,
+            "teamHeal": true
           },
           "nameKey": "heroSkill.infernal_war_god.2.name",
           "descKey": "heroSkill.infernal_war_god.2.desc"
@@ -934,18 +942,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/chr_expose.webp",
-          "name": "Void Unravel",
-          "desc": "Deal 90% damage to an enemy; applies expose, curse; dispels buffs.",
+          "icon": "/images/battle-arena/skills/aeo_rewind.webp",
+          "name": "Void Fold",
+          "desc": "The void folds into a shield and erases what was cast on the squad.",
           "unlockLevel": 1,
-          "damagePct": 90,
-          "healPct": 0,
-          "durationTurns": 3,
+          "damagePct": 0,
+          "healPct": 9,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "dispel": true,
-            "expose": true,
-            "curseOnHit": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.chronarch_of_the_void.2.name",
           "descKey": "heroSkill.chronarch_of_the_void.2.desc"
@@ -1234,16 +1242,17 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/war_wall.webp",
           "name": "Iron Wall",
-          "desc": "Shield allies for 12% of max HP; applies fortify.",
+          "desc": "A wall of runes covers the squad, heals behind it and shakes off foreign spells.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 8,
           "durationTurns": 3,
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
             "shield": true,
-            "fortify": true
+            "fortify": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_warlord.2.name",
           "descKey": "heroSkill.ba_warlord.2.desc"
@@ -1377,18 +1386,19 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/rea_bleed.webp",
-          "name": "Hemorrhage",
-          "desc": "Deal 110% damage to the weakest enemy; applies bleed, attack up.",
+          "icon": "/images/battle-arena/skills/soulward.webp",
+          "name": "Moonshade Veil",
+          "desc": "Shadow closes the cuts and hides the reaper from watching eyes.",
           "unlockLevel": 1,
-          "damagePct": 110,
-          "healPct": 0,
-          "durationTurns": 3,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "preferLowHp": true,
-            "bleed": true,
-            "buffAtk": true
+            "cleanse": true,
+            "buffAtk": true,
+            "buffEvasion": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_reaper.2.name",
           "descKey": "heroSkill.ba_reaper.2.desc"
@@ -1525,7 +1535,7 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/sov_offer.webp",
           "name": "Dark Offering",
-          "desc": "Heal allies for 9%; applies regen.",
+          "desc": "An offering of stolen blood heals her own and rinses the curses away.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 9,
@@ -1533,7 +1543,8 @@
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
-            "regen": true
+            "regen": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_sovereign.2.name",
           "descKey": "heroSkill.ba_sovereign.2.desc"
@@ -1818,17 +1829,19 @@
         {
           "slot": 2,
           "icon": "/images/battle-arena/skills/cru_bulwark.webp",
-          "name": "Runic Bulwark",
-          "desc": "Shield allies for 20% of max HP; applies taunt, fortify.",
+          "name": "Runic Bastion",
+          "desc": "Runes hold the shield, pull the enemy in and burn the curses off.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "shield": true,
             "taunt": true,
-            "fortify": true
+            "fortify": true,
+            "cleanse": true,
+            "teamHeal": true
           },
           "nameKey": "heroSkill.ba_crusher.2.name",
           "descKey": "heroSkill.ba_crusher.2.desc"
@@ -1965,8 +1978,8 @@
         {
           "slot": 2,
           "icon": "/images/battle-arena/skills/dawn_light.webp",
-          "name": "Sunrise",
-          "desc": "Heal allies for 22%; applies regen.",
+          "name": "Daybreak",
+          "desc": "Dawn floods the squad with warmth: wounds heal, curses retreat.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 22,
@@ -1974,7 +1987,8 @@
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
-            "regen": true
+            "regen": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_dawnguard.2.name",
           "descKey": "heroSkill.ba_dawnguard.2.desc"
@@ -2108,16 +2122,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/emb_bash.webp",
-          "name": "Shield Bash",
-          "desc": "Deal 100% damage to an enemy; applies stun.",
+          "icon": "/images/battle-arena/skills/hel_bless.webp",
+          "name": "Ember Rally",
+          "desc": "Embers flare: wounds close and blows land heavier.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 10,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "stun": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_ember.2.name",
           "descKey": "heroSkill.ba_ember.2.desc"
@@ -2251,17 +2267,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/naga_surge.webp",
-          "name": "Tidal Wave",
-          "desc": "Deal 120% damage to two enemies; applies slow.",
+          "icon": "/images/battle-arena/skills/daw_bless.webp",
+          "name": "Rising Tide",
+          "desc": "Water washes the curses off and returns the squad's drive.",
           "unlockLevel": 1,
-          "damagePct": 120,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 10,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "slow": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_naga.2.name",
           "descKey": "heroSkill.ba_naga.2.desc"
@@ -2396,18 +2413,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/tmp_chain.webp",
-          "name": "Lightning Chain",
-          "desc": "Deal 125% damage to two enemies; applies slow, stun.",
+          "icon": "/images/battle-arena/skills/hel_bless.webp",
+          "name": "Tailwind",
+          "desc": "The storm pushes the squad on and knits its wounds.",
           "unlockLevel": 1,
-          "damagePct": 125,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 10,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "slow": true,
-            "stun": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_tempest.2.name",
           "descKey": "heroSkill.ba_tempest.2.desc"
@@ -2542,17 +2559,19 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/blade_gale.webp",
-          "name": "Blade Gale",
-          "desc": "Deal 120% damage to two enemies; applies bleed.",
+          "icon": "/images/battle-arena/skills/bog_bloom.webp",
+          "name": "Sylvan Breath",
+          "desc": "The forest exhales — wounds close, curses fade.",
           "unlockLevel": 1,
-          "damagePct": 120,
-          "healPct": 0,
-          "durationTurns": 3,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "bleed": true
+            "cleanse": true,
+            "buffAtk": true,
+            "buffEvasion": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_blade.2.name",
           "descKey": "heroSkill.ba_blade.2.desc"
@@ -2686,17 +2705,20 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/gla_shards.webp",
-          "name": "Ice Shards",
-          "desc": "Deal 120% damage to two enemies; applies freeze.",
+          "icon": "/images/battle-arena/skills/frostguard.webp",
+          "name": "Glacial Bastion",
+          "desc": "Ice walls up around the squad and draws the blows in.",
           "unlockLevel": 1,
-          "damagePct": 120,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "freeze": true
+            "teamHeal": true,
+            "shield": true,
+            "fortify": true,
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_glacia.2.name",
           "descKey": "heroSkill.ba_glacia.2.desc"
@@ -2832,17 +2854,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/lich_wither.webp",
-          "name": "Wither",
-          "desc": "Deal 100% damage to an enemy; applies wither, expose.",
+          "icon": "/images/battle-arena/skills/soulward.webp",
+          "name": "Unlife Seal",
+          "desc": "The seal keeps souls in their bodies and smothers foreign curses.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
-          "durationTurns": 3,
+          "damagePct": 0,
+          "healPct": 9,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "wither": true,
-            "expose": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_lich.2.name",
           "descKey": "heroSkill.ba_lich.2.desc"
@@ -2976,17 +2999,20 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/mag_rupture.webp",
-          "name": "Magma Rupture",
-          "desc": "Deal 120% damage to two enemies; applies burn.",
+          "icon": "/images/battle-arena/skills/cru_bulwark.webp",
+          "name": "Obsidian Shield",
+          "desc": "Cooled lava becomes armor and burns off foreign curses.",
           "unlockLevel": 1,
-          "damagePct": 120,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "burn": true
+            "teamHeal": true,
+            "shield": true,
+            "fortify": true,
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_magma.2.name",
           "descKey": "heroSkill.ba_magma.2.desc"
@@ -3122,18 +3148,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/pla_cloud.webp",
-          "name": "Plague Cloud",
-          "desc": "Deal 100% damage to two enemies; applies wither, slow.",
+          "icon": "/images/battle-arena/skills/bog_bloom.webp",
+          "name": "Antidote Bloom",
+          "desc": "The plague master turns his poison into medicine for his own.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "wither": true,
-            "slow": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_plague.2.name",
           "descKey": "heroSkill.ba_plague.2.desc"
@@ -3268,17 +3294,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/pha_dust.webp",
-          "name": "Dust Storm",
-          "desc": "Deal 90% damage to all enemies; applies curse.",
+          "icon": "/images/battle-arena/skills/daw_bless.webp",
+          "name": "Grace of Sands",
+          "desc": "The desert cleans the blood and steadies the hand.",
           "unlockLevel": 1,
-          "damagePct": 90,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 10,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "curseOnHit": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_pharaoh.2.name",
           "descKey": "heroSkill.ba_pharaoh.2.desc"
@@ -3559,17 +3586,19 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/ara_web.webp",
-          "name": "Web Snare",
-          "desc": "Deal 100% damage to an enemy; applies slow, stun.",
+          "icon": "/images/battle-arena/skills/dawnward.webp",
+          "name": "Venom Temper",
+          "desc": "Her own poison tempers her: another's no longer takes.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "slow": true,
-            "stun": true
+            "cleanse": true,
+            "buffAtk": true,
+            "buffEvasion": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_arachnid.2.name",
           "descKey": "heroSkill.ba_arachnid.2.desc"
@@ -3703,17 +3732,20 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/frc_roar.webp",
-          "name": "Blizzard Roar",
-          "desc": "Deal 85% damage to all enemies; applies stun.",
+          "icon": "/images/battle-arena/skills/iw_ward.webp",
+          "name": "Snowveil Guard",
+          "desc": "The blizzard packs the squad's wounds and keeps it standing.",
           "unlockLevel": 1,
-          "damagePct": 85,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "stun": true
+            "teamHeal": true,
+            "shield": true,
+            "fortify": true,
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_frostclaw.2.name",
           "descKey": "heroSkill.ba_frostclaw.2.desc"
@@ -3847,18 +3879,20 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/inf_roar.webp",
-          "name": "Infernal Roar",
-          "desc": "Deal 90% damage to all enemies; applies burn, slow.",
+          "icon": "/images/battle-arena/skills/lh_aegis.webp",
+          "name": "Ashen Bulwark",
+          "desc": "Ash bakes into a carapace and pulls enemy fire onto the demon.",
           "unlockLevel": 1,
-          "damagePct": 90,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "burn": true,
-            "slow": true
+            "teamHeal": true,
+            "shield": true,
+            "fortify": true,
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_inferno.2.name",
           "descKey": "heroSkill.ba_inferno.2.desc"
@@ -3996,18 +4030,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/tw_cage.webp",
-          "name": "Chrono Cage",
-          "desc": "Deal 100% damage to two enemies; applies stun, slow.",
+          "icon": "/images/battle-arena/skills/aeo_rewind.webp",
+          "name": "Clock Rewind",
+          "desc": "The hands step back — wounds and curses go with them.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "stun": true,
-            "slow": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_timewarden.2.name",
           "descKey": "heroSkill.ba_timewarden.2.desc"
@@ -4143,16 +4177,19 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/sp_pounce.webp",
-          "name": "Shadow Pounce",
-          "desc": "Deal 180% damage to an enemy; applies expose.",
+          "icon": "/images/battle-arena/skills/soulward.webp",
+          "name": "Beast Instinct",
+          "desc": "The beast licks its wounds and slips off the line of attack.",
           "unlockLevel": 1,
-          "damagePct": 180,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "expose": true
+            "cleanse": true,
+            "buffAtk": true,
+            "buffEvasion": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_shadowpaw.2.name",
           "descKey": "heroSkill.ba_shadowpaw.2.desc"
@@ -4288,18 +4325,19 @@
         {
           "slot": 2,
           "icon": "/images/battle-arena/skills/iw_ward.webp",
-          "name": "Lunar Ward",
-          "desc": "Shield allies for 12% of max HP; applies fortify, taunt.",
+          "name": "Moonward",
+          "desc": "The ward holds the shield, draws the blows and clears the squad of spells.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
             "shield": true,
             "fortify": true,
-            "taunt": true
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_ironwolf.2.name",
           "descKey": "heroSkill.ba_ironwolf.2.desc"
@@ -4434,18 +4472,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/lun_dust.webp",
-          "name": "Dream Dust",
-          "desc": "Deal 90% damage to two enemies; applies stun, expose.",
+          "icon": "/images/battle-arena/skills/aeo_mend.webp",
+          "name": "Moondew",
+          "desc": "Dew off the moon feeds the squad and rinses every curse away.",
           "unlockLevel": 1,
-          "damagePct": 90,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 16,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "stun": true,
-            "expose": true
+            "teamHeal": true,
+            "cleanse": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_lunara.2.name",
           "descKey": "heroSkill.ba_lunara.2.desc"
@@ -4581,18 +4619,19 @@
         {
           "slot": 2,
           "icon": "/images/battle-arena/skills/ss_fortify.webp",
-          "name": "Tidal Fortify",
-          "desc": "Shield allies for 15% of max HP; applies fortify, taunt.",
+          "name": "Tidal Fortress",
+          "desc": "The fortress closes: shield, taunt, and allies clear of curses.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
             "shield": true,
             "fortify": true,
-            "taunt": true
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_stoneshell.2.name",
           "descKey": "heroSkill.ba_stoneshell.2.desc"
@@ -4727,18 +4766,19 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/db_sand.webp",
-          "name": "Sandstorm",
-          "desc": "Deal 90% damage to all enemies; applies expose, slow.",
+          "icon": "/images/battle-arena/skills/dawnward.webp",
+          "name": "Duskveil",
+          "desc": "Dusk rinses the curses off and makes the reaper hard to catch.",
           "unlockLevel": 1,
-          "damagePct": 90,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "expose": true,
-            "slow": true
+            "cleanse": true,
+            "buffAtk": true,
+            "buffEvasion": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_duskblade.2.name",
           "descKey": "heroSkill.ba_duskblade.2.desc"
@@ -4875,17 +4915,18 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/lh_aegis.webp",
           "name": "Lion's Aegis",
-          "desc": "Shield allies for 12% of max HP; applies fortify, taunt.",
+          "desc": "The aegis shields the squad, draws the blows and lifts what was cast.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
             "shield": true,
             "fortify": true,
-            "taunt": true
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_lionheart.2.name",
           "descKey": "heroSkill.ba_lionheart.2.desc"
@@ -5020,17 +5061,19 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/vr_consume.webp",
-          "name": "Soul Consume",
-          "desc": "Deal 160% damage to the weakest enemy; applies expose.",
+          "icon": "/images/battle-arena/skills/soulward.webp",
+          "name": "Void Veil",
+          "desc": "The void seals the wound and swallows foreign spells.",
           "unlockLevel": 1,
-          "damagePct": 160,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "preferLowHp": true,
-            "expose": true
+            "cleanse": true,
+            "buffAtk": true,
+            "buffEvasion": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_voidreaper.2.name",
           "descKey": "heroSkill.ba_voidreaper.2.desc"
@@ -5312,18 +5355,20 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/gh_roar.webp",
-          "name": "Thunder Roar",
-          "desc": "Deal 80% damage to all enemies; applies stun, slow.",
+          "icon": "/images/battle-arena/skills/bra_bulwark.webp",
+          "name": "Titan's Bulwark",
+          "desc": "The titan shields his own and shakes the curses off them.",
           "unlockLevel": 1,
-          "damagePct": 80,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "stun": true,
-            "slow": true
+            "teamHeal": true,
+            "shield": true,
+            "fortify": true,
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_grimhorn.2.name",
           "descKey": "heroSkill.ba_grimhorn.2.desc"
@@ -5459,17 +5504,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/cel_nova.webp",
-          "name": "Star Nova",
-          "desc": "Deal 125% damage to all enemies; applies curse.",
+          "icon": "/images/battle-arena/skills/starblessing.webp",
+          "name": "Astral Canopy",
+          "desc": "A vault of stars covers the squad and washes the curses out.",
           "unlockLevel": 1,
-          "damagePct": 125,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "curseOnHit": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_celestial.2.name",
           "descKey": "heroSkill.ba_celestial.2.desc"
@@ -5604,17 +5650,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/siw_dash.webp",
-          "name": "Wind Dash",
-          "desc": "Deal 160% damage to the weakest enemy; applies expose.",
+          "icon": "/images/battle-arena/skills/daw_mend.webp",
+          "name": "Steady Aim",
+          "desc": "The scout catches her breath: steady hand, sharp eye.",
           "unlockLevel": 1,
-          "damagePct": 160,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "preferLowHp": true,
-            "expose": true
+            "teamHeal": true,
+            "buffCrit": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_silverwind.2.name",
           "descKey": "heroSkill.ba_silverwind.2.desc"
@@ -5895,17 +5942,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/cin_charge.webp",
-          "name": "Horn Charge",
-          "desc": "Deal 120% damage to two enemies; applies stun.",
+          "icon": "/images/battle-arena/skills/hel_bless.webp",
+          "name": "Second Wind",
+          "desc": "The brawler shakes off the curses and hits anew.",
           "unlockLevel": 1,
-          "damagePct": 120,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 10,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "stun": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.2.name",
           "descKey": "heroSkill.ba_cinderhorn.2.desc"
@@ -6186,17 +6234,19 @@
         {
           "slot": 2,
           "icon": "/images/battle-arena/skills/bra_bulwark.webp",
-          "name": "Bulwark",
-          "desc": "Shield allies for 20% of max HP; applies taunt, fortify.",
+          "name": "Bastion",
+          "desc": "The bastion closes: shield, taunt and a cleansing of foreign spells.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "shield": true,
             "taunt": true,
-            "fortify": true
+            "fortify": true,
+            "cleanse": true,
+            "teamHeal": true
           },
           "nameKey": "heroSkill.ba_brassram.2.name",
           "descKey": "heroSkill.ba_brassram.2.desc"
@@ -6329,19 +6379,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/dus_curse.webp",
-          "name": "Thorn Curse",
-          "desc": "Deal 100% damage to two enemies; applies curse, expose; dispels buffs.",
+          "icon": "/images/battle-arena/skills/dus_blight.webp",
+          "name": "Hexbrew",
+          "desc": "The cauldron works for her own: wounds close, hexes fall away.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "dispel": true,
-            "curseOnHit": true,
-            "expose": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_duskthorn.2.name",
           "descKey": "heroSkill.ba_duskthorn.2.desc"
@@ -6475,16 +6524,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/frl_cut.webp",
-          "name": "Glacier Cut",
-          "desc": "Deal 120% damage to an enemy; applies freeze.",
+          "icon": "/images/battle-arena/skills/daw_bless.webp",
+          "name": "Frost Clarity",
+          "desc": "Cold clears the head and returns the squad's grip.",
           "unlockLevel": 1,
-          "damagePct": 120,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 10,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "freeze": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_frostleopard.2.name",
           "descKey": "heroSkill.ba_frostleopard.2.desc"
@@ -6620,17 +6671,20 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/sto_pound.webp",
-          "name": "Ground Pound",
-          "desc": "Deal 90% damage to all enemies; applies stun.",
+          "icon": "/images/battle-arena/skills/ree_ward.webp",
+          "name": "Stoneward",
+          "desc": "Bedrock rises as a shield and calls the enemy in.",
           "unlockLevel": 1,
-          "damagePct": 90,
-          "healPct": 0,
-          "durationTurns": 1,
+          "damagePct": 0,
+          "healPct": 8,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "stun": true
+            "teamHeal": true,
+            "shield": true,
+            "fortify": true,
+            "taunt": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_stonehoof.2.name",
           "descKey": "heroSkill.ba_stonehoof.2.desc"
@@ -6767,16 +6821,17 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/dco_veil.webp",
           "name": "Sand Veil",
-          "desc": "Shield allies for 10% of max HP; applies fortify.",
+          "desc": "A veil of sand covers the squad, heals it and blows the curses away.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
             "shield": true,
-            "fortify": true
+            "fortify": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_dustcobra.2.name",
           "descKey": "heroSkill.ba_dustcobra.2.desc"
@@ -6911,18 +6966,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/bri_snare.webp",
-          "name": "Root Snare",
-          "desc": "Deal 100% damage to two enemies; applies slow, stun.",
+          "icon": "/images/battle-arena/skills/bog_bloom.webp",
+          "name": "Earthsap",
+          "desc": "Roots feed the squad and press the poison out of it.",
           "unlockLevel": 1,
-          "damagePct": 100,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 10,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "slow": true,
-            "stun": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_briarback.2.name",
           "descKey": "heroSkill.ba_briarback.2.desc"
@@ -7058,17 +7113,18 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/stm_ward.webp",
           "name": "Granite Ward",
-          "desc": "Shield allies for 12% of max HP; applies taunt, fortify.",
+          "desc": "Granite closes around the squad: shield, taunt and clean wounds.",
           "unlockLevel": 1,
           "damagePct": 0,
-          "healPct": 0,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
             "shield": true,
             "taunt": true,
-            "fortify": true
+            "fortify": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_stormstone.2.name",
           "descKey": "heroSkill.ba_stormstone.2.desc"
@@ -7204,18 +7260,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/dra_breath.webp",
-          "name": "Cinder Breath",
-          "desc": "Deal 120% damage to all enemies; applies burn, slow.",
+          "icon": "/images/battle-arena/skills/hel_bless.webp",
+          "name": "Everflame Breath",
+          "desc": "The dragon exhales heat: wounds sear shut, curses burn away.",
           "unlockLevel": 1,
-          "damagePct": 120,
-          "healPct": 0,
-          "durationTurns": 3,
+          "damagePct": 0,
+          "healPct": 10,
+          "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "burn": true,
-            "slow": true
+            "teamHeal": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_dragonlord.2.name",
           "descKey": "heroSkill.ba_dragonlord.2.desc"
@@ -7356,19 +7412,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/zep_chain.webp",
-          "name": "Chain Tempest",
-          "desc": "Deal 115% damage to all enemies; applies slow, stun; dispels buffs.",
+          "icon": "/images/battle-arena/skills/dawn_light.webp",
+          "name": "Heaven's Canopy",
+          "desc": "The sky closes over the squad, cutting off foreign will.",
           "unlockLevel": 1,
-          "damagePct": 115,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "aoe": true,
-            "dispel": true,
-            "slow": true,
-            "stun": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_tempestgod.2.name",
           "descKey": "heroSkill.ba_tempestgod.2.desc"
@@ -7507,19 +7562,18 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/xul_collapse.webp",
-          "name": "Reality Collapse",
-          "desc": "Deal 130% damage to two enemies; applies expose, slow; dispels buffs.",
+          "icon": "/images/battle-arena/skills/aeo_rewind.webp",
+          "name": "Reality Mend",
+          "desc": "For a moment the world reassembles — whole and clean.",
           "unlockLevel": 1,
-          "damagePct": 130,
-          "healPct": 0,
+          "damagePct": 0,
+          "healPct": 9,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "splash": true,
-            "dispel": true,
-            "expose": true,
-            "slow": true
+            "teamHeal": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_chaos.2.name",
           "descKey": "heroSkill.ba_chaos.2.desc"
