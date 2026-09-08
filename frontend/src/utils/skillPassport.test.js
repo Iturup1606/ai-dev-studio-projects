@@ -75,14 +75,25 @@ describe('паспорт навыка и механика пассивки', () 
       expect(tpl, `нет текста для ${chip.labelKey}`).toBeTruthy();
       seen.add(chip.labelKey);
     }
-    // Роли дают разные строки — иначе она снова читается как «у всех одно и то же».
-    expect(seen.size).toBeGreaterThanOrEqual(5);
+    // Строк ровно столько, сколько классов видит игрок: атакер, маг (ведущие)
+    // и танк, саппорт (опора). Внутренние роли на карточку не выходят —
+    // «кавалерии» и «лучника» в игре нет (замечание владельца).
+    expect([...seen].sort()).toEqual([
+      'leadership.aura.leader', 'leadership.aura.leaderDef',
+      'leadership.bond.support', 'leadership.bond.tank',
+    ]);
   });
 
   it('числа командирской строки — из таблицы, по которой считает бой', () => {
     const lead = passivesTable.leadership;
     expect(leadershipChip({}, { role: 'cavalry' }).labelParams.n)
       .toBe(Math.round(lead.aura.cavalry.atk * 100));
+    // Подпись не называет класс: числа у ролей разные по решению владельца,
+    // и «Ведущий отряда» делает процент особенностью героя, а не разнобоем
+    // внутри класса «атакер».
+    for (const r of ['cavalry', 'assassin', 'archer', 'mage']) {
+      expect(leadershipChip({}, { role: r }).labelKey).toMatch(/^leadership\.aura\.leader/);
+    }
     expect(leadershipChip({}, { role: 'tank' }).labelParams.n)
       .toBe(Math.round(lead.bond.tank.def * 100));
   });

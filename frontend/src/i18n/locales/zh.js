@@ -2511,9 +2511,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   },
   leadership: {
     aura: {
-      mage: '担任队长的法师：全队伤害额外 +{n}%',
-      attacker: '担任队长的输出：全队伤害额外 +{n}%',
-      attackerDef: '担任队长的输出：全队伤害额外 +{n}%，受到伤害额外 −{d}%',
+      leader: '担任队长：全队伤害额外 +{n}%',
+      leaderDef: '担任队长：全队伤害额外 +{n}%，受到伤害额外 −{d}%',
     },
     bond: {
       tank: '队长依靠：自身与队长受到伤害额外 −{n}%',
@@ -3084,7 +3083,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     pityNote: '每 {n} 次召唤 — 必得一名传说英雄。',
     rarity: {
       mythic: '神话', legendary: '传说', epic: '史诗',
-      rare: '稀有', uncommon: '非凡', common: '普通',
+      rare: '稀有', common: '普通',
     },
   },
   pvp: {
@@ -3264,7 +3263,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     chronarch_of_the_void: {
       1: { name: "虚空齐射", desc: "对最虚弱的敌人造成 175% 伤害." },
       2: { name: "虚空崩解", desc: "对一名敌人造成 90% 伤害; 施加：易伤、诅咒; 驱散增益." },
-      3: { name: "流星风暴", desc: "对所有敌人造成 200% 伤害." },
+      3: { name: "流星风暴", desc: "对所有敌人造成 200% 伤害; 施加：减速." },
       4: { name: "虚空共鸣", desc: "对有减益效果的目标伤害+30%" },
       passive: { name: "虚空共鸣", desc: "对有减益效果的目标伤害+30%" },
     },

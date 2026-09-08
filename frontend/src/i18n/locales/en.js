@@ -2513,9 +2513,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   },
   leadership: {
     aura: {
-      mage: 'Leading Mage: +{n}% damage for the whole squad in addition',
-      attacker: 'Leading Attacker: +{n}% damage for the whole squad in addition',
-      attackerDef: 'Leading Attacker: +{n}% damage and −{d}% incoming damage for the whole squad in addition',
+      leader: 'Squad leader: +{n}% damage for the whole squad in addition',
+      leaderDef: 'Squad leader: +{n}% damage and −{d}% incoming damage for the whole squad in addition',
     },
     bond: {
       tank: 'Leader\u2019s anchor: −{n}% incoming damage for self and the leader in addition',
@@ -3086,7 +3085,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     pityNote: 'Every {n} summons — a guaranteed legendary hero.',
     rarity: {
       mythic: 'Mythic', legendary: 'Legendary', epic: 'Epic',
-      rare: 'Rare', uncommon: 'Uncommon', common: 'Common',
+      rare: 'Rare', common: 'Common',
     },
   },
   pvp: {
@@ -3266,7 +3265,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     chronarch_of_the_void: {
       1: { name: "Void Volley", desc: "Deal 175% damage to the weakest enemy." },
       2: { name: "Void Unravel", desc: "Deal 90% damage to an enemy; applies expose, curse; dispels buffs." },
-      3: { name: "Meteor Storm", desc: "Deal 200% damage to all enemies." },
+      3: { name: "Meteor Storm", desc: "Deal 200% damage to all enemies; applies slow." },
       4: { name: "Void Resonance", desc: "+30% damage to debuffed targets" },
       passive: { name: "Void Resonance", desc: "+30% damage to debuffed targets" },
     },

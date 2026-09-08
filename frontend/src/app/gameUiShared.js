@@ -400,19 +400,53 @@ export const CODEX_FILTERS = [
   { group:'rarity', key:'rare', label:'🟣 Редкие', labelKey:'codex.filter.rare' },
   { group:'rarity', key:'uncommon', label:'🔵 Необычн.', labelKey:'codex.filter.uncommon' },
   { group:'rarity', key:'common', label:'⚪ Обычн.', labelKey:'codex.filter.common' },
-  // 1.5: вместо рас — фильтры по боевым классам героев. img (1.5.8) — иконки классов.
-  // Классы battle-arena (HERO_CLASS): реально присутствуют у героев.
+  /**
+   * Фильтры по классам (2.1.x — починка).
+   *
+   * Было семь кнопок из словаря battle-arena: Танк / Боец / AoE / Контроль /
+   * Ассасин / Саппорт / Лекарь. Они искали по полю hero.classes, которого нет
+   * НИ У ОДНОГО из 54 героев, а запасной путь сравнивал hero.class с
+   * английским ключом («танк» ≠ «tank») — каждая кнопка давала пустой список.
+   * Проверено на всех семи: ноль героев.
+   *
+   * Теперь кнопки — ровно те четыре класса, что игрок видит на карточке героя
+   * (heroes-config, поле class): атакер, танк, маг, саппорт. Совпадение ищем по
+   * боевой роли, а она латинская и стабильная, — «кавалерия», «ассасин» и
+   * «лучник» показываются атакерами, как и в самой карточке.
+   */
   { group:'class', key:'class:tank', label:'🛡 Танк' },
-  { group:'class', key:'class:dps', label:'⚔️ Боец' },
-  { group:'class', key:'class:aoe', label:'💥 AoE' },
-  { group:'class', key:'class:control', label:'🌀 Контроль' },
-  { group:'class', key:'class:assassin', label:'🗡 Ассасин' },
+  { group:'class', key:'class:attacker', label:'⚔️ Атакер' },
+  { group:'class', key:'class:mage', label:'💥 Маг' },
   { group:'class', key:'class:support', label:'✨ Саппорт' },
-  { group:'class', key:'class:healer', label:'✚ Лекарь' },
 ];
 
-/** Метки боевых ролей (для тега класса на карточке). */
-export const ROLE_LABEL = { tank:'Танк', dps:'Боец', aoe:'AoE', control:'Контроль', assassin:'Ассасин', support:'Саппорт', healer:'Лекарь' };
+/**
+ * Боевая роль → класс, КОТОРЫЙ ВИДИТ ИГРОК.
+ *
+ * Внутри движка ролей шесть (tank/cavalry/assassin/archer/mage/support), на
+ * карточке классов четыре. Одно место на всю игру: по нему работают и фильтры
+ * кодекса, и строка про роль в отряде в пассивке.
+ */
+export const VISIBLE_CLASS_BY_ROLE = {
+  tank: 'tank',
+  mage: 'mage',
+  support: 'support',
+  cavalry: 'attacker',
+  assassin: 'attacker',
+  archer: 'attacker',
+};
+export function visibleHeroClass(hero) {
+  const role = String(hero?.combatRole || hero?.role || '').toLowerCase();
+  return VISIBLE_CLASS_BY_ROLE[role] || null;
+}
+
+/** Метки классов (для тега на карточке героя). */
+export const ROLE_LABEL = {
+  tank: 'Танк', attacker: 'Атакер', mage: 'Маг', support: 'Саппорт',
+  // Старые ключи battle-arena оставлены: на них ссылаются снимки каталога и
+  // чужие данные, а пустая подпись на карточке хуже устаревшей.
+  dps: 'Атакер', aoe: 'Маг', control: 'Маг', assassin: 'Атакер', healer: 'Саппорт',
+};
 
 /**
  * Командир отряда — зеркало backend/commander.js: командиром может быть только
@@ -441,9 +475,11 @@ export const CODEX_FILTER_GROUPS = [
 export function heroMatchesCodexFilter(hero, filter) {
   if (!hero || !filter || filter === 'all') return true;
   if (filter.startsWith('class:')) {
-    const role = filter.slice(6);
-    if (Array.isArray(hero.classes) && hero.classes.length) return hero.classes.includes(role);
-    return String(hero.class || '').toLowerCase() === role;
+    const want = filter.slice(6);
+    if (Array.isArray(hero.classes) && hero.classes.length) return hero.classes.includes(want);
+    // Ищем по боевой роли: она латинская и стабильная. Сравнение с hero.class
+    // не работало вовсе — там русское слово («танк» ≠ «tank»).
+    return visibleHeroClass(hero) === want;
   }
   return normalizeHeroRarity(hero.rarity) === filter;
 }

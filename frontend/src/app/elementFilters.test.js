@@ -8,6 +8,7 @@
 // и вместе фильтры покрывают каталог.
 import { describe, it, expect } from 'vitest';
 import { CODEX_FILTERS, CODEX_FILTER_GROUPS, ROLE_LABEL, heroMatchesCodexFilter } from './gameUiShared';
+import HEROES_CONFIG from '../../../shared/heroes-config.json';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 
 describe('ряды фильтров', () => {
@@ -28,9 +29,10 @@ describe('ряды фильтров', () => {
 
   it('ряд классов — боевые роли battle-arena, у каждой есть подпись', () => {
     const cls = CODEX_FILTERS.filter((f) => f.group === 'class');
+    // 2.1.x: ряд сведён к четырём классам, которые игрок видит на карточке
+    // героя. Прежние семь были из словаря battle-arena и не находили никого.
     expect(cls.map((f) => f.key)).toEqual([
-      'class:tank', 'class:dps', 'class:aoe', 'class:control',
-      'class:assassin', 'class:support', 'class:healer',
+      'class:tank', 'class:attacker', 'class:mage', 'class:support',
     ]);
     // Каждая роль имеет русскую метку для тега на карточке.
     for (const f of cls) expect(ROLE_LABEL[f.key.slice(6)], f.key).toBeTruthy();
@@ -45,21 +47,32 @@ describe('отбор по классу', () => {
     expect(heroMatchesCodexFilter(h, 'class:dps')).toBe(false);
   });
 
-  it('без classes — фолбэк на строковый class (legacy)', () => {
-    const h = { rarity: 'common', class: 'tank' };
-    expect(heroMatchesCodexFilter(h, 'class:tank')).toBe(true);
-    expect(heroMatchesCodexFilter(h, 'class:dps')).toBe(false);
+  it('без classes — отбор по боевой роли героя', () => {
+    // Сравнение с hero.class не работало вовсе: там русское слово,
+    // а ключ фильтра латинский («танк» ≠ «tank»).
+    const tank = { rarity: 'common', class: 'танк', combatRole: 'tank' };
+    expect(heroMatchesCodexFilter(tank, 'class:tank')).toBe(true);
+    expect(heroMatchesCodexFilter(tank, 'class:attacker')).toBe(false);
+    // Кавалерия, ассасин и лучник показываются игроку атакерами.
+    for (const role of ['cavalry', 'assassin', 'archer']) {
+      const h = { rarity: 'common', class: 'атакер', combatRole: role };
+      expect(heroMatchesCodexFilter(h, 'class:attacker'), role).toBe(true);
+    }
   });
 
-  it.todo(
-    // ФЛАГ к WIP 04.09: фильтры классов сверяются с hero.classes, но ни в
-    // shared/heroes-config.json, ни в данных сервера такого поля нет (у
-    // каталога есть только русское class и combatRole другого набора:
-    // cavalry/mage/archer/...). В итоге любая кнопка ряда классов опустошает
-    // кодекс. Решение (добавить classes в конфиг / маппить combatRole) — за
-    // автором WIP.
-    'кнопки ряда классов находят героев каталога (ждёт поле classes в heroes-config)',
-  );
+  it('кнопки ряда классов находят героев каталога', () => {
+    // Флаг WIP от 04.09: фильтры сверялись с hero.classes, которого нет ни у
+    // одного героя, и каждая кнопка опустошала кодекс. Считаем по живому
+    // конфигу: сумма по кнопкам обязана покрыть весь каталог, без пустых.
+    const cls = CODEX_FILTERS.filter((f) => f.group === 'class');
+    let covered = 0;
+    for (const f of cls) {
+      const found = HEROES_CONFIG.heroes.filter((h) => heroMatchesCodexFilter(h, f.key));
+      expect(found.length, `${f.key} не находит никого`).toBeGreaterThan(0);
+      covered += found.length;
+    }
+    expect(covered).toBe(HEROES_CONFIG.heroes.length);
+  });
 
   it('прежние фильтры не сломаны: all и редкость', () => {
     const h = { rarity: 'common', classes: ['tank'] };
