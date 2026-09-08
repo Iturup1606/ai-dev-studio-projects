@@ -453,6 +453,7 @@ const {
   upgradeCostFor,
   applyStatLevelsToStats,
   healthBonusFromLevels,
+  healthBonusBattleExtra,
   battleExtrasFromStatLevels,
   globalResourceBoostMultiplier,
   publicStatLevels,
@@ -2374,9 +2375,13 @@ function heroToBattler(h, kazarmaLvl, user = null) {
    * который ему дали. История и текущее значение (2.1.x: ×8 → ×0.3, конец
    * таймаут-меты — бои шли все 44 раунда и решались по %HP) — в combat-scale.js.
    */
+  // Прибавка строки «Здоровье» уходит в бой полностью, а не через общий
+  // множитель живучести: строка обещает «+50 HP» за уровень, и обещание должно
+  // сбываться ровно так же, как сбывается «+50 урона» у строки «Атака».
+  // Подробности перекоса — в hero-stats.js (STAT_RAW_GAIN, HEALTH_LADDER_BATTLE_WEIGHT).
   const maxHp = Math.round(
     heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult * BATTLE_HP_MULT,
-  );
+  ) + healthBonusBattleExtra(h.statLevels, BATTLE_HP_MULT);
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,
