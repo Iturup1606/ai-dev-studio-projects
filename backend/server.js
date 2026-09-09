@@ -4798,7 +4798,9 @@ app.post('/api/profile/locale', (req, res) => {
   res.json({ locale, user: publicState(user) });
 });
 
-const SUMMON_COST = { single: { cards: 1, crystals: 100 }, multi: { cards: 10, crystals: 900 } };
+// 2.0.27 (решение владельца): цена алмазного призыва 100 → 300 за попытку.
+// ×10 масштабируется тем же шагом с прежней скидкой 10% (9×single = 2700).
+const SUMMON_COST = { single: { cards: 1, crystals: 300 }, multi: { cards: 10, crystals: 2700 } };
 
 // Золотой алтарь: шансы, пити 1/40 и карта за золото живут в gold-altar.js
 // (там же GOLD_SUMMON_COST и goldOddsDisplay — импортированы выше).

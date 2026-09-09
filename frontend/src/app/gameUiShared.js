@@ -147,9 +147,11 @@ export const CDX_STAT_MAX = { str: 180, int: 180, sta: 180, agi: 180, acc: 180 }
 export const CDX_STAT_CLR = { str: '#e05555', int: '#7b7bff', sta: '#55b855', agi: '#e0b040', acc: '#40c0e0' };
 export const CDX_STAT_ICON = { str: '💪', int: '🧠', sta: '❤️', agi: '🦵', acc: '🎯' };
 export const CDX_STAT_NAME = { str: 'СИЛ', int: 'ИНТ', sta: 'ВЫН', agi: 'ЛВК', acc: 'ТЧН' };
+// 2.0.27: цена алмазного призыва 100 → 300 за попытку (×10 = 9×single = 2700,
+// скидка 10%). Зеркало серверной SUMMON_COST (server.js) — держим в синхроне.
 export const SUMMON_COST = {
-  single: { cards: 1, crystals: 100 },
-  multi: { cards: 10, crystals: 900 },
+  single: { cards: 1, crystals: 300 },
+  multi: { cards: 10, crystals: 2700 },
 };
 // Цена золотого призыва и pityMax НЕ зеркалятся: сервер отдаёт их готовыми
 // (user.goldSummonCost / user.goldSummonPityMax из publicState), а без
