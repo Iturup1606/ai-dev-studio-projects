@@ -460,6 +460,25 @@ async function preloadHeroes(ids) {
   }
 }
 
+// Вытеснение кэша спрайтов (фикс накопительного зависания). Персистентный iframe
+// держит IMG живым между боями — это by design для ПОВТОРНЫХ участников, но в
+// PvP/арене/картах каждый бой приводит НОВЫХ врагов, и их листы оседали навсегда.
+// Оставляем ядро (фоны + VFX) и спрайты участников текущего боя, остальное чистим.
+function coreImgSrcs() {
+  const s = new Set(Object.values(BACKGROUNDS));
+  for (const v of Object.values(VFX)) if (v && v.src) s.add(v.src);
+  return s;
+}
+function evictImgExcept(ids) {
+  const keep = coreImgSrcs();
+  for (const id of ids || []) {
+    const h = HERO[id]; if (!h) continue;
+    if (h.portrait) keep.add(h.portrait);
+    if (h.sheets) for (const k of ['idle', 'attack', 'super']) if (h.sheets[k]) keep.add(h.sheets[k].src);
+  }
+  for (const key of Object.keys(IMG)) if (!keep.has(key)) delete IMG[key];
+}
+
 /**
  * Прогрев спрайтов до нажатия «В бой»: AoB присылает состав, пока игрок ещё
  * смотрит экран этажа. К моменту старта картинки уже в IMG — бой открывается
@@ -649,6 +668,11 @@ async function launchReplay(payload) {
   if (sp) setSpeed(sp);                          // скорость игрока приходит вместе с реплеем
   TEAM.left = [L[0] || null, L[1] || null, L[2] || null];
   TEAM.right = [R[0] || null, R[1] || null, R[2] || null];
+  // Фикс зависания (2.0.27): освобождаем кэш IMG от листов прошлых боёв ДО
+  // прогрузки этого — иначе декодированные спрайты всех прежних противников
+  // (~215 МБ RAW за бой) копятся в персистентном iframe навсегда и через 2-3 боя
+  // вкладка встаёт. Ядро (фоны/VFX) и спрайты участников этого боя сохраняются.
+  evictImgExcept([...L, ...R]);
   // Ждём ровно то, что нарисует ЭТОТ бой: фон текущей ориентации, эффекты из
   // его лога и спрайты шести участников. Остальное ядро едет фоном.
   await Promise.all([preloadBattleCore([...L, ...R], log), preloadHeroes([...L, ...R])]);
@@ -1003,10 +1027,11 @@ function drawAuras() {
     const u = a.u; if (!u) continue;
     const k = a.t / a.dur;
     const dsc = depthScale(u.hy);
-    const size = BODY_ON * 2.05 * dsc;
+    const size = BODY_ON * 1.45 * dsc;   // компактнее (было 2.05 — накрывало всего героя)
     const alpha = k < 0.15 ? k / 0.15 : (k > 0.7 ? Math.max(0, 1 - (k - 0.7) / 0.3) : 1);
-    // аура-лист (640x800, кольцо у земли + восходящий элемент) — кольцо к ступням, ниже и компактнее
-    drawSheetFrame(a.sheet, u.x, u.y - size * 0.26, size, Math.min(0.999, k), 0, alpha, null);
+    // аура-лист (кольцо у земли + восходящий элемент) — кольцо садим ПРЯМО к ступням,
+    // на землю: центр опускаем так, чтобы низ кадра лёг на линию ног (u.y).
+    drawSheetFrame(a.sheet, u.x, u.y - size * 0.40, size, Math.min(0.999, k), 0, alpha, null);
   }
 }
 
@@ -1912,6 +1937,13 @@ function spawnAbilityFx(u, tgts, isUlt, a) {
       for (const t of tgts) spawnStorm(t);
       shake = Math.max(shake, isUlt ? 14 : 9); break;
     case 'proj':
+      if (SUPER_THEME[u.def.id] === 'lightning') {
+        // молния с неба (см. releaseHit): урон применяем сразу, не ждём прилёта —
+        // поэтому возвращаем 'storm', и вызывающий не откладывает урон.
+        for (const t of tgts) spawnStorm(t);
+        shake = Math.max(shake, isUlt ? 14 : 9);
+        return 'storm';
+      }
       break;   // снаряды пускает вызывающий — с переносом урона на момент прилёта
     default:
       for (const t of tgts) spawnSlash(u, t, isUlt); break;
@@ -2032,7 +2064,14 @@ function releaseHit(u) {
       shake = Math.max(shake, isUlt ? 14 : 9);
       break;
     case 'proj':
-      for (const t of tgts) spawnProjectile(u, t, isUlt, mult, a);
+      if (SUPER_THEME[u.def.id] === 'lightning') {
+        // Zephyros и другие storm/tempest-герои: молния бьёт СВЕРХУ по каждой
+        // цели (гроза с неба), а не летит горизонтальным «шаром».
+        for (const t of tgts) { spawnStorm(t); applyHit(u, t, isUlt, mult, false, a); }
+        shake = Math.max(shake, isUlt ? 16 : 10);
+      } else {
+        for (const t of tgts) spawnProjectile(u, t, isUlt, mult, a);
+      }
       break;
     default:   // 'melee'
       for (const t of tgts) { spawnSlash(u, t, isUlt); applyHit(u, t, isUlt, mult, false, a); }
@@ -2430,7 +2469,12 @@ function spawnProjectile(u, tgt, isSuper, mult, ability, replayEvents) {
   const sx = u.x + u.face * 42 * FX_K, sy = u.y - BODY_ON * ds * 0.62;
   const ex = tgt.x, ey = tgt.y - BODY_ON * dt2 * 0.5;
   const dist = Math.hypot(ex - sx, ey - sy);
-  const type = u.def.id === 'frostmourne' ? 'ice' : (u.def.id === 'sovereign' ? 'blood' : 'arcane');
+  // Вид снаряда по стихии героя: лёд/кровь по id, иначе arcane.
+  // (Молния у storm/tempest-героев бьёт с неба — см. spawnStorm в releaseHit,
+  //  сюда такие снаряды уже не доходят.)
+  const type = u.def.id === 'frostmourne' ? 'ice'
+    : u.def.id === 'sovereign' ? 'blood'
+    : 'arcane';
   const color = HIT_COLOR[u.def.id] || '#fff';
   spawnImpact(sx, sy, { color });   // вспышка выброса у руки
   SFX.cast();
@@ -2843,12 +2887,14 @@ function updateUnit(u, dt) {
     let tx, ty;
     const ens = enemiesOf(u);
     const aoe = u.ability && (u.ability.target === 'all' || u.ability.target === 'two');
+    const REACH = 160 * FX_K;   // почти вплотную к врагу (240 бил издалека, 185 всё ещё далековато)
     if (aoe && ens.length) {
-      // выходит в центр вражеского строя и бьёт всех
-      tx = ens.reduce((s, e) => s + e.hx, 0) / ens.length;
-      ty = ens.reduce((s, e) => s + e.hy, 0) / ens.length + 20 * FX_K;
+      // подходим к ближнему врагу строя и бьём всех — но НЕ лезем в центр строя,
+      // остаёмся на своей линии (ty), иначе спрайт наступает на врагов
+      const nearHx = u.face > 0 ? Math.min(...ens.map((e) => e.hx)) : Math.max(...ens.map((e) => e.hx));
+      tx = nearHx - u.face * REACH; ty = u.hy;
     } else if (u.target) {
-      tx = u.target.hx - u.face * 150 * FX_K; ty = u.target.hy;   // дистанция удара — в масштабе сцены, иначе наезжает на цель
+      tx = u.target.hx - u.face * REACH; ty = u.target.hy;   // дистанция удара в масштабе сцены — стоим рядом, не наезжаем
     } else { tx = u.hx; ty = u.hy; }
     u.x = u.hx + (tx - u.hx) * ease(k);
     u.y = u.hy + (ty - u.hy) * ease(k);

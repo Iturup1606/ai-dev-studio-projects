@@ -770,7 +770,7 @@ export const ROSTER = [
     abilities: [
       { id: 'zep_bolt', icon: 'assets/skills/sto_jolt.webp', name: 'Thunderlance', cd: 2, anim: 'attack', target: 'lowest', mult: 1.7, vfx: 'proj', onHit: [{ st: 'stun', n: 1, chance: 0.5 }, { st: 'expose', n: 2, amt: 0.15 }] },
       { id: 'zep_chain', icon: 'assets/skills/tmp_chain.webp', name: 'Chain Tempest', cd: 3, anim: 'attack', target: 'all', mult: 1.15, vfx: 'wave', dispel: true, onHit: [{ st: 'slow', n: 2 }, { st: 'stun', n: 1, chance: 0.3 }] },
-      { id: 'zep_judgment', icon: 'assets/skills/dawn_judgment.webp', name: 'Heaven’s Verdict', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.7, vfx: 'meteors', onHit: [{ st: 'stun', n: 1, chance: 0.6 }, { st: 'expose', n: 3, amt: 0.22 }] },
+      { id: 'zep_judgment', icon: 'assets/skills/dawn_judgment.webp', name: 'Heaven’s Verdict', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.7, vfx: 'storm', onHit: [{ st: 'stun', n: 1, chance: 0.6 }, { st: 'expose', n: 3, amt: 0.22 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/tempestgod_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12 },
@@ -779,12 +779,13 @@ export const ROSTER = [
     },
   },
   {
-    id: 'chaos', name: 'Xul’Marren, the Unmade', side: 'right', role: 'caster', rarity: 'mythic', bench: true,
+    id: 'chaos', name: 'Xul’Marren, the Unmade', side: 'right', role: 'melee', rarity: 'mythic', bench: true,
     hp: 23000, atk: 840, spd: 0.95, portrait: 'assets/card/chaos.png', card: 'assets/card/chaos.png',
     passive: { id: 'berserk', icon: 'assets/skills/berserk.webp', name: 'Unmaking', desc: '+25% damage while below 50% HP; its touch unravels the living.' },
     abilities: [
-      { id: 'xul_rend', icon: 'assets/skills/vr_cleave.webp', name: 'Entropy Rend', cd: 2, anim: 'attack', target: 'one', mult: 1.6, vfx: 'proj', onHit: [{ st: 'curse', n: 2 }, { st: 'wither', n: 3 }] },
-      { id: 'xul_collapse', icon: 'assets/skills/tw_collapse.webp', name: 'Reality Collapse', cd: 3, anim: 'attack', target: 'two', mult: 1.3, vfx: 'shards', dispel: true, onHit: [{ st: 'expose', n: 2, amt: 0.2 }, { st: 'slow', n: 2 }] },
+      // Ближник: подходит и бьёт (vfx melee/wave → meleeStrike в engine.js). Раньше стоял и кидал proj/shards.
+      { id: 'xul_rend', icon: 'assets/skills/vr_cleave.webp', name: 'Entropy Rend', cd: 2, anim: 'attack', target: 'one', mult: 1.6, vfx: 'melee', onHit: [{ st: 'curse', n: 2 }, { st: 'wither', n: 3 }] },
+      { id: 'xul_collapse', icon: 'assets/skills/tw_collapse.webp', name: 'Reality Collapse', cd: 3, anim: 'attack', target: 'two', mult: 1.3, vfx: 'wave', dispel: true, onHit: [{ st: 'expose', n: 2, amt: 0.2 }, { st: 'slow', n: 2 }] },
       { id: 'xul_unmake', icon: 'assets/skills/vr_annihil.webp', name: 'The Unmaking', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.75, vfx: 'shards', onHit: [{ st: 'curse', n: 2 }, { st: 'wither', n: 3 }, { st: 'stun', n: 1, chance: 0.35 }] },
     ],
     sheets: {
