@@ -396,7 +396,8 @@ function registerBattleRoutes(app, deps) {
       element: h.element,
     }));
     // battleSimOpts ждёт объект сессии ({ seed }), а не строку — иначе seed молча терялся.
-    const result = simulateBattle(built.team, enemyTeam, null, battleSimOpts({ seed: seed || `combat-report-${userId}` }));
+    // pvp: !!isPvp — отчёт для PvP должен учитывать ролевой буст стат-защиты (2.0.27).
+    const result = simulateBattle(built.team, enemyTeam, null, battleSimOpts({ seed: seed || `combat-report-${userId}` }, { pvp: !!isPvp }));
     res.json({
       snapshot: buildBattleTeamSnapshot(user, { isPvp: !!isPvp }),
       combatReport: buildCombatReport(result),
@@ -896,6 +897,9 @@ function registerBattleRoutes(app, deps) {
 
     const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session, {
       seasonModifier: currentSeasonCombatModifier(),
+      // 2.0.27: ролевой буст стат-защиты (всем +20 п.п., танкам +30) — ТОЛЬКО на
+      // арене (PvP). PvE (данж/башня/боссы) флаг не ставит, сложность там прежняя.
+      pvp: true,
       // 1.9.81: на арене защитный процент был выключен — при коротких боях он
       // работал «оборонительным налогом»: до 80% митигации превращали бой в
       // размен, который не успевал кончиться, и победителя выбирал предел.

@@ -272,6 +272,16 @@ const STAT_DEF_ATTACK_WEIGHT = 1.5;
  * раундов, а не отряд. Именно из-за этого защиту когда-то отключили на арене.
  */
 const STAT_DEF_MAX = 0.50;
+// 2.0.27 (решение владельца): в PvP потолок вклада стат-защиты поднят 0.50 → 0.70.
+// ТОЛЬКО на арене — в PvE (данж/башня/боссы) потолок прежний 0.50, сложность не
+// сдвигается. Общий кап митигации 0.80 при этом на месте везде.
+const STAT_DEF_MAX_PVP = 0.70;
+
+// 2.0.27: буст защиты В PvP. К доле, что снимает стат «Защита», добавляется
+// плоская прибавка: всем +20 п.п., танкам +30 п.п. (танк держит на 10 п.п.
+// больше остальных). Складывается до PvP-потолка и уходит в общий бюджет 0.80.
+const STAT_DEF_ROLE_BONUS = 0.20;
+const STAT_DEF_TANK_BONUS = 0.30;
 
 /** Число «Защита» бойца — та же формула, что показывает карточка. */
 function statDefenseValue(stats = {}) {
@@ -300,18 +310,23 @@ function accuracyPierce(attacker) {
   return Math.min(ACC_PIERCE_MAX, acc / (acc + ACC_PIERCE_HALF));
 }
 
-/** Доля урона, которую снимает стат «Защита» против конкретного атакующего. */
-function statDefenseMitigation(defender, attacker) {
+/** Доля урона, которую снимает стат «Защита» против конкретного атакующего.
+ *  Ролевой буст (2.0.27) добавляется ТОЛЬКО в PvP (isPvp): всем +20 п.п., танкам
+ *  +30 п.п., сумма зажата потолком STAT_DEF_MAX. Дальше уходит в общий бюджет
+ *  0.80. В PvE (данж/башня/боссы) буста нет — сложность там не сдвигается. */
+function statDefenseMitigation(defender, attacker, isPvp = false) {
+  const cap = isPvp ? STAT_DEF_MAX_PVP : STAT_DEF_MAX;   // PvP-потолок 0.70, PvE 0.50
   const rawDef = statDefenseValue(defender?.stats);
   const def = rawDef * (1 - accuracyPierce(attacker));
-  if (!(def > 0)) return 0;
+  if (!(def > 0)) return 0;   // нет стойкости — нет защиты (и бонуса тоже нет)
+  const bonus = isPvp ? (defender?.role === 'tank' ? STAT_DEF_TANK_BONUS : STAT_DEF_ROLE_BONUS) : 0;
   const s = attacker?.stats || {};
   const usesInt = powerUsesInt(s, attacker?.role);
   const primary = usesInt ? (s.int || 0) : (s.str || 0);
   const secondary = usesInt ? (s.str || 0) : (s.int || 0);
   const atk = (primary * 1.8 + secondary * 1.1) * STAT_DEF_ATTACK_WEIGHT;
-  if (!(atk > 0)) return STAT_DEF_MAX;
-  return Math.min(STAT_DEF_MAX, def / (def + atk));
+  const base = atk > 0 ? def / (def + atk) : cap;
+  return Math.min(cap, base + bonus);
 }
 
 /** Шаг усиления ПАССИВНОГО навыка за уровень (у активных — SKILL_STEP_HERO). */
@@ -1586,6 +1601,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   // noDefensePct: false — защита возвращена на арену в 2.0.20 (см. комментарий
   // у вызова). Флаг оставлен для будущих режимов.
   const noDefensePct = options.noDefensePct === true;
+  // PvP-бой: включает ролевой буст стат-защиты (2.0.27, только арена). PvE не
+  // ставит этот флаг — там защита и сложность прежние.
+  const isPvp = options.pvp === true;
   const seasonModifier = options.seasonModifier || null;
   // Явный options.maxRounds = бой с бюджетом урона (боссы, тесты, симуляторы):
   // предел и эскалация прежние. Без него — бой на уничтожение: длинный
@@ -1969,7 +1987,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // сильнее снаряжения. Выключается вместе с остальным defPct флагом выше.
     const passiveDef = noDefensePct ? 0 : (target.passiveDefPct || 0);
     // Стат «Защита» — с 2.0.11 он тоже режет урон, а не только украшает карточку.
-    const statDef = noDefensePct ? 0 : statDefenseMitigation(target, attacker);
+    const statDef = noDefensePct ? 0 : statDefenseMitigation(target, attacker, isPvp);
     // fortify (battle-arena): носитель получает МЕНЬШЕ урона — идёт в общий
     // бюджет митигации с капом 0.80 (как щит, тоже эффект навыка).
     // expose — анти-fortify: цель получает БОЛЬШЕ урона (уходит в минус пула).
