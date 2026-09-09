@@ -625,6 +625,7 @@ const {
   STARTER_HERO_IDS,
 } = require('./hero-migration');
 const { STAR_CAP_VERSION, setEpicLegendaryOneStar } = require('./star-cap-migration');
+const { STAT_ROLE_VERSION, applyStatRoleMigration } = require('./stat-role-migration');
 
 // Правка перелива (баг пустого uncommon-пула): epic/legendary → 1 звезда (stars=2)
 // + карты-дубли epic/legendary оставляем по 1, лишние убираем. Одноразово на
@@ -1120,6 +1121,14 @@ function migratePlayerProfile(u) {
   const starFix = applyStarRemediationOnce(u);
   if (starFix.heroes || starFix.cards) {
     console.log(`⭐ Игрок ${u.id}: 1 звезда у epic/legendary — героев ${starFix.heroes}, карт убрано ${starFix.cards}`);
+  }
+
+  // Перераспределение базовых статов по роли (танк→sta, маг→int, атакер→str),
+  // с сохранением мощи. База заморожена в сейве при призыве, поэтому уже
+  // полученным героям расклад чиним здесь. Одноразово (флаг statRoleVersion).
+  const statFix = applyStatRoleMigration(u, HERO_ROLE_BY_ID, RARITY_BY_TEMPLATE);
+  if (statFix.heroes) {
+    console.log(`📊 Игрок ${u.id}: перераспределение статов по роли — героев ${statFix.heroes}`);
   }
 
   (u.heroes || []).forEach((h) => {

@@ -1714,8 +1714,14 @@ function startAttack(u, a) {
   // движение: ближник с ударным навыком подбегает; каст/поддержка — на месте
   const meleeStrike = u.role === 'melee' && !support && (!a || a.vfx === 'melee' || a.vfx === 'wave' || a.vfx === 'holy' || a.vfx === 'firewhirl');
   if (meleeStrike) {
+    u.approached = true;   // подходил бить → потом вернётся на место
     u.st = 'approach'; u.t = 0; u.dur = 0.32;
   } else {
+    // Каст/бафф/дальник бьёт С МЕСТА. Жёстко ставим на домашнюю точку, иначе
+    // герой, не докативший 'return' с прошлого удара, «пятится назад» уже во
+    // время каста баффа — и это читается как отступление.
+    u.approached = false;
+    u.x = u.hx; u.y = u.hy; u.ox = 0;
     u.st = 'attack'; u.t = 0;
     u.dur = u.anim ? (u.anim.frames / u.anim.fps) : 0.5;
     if (!support) {   // заряд заклинания у рук — до момента выброса
@@ -2918,7 +2924,9 @@ function updateUnit(u, dt) {
       if (!u.hitDone && u.t >= u.dur * 0.5) { u.hitDone = true; releaseHit(u); }
     }
     if (u.t >= u.dur) {
-      u.st = u.role === 'melee' ? 'return' : 'idle';
+      // Назад отходит ТОЛЬКО тот, кто подходил бить. Каст/бафф остаётся на месте
+      // (u.approached=false) — иначе герой «сдаёт назад» после каста.
+      u.st = u.approached ? 'return' : 'idle';
       u.t = 0; u.dur = 0.28;
     }
     return;

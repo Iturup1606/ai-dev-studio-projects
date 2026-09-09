@@ -861,17 +861,20 @@ function intCcResist(fighter) {
 const INT_RESISTABLE = new Set(['stun', 'freeze', 'silence', 'slow', 'blind', 'curse']);
 
 function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null, skill = null) {
-  // Возвращает true, если статус реально встал на цель (новый или обновлённый
-  // существующий), и false при отказе (иммунитет, затухание контроля до нуля,
-  // нулевая длительность). Лог боя фиксирует только факт наложения.
-  if (!statusType || duration <= 0) return false;
+  // Возвращает ФАКТИЧЕСКУЮ длительность наложенного статуса (число ходов; для
+  // stun/freeze — итоговый remainingSkips), либо 0 при отказе (иммунитет,
+  // затухание контроля до нуля, нулевая длительность). Число ≥1 истинно, 0 —
+  // ложно, поэтому вызовы `if (applyStatusToTarget(...))` работают как прежде.
+  // Длительность нужна логу: DR и INT-резист цели урезают контроль, а бейдж
+  // должен показывать РЕАЛЬНЫЙ срок, иначе оглушённый «бьёт» на лишних ходах.
+  if (!statusType || duration <= 0) return 0;
   // immune (battle-arena): носитель невосприимчив к stun/freeze — контроль
   // просто не накладывается, пока висит иммунитет. Паритет с донором: там
   // addStatus блокирует ровно type==='stun'||'frozen', остальные статусы
   // иммунитет не отражает — сознательно оставлено как есть.
-  if ((statusType === 'stun' || statusType === 'freeze') && statusPower(target, 'immune', currentRound) > 0) return false;
+  if ((statusType === 'stun' || statusType === 'freeze') && statusPower(target, 'immune', currentRound) > 0) return 0;
   const dr = ccDiminishFactor(target, statusType, currentRound);
-  if (dr <= 0) return false;                 // цель невосприимчива к этому контролю
+  if (dr <= 0) return 0;                      // цель невосприимчива к этому контролю
   // Интеллект цели срезает длительность вражеского контроля, интеллект кастера
   // усиливает его. Друг на друга (щиты, реген, баффы) это не действует — там
   // caster не передаётся, а тип не входит в INT_RESISTABLE.
@@ -907,7 +910,7 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
       if (Number.isFinite(tickCap)) {
         existing.tickCap = Math.max(existing.tickCap || 1, Math.max(1, Math.round(tickCap)));
       }
-      return true;
+      return normalizedDuration;
     }
     // Re-applying the same status keeps the STRONGER value: never downgrade an
     // active status by overwriting it with a weaker/shorter fresh application.
@@ -922,7 +925,9 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     if (Number.isFinite(tickCap) && clampedPower >= (existing.power || 1)) {
       existing.tickCap = Math.max(1, Math.round(tickCap));
     }
-    return true;
+    // Для контроля с пропуском хода бейджу нужен итоговый remainingSkips
+    // (усиление могло продлить уже висящий стан), остальным — новая длительность.
+    return CC_SKIP_TURN.has(statusType) ? (existing.remainingSkips || normalizedDuration) : normalizedDuration;
   }
   target.statuses.push({
     type: statusType,
@@ -933,7 +938,7 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     tickCap: Number.isFinite(tickCap) ? Math.max(1, Math.round(tickCap)) : undefined,
   });
   noteCcApplied(target, statusType, currentRound);
-  return true;
+  return normalizedDuration;
 }
 
 function statusPower(fighter, type, currentRound) {
@@ -1830,9 +1835,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const applyBehaviorStatus = (type, duration, power, tickCap = null) => {
       // В лог попадает только ФАКТ наложения: иммунитет или затухание контроля
       // могли отклонить статус — тогда событие не должно его показывать.
-      if (applyStatusToTarget(target, type, duration, round, power, tickCap, attacker, skill)) {
-        behaviorStatuses.push(type);
-      }
+      // Возвращает фактическую длительность (0 — не наложился) для правки бейджа.
+      const applied = applyStatusToTarget(target, type, duration, round, power, tickCap, attacker, skill);
+      if (applied) behaviorStatuses.push(type);
+      return applied;
     };
     const fx = resolveSkillFx(skillName, kind, actionType, skill);
     const skillBehavior = skill ? resolveSkillBehavior(skill) : {};
@@ -2398,12 +2404,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       applyBehaviorStatus('blind', Math.max(1, Number(skill?.durationTurns) || 1), skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.stun) {
-      applyBehaviorStatus('stun', ccDurationTurns(Number(skill?.durationTurns) || 1, skill), 1);
+      const applied = applyBehaviorStatus('stun', ccDurationTurns(Number(skill?.durationTurns) || 1, skill), 1);
+      // Бейдж — на РЕАЛЬНЫЙ срок пропусков (INT-резист/DR цели могли урезать
+      // стан): иначе клиент держит «оглушён» дольше, чем боец пропускает, и тот
+      // «атакует под оглушением».
+      if (applied && hitEntry.statusApply === 'stun') hitEntry.statusDuration = applied;
     }
     if (skillBehavior.freeze) {
       // Раньше freeze с удара жил только в логе (реально вешал его FX-маппинг);
       // behavior-заморозка теперь применяется по-настоящему, с ростом длительности.
-      applyBehaviorStatus('freeze', ccDurationTurns(1, skill), 1);
+      const applied = applyBehaviorStatus('freeze', ccDurationTurns(1, skill), 1);
+      if (applied && hitEntry.statusApply === 'freeze') hitEntry.statusDuration = applied;
     }
     // battle-arena: статусы с удара по явному ключу поведения (а не только по
     // fx-маппингу имён): burn/bleed/wither/expose. Проклятие — ТОЛЬКО через
