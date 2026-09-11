@@ -371,7 +371,9 @@ export function castleUpgradeBonusParams(castleBonuses, upgradeId) {
     case 'sawmill':
     case 'quarry':
     case 'iron_mine': return { rate: b.rate };
-    // kuznitsa, sokrovischnitsa, laboratoriya, arena — процент готовым числом.
+    // Кузница: скидка и бонус к шансу ковки (с 16 уровня) — оба с сервера.
+    case 'kuznitsa': return b.pct != null ? { pct: b.pct, chance: b.chance ?? 0 } : null;
+    // sokrovischnitsa, laboratoriya, arena — процент готовым числом.
     default: return b.pct != null ? { pct: b.pct } : null;
   }
 }

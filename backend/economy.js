@@ -363,12 +363,48 @@ const GEAR_CRAFT_CHANCE = {
 /** Прибавка к шансу от одного «Камня верной руки». */
 const LUCK_STONE_BONUS = 0.10;
 
-function gearCraftChance(recipe, { luckStones = 0 } = {}) {
+/**
+ * Бонус кузницы к шансу ковки (предложение игрока, 2.1.x). Скидка кузницы на
+ * верхних уровнях почти не ощущается (+1.3% за уровень: 19→20 экономит ~26
+ * рубинов на легендарке), и достраивать её было незачем. С 16 уровня каждый
+ * уровень добавляет +3% к шансу: на 20-м +15% — легендарка 80%, с камнем 90%.
+ * Скидка остаётся: уже вложившиеся игроки ничего не теряют.
+ */
+const FORGE_CHANCE_FROM_LEVEL = 16;
+const FORGE_CHANCE_PER_LEVEL = 0.03;
+const FORGE_CHANCE_MAX_LEVEL = 20;
+
+function forgeCraftChanceBonus(forgeLevel) {
+  const lvl = Math.min(FORGE_CHANCE_MAX_LEVEL, Math.floor(Number(forgeLevel) || 0));
+  if (lvl < FORGE_CHANCE_FROM_LEVEL) return 0;
+  return (lvl - FORGE_CHANCE_FROM_LEVEL + 1) * FORGE_CHANCE_PER_LEVEL;
+}
+
+function gearCraftChance(recipe, { luckStones = 0, forgeLevel = 0 } = {}) {
   const base = GEAR_CRAFT_CHANCE[recipe?.rarity] ?? GEAR_CRAFT_CHANCE.common;
   // Камень кладётся один за ковку: две штуки не складываются в 20%, иначе
   // шанс легко доводится до гарантии и редкость перестаёт что-то значить.
   const bonus = luckStones > 0 ? LUCK_STONE_BONUS : 0;
-  return Math.min(0.99, base + bonus);
+  // Округление до сотых: 0.65 + 0.15 даёт 0.8000000000000002, а шанс
+  // показывается игроку и сравнивается в тестах.
+  return Math.min(0.99, Math.round((base + bonus + forgeCraftChanceBonus(forgeLevel)) * 100) / 100);
+}
+
+/**
+ * Шансы ковки игрока по редкостям — ГОТОВЫМИ числами для витрины
+ * (publicState.craftChances). Клиент держал свою копию таблицы, и бонус
+ * кузницы в ней не появился бы: витрина показывала бы одно, а бросок шёл по
+ * другому.
+ */
+function craftChanceTable(forgeLevel) {
+  const out = {};
+  for (const rarity of Object.keys(GEAR_CRAFT_CHANCE)) {
+    out[rarity] = {
+      base: gearCraftChance({ rarity }, { forgeLevel }),
+      withStone: gearCraftChance({ rarity }, { luckStones: 1, forgeLevel }),
+    };
+  }
+  return out;
 }
 
 /**
@@ -712,6 +748,10 @@ module.exports = {
   RARE_SIGNATURE_POOL,
   attachGearCosts,
   gearCraftChance,
+  forgeCraftChanceBonus,
+  craftChanceTable,
+  FORGE_CHANCE_FROM_LEVEL,
+  FORGE_CHANCE_PER_LEVEL,
   legendaryWeeklyGuaranteeAvailable,
   markLegendaryWeeklyCraft,
   gearMaterialCost,

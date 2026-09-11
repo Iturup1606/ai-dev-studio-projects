@@ -154,6 +154,7 @@ const {
   publicCastleTreasury,
   // Ковка с шансом (2.0.22): вероятность по редкости и «камень верной руки».
   gearCraftChance,
+  craftChanceTable,
   // «Мастерская легенд» (02.09): первая легендарная ковка недели — 100%.
   legendaryWeeklyGuaranteeAvailable,
   markLegendaryWeeklyCraft,
@@ -3914,6 +3915,9 @@ function publicState(user, { lite = false } = {}) {
     // «Мастерская легенд»: доступна ли гарантированная (100%) легендарная
     // ковка на этой неделе — алтарь показывает бейдж и шанс 100%.
     weeklyLegendaryFree: legendaryWeeklyGuaranteeAvailable(user),
+    // Шансы ковки по редкостям (с бонусом кузницы с 16 уровня) — готовыми
+    // числами: витрина алтаря больше не держит копию серверной таблицы.
+    craftChances: craftChanceTable(user.buildings?.kuznitsa?.level || 1),
     bossTrophies: user.bossTrophies || 0,
     // Слава (1.9.32) — рейтинг игрока: копится за победы в PvP, тратить её
     // нельзя. Старой «славы прокачки» (allianceGlory) больше нет: улучшения
@@ -5220,7 +5224,7 @@ app.post('/api/equipment/craft', guardAsync(async (req, res) => {
       // Отметка — при попытке (списание уже прошло): неделя засчитана.
       const weeklyGuaranteed = recipe.rarity === 'legendary' && legendaryWeeklyGuaranteeAvailable(user);
       if (weeklyGuaranteed) markLegendaryWeeklyCraft(user);
-      const craftChance = weeklyGuaranteed ? 1 : gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
+      const craftChance = weeklyGuaranteed ? 1 : gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0, forgeLevel: user.buildings?.kuznitsa?.level || 1 });
       if (Math.random() >= craftChance) {
         questProgress(user, 'crafts');
         const failResult = {
@@ -5363,7 +5367,7 @@ app.post('/api/equipment/craft-random', guardAsync(async (req, res) => {
       // «Мастерская легенд»: первая легендарная ковка недели — гарантия 100%.
       const weeklyGuaranteed = rarity === 'legendary' && legendaryWeeklyGuaranteeAvailable(user);
       if (weeklyGuaranteed) markLegendaryWeeklyCraft(user);
-      const craftChance = weeklyGuaranteed ? 1 : gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0 });
+      const craftChance = weeklyGuaranteed ? 1 : gearCraftChance(recipe, { luckStones: wantStone ? 1 : 0, forgeLevel: user.buildings?.kuznitsa?.level || 1 });
       if (Math.random() >= craftChance) {
         questProgress(user, 'crafts');
         const failResult = {

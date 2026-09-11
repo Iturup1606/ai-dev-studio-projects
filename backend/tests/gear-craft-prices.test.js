@@ -151,6 +151,25 @@ test('шанс ковки: 95/82/72/65 и +10% от камня верной ру
   assert.equal(gearCraftChance({ rarity: 'common' }, { luckStones: 1 }), 0.99);
 });
 
+test('кузница с 16 уровня добавляет +3% шанса за уровень: на 20-м легендарка 80%, с камнем 90%', () => {
+  const { gearCraftChance, forgeCraftChanceBonus, craftChanceTable } = require('../economy');
+  // До 15 уровня бонуса нет — кузница там работает скидкой.
+  for (const lvl of [1, 10, 15]) assert.equal(forgeCraftChanceBonus(lvl), 0, `ур.${lvl}`);
+  assert.deepEqual([16, 17, 18, 19, 20].map((l) => Math.round(forgeCraftChanceBonus(l) * 100)), [3, 6, 9, 12, 15]);
+  // Выше максимума здания бонус не растёт.
+  assert.equal(forgeCraftChanceBonus(25), forgeCraftChanceBonus(20));
+  assert.equal(gearCraftChance({ rarity: 'legendary' }, { forgeLevel: 20 }), 0.80);
+  assert.equal(gearCraftChance({ rarity: 'legendary' }, { forgeLevel: 20, luckStones: 1 }), 0.90);
+  assert.equal(gearCraftChance({ rarity: 'legendary' }, { forgeLevel: 15 }), 0.65);
+  // Потолок 99% держится и с бонусом кузницы.
+  assert.equal(gearCraftChance({ rarity: 'common' }, { forgeLevel: 20, luckStones: 1 }), 0.99);
+  // Витрина получает те же числа, что бросок.
+  const table = craftChanceTable(20);
+  assert.equal(table.legendary.base, 0.80);
+  assert.equal(table.legendary.withStone, 0.90);
+  assert.equal(table.epic.base, gearCraftChance({ rarity: 'epic' }, { forgeLevel: 20 }));
+});
+
 test('клиентский фолбэк-каталог совпадает с серверными ценами и цветами', () => {
   // Именно рассинхрон этого файла показывал игрокам 37–49 тыс.💎 за легендарку.
   const local = JSON.parse(fs.readFileSync(

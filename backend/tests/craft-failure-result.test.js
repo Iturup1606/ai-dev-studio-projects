@@ -57,8 +57,8 @@ for (const routePath of ['/api/equipment/craft', '/api/equipment/craft-random'])
       );
     });
 
-    it('шанс крафта считается с учётом камня верной руки', () => {
-      assert.match(route, /gearCraftChance\(recipe, \{ luckStones: wantStone \? 1 : 0 \}\)/);
+    it('шанс крафта считается с учётом камня верной руки и уровня кузницы', () => {
+      assert.match(route, /gearCraftChance\(recipe, \{ luckStones: wantStone \? 1 : 0, forgeLevel: user\.buildings\?\.kuznitsa\?\.level \|\| 1 \}\)/);
     });
 
     it('камень сгорает при любом исходе — списание до ролла', () => {

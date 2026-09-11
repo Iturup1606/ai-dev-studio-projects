@@ -8,12 +8,6 @@ import { craftGroup, craftPool, poolCost, poolMaterials, poolRubies, RANDOM_CRAF
 import { applyForgeDiscount, forgeDiscount } from '../utils/forgeDiscount';
 import { makeRequestId } from '../utils/api';
 
-/**
- * Шанс удачного крафта по редкости — зеркало серверных GEAR_CRAFT_CHANCE
- * (backend/economy.js). Здесь он только ПОКАЗЫВАЕТСЯ: бросок делает сервер,
- * клиент ничего не решает. Расхождение чисел закреплено тестом.
- */
-const CRAFT_CHANCE = { common: 0.95, uncommon: 0.95, rare: 0.82, epic: 0.72, legendary: 0.65 };
 const LUCK_STONE_ID = 'steady_hand_stone';
 import EquipSprite from './EquipSprite';
 import ResourceIcon from './ResourceIcon';
@@ -53,6 +47,7 @@ export default function ForgeAltar({
   ownedIds = [],
   kuznitsaLevel = 1,
   weeklyLegendaryFree = false,
+  craftChances = null,
   onCraftRandom,
   onReveal,
 }) {
@@ -116,7 +111,14 @@ export default function ForgeAltar({
   // Карточка неудачной ковки: шанс и что именно сгорело (не 2.6-секундная
   // подсказка — игрок обязан понять исход явно).
   const [failInfo, setFailInfo] = useState(null);
-  const baseChance = CRAFT_CHANCE[rarity] ?? CRAFT_CHANCE.common;
+  // Шанс ковки — ГОТОВЫМИ числами с сервера (publicState.craftChances): база по
+  // редкости, бонус кузницы с 16 уровня и камень верной руки. Здесь жила копия
+  // серверной таблицы с «+10» числом — бонус кузницы в ней не появился бы, и
+  // витрина снова показывала бы не тот шанс, по которому идёт бросок.
+  const serverChance = craftChances?.[rarity] || null;
+  const baseChance = serverChance?.base ?? null;
+  const stoneChance = serverChance?.withStone ?? null;
+  const pctText = (c) => (c == null ? '—' : `${Math.round(c * 100)}%`);
   // «Мастерская легенд»: первая легендарная ковка недели — гарантия 100%
   // (флаг считает сервер, см. publicState.weeklyLegendaryFree).
   const weeklyFree = rarity === 'legendary' && weeklyLegendaryFree;
@@ -240,7 +242,7 @@ export default function ForgeAltar({
                 onClick={() => { setUseStone(false); setStonePick(false); craft(false); }}
               >
                 <span className="fa-stone-opt__name">{t('forge.stoneNone')}</span>
-                <b className="fa-stone-opt__chance">{Math.round(displayChance * 100)}%</b>
+                <b className="fa-stone-opt__chance">{pctText(displayChance)}</b>
               </button>
               <button
                 type="button"
@@ -253,7 +255,7 @@ export default function ForgeAltar({
                   <img className="fa-stone-opt__icon" src={materialAsset(LUCK_STONE_ID)} alt="" />
                   <span>{t('material.name.steady_hand_stone')} · {stoneCount}</span>
                 </span>
-                <b className="fa-stone-opt__chance">{weeklyFree ? '100%' : `${Math.min(99, Math.round(baseChance * 100) + 10)}%`}</b>
+                <b className="fa-stone-opt__chance">{weeklyFree ? '100%' : pctText(stoneChance)}</b>
               </button>
             </div>
             <button type="button" className="fa-stone-modal__cancel" onClick={() => setStonePick(false)}>

@@ -22,7 +22,7 @@
  * hero-progression.js завёл собственную формулу скидки лаборатории и разошёлся
  * с той, по которой игра реально списывает алмазы.
  */
-const { resourceProductionPerHour } = require('./economy');
+const { resourceProductionPerHour, forgeCraftChanceBonus } = require('./economy');
 
 const MAX_BUILDING_LEVEL = 20;
 const BUILDING_MAX_DISCOUNT = 0.25;
@@ -56,8 +56,13 @@ function publicCastleBonuses(user) {
   return {
     // Урон и HP героев: те же множители, что в боевом расчёте и heroMaxHp.
     kazarma: { level: kazarma, dmg: Math.round(kazarma * 3), hp: Math.round(kazarma * 5) },
-    // Скидка на крафт — buildingDiscount, а не «4% за уровень».
-    kuznitsa: { level: kuznitsa, pct: Math.round(buildingDiscount(kuznitsa) * 100) },
+    // Скидка на крафт — buildingDiscount, а не «4% за уровень». chance — бонус
+    // к шансу ковки с 16 уровня (forgeCraftChanceBonus), тот же, что в броске.
+    kuznitsa: {
+      level: kuznitsa,
+      pct: Math.round(buildingDiscount(kuznitsa) * 100),
+      chance: Math.round(forgeCraftChanceBonus(kuznitsa) * 100),
+    },
     akademiya: { level: akademiya, xp: Math.round(akademiya * 6) },
     // Скидка на прокачку навыка — тот же buildingDiscount, по которому списывают.
     laboratoriya: { level: laboratoriya, pct: Math.round(buildingDiscount(laboratoriya) * 100) },

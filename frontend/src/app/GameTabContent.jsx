@@ -142,6 +142,7 @@ export default function GameTabContent(props) {
             bloodRubies={user.bloodRubies || 0}
             craftBuffs={user.craftBuffs || []}
             weeklyLegendaryFree={user.weeklyLegendaryFree || false}
+            craftChances={user.craftChances || null}
           />
           </Suspense>
         </CastleRoomShell>
@@ -454,6 +455,7 @@ export default function GameTabContent(props) {
         bloodRubies={user.bloodRubies || 0}
         craftBuffs={user.craftBuffs || []}
         weeklyLegendaryFree={user.weeklyLegendaryFree || false}
+        craftChances={user.craftChances || null}
       />
       </Suspense>
     );
