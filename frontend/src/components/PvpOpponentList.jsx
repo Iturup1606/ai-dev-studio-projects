@@ -35,10 +35,14 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
   // Прогрев спрайтов арены (2.1.x). Список соперников уже несёт их составы —
   // греем движок, пока игрок выбирает цель. Раньше прогрев стоял только в
   // подземелье, и PvP уходил в бой с холодным движком (чёрный экран).
+  // Греем только двух ближайших соперников (6 героев): раньше 12 героев ×
+  // ~36 МБ декода, из которых в бой шли трое, а остальных тут же вытеснял
+  // evictImgExcept — лишняя память и декод на каждое открытие списка.
   const warmKey = useMemo(
     () => (data?.opponents || [])
+      .slice(0, 2)
       .flatMap((o) => (o.heroes || []).map((h) => h.templateId))
-      .filter(Boolean).slice(0, 12).join(','),
+      .filter(Boolean).join(','),
     [data],
   );
   useEffect(() => { if (warmKey) warmArenaEngine(warmKey.split(',')); }, [warmKey]);
@@ -83,7 +87,9 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
           {data && !loading && (
             <>
               <div className="pvp-oppo__me">
-                {t('pvp.opponents.myRating')} <b>{data.myRating}</b> · {t('pvp.opponents.power')} <b>{fmt(data.myPower || 0)}</b>
+                {/* Сила БОЕВОГО отряда (им нападаешь), у соперника — ЗАЩИТНОГО:
+                    сервер считает оба числа боевым путём PvP (pvpSquadPower). */}
+                {t('pvp.opponents.myRating')} <b>{data.myRating}</b> · {t('pvp.opponents.mySquadPower')} <b>{fmt(data.myPower || 0)}</b>
               </div>
 
               {data.opponents.length === 0 && (
@@ -111,7 +117,7 @@ export default function PvpOpponentList({ userId, fmt, onPvp, fightBusy, arenaEn
                     </div>
                     <div className="pvp-oppo__power">
                       <b>{fmt(o.power || 0)}</b>
-                      <small>{t('pvp.opponents.power')}</small>
+                      <small>{t('pvp.opponents.defensePower')}</small>
                     </div>
                     <GameButton
                       type="button"

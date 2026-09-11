@@ -330,6 +330,18 @@ function loadImg(src) {
     im.src = src;
   });
 }
+// Общая загрузка на лист: прогрев (warmHeroes) и старт боя (preloadHeroes)
+// раньше качали и декодировали один и тот же лист дважды — IMG заполняется
+// только ПОСЛЕ декода, и второй вызов не видел идущую загрузку.
+const IMG_PENDING = new Map();
+function loadImgShared(src) {
+  let p = IMG_PENDING.get(src);
+  if (!p) {
+    p = loadImg(src).finally(() => IMG_PENDING.delete(src));
+    IMG_PENDING.set(src, p);
+  }
+  return p;
+}
 
 const IMG = {}; // src -> Image|null
 
@@ -452,11 +464,11 @@ async function preloadHeroes(ids) {
     for (const k of ['idle', 'attack']) if (h.sheets && h.sheets[k]) srcs.add(h.sheets[k].src);
     if (h.sheets && h.sheets.super) deferred.add(h.sheets.super.src);
   }
-  await Promise.all([...srcs].filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImg(s); }));
+  await Promise.all([...srcs].filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImgShared(s); }));
   for (const id of ids || []) measureFootPad(HERO[id]);
   for (const s of deferred) {
     if (s in IMG) continue;
-    loadImg(s).then((im) => { IMG[s] = im; }).catch(() => {});
+    loadImgShared(s).then((im) => { IMG[s] = im; }).catch(() => {});
   }
 }
 
@@ -477,6 +489,12 @@ function evictImgExcept(ids) {
     if (h.sheets) for (const k of ['idle', 'attack', 'super']) if (h.sheets[k]) keep.add(h.sheets[k].src);
   }
   for (const key of Object.keys(IMG)) if (!keep.has(key)) delete IMG[key];
+  // Перекрашенные копии эффектов (щиты/ауры/ульты под цвет героя) — полноразмерные
+  // канвасы по 2–6 МБ на пару «эффект × цвет». Кэш рос с каждым новым составом и
+  // не чистился ничем: через 4–5 боёв это сотни МБ, и загрузка боя тормозила.
+  // Пересобираются лениво при первом показе.
+  for (const key of Object.keys(themeSheetCache)) delete themeSheetCache[key];
+  for (const key of Object.keys(shieldTintCache)) delete shieldTintCache[key];
 }
 
 /**
@@ -655,8 +673,22 @@ async function launchReplay(payload) {
   const clean = (a) => (Array.isArray(a) ? a : String(a || '').split(',')).map((s) => String(s).trim()).filter(Boolean).filter((id) => HERO[id]).slice(0, 3);
   const L = clean(teamL), R = clean(teamR);
   if (!L.length || !R.length) return false;
-  const replayKey = JSON.stringify([L, R, log.length, w || null]);
-  if (replayKey === activeReplayKey && (replayLoading || REPLAY.on)) return true;
+  // Ключ боя — nonce, который фронт выдаёт каждому бою. Раньше ключом был состав
+  // + длина лога + победитель, а REPLAY.on после конца боя не сбрасывается: новый
+  // бой теми же героями с той же длиной лога (повтор этажа, реванш) молча
+  // отбрасывался как «уже идёт», фронт висел на заставке и через 30 с пересоздавал
+  // движок — со всеми кэшами. Без nonce (старый фронт) — прежний ключ.
+  const nonce = (payload && payload.nonce) || null;
+  const replayKey = nonce ? `n:${nonce}` : JSON.stringify([L, R, log.length, w || null]);
+  if (replayKey === activeReplayKey && (replayLoading || REPLAY.on)) {
+    // Переотправка ТОГО ЖЕ боя (цикл доставки фронта): подтверждаем снова — ack
+    // мог потеряться, а без него фронт считает движок мёртвым.
+    try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleStarted', replay: true, nonce }, '*'); } catch (_) {}
+    if (!replayLoading) {
+      try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleFirstFrame', nonce }, '*'); } catch (_) {}
+    }
+    return true;
+  }
   activeReplayKey = replayKey;
   replayLoading = true;
   // ack для ArenaBattleView — СРАЗУ, до тяжёлой прогрузки спрайтов: реплей
@@ -676,6 +708,8 @@ async function launchReplay(payload) {
   // Ждём ровно то, что нарисует ЭТОТ бой: фон текущей ориентации, эффекты из
   // его лога и спрайты шести участников. Остальное ядро едет фоном.
   await Promise.all([preloadBattleCore([...L, ...R], log), preloadHeroes([...L, ...R])]);
+  // Пока грузились спрайты, пришёл следующий бой — этот устарел, не перебиваем.
+  if (activeReplayKey !== replayKey) return true;
   audioOn(); showView('battle'); restart();     // строит юнитов, сбрасывает бой
   // Первый кадр готов — фронт снимает заставку загрузки (иначе он не отличает
   // «движок качает спрайты» от «движок сломался» и держит чёрный экран).
