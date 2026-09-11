@@ -713,6 +713,8 @@ function hasActiveStatus(fighter, types, currentRound) {
 const CC_DR_TYPES = new Set(['stun', 'freeze', 'silence']);
 const CC_DR_STEPS = [1, 0.6, 0.35, 0.15];
 const CC_DR_RESET_ROUNDS = 3;
+/** Потолок пропуска хода от одного наложения стана/заморозки (2.1.x). */
+const CC_SKIP_MAX_TURNS = 2;
 
 /** Во сколько раз короче будет следующий контроль этого типа по этой цели. */
 function ccDiminishFactor(target, statusType, currentRound) {
@@ -723,16 +725,21 @@ function ccDiminishFactor(target, statusType, currentRound) {
   return CC_DR_STEPS[dr.count] ?? 0;                               // 0 = иммунитет
 }
 
-function noteCcApplied(target, statusType, currentRound) {
+// Окно остывания считается от КОНЦА контроля (2.1.x, аудит боя), а не от
+// момента наложения. Раньше стан на 5 ходов, повторяемый раз в 4–5 раундов,
+// каждый раз заставал счётчик «остывшим» (с наложения прошло > 3 раундов) и
+// шёл полной длительностью — затухание не срабатывало вовсе.
+function noteCcApplied(target, statusType, currentRound, duration = 0) {
   if (!CC_DR_TYPES.has(statusType)) return;
   if (!target.ccDr) target.ccDr = {};
+  const endsRound = currentRound + Math.max(0, Number(duration) || 0);
   const dr = target.ccDr[statusType];
   if (!dr || currentRound - dr.lastRound > CC_DR_RESET_ROUNDS) {
-    target.ccDr[statusType] = { count: 1, lastRound: currentRound };
+    target.ccDr[statusType] = { count: 1, lastRound: endsRound };
     return;
   }
   dr.count = Math.min(CC_DR_STEPS.length, dr.count + 1);
-  dr.lastRound = currentRound;
+  dr.lastRound = Math.max(dr.lastRound, endsRound);
 }
 
 /**
@@ -928,7 +935,11 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
   // менять само поведение навыка.
   const piercing = hasSkillPerk(caster, skill, SKILL_SPLASH_LEVEL);
   const resist = (!piercing && INT_RESISTABLE.has(statusType)) ? intCcResist(target) : 0;
-  const normalizedDuration = Math.max(1, Math.round(duration * dr * (1 - resist)));
+  // Потолок пропуска хода (2.1.x, аудит боя): стан/заморозка не длиннее
+  // CC_SKIP_MAX_TURNS. Ульты с массовым станом на 3–5 ходов запирали героя —
+  // 29–32% ходов терялись в контроле, рекорд 41 ход подряд.
+  const rawDuration = Math.max(1, Math.round(duration * dr * (1 - resist)));
+  const normalizedDuration = CC_SKIP_TURN.has(statusType) ? Math.min(CC_SKIP_MAX_TURNS, rawDuration) : rawDuration;
   const casterInt = caster && INT_RESISTABLE.has(statusType) ? intCcFactor(caster) : 1;
   const clampedPower = Math.max(0.5, Math.min(2.5, (power || 1) * casterInt));
   const newExpires = currentRound + normalizedDuration;
@@ -960,9 +971,9 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     existing.power = Math.max(existing.power || 1, clampedPower);
     existing.expiresRound = Math.max(existing.expiresRound || 0, newExpires);
     if (CC_SKIP_TURN.has(statusType)) {
-      existing.remainingSkips = Math.max(existing.remainingSkips || 0, normalizedDuration);
+      existing.remainingSkips = Math.min(CC_SKIP_MAX_TURNS, Math.max(existing.remainingSkips || 0, normalizedDuration));
     }
-    noteCcApplied(target, statusType, currentRound);
+    noteCcApplied(target, statusType, currentRound, normalizedDuration);
     // Кап тика принадлежит более сильному наложению: перевешивание более
     // слабым кастером не должно занижать уже стоящий кап и наоборот.
     if (Number.isFinite(tickCap) && clampedPower >= (existing.power || 1)) {
@@ -980,7 +991,7 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
     power: clampedPower,
     tickCap: Number.isFinite(tickCap) ? Math.max(1, Math.round(tickCap)) : undefined,
   });
-  noteCcApplied(target, statusType, currentRound);
+  noteCcApplied(target, statusType, currentRound, normalizedDuration);
   return normalizedDuration;
 }
 
@@ -1693,6 +1704,14 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   // Запас здоровья этого боя: PvP поднимает его (см. PVP_HP_SCALE), остальные
   // режимы считают как прежде.
   const hpScale = Number(options.hpScale) > 0 ? Number(options.hpScale) : 1;
+  // Масштаб эффектов «% от макс. HP» (2.1.x, аудит боя). Лечение навыков,
+  // пассивные хилы, реген и DoT считаются от maxHp, который hpScale уже
+  // раздул, а прямой урон режется damageScale. На арене (÷10 урона, ×5 HP)
+  // лечение шло 192–198% от урона, 80% боёв упирались в предел раундов и
+  // решались процентом HP. Множитель возвращает соотношение «урон : лечение :
+  // DoT» к тому же, что в PvE (там оба масштаба = 1 и множитель = 1).
+  // Вампиризм и шипы считаются от уже уменьшенного урона — их не трогаем.
+  const pctHpEffectScale = (Number(options.damageScale) > 0 ? Number(options.damageScale) : DAMAGE_SCALE) / hpScale;
   const prep = (list, side) => list.map((h, index) => ({
     ...h,
     combatantId: `${side}-${h.uid || h.templateId || h.name || 'unit'}-${index}`,
@@ -2557,7 +2576,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (!keeper) return;
     for (const al of team) {
       if (al.curHp <= 0) continue;
-      const heal = Math.round(al.maxHp * PASSIVE_DEFS.soulward.pct * antiHealFactor(al, round) * sdHealScale());
+      const heal = Math.round(al.maxHp * PASSIVE_DEFS.soulward.pct * pctHpEffectScale * antiHealFactor(al, round) * sdHealScale());
       if (heal <= 0) continue;
       al.curHp = Math.min(al.maxHp, al.curHp + heal);
       log.push({
@@ -2618,12 +2637,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       for (const f of live) {
         const pct = teamPct + (f.passiveId === 'moonborn' ? PASSIVE_DEFS.moonborn.pct : 0);
         if (pct <= 0) continue;
-        healAndLog(f, Math.round(f.maxHp * pct * antiHealFactor(f, round) * sdHealScale()), f.passiveName);
+        healAndLog(f, Math.round(f.maxHp * pct * pctHpEffectScale * antiHealFactor(f, round) * sdHealScale()), f.passiveName);
       }
       const valorHolder = live.find((f) => f.passiveId === 'valor');
       if (valorHolder) {
         const low = live.reduce((m, f2) => (f2.curHp / f2.maxHp) < (m.curHp / m.maxHp) ? f2 : m, live[0]);
-        healAndLog(low, Math.round(valorHolder.maxHp * PASSIVE_DEFS.valor.pct * antiHealFactor(low, round) * sdHealScale()), valorHolder.passiveName);
+        healAndLog(low, Math.round(valorHolder.maxHp * PASSIVE_DEFS.valor.pct * pctHpEffectScale * antiHealFactor(low, round) * sdHealScale()), valorHolder.passiveName);
       }
     }
   }
@@ -2652,7 +2671,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       let dotType = null;
       let dotTop = 0;
       if (burnPow > 0) {
-        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * burnPow));
+        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * burnPow * pctHpEffectScale));
         const cap = dotTickCapOf('burn');
         const d = Math.min(cap, raw);
         dotTicksTotal += 1;
@@ -2661,7 +2680,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         if (d > dotTop) { dotTop = d; dotType = 'burn'; }
       }
       if (poisonPow > 0) {
-        const raw = Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow));
+        const raw = Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow * pctHpEffectScale));
         const cap = dotTickCapOf('poison');
         const d = Math.min(cap, raw);
         dotTicksTotal += 1;
@@ -2671,7 +2690,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       // Generic DoT (FX status "dot") ticks like a light burn
       if (dotPow > 0) {
-        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * dotPow));
+        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * dotPow * pctHpEffectScale));
         const cap = dotTickCapOf('dot');
         const d = Math.min(cap, raw);
         dotTicksTotal += 1;
@@ -2682,7 +2701,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // bleed (battle-arena): кровотечение — DoT со своей иконкой (🩸), тикает
       // между ожогом и ядом и стакается так же.
       if (bleedPow > 0) {
-        const raw = Math.max(7, Math.round(f.maxHp * 0.014 * bleedPow));
+        const raw = Math.max(7, Math.round(f.maxHp * 0.014 * bleedPow * pctHpEffectScale));
         const cap = dotTickCapOf('bleed');
         const d = Math.min(cap, raw);
         dotTicksTotal += 1;
@@ -2697,7 +2716,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // 2.7 млн — то же самое, на чём в 1.9.64 погорел «урон в процентах от HP».
       // Суммарный тик по времени ограничен DOT_TICK_CAP_PCT от максимума цели:
       // стаки остаются осмысленными на героях и не ломают боссов.
-      const dotCap = Math.max(6, Math.round(f.maxHp * DOT_TICK_CAP_PCT));
+      const dotCap = Math.max(6, Math.round(f.maxHp * DOT_TICK_CAP_PCT * pctHpEffectScale));
       if (delta < -dotCap) {
         if (dotTop > dotCap) dotTop = dotCap;
         delta = -dotCap;
@@ -2709,7 +2728,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           ? (budgetMode ? Math.max(0.25, 1 - 0.2 * (round - suddenDeathFrom + 1)) : sdHealScale())
           : 1;
         const antiHealMult = antiHealFactor(f, round);
-        delta += Math.max(8, Math.round(f.maxHp * 0.02 * regenPow * regenScale * antiHealMult));
+        delta += Math.max(8, Math.round(f.maxHp * 0.02 * regenPow * regenScale * antiHealMult * pctHpEffectScale));
       }
       if (delta === 0) return;
       const before = f.curHp;
@@ -2981,7 +3000,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // снимал и не поднимал. У чистых утилити-навыков (healPct = 0) те же флаги
       // работали — отсюда и разное поведение двух навыков одного лекаря.
       const utilityApplied = applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
-      const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1));
+      const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1) * pctHpEffectScale);
 
       if (behavior.teamHeal && liveAllies.length > 1) {
         liveAllies.forEach((ally) => applyHealToTarget(ally, skill, healEach));
