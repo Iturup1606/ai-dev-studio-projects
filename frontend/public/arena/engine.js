@@ -946,10 +946,12 @@ const HIT_COLOR = {
   gravemaw_colossus_prime: '#d0a840', morvella_blood_eclipse: '#7fd94a', tharos_abyssal_leviathan: '#7ab8ff',
 };
 // точечная подгонка экранного размера отдельных героев (1 = как есть).
-// Боссы и stoneshell крупнее нарочно. Остальные — выравнивание роста: лист стойки
+// Боссы крупнее нарочно. Остальные — выравнивание роста: лист стойки
 // должен занимать ~0.49 кадра (union всех кадров), коэффициент = 0.49 / замер.
+// stoneshell: был ×1.25 при заливке 0.52 → на поле ~0.65 кадра, на треть выше всех.
 const HERO_SCALE = {
-  stoneshell: 1.25, gravemaw_colossus_prime: 1.5, morvella_blood_eclipse: 1.38, tharos_abyssal_leviathan: 1.5,
+  gravemaw_colossus_prime: 1.5, morvella_blood_eclipse: 1.38, tharos_abyssal_leviathan: 1.5,
+  stoneshell: 0.94,
   aeon: 0.79, gaia: 0.84, tempestgod: 0.87, chaos: 0.89, inferno: 0.89, dawnacolyte: 0.89, duskthorn: 0.89,
   briarback: 0.89, stonehoof: 0.9, dustcobra: 0.9, stormstone: 0.9, duskblade: 0.91, cinderhorn: 0.91,
   timewarden: 0.92, ironwolf: 0.92, voidreaper: 0.92, grimhorn: 0.92, silverwind: 0.92, frostleopard: 0.92,
