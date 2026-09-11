@@ -518,7 +518,26 @@ let round = 1;
 let speed = 1;
 let over = false, winner = null, overT = 0;
 // ── РЕПЛЕЙ серверного лога (детерминизм: визуал = серверный исход) ──
-const REPLAY = { on: false, turns: [], ti: 0, idMap: {}, winner: null };
+// curTi — индекс текущего хода (лента очереди строится от него по логу);
+// ultSeen — герои, уже показавшие полную кинематику ульты в этом бою;
+// skillNames — переводы skillNameKey от хоста (у движка своего i18n нет).
+const REPLAY = { on: false, turns: [], ti: 0, curTi: -1, idMap: {}, winner: null, ultSeen: new Set(), skillNames: {} };
+// Короткие подписи на канвасе. У движка нет своего i18n, поэтому хост
+// (ArenaBattleView) передаёт их вместе с реплеем в локали игрока; без них
+// (старый фронт, локальный бой) — английские по умолчанию.
+const TXT_DEFAULT = {
+  counter: 'COUNTER', weak: 'WEAKNESS', riposte: 'RIPOSTE',
+  stun: 'STUNNED', frozen: 'FROZEN', delay: 'DELAYED', skip: 'SKIP',
+  victory: 'VICTORY', defeat: 'DEFEAT', draw: 'DRAW',
+};
+let TXT = { ...TXT_DEFAULT };
+function setReplayStrings(s) {
+  TXT = { ...TXT_DEFAULT };
+  if (!s || typeof s !== 'object') return;
+  for (const k of Object.keys(TXT_DEFAULT)) {
+    if (typeof s[k] === 'string' && s[k].trim()) TXT[k] = s[k].trim().slice(0, 24);
+  }
+}
 function mapServerStatus(s) {
   // silence/blind/haste раньше обнулялись — до движка они не доходили вообще, и
   // эти эффекты в бою были невидимы. Теперь проходят как есть: ниже у каждого
@@ -590,7 +609,12 @@ function applyReplayEvent(u, tgt, ev) {
   // Пропуск хода по контролю: 4% всех событий боя, и до сих пор он выглядел
   // просто как «герой постоял». Теперь над ним висит STUNNED.
   if (ev.kind === 'skip') {
-    floaters.push({ x: tgt.x, y: topY, vy: -50, life: 1, stun: true });
+    // Причина пропуска — настоящая: раньше любой пропуск (заморозка, Void Clock)
+    // подписывался STUNNED. Берём контроль из события, иначе — тот, что висит
+    // на юните (старый лог без statusApply), и только потом общее «пропуск».
+    const ccNow = mapServerStatus(ev.statusApply) || ((tgt.status.find((s) => CC_SKIP.has(s.type)) || {}).type);
+    const why = ev.actionType === 'mythic_delay' ? 'delay' : (ccNow === 'frozen' ? 'frozen' : (ccNow === 'stun' ? 'stun' : 'skip'));
+    floaters.push({ x: tgt.x, y: topY, vy: -50, life: 1, skipWhy: why });
     // Пропуск по контролю съедает один пропуск у ВСЕХ stun/freeze цели (сервер
     // гасит их совместно). statusDuration пропуска — остаток ДО этого хода, он
     // авторитетнее нашего счётчика. Без этого бейдж висел до смерти/диспела.
@@ -643,17 +667,33 @@ function applyReplayEvent(u, tgt, ev) {
     const f = { x: tgt.x + (Math.random() * 2 - 1) * 16, y: topY, vy: -60, life: 1, dmg };
     if (isDot) {
       f.dot = true;
-      if (ev.fxType === 'fire') f.fire = true;
-      else if (ev.fxType === 'physical' || mapServerStatus(ev.statusApply) === 'bleed') f.blood = true;
+      // dotType — доминирующий источник тика с сервера; без него (старый лог)
+      // — прежняя догадка по fxType/statusApply.
+      const dt0 = ev.dotType;
+      if (dt0 === 'burn' || ev.fxType === 'fire') f.fire = true;
+      else if (dt0 === 'bleed' || ev.fxType === 'physical' || mapServerStatus(ev.statusApply) === 'bleed') f.blood = true;
+      else if (dt0 === 'poison') f.poison = true;
     } else if (isCrit) f.crit = true;
     else f.super = isSuper;
+    // Контра и слабость: сервер помечал удар (+18% / ×1.35), а на экране это
+    // была обычная цифра — игрок не видел, зачем собирал отряд против врага.
+    // isWeakness — новое поле; без него (старый лог) обе идут как «контра».
+    const weak = !isDot && !!ev.isWeakness;
+    const ctr = !isDot && !weak && !!(ev.roleCounter || ev.isCounter);
+    if (weak) f.weak = true; else if (ctr) f.roleCtr = true;
     floaters.push(f);
+    if (weak || ctr) floaters.push({ x: tgt.x, y: topY - 44, vy: -42, life: 1, tag: weak ? 'weak' : 'counter' });
+    // Ответ на уклонение (counterOnDodge) — подпись над тем, кто отвечает.
+    if (ev.isRiposte && u) floaters.push({ x: u.x, y: u.y - BODY_ON * 1.05, vy: -42, life: 1, tag: 'riposte' });
     // Тик по времени бьёт не ударом: без замаха, тряски и отброса.
     if (!isDot) {
       tgt.hurt = 0.25; tgt.flash = 0.18;
-      spawnImpact(tgt.x, tgt.y - BODY_ON * depthScale(tgt.hy) * 0.5, { big: isSuper, color: HIT_COLOR[u.def.id] || '#ffffff' });
-      shake = Math.max(shake, isSuper ? 14 : 3);
-      const away = (tgt.x >= u.x ? 1 : -1); tgt.ox = (tgt.ox || 0) + away * (isSuper ? 26 : 9);
+      spawnImpact(tgt.x, tgt.y - BODY_ON * depthScale(tgt.hy) * 0.5, { big: isSuper, crit: isCrit, color: HIT_COLOR[u.def.id] || '#ffffff' });
+      // Крит в реплее должен ощущаться, как в своей симуляции: микро-стоп
+      // кадра 50 мс и тряска сильнее обычного удара.
+      shake = Math.max(shake, isSuper ? 14 : (isCrit ? 7 : 3));
+      if (isCrit) hitStop = Math.max(hitStop, 0.05);
+      const away = (tgt.x >= u.x ? 1 : -1); tgt.ox = (tgt.ox || 0) + away * (isSuper ? 26 : (isCrit ? 17 : 9));
       if (u.role === 'melee') SFX.hit(isSuper);
     } else {
       tgt.flash = 0.12;
@@ -710,9 +750,53 @@ function applyReplayEvent(u, tgt, ev) {
 // «реактивное» оно цеплялось к ходу предыдущего бойца (враг «стрелял» в павшего,
 // а тот вставал на чужом ударе). Так воскрешение и лечение — один ход донора.
 const REPLAY_ACTIVE = new Set(['attack', 'aoe', 'ultimate', 'power', 'support', 'hybrid', 'buff', 'heal', 'revive']);
+// Пропуск хода и тики статусов в начале раунда — не реакции на удар, а свои
+// моменты боя. Прикреплённые к ходу предыдущего бойца, они срабатывали в миг
+// ЕГО удара: цифра ожога вылетала у чужой цели, «оглушён» — посреди чужой
+// атаки. Теперь это отдельные короткие такты (beat) без замаха.
+function replayBeatOf(ev) {
+  if (ev.kind === 'skip' || ev.actionType === 'skip' || ev.actionType === 'mythic_delay') return 'skip';
+  if (ev.actionType === 'status_tick') return 'tick';
+  return null;
+}
+// Такт: события применяются сразу, на своих юнитах, без анимации атаки.
+function playReplayBeat(turn) {
+  for (const ev of turn.events) {
+    const tgt = REPLAY.idMap[ev.targetId];
+    if (tgt) applyReplayEvent(REPLAY.idMap[ev.attackerId] || tgt, tgt, ev);
+  }
+}
+// Отображаемое имя навыка хода: перевод skillNameKey от хоста (монстры и
+// боссы), иначе серверное имя. «Доп. удар» — служебная метка, не навык.
+function replaySkillLabel(turn) {
+  const ev = (turn.events || []).find((e) => e.skillName && e.skillName !== 'Доп. удар');
+  if (!ev) return { name: null, keyed: null };
+  const keyed = (ev.skillNameKey && REPLAY.skillNames[ev.skillNameKey]) || null;
+  return { name: keyed || ev.skillName, keyed };
+}
+// Лента очереди в реплее — по СЛЕДУЮЩИМ ходам лога, а не по локальной
+// скорости арены: сервер ходит в своём порядке, и лента врала «кто следующий».
+function replayTurnSeq(max) {
+  const seq = [];
+  for (let i = Math.max(0, REPLAY.curTi); i < REPLAY.turns.length && seq.length < max; i++) {
+    const tn = REPLAY.turns[i];
+    if (tn.beat === 'tick') continue;              // тик — не ход бойца
+    const u = REPLAY.idMap[tn.attackerId];
+    if (u && u.hp > 0) seq.push(u);
+  }
+  return seq;
+}
 function buildReplayTurns(log) {
   const turns = [];
   for (const ev of (log || [])) {
+    const beat = replayBeatOf(ev);
+    if (beat) {
+      // Тики одного раунда подряд — один такт: все цифры встают разом.
+      const prev = turns[turns.length - 1];
+      if (beat === 'tick' && prev && prev.beat === 'tick' && prev.round === ev.round) prev.events.push(ev);
+      else turns.push({ beat, active: false, attackerId: ev.attackerId, round: ev.round, actionType: ev.actionType, events: [ev] });
+      continue;
+    }
     const active = REPLAY_ACTIVE.has(ev.actionType);
     const last = turns[turns.length - 1];
     if (active) {
@@ -800,6 +884,15 @@ async function launchReplay(payload) {
       u._srvHp = true;
     }
   }
+  // Подписи и переводы имён навыков — от хоста; мусор отсекаем по типу/длине.
+  setReplayStrings(payload && payload.strings);
+  REPLAY.skillNames = {};
+  const sn = payload && payload.skillNames;
+  if (sn && typeof sn === 'object') {
+    for (const k in sn) if (typeof sn[k] === 'string' && sn[k].trim()) REPLAY.skillNames[k] = sn[k].trim().slice(0, 40);
+  }
+  REPLAY.ultSeen = new Set();
+  REPLAY.curTi = -1;
   REPLAY.turns = buildReplayTurns(log);
   REPLAY.ti = 0;
   REPLAY.winner = w || null;
@@ -1808,8 +1901,17 @@ function startAttack(u, a) {
   const isSuper = !!(a && a.ult);
   u.ability = a; u.targets = tgts; u.target = tgts[0] || null;
   u.isSuper = isSuper; u.hitDone = false; u.frame = 0;
-  if (isSuper) {   // баннер названия навыка + вспышка + кинематографичная камера
-    banner = { text: (a && a.name) || 'SUPER SKILL', color: HIT_COLOR[u.def.id] || '#ffd24a', t: 0, dur: 1.7 };
+  // В реплее полная кинематика — только на ПЕРВУЮ ульту героя за бой: в
+  // затяжном бою каждая ульта с затемнением, наездом и слоу-мо превращала
+  // показ в слайд-шоу. Дальше — лишь короткий баннер с именем навыка.
+  const fullCine = isSuper && (!REPLAY.on || !REPLAY.ultSeen.has(u));
+  if (isSuper && REPLAY.on) REPLAY.ultSeen.add(u);
+  const ultText = (REPLAY.on && u._rSkillKeyed) || (a && a.name) || 'SUPER SKILL';
+  if (isSuper && !fullCine) {
+    banner = { text: ultText, color: HIT_COLOR[u.def.id] || '#ffd24a', t: 0, dur: 0.9 };
+  }
+  if (fullCine) {   // баннер названия навыка + вспышка + кинематографичная камера
+    banner = { text: ultText, color: HIT_COLOR[u.def.id] || '#ffd24a', t: 0, dur: 1.7 };
     superFlash = 0.55; superFlashColor = HIT_COLOR[u.def.id] || '#ffffff';
     // кадрируем по кастеру и целям (работает и в вертикальном поле, где сцена
     // втрое выше кадра), затем не выпускаем камеру за края карты
@@ -1819,7 +1921,9 @@ function startAttack(u, a) {
     camTarget.y = (u.y + fy) / 2 - BODY_ON * 0.45;
     camTarget.zoom = 1.22;
     clampCamTarget();
-    cineT = 0; cineDur = 1.35;
+    // Кинематика идёт в реальном времени (updateCinematic), а бой — со
+    // скоростью игрока: на ×3 наезд 1.35 с растягивался на три хода. Делим.
+    cineT = 0; cineDur = 1.35 / Math.max(1, speed);
     SFX.superCast();
   }
   const kind = (a && a.anim) ? a.anim : 'attack';
@@ -3483,11 +3587,23 @@ function drawFloater(f) {
   ctx.globalAlpha = Math.max(0, f.life);
   ctx.textAlign = 'center';
   if (f.frozen) { ctx.font = '30px serif'; ctx.fillText('❄️', f.x, f.y); ctx.restore(); return; }
+  // Имя навыка у кастера (реплей): мелко и без «попа», чтобы не спорить с уроном.
+  if (f.skillTag) {
+    ctx.font = '800 30px Georgia, serif';
+    ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.fillStyle = '#ffe7a8';
+    ctx.strokeText(f.skillTag, f.x, f.y); ctx.fillText(f.skillTag, f.x, f.y);
+    ctx.restore(); return;
+  }
   let t, color, size;
+  // Подписи реплея: контра/слабость/ответ и причина пропуска хода.
+  const TAG_COLOR = { counter: '#ffb04a', weak: '#ff5a9a', riposte: '#9fe0ff' };
+  const SKIP_COLOR = { stun: '#ffe14a', frozen: '#8fe3ff', delay: '#c77bff', skip: '#d8d2c0' };
+  if (f.tag) { t = TXT[f.tag] || f.tag; color = TAG_COLOR[f.tag] || '#ffffff'; size = 36; }
   // Размеры кегля в мир-координатах сцены (1280×720). На телефоне сцена ужимается
   // ~0.3×, поэтому старые 24–46px читались как ~8–14px. Подняты ~1.7×, чтобы
   // урон/хил/ожог/супер были видны; супер и крит — самые крупные.
-  if (f.dodge) { t = 'DODGE'; color = '#bfe3ff'; size = 42; }
+  else if (f.skipWhy) { t = TXT[f.skipWhy] || TXT.skip; color = SKIP_COLOR[f.skipWhy] || '#ffffff'; size = 40; }
+  else if (f.dodge) { t = 'DODGE'; color = '#bfe3ff'; size = 42; }
   else if (f.immune) { t = 'IMMUNE'; color = '#ffe9a8'; size = 38; }
   else if (f.dispel) { t = 'DISPEL'; color = '#ff8ac0'; size = 38; }
   else if (f.stun) { t = 'STUNNED'; color = '#ffe14a'; size = 40; }
@@ -3495,10 +3611,12 @@ function drawFloater(f) {
   else if (f.counter) { t = 'COUNTER!'; color = '#ffce6a'; size = 40; }
   else if (f.dbl) { t = '×2'; color = '#7fe0ff'; size = 40; }
   else if (f.heal) { t = '+' + f.dmg; color = '#57e08a'; size = 50; }
-  else if (f.dot) { t = '-' + f.dmg; color = f.fire ? '#ff7a3c' : f.blood ? '#ff5a72' : '#c77bff'; size = 46; }
+  else if (f.dot) { t = '-' + f.dmg; color = f.fire ? '#ff7a3c' : f.blood ? '#ff5a72' : f.poison ? '#8fd94a' : '#c77bff'; size = 46; }
   else if (f.thorns) { t = '⟲ -' + f.dmg; color = '#8fe0a0'; size = 42; }
   else if (f.block) { t = 'BLOCK -' + f.dmg; color = '#93c5ff'; size = 46; }
-  else { t = (f.super ? 'SUPER ' : '') + '-' + f.dmg; color = f.super ? '#ff5bd0' : f.crit ? '#ffdb4a' : '#ff7a7a'; size = f.super ? 82 : f.crit ? 68 : 52; }
+  // weak/roleCtr — оттенок цифры под подпись «СЛАБОСТЬ»/«КОНТРА» (крит и
+  // супер сохраняют свой цвет — они важнее).
+  else { t = (f.super ? 'SUPER ' : '') + '-' + f.dmg; color = f.super ? '#ff5bd0' : f.crit ? '#ffdb4a' : f.weak ? '#ff5a9a' : f.roleCtr ? '#ffb04a' : '#ff7a7a'; size = f.super ? 82 : f.crit ? 68 : 52; }
   const age = 1 - f.life;                          // поп-масштаб при появлении
   const pop = age < 0.12 ? 1.5 - 0.5 * (age / 0.12) : 1;
   ctx.font = `900 ${size * pop}px Georgia, serif`;
@@ -3535,12 +3653,15 @@ function drawHUD() {
 
 // лента очереди хода: текущий + ближайшие ходящие
 function drawTurnStrip() {
-  if (!orderList.length) return;
-  const seq = [];
-  const start = Math.max(0, orderPos);
-  for (let i = 0; i < orderList.length && seq.length < 6; i++) {
-    const u = orderList[(start + i) % orderList.length];
-    if (u.hp > 0) seq.push(u);
+  let seq = [];
+  if (REPLAY.on) seq = replayTurnSeq(6);          // реплей: порядок из серверного лога
+  else {
+    if (!orderList.length) return;
+    const start = Math.max(0, orderPos);
+    for (let i = 0; i < orderList.length && seq.length < 6; i++) {
+      const u = orderList[(start + i) % orderList.length];
+      if (u.hp > 0) seq.push(u);
+    }
   }
   if (!seq.length) return;
   const gap = 9, curD = 44, d = 34;
@@ -3596,9 +3717,11 @@ function drawOutcome() {
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, CH);
   ctx.globalAlpha = Math.min(1, overT * 1.5);
   ctx.textAlign = 'center';
-  ctx.fillStyle = winner === 'left' ? '#ffd24a' : '#e5484d';
+  // Ничья — своё состояние: раньше она рисовалась как победа/поражение по
+  // случайному «кто жив», а панель AoB под ней писала «Ничья».
+  ctx.fillStyle = winner === 'draw' ? '#d8d2c0' : (winner === 'left' ? '#ffd24a' : '#e5484d');
   ctx.font = '900 72px Georgia, serif';
-  ctx.fillText(winner === 'left' ? 'VICTORY' : 'DEFEAT', CW / 2, CH / 2);
+  ctx.fillText(winner === 'draw' ? TXT.draw : (winner === 'left' ? TXT.victory : TXT.defeat), CW / 2, CH / 2);
   ctx.restore();
 }
 
@@ -3622,24 +3745,38 @@ function stepSim(dt) {
             if (a && a.hp > 0) { turn = tn; at = a; break; }
           }
           if (turn && at) {
+            REPLAY.curTi = REPLAY.ti - 1;          // лента очереди — от этого хода
             // Счётчик раундов в реплее берём из серверного лога: раньше round
             // выставлялся только в restart(), поэтому в бою вечно висел «ROUND 1».
             if (turn.round > 0) round = turn.round;
             // Истёкшие статусы — по серверному раунду хода; контроль актора
-            // снимаем, только если ход настоящий (не первое реактивное событие).
-            if (turn.round > 0) replayExpireStatuses(turn.round, REPLAY_ACTIVE.has(turn.actionType) ? at : null);
-            const isSuper = turn.actionType === 'ultimate' || (turn.events || []).some((e) => e.actionType === 'ultimate');
-            // skillName берём и с самого хода, и с его событий: у составных
-            // ходов (несколько целей) имя лежит на первом событии.
-            const skillName = turn.skillName || (turn.events || []).map((e) => e.skillName).find(Boolean);
-            const ab = pickReplayAbility(at, isSuper, turn.actionType, skillName);
-            at._rEvents = turn.events;
-            startAttack(at, ab);
-            actor = at;
+            // снимаем, только если ход настоящий (не такт и не реакция).
+            if (turn.round > 0) replayExpireStatuses(turn.round, (!turn.beat && REPLAY_ACTIVE.has(turn.actionType)) ? at : null);
+            if (turn.beat) {
+              // Пропуск/тик — короткий такт без замаха на своём юните.
+              playReplayBeat(turn);
+              turnGap = turn.beat === 'skip' ? 0.6 : 0.45;
+            } else {
+              const isSuper = turn.actionType === 'ultimate' || (turn.events || []).some((e) => e.actionType === 'ultimate');
+              // skillName берём и с самого хода, и с его событий: у составных
+              // ходов (несколько целей) имя лежит на первом событии.
+              const skillName = turn.skillName || (turn.events || []).map((e) => e.skillName).find(Boolean);
+              const ab = pickReplayAbility(at, isSuper, turn.actionType, skillName);
+              // Имя навыка у кастера на КАЖДОМ навыке, не только на ульте: иначе
+              // игрок не понимал, чем именно герой сейчас ударил/подлечил.
+              // У ульты остаётся свой большой баннер (startAttack).
+              const lbl = replaySkillLabel(turn);
+              at._rSkillKeyed = lbl.keyed;
+              if (lbl.name && !isSuper) floaters.push({ x: at.hx, y: at.hy - BODY_ON * 1.25, vy: -26, life: 1.2, skillTag: lbl.name });
+              at._rEvents = turn.events;
+              startAttack(at, ab);
+              actor = at;
+            }
           } else if (REPLAY.ti >= REPLAY.turns.length) {
-            over = true; winner = REPLAY.winner === 'A' ? 'left' : (REPLAY.winner === 'B' ? 'right' : (alive('left').length ? 'left' : 'right'));
-            if (winner === 'left') SFX.win(); else SFX.lose();
-            try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleEnded', winner, side: winner === 'left' ? 'A' : 'B', round }, '*'); } catch (_) {}
+            // Ничья с сервера — своё состояние, а не «кто жив».
+            over = true; winner = REPLAY.winner === 'A' ? 'left' : (REPLAY.winner === 'B' ? 'right' : (REPLAY.winner === 'draw' ? 'draw' : (alive('left').length ? 'left' : 'right')));
+            if (winner === 'left') SFX.win(); else if (winner === 'right') SFX.lose();
+            try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleEnded', winner, side: winner === 'left' ? 'A' : (winner === 'right' ? 'B' : 'draw'), round }, '*'); } catch (_) {}
           }
         }
       } else if (actor.st === 'idle' || actor.hp <= 0) { actor = null; turnGap = 0.35; }
@@ -3689,7 +3826,11 @@ function stepSim(dt) {
   if (banner) { banner.t += dt; if (banner.t >= banner.dur) banner = null; }
   superFlash = Math.max(0, superFlash - dt * 1.4);
   shake = Math.max(0, shake - dt * 40);
-  if (!over && (!alive('left').length || !alive('right').length)) {
+  // Локальный исход — только для своей симуляции. В реплее итог (включая
+  // ничью) приходит с сервера и ставится выше, когда лог доигран; без этой
+  // проверки последний удар завершал реплей раньше, «победителем» по живым,
+  // и начислял золото/квесты арены в localStorage за чужой, серверный бой.
+  if (!over && !REPLAY.on && (!alive('left').length || !alive('right').length)) {
     over = true; winner = alive('left').length ? 'left' : 'right';
     if (winner === 'left') { SFX.win(); WINS++; questProgress('wins', 1); } else SFX.lose();
     questProgress('battles', 1);
@@ -3728,7 +3869,7 @@ function skipBattle() {
   for (let i = 0; i < 60 * 900 && !over; i++) stepSim(STEP);   // потолок — 15 минут боя
   muted = wasMuted; acc = 0; hitStop = 0; cineDur = 0; timeScale = 1;
   cam.x = camTarget.x = W / 2; cam.y = camTarget.y = H / 2; cam.zoom = camTarget.zoom = 1;
-  if (over && !muted) { if (winner === 'left') SFX.win(); else SFX.lose(); }
+  if (over && !muted) { if (winner === 'left') SFX.win(); else if (winner === 'right') SFX.lose(); }
 }
 function restart() { REPLAY.on = false; REPLAY.ti = 0; over = false; winner = null; overT = 0; round = 1; floaters.length = 0; impacts.length = 0; projectiles.length = 0; shards.length = 0; slashes.length = 0; waves.length = 0; heals.length = 0; meteors.length = 0; lavas.length = 0; charges.length = 0; deaths.length = 0; storms.length = 0; superNovae.length = 0; auras.length = 0; holy.length = 0; firewhirls.length = 0; watervortices.length = 0; soulgates.length = 0; atkRot.left = 0; atkRot.right = 0; banner = null; superFlash = 0;
   cineDur = 0; hitStop = 0; timeScale = 1;

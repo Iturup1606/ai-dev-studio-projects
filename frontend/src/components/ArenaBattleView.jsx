@@ -213,6 +213,11 @@ export default function ArenaBattleView({
   fmt = (n) => String(Math.round(Number(n) || 0)),
 }) {
   const { t } = useI18n();
+  // t читаем через ref: payload реплея мемоизирован по battleResult, и смена
+  // идентичности t (догрузка словаря локали) не должна порождать новый nonce —
+  // иначе цикл доставки перезапустил бы бой посреди показа.
+  const tRef = useRef(t);
+  tRef.current = t;
   const iframeRef = useRef(null);
   const [done, setDone] = useState(false);
   // Движок не подтвердил старт боя даже после пересоздания iframe → вместо
@@ -281,6 +286,26 @@ export default function ArenaBattleView({
     const B = battleResult?.teamBResult || [];
     const log = battleResult?.log;
     if (!Array.isArray(log) || !log.length) return null;
+    const tr = tRef.current;
+    // Подписи канваса движка (контра/слабость/причина пропуска/итог) в локали
+    // игрока: своего i18n у движка нет. Ключ без перевода — не шлём, движок
+    // возьмёт свой английский по умолчанию.
+    const ENGINE_TXT = ['counter', 'weak', 'riposte', 'stun', 'frozen', 'delay', 'skip', 'victory', 'defeat', 'draw'];
+    const strings = {};
+    for (const k of ENGINE_TXT) {
+      const key = `battleScene.engine.${k}`;
+      const s = tr(key);
+      if (typeof s === 'string' && s && s !== key) strings[k] = s;
+    }
+    // Переводы имён навыков по skillNameKey (монстры/боссы): тот же приоритет,
+    // что у журнала боя (entrySkillName) — перевод, иначе серверное имя.
+    const skillNames = {};
+    for (const e of log) {
+      const key = e && e.skillNameKey;
+      if (!key || skillNames[key]) continue;
+      const s = tr(key);
+      if (typeof s === 'string' && s && s !== key) skillNames[key] = s;
+    }
     return {
       type: 'ba:replay',
       // nonce эхом возвращается в ack ba:battleStarted — отличаем подтверждение
@@ -302,8 +327,15 @@ export default function ArenaBattleView({
         }])),
       log,
       winner: battleResult?.winner,
+      strings,
+      skillNames,
     };
   }, [battleResult]);
+
+  // Нет серверного лога — показывать нечего. Раньше движок в этом случае
+  // разыгрывал СВОЙ бой по составам (другой исход, чем у сервера) и ещё
+  // начислял за него золото/квесты арены в localStorage. Теперь — сразу итог.
+  const resultShown = done || !replay;
 
   const src = useMemo(() => {
     // v= — cache-buster движка арены. До фикса vercel.json rewrite отдавал по
@@ -419,7 +451,7 @@ export default function ArenaBattleView({
         {/* В detached-режиме сцену рисует персистентный iframe под этим слоем
             (см. ensureEngineFrame): контейнер прозрачный, кнопки и панель исхода
             остаются поверх. Здесьiframe не монтируем — иначе он грузился бы второй раз. */}
-        {!useDetached && (
+        {!useDetached && replay && (
           <iframe
             ref={iframeRef}
             title="Battle"
@@ -430,7 +462,7 @@ export default function ArenaBattleView({
           />
         )}
 
-      {!firstFrame && !engineError && !done && (
+      {!firstFrame && !engineError && !resultShown && (
         <div
           className="arena-battle-loading"
           style={{
@@ -448,7 +480,7 @@ export default function ArenaBattleView({
         </div>
       )}
 
-      {engineError && !done && (
+      {engineError && !resultShown && (
         <div className="arena-engine-error" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, background: 'rgba(12,14,20,0.94)', zIndex: 6, padding: 24, textAlign: 'center' }}>
           <p className="arena-engine-error__text" style={{ margin: 0 }}>
             {t('battleScene.engineError')}
@@ -462,7 +494,7 @@ export default function ArenaBattleView({
         </div>
       )}
 
-      {done && (
+      {resultShown && (
         <div className="battle-result-overlay" style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', pointerEvents: 'none' }}>
           <div className={`battle-banner-wrap battle-banner-wrap--${winner === 'A' ? 'win' : winner === 'draw' ? 'draw' : 'lose'}`} style={{ pointerEvents: 'auto' }}>
             <div className="battle-ribbon">
@@ -506,7 +538,7 @@ export default function ArenaBattleView({
       )}
       </div>
 
-      {!done && (
+      {!resultShown && (
         <div className="arena-battle-controls">
           <button
             type="button"

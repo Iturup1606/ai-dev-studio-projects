@@ -109,6 +109,21 @@ describe('combat roles — engine behavior after reassignment', () => {
       'real tanks must still be countered by mages');
   });
 
+  it('слабость монстра помечена в логе отдельно от ролевой контры (isWeakness)', () => {
+    // Клиент реплея подписывает «СЛАБОСТЬ» (×1.35) иначе, чем «КОНТРА» (×1.18);
+    // обе идут roleCounter, различает их только isWeakness.
+    const mk = () => battlerFromConfig('ba_duskthorn', { role: 'mage', stats: { str: 50, int: 900, sta: 50, agi: 50, acc: 500 } });
+    const weakFoe = battlerFromConfig('ba_briarback', { weakTo: 'mage' }); // cavalry, слаб к магам
+    const r1 = simulateBattle([mk()], [weakFoe], null, { seed: 'roles-weak', maxRounds: 3 });
+    const h1 = r1.log.filter((e) => e.target === weakFoe.name && e.damage > 0 && e.kind !== 'dot');
+    assert.ok(h1.length > 0 && h1.every((e) => e.isWeakness === true && e.roleCounter === true));
+
+    const titan = battlerFromConfig('ba_stonehoof'); // обычный танк без weakTo — ролевая контра мага
+    const r2 = simulateBattle([mk()], [titan], null, { seed: 'roles-weak', maxRounds: 3 });
+    const h2 = r2.log.filter((e) => e.target === titan.name && e.roleCounter === true);
+    assert.ok(h2.length > 0 && h2.every((e) => !e.isWeakness));
+  });
+
   it('бывший танк не тянет удары на себя — он больше не центр строя', () => {
     // 1.9.21: правило владельца «бьют того, кто в центре». Танка в отряде нет,
     // поэтому центр занимает средний живой боец, а cavalry-боец (бывший танк)

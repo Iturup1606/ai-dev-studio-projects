@@ -111,6 +111,42 @@ describe('ArenaBattleView — рукопожатие движка (чёрный 
     expect(screen.getByText(/Повторить/)).toBeTruthy();
   });
 
+  it('реплей несёт подписи канваса и переводы имён навыков в локали игрока', () => {
+    // У движка нет своего i18n: «КОНТРА»/«СЛАБОСТЬ»/причины пропуска и имена
+    // навыков монстров по skillNameKey хост передаёт вместе с реплеем.
+    const br = mkBattleResult();
+    br.log.push({ actionType: 'power', kind: 'power', attackerId: 'B-c-0', targetId: 'A-a-0', damage: 10, round: 1, skillName: 'Rusty Lunge', skillNameKey: 'monster.skill.goblin.1' });
+    br.log.push({ actionType: 'power', kind: 'power', attackerId: 'B-c-0', targetId: 'A-a-0', damage: 10, round: 2, skillName: 'X', skillNameKey: 'monster.skill.__нет_такого__.1' });
+    render(
+      <I18nProvider initialLocale="ru">
+        <ArenaBattleView battleResult={br} onDone={() => {}} />
+      </I18nProvider>,
+    );
+    const posts = [];
+    engineFrame().contentWindow.postMessage = (msg) => posts.push(msg);
+    sendToWindow({ type: 'ba:ready' });
+    const rp = posts.find((m) => m.type === 'ba:replay');
+    expect(rp.strings.counter).toBe('КОНТРА');
+    expect(rp.strings.weak).toBe('СЛАБОСТЬ');
+    expect(rp.strings.draw).toBe('НИЧЬЯ');
+    expect(rp.skillNames).toEqual({ 'monster.skill.goblin.1': 'Ржавый Выпад' }); // ключ без перевода — не шлём
+  });
+
+  it('пустой лог: без локальной симуляции движка — сразу итог', () => {
+    // Раньше без лога движок разыгрывал СВОЙ бой по составам (с другим исходом)
+    // и начислял за него награды арены в localStorage.
+    const br = { ...mkBattleResult(), log: [] };
+    render(
+      <I18nProvider initialLocale="ru">
+        <ArenaBattleView battleResult={br} outcomeContext={{ mode: 'dungeon', floor: 1 }} onDone={() => {}} />
+      </I18nProvider>,
+    );
+    expect(document.querySelector('iframe')).toBeNull();
+    expect(screen.queryByText('Загрузка боя…')).toBeNull();
+    expect(screen.getByText('🏆 Победа!')).toBeTruthy();
+    expect(screen.queryByText('Пропустить')).toBeNull();
+  });
+
   it('«Повторить» пересоздаёт движок и прячет оверлей', () => {
     renderView();
     sendToWindow({ type: 'ba:ready' });

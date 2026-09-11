@@ -2428,6 +2428,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // Статусы, наложенные behavior-путём: метка, анти-хил, замедление и т.д.
       behaviorStatuses: behaviorStatuses.length ? behaviorStatuses : undefined,
       roleCounter: roleMult > 1,    // ролевое преимущество (×) — для плашки «🔰 Контра»
+      // Слабость монстра (weakTo, ×1.35) идёт тем же roleCounter, что и кольцо
+      // ролей (×1.18), — клиент не отличал «СЛАБОСТЬ» от «КОНТРЫ». Флаг только
+      // для показа: множитель выше считается как прежде.
+      isWeakness: (roleMult > 1 && roleMult === MONSTER_WEAKNESS_BONUS) || undefined,
       attackerRage: attacker.rage, targetRage: target.rage,
       fxType: fx.groundFx,
       statusApply: logStatus,

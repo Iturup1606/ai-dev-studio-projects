@@ -2788,6 +2788,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     loading: 'Loading battle…',
     engineError: 'The battle could not be loaded. Check your connection and try again.',
     engineRetry: 'Retry',
+    // Short labels on the battle-engine canvas (replay); the host passes them in.
+    engine: {
+      counter: 'COUNTER', weak: 'WEAKNESS', riposte: 'RIPOSTE',
+      stun: 'STUNNED', frozen: 'FROZEN', delay: 'DELAYED', skip: 'SKIP',
+      victory: 'VICTORY', defeat: 'DEFEAT', draw: 'DRAW',
+    },
   },
   ui: {
     room: { builders: 'Builders', upgrades: 'Upgrades', display: 'Display', institute: 'Institute', altar: 'Altar', forge: 'Forge', shop: 'Shop', market: 'Market' },

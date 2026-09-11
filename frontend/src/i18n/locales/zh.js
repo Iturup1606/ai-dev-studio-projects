@@ -2786,6 +2786,12 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     loading: '正在载入战斗…',
     engineError: '战斗加载失败。请检查网络后重试。',
     engineRetry: '重试',
+    // 战斗引擎画布上的短标签（回放），由宿主传给引擎。
+    engine: {
+      counter: '克制', weak: '弱点', riposte: '反击',
+      stun: '眩晕', frozen: '冰冻', delay: '延迟', skip: '跳过',
+      victory: '胜利', defeat: '失败', draw: '平局',
+    },
   },
   ui: {
     room: { builders: '建筑工', upgrades: '升级', display: '展示', institute: '研究院', altar: '祭坛', forge: '铁匠铺', shop: '商店', market: '市场' },
