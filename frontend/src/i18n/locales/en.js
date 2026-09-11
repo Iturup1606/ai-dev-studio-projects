@@ -3567,7 +3567,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
     ba_cinderhorn: {
       1: { name: "Ember Fist", desc: "A fist in the coals leaves a burn." },
-      2: { name: "Second Wind", desc: "The brawler shakes off debuffs and hits harder — the whole squad does when leading." },
+      2: { name: "Second Wind", desc: "The brawler shakes off debuffs and catches a second wind — regeneration; for the whole squad when leading." },
       3: { name: "Cinder Rampage", desc: "The rampage scatters embers across the whole line." },
       4: { name: "Blazing Fury", desc: "A wounded fighter hits harder than a whole one." },
       passive: { name: "Blazing Fury", desc: "A wounded fighter hits harder than a whole one." },
@@ -3582,7 +3582,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_brassram: {
       1: { name: "Ram Slam", desc: "The ram slams into one enemy’s shield and stuns them." },
       2: { name: "Bastion", desc: "The bastion closes: the hero taunts, and the hero and the squad leader get a shield and a debuff cleanse." },
-      3: { name: "Quaking Guard", desc: "The tremor runs under every enemy, stunning and slowing them." },
+      3: { name: "Quaking Guard", desc: "The tremor runs under every enemy and stuns them, and the ram draws the enemy's blows onto itself." },
       4: { name: "Brass Aegis", desc: "The brass shroud dulls the blows against allies." },
       passive: { name: "Brass Aegis", desc: "The brass shroud dulls the blows against allies." },
     },
@@ -3604,8 +3604,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       1: { name: "Axe Cleave", desc: "The axe cuts two enemies to the bone, leaving them bleeding." },
       2: { name: "Stoneward", desc: "Bedrock calls the enemy in and rises as a shield for the hero and the squad leader, clearing debuffs." },
       3: { name: "Seismic Rampage", desc: "The tremor stuns every enemy and leaves them bleeding." },
-      4: { name: "War Cry", desc: "The axeman's cry raises the whole squad's damage." },
-      passive: { name: "War Cry", desc: "The axeman's cry raises the whole squad's damage." },
+      4: { name: "Bedrock Hide", desc: "Hide as hard as bedrock: the hero takes noticeably less damage." },
+      passive: { name: "Bedrock Hide", desc: "Hide as hard as bedrock: the hero takes noticeably less damage." },
     },
     ba_dustcobra: {
       1: { name: "Venom Spit", desc: "The cobra's spit withers the enemy from inside." },
@@ -3625,8 +3625,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       1: { name: "Stone Fist", desc: "The stone fist hits one enemy and leaves them stunned." },
       2: { name: "Granite Ward", desc: "Granite closes around the hero and the squad leader: a shield and a debuff cleanse; the golem taunts." },
       3: { name: "Stormstone Slam", desc: "The stormstone strikes every enemy, stunning and slowing them." },
-      4: { name: "Stone Hide", desc: "The stone hide absorbs part of any blow." },
-      passive: { name: "Stone Hide", desc: "The stone hide absorbs part of any blow." },
+      4: { name: "Storm Charge", desc: "Charge builds in the stone: stunned or slowed enemies take more damage from the golem." },
+      passive: { name: "Storm Charge", desc: "Charge builds in the stone: stunned or slowed enemies take more damage from the golem." },
     },
     ba_dragonlord: {
       1: { name: "Dragon Rend", desc: "The dragon claw tears the armor and leaves an open wound." },

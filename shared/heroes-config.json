@@ -5897,14 +5897,14 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/hel_bless.webp",
           "name": "Second Wind",
-          "desc": "The brawler shakes off debuffs and hits harder — the whole squad does when leading.",
+          "desc": "The brawler shakes off debuffs and catches a second wind — regeneration; for the whole squad when leading.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "buffAtk": true,
+            "regen": true,
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.2.name",
@@ -6205,7 +6205,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/bra_quake.webp",
           "name": "Quaking Guard",
-          "desc": "The tremor runs under every enemy, stunning and slowing them.",
+          "desc": "The tremor runs under every enemy and stuns them, and the ram draws the enemy's blows onto itself.",
           "unlockLevel": 5,
           "damagePct": 120,
           "healPct": 0,
@@ -6214,7 +6214,7 @@
           "behavior": {
             "aoe": true,
             "stun": true,
-            "slow": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_brassram.3.name",
           "descKey": "heroSkill.ba_brassram.3.desc"
@@ -6655,9 +6655,9 @@
         {
           "slot": 4,
           "passive": true,
-          "icon": "/images/battle-arena/skills/gh_roar.webp",
-          "name": "War Cry",
-          "desc": "The axeman's cry raises the whole squad's damage.",
+          "icon": "/images/battle-arena/skills/guardian.webp",
+          "name": "Bedrock Hide",
+          "desc": "Hide as hard as bedrock: the hero takes noticeably less damage.",
           "unlockLevel": 10,
           "damagePct": 0,
           "healPct": 0,
@@ -6665,19 +6665,19 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "warcry",
-            "passiveAtk": 0.1,
-            "passiveDef": 0.05
+            "passiveId": "guardian",
+            "passiveDef": 0.12,
+            "passiveHp": 0.05
           },
           "nameKey": "heroSkill.ba_stonehoof.4.name",
           "descKey": "heroSkill.ba_stonehoof.4.desc"
         }
       ],
       "passive": {
-        "id": "warcry",
-        "name": "War Cry",
-        "desc": "All allies deal +8% damage",
-        "icon": "/images/battle-arena/skills/gh_roar.webp"
+        "id": "guardian",
+        "name": "Bedrock Hide",
+        "desc": "Takes 15% less damage",
+        "icon": "/images/battle-arena/skills/guardian.webp"
       },
       "maxStars": 5,
       "tier": 3,
@@ -7089,9 +7089,9 @@
         {
           "slot": 4,
           "passive": true,
-          "icon": "/images/battle-arena/skills/guardian.webp",
-          "name": "Stone Hide",
-          "desc": "The stone hide absorbs part of any blow.",
+          "icon": "/images/battle-arena/skills/static.webp",
+          "name": "Storm Charge",
+          "desc": "Charge builds in the stone: stunned or slowed enemies take more damage from the golem.",
           "unlockLevel": 10,
           "damagePct": 0,
           "healPct": 0,
@@ -7099,19 +7099,19 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "ironshell",
-            "passiveDef": 0.12,
-            "passiveHp": 0.05
+            "passiveId": "static",
+            "passiveAtk": 0.1,
+            "passiveCrit": 0.05
           },
           "nameKey": "heroSkill.ba_stormstone.4.name",
           "descKey": "heroSkill.ba_stormstone.4.desc"
         }
       ],
       "passive": {
-        "id": "ironshell",
-        "name": "Stone Hide",
-        "desc": "Takes 10% less damage",
-        "icon": "/images/battle-arena/skills/guardian.webp"
+        "id": "static",
+        "name": "Storm Charge",
+        "desc": "+30% damage to stunned/slowed targets",
+        "icon": "/images/battle-arena/skills/static.webp"
       },
       "maxStars": 5,
       "tier": 3,
