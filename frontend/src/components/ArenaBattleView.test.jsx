@@ -12,7 +12,7 @@ function mkBattleResult() {
   return {
     winner: 'A',
     teamAResult: [
-      { templateId: 'ba_dawnguard', combatantId: 'A-a-0' },
+      { templateId: 'ba_dawnguard', combatantId: 'A-a-0', maxHp: 5000, startHp: 4200, hpLeft: 100 },
       { templateId: 'ba_silverwind', combatantId: 'A-b-1' },
     ],
     teamBResult: [
@@ -68,6 +68,9 @@ describe('ArenaBattleView — рукопожатие движка (чёрный 
     expect(replays.length).toBeGreaterThanOrEqual(2); // старт + переотправка раз в 500мс
     expect(replays[0].teamL).toEqual(['dawnguard', 'silverwind']);
     expect(replays[0].nonce).toBeTruthy();
+    // Серверная шкала HP: старт — startHp, а НЕ hpLeft (остаток после боя);
+    // бойцы без maxHp (старый сервер) в карту не попадают — движок на фолбэке.
+    expect(replays[0].hpById).toEqual({ 'A-a-0': { maxHp: 5000, hp: 4200 } });
 
     // ack со своим nonce → переотправки прекращаются.
     const nonce = replays[0].nonce;

@@ -290,6 +290,16 @@ export default function ArenaBattleView({
       teamR: B.map((u) => toBa(u.templateId)).filter(Boolean),
       idsL: A.map((u) => u.combatantId),
       idsR: B.map((u) => u.combatantId),
+      // Серверная шкала HP бойца: максимум и старт боя. targetHpLeft в логе —
+      // абсолют сервера, и без этой пары движок делил его на свой максимум
+      // (статы арены × уровень из localStorage) — полоска врала. Нет полей
+      // (старый сервер) — движок остаётся на прежнем поведении.
+      hpById: Object.fromEntries([...A, ...B]
+        .filter((u) => u.combatantId && Number(u.maxHp) > 0)
+        .map((u) => [u.combatantId, {
+          maxHp: Number(u.maxHp),
+          hp: Number.isFinite(Number(u.startHp)) ? Number(u.startHp) : Number(u.maxHp),
+        }])),
       log,
       winner: battleResult?.winner,
     };

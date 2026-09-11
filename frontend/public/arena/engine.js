@@ -526,6 +526,22 @@ function mapServerStatus(s) {
   const M = { freeze: 'frozen', anti_heal: 'wither', dot: 'burn', mark: 'expose', buff_crit: 'buff' };
   return (s in M) ? M[s] : s;
 }
+// Контроль с пропуском хода (имена движка). Их срок — не раунды, а пропуски.
+const CC_SKIP = new Set(['stun', 'frozen']);
+// Начало хода реплея: снять статусы, чей серверный срок истёк (exp ≤ раунда —
+// сервер держит статус, пока expiresRound > round). Актор, который РЕАЛЬНО
+// действует, уже не под контролем: сервер не дал бы ему ход при остатке
+// пропусков, так что его stun/freeze-бейдж гасим. Статусы без exp (старый
+// лог без round) не трогаем — прежнее поведение.
+function replayExpireStatuses(r, actorU) {
+  for (const u of units) {
+    if (!u.status.length) continue;
+    u.status = u.status.filter((s) => {
+      if (CC_SKIP.has(s.type)) return u !== actorU;
+      return !(s.exp > 0 && r >= s.exp);
+    });
+  }
+}
 // Имена навыков сервера и способностей арены совпадают один в один (196/196,
 // см. scripts/audit-hero-skill-fx.mjs) — сравниваем в нижнем регистре и без
 // внешних пробелов, чтобы правка регистра в каталоге не роняла эффект молча.
@@ -542,7 +558,7 @@ function pickReplayAbility(at, isSuper, actionType, skillName) {
     if (exact) return exact;
   }
   if (isSuper) return abs.find((a) => a.ult) || abs[abs.length - 1] || null;
-  if (actionType === 'buff' || actionType === 'support' || actionType === 'heal') return abs.find((a) => a.mult === 0) || abs[0] || null;
+  if (actionType === 'buff' || actionType === 'support' || actionType === 'heal' || actionType === 'revive') return abs.find((a) => a.mult === 0) || abs[0] || null;
   return abs.find((a) => !a.ult && a.mult > 0) || abs[0] || null;
 }
 // Стихия эффекта, которую присылает сервер (fxType), — в лист движка. Раньше
@@ -573,7 +589,32 @@ function applyReplayEvent(u, tgt, ev) {
   if (ev.kind === 'dodge') { floaters.push({ x: tgt.x, y: topY, vy: -55, life: 1, dodge: true }); SFX.dodge(); return; }
   // Пропуск хода по контролю: 4% всех событий боя, и до сих пор он выглядел
   // просто как «герой постоял». Теперь над ним висит STUNNED.
-  if (ev.kind === 'skip') { floaters.push({ x: tgt.x, y: topY, vy: -50, life: 1, stun: true }); return; }
+  if (ev.kind === 'skip') {
+    floaters.push({ x: tgt.x, y: topY, vy: -50, life: 1, stun: true });
+    // Пропуск по контролю съедает один пропуск у ВСЕХ stun/freeze цели (сервер
+    // гасит их совместно). statusDuration пропуска — остаток ДО этого хода, он
+    // авторитетнее нашего счётчика. Без этого бейдж висел до смерти/диспела.
+    // Void Clock (mythic_delay) — не контроль, статусы не трогает.
+    if (ev.actionType === 'skip') {
+      const cc = mapServerStatus(ev.statusApply);
+      tgt.status = tgt.status.filter((s) => {
+        if (!CC_SKIP.has(s.type)) return true;
+        const before = (s.type === cc && ev.statusDuration > 0) ? ev.statusDuration : (s.skips != null ? s.skips : 1);
+        s.skips = before - 1;
+        return s.skips > 0;
+      });
+    }
+    return;
+  }
+  // Воскрешение: сервер поднимает павшего с HP из лога. Раньше ставился только
+  // hp, а юнит оставался в состоянии 'dead' с alpha 0 — невидимым до конца боя.
+  if (ev.kind === 'revive') {
+    if (tgt.hp <= 0) reviveUnit(tgt, 0);   // визуал и живое состояние; HP ниже — из лога
+    if (ev.targetHpLeft != null) tgt.hp = Math.max(1, Math.round(ev.targetHpLeft));
+    if (!tgt._srvHp && tgt.hp > (tgt.maxhp || 0)) tgt.maxhp = tgt.hp;
+    tgt.hpShown = tgt.hp;
+    return;
+  }
   // Снятие баффов: сервер помечает удар флагом, движок его не читал — снятые
   // баффы продолжали висеть бейджами до конца их срока.
   if (ev.dispelledBuffs && tgt.hp > 0) {
@@ -621,7 +662,11 @@ function applyReplayEvent(u, tgt, ev) {
   // авторитетный HP с сервера
   if (ev.targetHpLeft != null) tgt.hp = Math.max(0, Math.round(ev.targetHpLeft));
   else if (dmg > 0) tgt.hp = Math.max(0, tgt.hp - dmg);
-  if (ev.targetHpLeft != null && tgt.hp > (tgt.maxhp || 0)) tgt.maxhp = tgt.hp;
+  // «Храповик» максимума нужен только старому пути: без серверного maxHp наш
+  // максимум мог оказаться меньше абсолюта из лога. С hpById шкала уже верная.
+  if (!tgt._srvHp && ev.targetHpLeft != null && tgt.hp > (tgt.maxhp || 0)) tgt.maxhp = tgt.hp;
+  // Пропуск хода уходит в ветку skip выше, поэтому здесь statusApply — всегда
+  // новое наложение.
   if (ev.statusApply) {
     const st = mapServerStatus(ev.statusApply);
     if (st && tgt.hp > 0) {
@@ -634,6 +679,21 @@ function applyReplayEvent(u, tgt, ev) {
         ? (Number(ev.shieldAmount) || Math.round((tgt.maxhp || 0) * 0.12) || 1)
         : undefined;
       addStatus(tgt, st, ev.statusDuration || 2, amt);
+      // Срок — в СЕРВЕРНЫХ раундах: tickStatuses (счётчик n) в реплее не
+      // вызывается, и бейдж жил до смерти/диспела, а оглушённый «бил». Сервер
+      // держит статус, пока expiresRound (= раунд + длительность) > раунда;
+      // stun/freeze — пока есть пропуски (снимает ветка skip / свой ход).
+      // Нет round в логе (старый формат) — срока нет, прежнее поведение.
+      // Для stun/freeze сервер кладёт в statusDuration итоговый remainingSkips
+      // (после затухания), а statusDurationApplied — лишь масштаб по уровню.
+      const s = tgt.status.find((x) => x.type === st);
+      if (s && CC_SKIP.has(st)) {
+        const k = Number(ev.statusDuration) || 0;
+        if (k > 0) s.skips = Math.max(s.skips || 0, k);
+      } else if (s && ev.round > 0) {
+        const dur = Number(ev.statusDurationApplied) || Number(ev.statusDuration) || 0;
+        if (dur > 0) s.exp = Math.max(s.exp || 0, ev.round + dur);
+      }
       // Аура под статус. Дебафф красим в его же цвет из STATUS_COLOR, чтобы
       // ожог, яд и проклятие отличались друг от друга не только бейджем.
       const aura = STATUS_AURA[st];
@@ -646,7 +706,10 @@ function applyReplayEvent(u, tgt, ev) {
 // статусов и реакции (шипы/вампиризм/обман смерти/мификовые проки) не рисуют
 // отдельную атаку — их события применяются в рамках текущего хода (по HP из
 // лога), чтобы визуал совпадал с сервером без лишних дёрганий.
-const REPLAY_ACTIVE = new Set(['attack', 'aoe', 'ultimate', 'power', 'support', 'hybrid', 'buff', 'heal']);
+// revive — тоже ход донора: сервер пишет его ДО лечения того же навыка, и как
+// «реактивное» оно цеплялось к ходу предыдущего бойца (враг «стрелял» в павшего,
+// а тот вставал на чужом ударе). Так воскрешение и лечение — один ход донора.
+const REPLAY_ACTIVE = new Set(['attack', 'aoe', 'ultimate', 'power', 'support', 'hybrid', 'buff', 'heal', 'revive']);
 function buildReplayTurns(log) {
   const turns = [];
   for (const ev of (log || [])) {
@@ -721,6 +784,22 @@ async function launchReplay(payload) {
   REPLAY.idMap = {};
   idsL.forEach((cid, i) => { if (LU[i]) REPLAY.idMap[cid] = LU[i]; });
   idsR.forEach((cid, i) => { if (RU[i]) REPLAY.idMap[cid] = RU[i]; });
+  // HP в серверной шкале: лог шлёт абсолютный targetHpLeft, а makeUnit строил
+  // максимум из статов арены × уровень из localStorage — полоска и командная
+  // шкала показывали чужую долю. Нет данных (старый фронт/сервер) — _srvHp не
+  // ставим, и applyReplayEvent держит прежний «храповик» максимума.
+  const hpById = (payload && payload.hpById) || null;
+  if (hpById) {
+    for (const cid in REPLAY.idMap) {
+      const u = REPLAY.idMap[cid], s = hpById[cid];
+      const mx = s && Number(s.maxHp);
+      if (!(mx > 0)) continue;
+      u.maxhp = Math.round(mx);
+      u.hp = Math.max(0, Math.min(u.maxhp, Math.round(Number.isFinite(Number(s.hp)) ? Number(s.hp) : mx)));
+      u.hpShown = u.hp;
+      u._srvHp = true;
+    }
+  }
   REPLAY.turns = buildReplayTurns(log);
   REPLAY.ti = 0;
   REPLAY.winner = w || null;
@@ -3546,6 +3625,9 @@ function stepSim(dt) {
             // Счётчик раундов в реплее берём из серверного лога: раньше round
             // выставлялся только в restart(), поэтому в бою вечно висел «ROUND 1».
             if (turn.round > 0) round = turn.round;
+            // Истёкшие статусы — по серверному раунду хода; контроль актора
+            // снимаем, только если ход настоящий (не первое реактивное событие).
+            if (turn.round > 0) replayExpireStatuses(turn.round, REPLAY_ACTIVE.has(turn.actionType) ? at : null);
             const isSuper = turn.actionType === 'ultimate' || (turn.events || []).some((e) => e.actionType === 'ultimate');
             // skillName берём и с самого хода, и с его событий: у составных
             // ходов (несколько целей) имя лежит на первом событии.

@@ -1840,6 +1840,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   // пассивок: постоянный множитель статов при сборке, не истекающий статус.
   applyCommanderAura(a, commanderA);
   applyCommanderAura(b, commanderB);
+  // Стартовый HP для реплея клиента (serializeSide → startHp). Только запись,
+  // на ход боя не влияет; hpLeft в итоге — уже остаток ПОСЛЕ боя.
+  for (const f of [...a, ...b]) f.startHp = f.curHp;
   const log = [];
   let round = 1;
 
@@ -3334,6 +3337,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     image: h.image || null,
     hpLeft: h.curHp,
     maxHp: h.maxHp,
+    // HP на старте боя (после пассивок/ауры, до первого хода). Реплею клиента
+    // нужна та же шкала, что у targetHpLeft в логе: иначе полоска HP считалась
+    // от своих статов арены, а текущее значение — от серверного абсолюта.
+    startHp: Number.isFinite(h.startHp) ? h.startHp : h.maxHp,
     role: h.role,
     element: h.element || null,
     isBoss: !!h.isBoss,
