@@ -342,6 +342,22 @@ export default function HeroDetailPage({
               </span>
             </div>
 
+            {/* 2а. Скорость атаки, точность, уклонение (2.1.x, просьба игроков).
+                Числа — с сервера и уже со снаряжением (combatProfile). Уклонение
+                зависит от точности врага: это шанс против среднего героя той же
+                редкости и уровня. */}
+            {(combat.atkSpd != null || combat.acc != null || combat.dodge != null) && (
+              <div className="hdp-stats hdp-stats--extra" data-testid="hero-stats-extra">
+                {['atkSpd', 'acc', 'dodge'].map((k) => (
+                  <span key={k} className="hdp-stat">
+                    <StatIcon icon={COMBAT_STAT_META[k].icon} />
+                    <b>{formatCombatStat(k, combat[k])}</b>
+                    <small>{COMBAT_STAT_META[k].label}</small>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {/* 2б. Комплекты по цвету: 2+ предмета одного цвета и редкости
                    усиливают «свои» статы цвета (см. utils/gearSets). */}
             {gearSetRows.length > 0 && (

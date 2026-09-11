@@ -46,6 +46,12 @@ export const COMBAT_STAT_META = {
   crit: { label: 'CRIT', icon: '/images/vfx/effects/ic_crit_up.webp',   color: '#c86bff', max: 30 },
   critDmg: { label: 'CRIT DMG', icon: '/images/vfx/effects/ic_crit_up.webp', color: '#c86bff', max: 4 },
   int:  { label: 'INT',  icon: '/images/materials/magic_essence.webp',  color: '#7ec8ff', max: 750 },
+  // 2.1.x (просьба игроков): скорость атаки — шанс доп. удара после обычной
+  // атаки; точность — крит, пробитие защиты и промахи врага по тебе; уклонение —
+  // шанс увернуться от среднего героя той же редкости и уровня.
+  atkSpd: { label: 'ATK SPD', icon: '⚡', color: '#e0b040', max: 60 },
+  acc:    { label: 'ACC',     icon: '🎯', color: '#40c0e0', max: 750 },
+  dodge:  { label: 'DODGE',   icon: '💨', color: '#9ad0ff', max: 45 },
 };
 
 /**
@@ -80,6 +86,11 @@ export function resolveCombatProfile(hero) {
       critDmg: Number(cp.critDmg) || 1.8,
       // INT всегда из профиля или базовых статов — даже если старый combatProfile без int.
       int: Math.round(Number(cp.int != null ? cp.int : intFromStats) || 0),
+      // Скорость атаки / точность / уклонение — готовыми с сервера (со снаряжением).
+      // Нет поля — null: карточка не рисует ряд с выдуманными числами.
+      atkSpd: cp.attackSpeedPct != null ? Number(cp.attackSpeedPct) || 0 : null,
+      acc: cp.acc != null ? Math.round(Number(cp.acc) || 0) : null,
+      dodge: cp.dodgePct != null ? Number(cp.dodgePct) || 0 : null,
     };
   }
 
@@ -103,5 +114,10 @@ export function formatCombatStat(key, value) {
   // Крит-урон — в процентах (решение владельца): «230%» читается как «удар
   // бьёт на 230% обычного». Множитель ×2.30 приходит с сервера готовым.
   if (key === 'critDmg') return `${Math.round((Number(value) || 0) * 100)}%`;
+  if (key === 'atkSpd' || key === 'dodge') {
+    if (value == null) return '—';
+    return `${Math.round((Number(value) || 0) * 10) / 10}%`;
+  }
+  if (key === 'acc' && value == null) return '—';
   return String(Math.round(Number(value) || 0));
 }

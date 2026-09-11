@@ -632,6 +632,18 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   return { damage: dmg, isCrit };
 }
 
+/**
+ * Базовый шанс уклонения без статусов: плавная функция доли скорости защитника в
+ * сумме «его скорость + точность атакующего» (см. checkDodge). Вынесено, чтобы
+ * карточка героя показывала то же число, что бросает бой, без копии формулы.
+ */
+function baseDodgeChance(agi, acc) {
+  const a = Math.max(0, Number(agi) || 0);
+  const c = Math.max(0, Number(acc) || 0);
+  const share = (a + c) > 0 ? a / (a + c) : 0.5;
+  return Math.min(0.45, 0.45 * share * share);
+}
+
 function checkDodge(attacker, defender, rng = Math.random, currentRound = 1) {
   const evadeBonus = statusPower(defender, 'evasion', currentRound) * 0.08;
   const slowPenalty = statusPower(defender, 'slow', currentRound) * 0.05;
@@ -649,8 +661,6 @@ function checkDodge(attacker, defender, rng = Math.random, currentRound = 1) {
   //
   // Отношение самобалансируется на любых уровнях: равные бойцы — нулевое
   // уклонение, перевес 3:2 — 20%, и точность врага всегда его отыгрывает.
-  const agi = Math.max(0, defender.stats.agi || 0);
-  const acc = Math.max(0, attacker.stats.acc || 0);
   // Доля уклонения — плавная функция от соотношения скорости и точности, без
   // порога. Порог («уклонение включается, когда скорость обгонит точность»)
   // делал стат ступенькой: у героев каталога точность выше скорости, и первые
@@ -658,8 +668,7 @@ function checkDodge(attacker, defender, rng = Math.random, currentRound = 1) {
   // вспыхивала разом. Квадрат доли даёт нужный размах: равные бойцы —
   // промах примерно каждый девятый удар, вдвое более быстрый — каждый пятый,
   // вдвое более меткий соперник срезает это до одного из двадцати.
-  const share = (agi + acc) > 0 ? agi / (agi + acc) : 0.5;
-  const speedEdge = 0.45 * share * share;
+  const speedEdge = baseDodgeChance(defender.stats.agi, attacker.stats.acc);
   const chance = Math.max(0, Math.min(0.45,
     speedEdge + evadeBonus - slowPenalty + blindMiss));
   return rng() < chance;
@@ -3334,6 +3343,7 @@ module.exports = {
   // конфига — каждая пассивка ростера обязана быть из этого списка).
   BA_PASSIVE_IDS,
   counterRoleFor,
+  baseDodgeChance,
   roleFamily,
   ROLE_COUNTER,
   SAME_ELEMENT_BONUS,

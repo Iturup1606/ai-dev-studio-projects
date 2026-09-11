@@ -96,7 +96,7 @@ const {
   SACRIFICE_REASONS,
 } = require('./hero-fusion');
 const {
-  inferRole, roleFamily, simulateBattle, estimateBattlerPower, buildCombatReport,
+  inferRole, roleFamily, baseDodgeChance, simulateBattle, estimateBattlerPower, buildCombatReport,
   // 1.9.73: экран прокачки показывает проценты навыка по уровню — считаем их
   // теми же функциями, что и бой, а не копией шага в интерфейсе.
   skillLevelScale, SKILL_STEP_HERO, SKILL_STEP_SOFT,
@@ -3556,6 +3556,48 @@ function gearPercentBase(hero) {
   };
 }
 
+// Средняя БАЗОВАЯ точность по редкости — эталонный соперник для показа уклонения.
+let avgBaseAccByRarity = null;
+function averageBaseAcc(rarity) {
+  if (!avgBaseAccByRarity) {
+    const acc = {};
+    for (const t of HERO_TEMPLATES) {
+      const r = t.rarity || 'common';
+      (acc[r] ||= []).push(Number(t.base?.acc) || 0);
+    }
+    avgBaseAccByRarity = Object.fromEntries(Object.entries(acc)
+      .map(([r, list]) => [r, list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)]));
+  }
+  return avgBaseAccByRarity[rarity] || 0;
+}
+
+/**
+ * Скорость атаки, точность и уклонение героя для карточки (2.1.x, просьба
+ * игроков). Считаются ТЕМ ЖЕ путём, что бой — боец из heroToBattler плюс
+ * снаряжение (applyEquipmentToTeam), — поэтому клиент печатает готовые числа.
+ *
+ * Уклонение зависит от точности ПРОТИВНИКА, поэтому показываем шанс против
+ * эталона: средний герой той же редкости, уровня и звёзд без вложений
+ * (baseDodgeChance — та же функция, что в бою, без баффов и замедлений).
+ */
+function heroExtraCombatStats(h, user) {
+  try {
+    const kaz = user.buildings?.kazarma?.level || 1;
+    const f = applyEquipmentToTeam([heroToBattler(h, kaz, user)], user)[0];
+    const pb = statsForPercentBase(h);
+    const ownBaseAcc = Math.max(1, Number(h.base?.acc) || 1);
+    const rarity = h.rarity || RARITY_BY_TEMPLATE[h.templateId] || 'common';
+    const refAcc = (pb.acc || 0) * ((averageBaseAcc(rarity) || ownBaseAcc) / ownBaseAcc);
+    return {
+      attackSpeedPct: Math.round((f.equipSpecials?.attackSpeed || 0) * 1000) / 10,
+      acc: Math.round(f.stats?.acc || 0),
+      dodgePct: Math.round(baseDodgeChance(f.stats?.agi, refAcc) * 1000) / 10,
+    };
+  } catch {
+    return null;
+  }
+}
+
 function mapHeroForPublic(h, user, { lite = false } = {}) {
   ensureHeroStatLevels(h);
   const computedStats = statsAtLevel(h, user);
@@ -3594,6 +3636,8 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     // прибавку от того же числа, что и сервер, а не от полных статов.
     gearBase: gearPercentBase(h),
     int: Math.round(computedStats.int || 0),
+    // Скорость атаки / точность / уклонение — со снаряжением, готовыми числами.
+    ...((lite ? null : heroExtraCombatStats(h, user)) || {}),
   };
   const row = {
     ...h,

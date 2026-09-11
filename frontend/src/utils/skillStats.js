@@ -189,6 +189,8 @@ export function skillBehaviorChips(skill) {
   if (b.taunt) chips.push({ key: 'taunt', icon: '🛡️', label: 'Провокация', labelKey: 'skillChip.taunt' });
   if (b.antiHeal) chips.push({ key: 'antiHeal', icon: '🚫', label: 'Анти-хил', labelKey: 'skillChip.antiHeal' });
   if (b.actionType === 'aoe') chips.push({ key: 'aoe', icon: '🌀', label: 'По площади', labelKey: 'skillChip.aoe' });
+  if (b.cleanse) chips.push({ key: 'cleanse', icon: '✨', label: 'Снимает дебаффы', labelKey: 'skillChip.cleanse' });
+  if (b.dispel) chips.push({ key: 'dispel', icon: '💨', label: 'Снимает баффы врага', labelKey: 'skillChip.dispel' });
   return chips;
 }
 
@@ -274,6 +276,24 @@ export function skillCcChips(skill) {
   if (b.mark) push('mark', '🎯', 'skillChip.markPct', 'skillChip.markPctMax', pct(12, 35), ruPct('Метка', '+'));
   if (b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(10, 25), ruPct('Проклятие', '+'));
   if (b.antiHeal) push('antiHeal', '🚫', 'skillChip.antiHealPct', 'skillChip.antiHealPctMax', pct(55, 85), ruPct('Анти-хил', '−'));
+  // Проклятие с удара (curseOnHit) — тот же статус «цель получает больше урона».
+  if (b.curseOnHit && !b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(10, 25), ruPct('Проклятие', '+'));
+  // Урон по времени (2.1.x, просьба игроков). Тик — процент от МАКСИМУМА HP цели
+  // за ход × сила статуса (combat-engine, applyRoundStatusEffects): горение 1.2%,
+  // кровотечение 1.4%, яд 1.5%. Стаки складываются, общий тик ограничен потолком.
+  const pct1 = (base) => {
+    const r = (v) => Math.round(v * 10) / 10;
+    const cur = r(base * powCur);
+    return [cur, Math.max(cur, r(base * powMax))];
+  };
+  const ruDot = (name) => (a, b2) => (b2 > a ? `${name} ${a}% HP/ход → ${b2}%` : `${name} ${a}% HP/ход`);
+  if (b.burn) push('burn', '🔥', 'skillChip.burnPct', 'skillChip.burnPctMax', pct1(1.2), ruDot('Горение'));
+  if (b.bleed) push('bleed', '🩸', 'skillChip.bleedPct', 'skillChip.bleedPctMax', pct1(1.4), ruDot('Кровотечение'));
+  if (b.poison) push('poison', '☠️', 'skillChip.poisonPct', 'skillChip.poisonPctMax', pct1(1.5), ruDot('Яд'));
+  // Иссушение: цель получает меньше лечения (−60%×сила, лечение не ниже 10%).
+  if (b.wither) push('wither', '🥀', 'skillChip.witherPct', 'skillChip.witherPctMax', pct(60, 90), ruPct('Иссушение: лечение', '−'));
+  // Уязвимость: у цели срезается защита — −10 п.п.×сила (до 30), удар проходит сильнее.
+  if (b.expose) push('expose', '💢', 'skillChip.exposePct', 'skillChip.exposePctMax', pct(10, 30), ruPct('Уязвимость: урон', '+'));
   return chips;
 }
 
@@ -598,7 +618,11 @@ export function skillStatChips(skill, context) {
   // прокачка выглядела бесполезной. Показываем прирост силы эффекта: он растёт
   // ровно на столько, на сколько усиливается статус в бою. С 1.9.60 — только
   // если нет конкретных CC-чипов: они честнее общего процента.
-  if (s.damagePct <= 0 && s.healPct <= 0 && ccChips.length === 0 && buffChips.length === 0) {
+  // Очищение и снятие баффов не растут от уровня (combat-engine снимает статусы
+  // целиком) — «Эффект +%» у них обещал несуществующую силу (Heaven's Canopy).
+  const noScale = inferSkillBehavior(skill);
+  if (s.damagePct <= 0 && s.healPct <= 0 && ccChips.length === 0 && buffChips.length === 0
+    && !noScale.cleanse && !noScale.dispel) {
     const bonus = skillEffectBonusPct(skill);
     chips.push({
       key: 'effect',
