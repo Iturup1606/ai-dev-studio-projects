@@ -168,6 +168,12 @@ cvs.width = W; cvs.height = H;
 // по бокам (замерено по альфа-габаритам спрайтов: тело+замах ±0.35…0.5 высоты
 // кадра) и головы/ноги по вертикали.
 let CW = W, CH = H, offX = 0, offY = 0;
+// Сколько CSS-пикселей экрана приходится на единицу сцены (2.1.x, аудит арта).
+// В портрете на телефоне сцена ужата до ~0.34, и интерфейс, заданный в мировых
+// единицах, становился нечитаемым: полоса HP 31×2.7 px, бейджи статусов 6.8 px.
+// drawBars держит по нему минимальные размеры в CSS-пикселях.
+let cssPerUnit = 1;
+
 function layoutStage() {
   const host = cvs.parentElement;
   const cw = Math.max(1, (host && host.clientWidth) || W);
@@ -175,6 +181,7 @@ function layoutStage() {
   applyScene(cw / chh < 1.05 ? 'port' : 'land');   // книжный экран → вертикальное поле
   // масштаб — максимальный, при котором SAFE ещё влезает целиком
   const scale = Math.min(cw / (SAFE.x1 - SAFE.x0), chh / (SAFE.y1 - SAFE.y0));
+  cssPerUnit = scale;
   CW = Math.round(cw / scale);
   CH = Math.round(chh / scale);
   if (cvs.width !== CW) cvs.width = CW;
@@ -3430,7 +3437,12 @@ function drawUnit(u) {
 function drawBars(u) {
   if (u.hp <= 0) return;
   const dsc = depthScale(u.hy);
-  const bw = 92 * dsc, bh = 8, bx = u.x - bw / 2, by = u.y - BODY_ON * dsc - 18;
+  // Мировых единиц в одном CSS-пикселе экрана (с учётом зума камеры). Только
+  // увеличиваем: на десктопе (масштаб ≥ 1) интерфейс остаётся прежним.
+  const hudK = Math.max(1, 1 / Math.max(0.05, cssPerUnit * (cam.zoom || 1)));
+  const bw = Math.max(92 * dsc, 60 * hudK);                // полоса HP ≥ 60 CSS px
+  const bh = Math.max(8, 6 * hudK);                        // и ≥ 6 CSS px в высоту
+  const bx = u.x - bw / 2, by = u.y - BODY_ON * dsc - 18 - (bh - 8);
   // hp
   ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
   const hpf = u.hp / u.maxhp;
@@ -3442,28 +3454,42 @@ function drawBars(u) {
   // КД способностей — пипсы (по одному на каждую), золото = готова
   const abs = u.def.abilities || [];
   if (abs.length) {
-    const pw = (bw - (abs.length - 1) * 2) / abs.length;
+    const gapP = 2 * Math.min(hudK, 2);
+    const pw = (bw - (abs.length - 1) * gapP) / abs.length;
+    const ph = Math.max(2.5, 3 * hudK);                    // точки КД ≥ 3 CSS px
     abs.forEach((a, i) => {
-      const px = bx + i * (pw + 2), ready = abilityReady(u, a);
-      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(px - 0.5, by + bh + 1, pw + 1, 4);
+      const px = bx + i * (pw + gapP), ready = abilityReady(u, a);
+      ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(px - 0.5, by + bh + 1, pw + 1, ph + 1.5);
       ctx.fillStyle = ready ? (a.ult ? '#ffd24a' : '#7fe0a0') : '#4a6a9a';
-      ctx.fillRect(px, by + bh + 2, pw, 2.5);
+      ctx.fillRect(px, by + bh + 2, pw, ph);
     });
   }
-  // баффы/дебаффы над HP — квадратными бейджами (векторные значки, без эмодзи)
+  // баффы/дебаффы над HP — квадратными бейджами (векторные значки, без эмодзи).
+  // Не больше трёх бейджей + «+N»: шире полосы HP они налезали на соседей.
   if (u.status.length) {
     ctx.save();
-    const sq = 20, gap = 3, total = u.status.length;
-    const startX = u.x - (total * (sq + gap) - gap) / 2;
-    const sy = by - sq - 5;
-    u.status.forEach((s, i) => {
+    const sq = Math.max(20, 16 * hudK), gap = 3 * Math.min(hudK, 2);
+    const MAX_BADGES = 3;
+    const shown = u.status.slice(0, MAX_BADGES);
+    const extra = u.status.length - shown.length;
+    const slots = shown.length + (extra > 0 ? 1 : 0);
+    const startX = u.x - (slots * (sq + gap) - gap) / 2;
+    const sy = by - sq - 5 * Math.min(hudK, 2);
+    shown.forEach((s, i) => {
       const sx = startX + i * (sq + gap);
       const col = STATUS_COLOR[s.type] || '#fff';
-      ctx.fillStyle = 'rgba(12,10,8,0.92)'; roundRect(sx, sy, sq, sq, 4); ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = col; roundRect(sx + 1, sy + 1, sq - 2, sq - 2, 3); ctx.stroke();
-      drawStatusIcon(s.type, sx + sq / 2, sy + sq / 2, 6, col);
+      ctx.fillStyle = 'rgba(12,10,8,0.92)'; roundRect(sx, sy, sq, sq, sq * 0.2); ctx.fill();
+      ctx.lineWidth = Math.max(2, sq * 0.1); ctx.strokeStyle = col; roundRect(sx + 1, sy + 1, sq - 2, sq - 2, sq * 0.15); ctx.stroke();
+      drawStatusIcon(s.type, sx + sq / 2, sy + sq / 2, sq * 0.3, col);
       statusHits.push({ x: sx, y: sy, w: sq, h: sq, type: s.type, amt: s.amt, n: s.n });
     });
+    if (extra > 0) {
+      const sx = startX + shown.length * (sq + gap);
+      ctx.fillStyle = 'rgba(12,10,8,0.92)'; roundRect(sx, sy, sq, sq, sq * 0.2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `700 ${Math.round(sq * 0.5)}px system-ui, sans-serif`;
+      ctx.fillText(`+${extra}`, sx + sq / 2, sy + sq / 2 + 1);
+    }
     ctx.restore();
   }
 }
