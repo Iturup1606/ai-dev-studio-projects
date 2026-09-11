@@ -82,6 +82,16 @@ function isPureUtilitySkill(skill) {
   return Number(skill.damagePct || 0) <= 0 && Number(skill.healPct || 0) <= 0;
 }
 
+/**
+ * У навыка есть собственный behavior-объект (каталог героев). Тогда механику
+ * задаёт только он: ни текст описания, ни fx-маппинг по имени навыка статусов
+ * не добавляют (fx остаётся визуалом — см. combat-engine catalogFx).
+ */
+function hasCatalogBehavior(skill) {
+  const b = skill && (skill.behavior || skill.skillBehavior);
+  return !!b && typeof b === 'object';
+}
+
 function resolveSkillBehavior(skill) {
   if (!skill) return {};
   const text = `${skill.name || ''} ${skill.desc || ''}`;
@@ -118,12 +128,25 @@ function resolveSkillBehavior(skill) {
     hasDamage,
   };
 
+  // Явный behavior каталога — ЕДИНСТВЕННЫЙ источник механики навыка. Раньше
+  // текстовый вывод подмешивался под него, и описание дописывало навыку то, чего
+  // в каталоге нет: «cracks their armor» давало щит отряду (Thunderlance),
+  // «lifts curses» проклинало врага (Blessing of Light) — 61 навык героев
+  // получал скрытые флаги, и правка описания или перевода меняла баланс.
+  // Текст остаётся источником только для навыков без behavior (монстры, старые
+  // записи) и для LEGACY_BEHAVIOR, который изначально задуман как добавка к нему.
+  if (hasCatalogBehavior(skill)) {
+    // Те же ключи, что у текстового вывода, но все выключены: читатели флагов
+    // различают «нет эффекта» (false) и «не размечено» — оставляем false.
+    const off = Object.fromEntries(Object.keys(inferred).map((k) => [k, false]));
+    return { ...off, ...(skill.behavior || skill.skillBehavior), utilityOnly, hasHeal, hasDamage };
+  }
   const explicit = skill.behavior || skill.skillBehavior || LEGACY_BEHAVIOR[skill.name];
   if (typeof explicit === 'string') {
     return { ...inferred, actionType: explicit };
   }
-  // Explicit catalog flags win; always keep combat field mirrors.
-  // Splash text overrides mistaken catalog aoe:true on "hits two" skills.
+  // Legacy flags win; always keep combat field mirrors.
+  // Splash text overrides mistaken aoe:true on "hits two" skills.
   if (explicit && typeof explicit === 'object') {
     const merged = { ...inferred, ...explicit, utilityOnly, hasHeal, hasDamage };
     if (splashHit) {
@@ -202,6 +225,7 @@ module.exports = {
   SUPPORT_SKILL_RE,
   AOE_RE,
   resolveSkillBehavior,
+  hasCatalogBehavior,
   classifySkillAction,
   isAoeSkill,
   behaviorTagsForUi,

@@ -43,7 +43,9 @@ function appliedOfType(result, skillName, type) {
 
 describe('heal-навыки применяют behavior-баффы (аудит 1.4.9)', () => {
   it("Matriarch's Claim: нет mark на себе/союзниках, есть self ATK-бафф", () => {
-    const skill = healUlt("Matriarch's Claim", { mark: true }, {
+    // ATK-бафф объявлен в behavior: механику задаёт только он — ни описание
+    // («ATK buff»), ни fx-маппинг имени статусов не добавляют (catalogFx).
+    const skill = healUlt("Matriarch's Claim", { mark: true, buffAtk: true }, {
       desc: 'Self heal and ATK buff that scales with number of Blood Marks.',
       healPct: 30,
     });

@@ -87,7 +87,10 @@ export function inferSkillBehavior(skill) {
   };
   const explicit = skill.behavior || skill.skillBehavior;
   if (typeof explicit === 'string') return { ...inferred, actionType: explicit };
-  if (explicit && typeof explicit === 'object') return { ...inferred, ...explicit };
+  // Явный behavior каталога — единственный источник механики, текст описания
+  // её не дополняет. Зеркало backend/skill-behavior.js: иначе карточка снова
+  // покажет эффекты, которых в бою нет.
+  if (explicit && typeof explicit === 'object') return { ...explicit };
   return inferred;
 }
 

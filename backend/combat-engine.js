@@ -15,7 +15,20 @@ const {
   isPureUtilitySkill,
   skillHasExplicitCombatFields,
   isAoeSkill,
+  hasCatalogBehavior,
 } = require('./skill-behavior');
+
+/**
+ * Fx навыка из каталога — только визуал. Статус, подобранный fx-маппингом по
+ * ИМЕНИ, раньше вешался по-настоящему поверх behavior: Bloody Slash поджигал,
+ * Heaven's Verdict замедлял, а The Unmaking оглушал дважды за удар (fx + behavior)
+ * и вдвое быстрее выжигал затухание контроля цели. Статусы таких навыков вешает
+ * behavior; лог берёт их оттуда же (ветка logStatus в pushHit).
+ */
+function catalogFx(fx, skill) {
+  if (!hasCatalogBehavior(skill) || !fx?.statusApply) return fx;
+  return { ...fx, statusApply: null, statusDuration: 0 };
+}
 
 function inferRole(base) {
   const { str, int, sta, agi, acc } = base;
@@ -1885,7 +1898,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (applied) behaviorStatuses.push(type);
       return applied;
     };
-    const fx = resolveSkillFx(skillName, kind, actionType, skill);
+    const fx = catalogFx(resolveSkillFx(skillName, kind, actionType, skill), skill);
     const skillBehavior = skill ? resolveSkillBehavior(skill) : {};
     if (checkDodge(attacker, target, rng, round)) {
       const dodgeStatus = (fx.statusApply && OFFENSIVE_STATUSES.has(fx.statusApply)) ? fx.statusApply : null;
@@ -2876,7 +2889,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const effectiveHeal = Math.round(healAmount * antiHealMult * sdHealScale());
       if (effectiveHeal <= 0) return;
       target.curHp = Math.min(target.maxHp, target.curHp + effectiveHeal);
-      const fx = resolveSkillFx(skill.name, 'heal', 'support', skill);
+      const fx = catalogFx(resolveSkillFx(skill.name, 'heal', 'support', skill), skill);
       log.push({
         round, attacker: fighter.name, target: target.name,
         attackerId: fighter.combatantId, targetId: target.combatantId,
