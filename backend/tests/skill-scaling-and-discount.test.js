@@ -93,6 +93,21 @@ describe('шаг уровня навыка', () => {
     assert.ok(targetsHitBySkill(9) > targetsHitBySkill(8), `9-й уровень должен задевать больше целей: ${targetsHitBySkill(9)} против ${targetsHitBySkill(8)}`);
   });
 
+  it('перк, которому некуда сработать, платит +10% урона', () => {
+    // 2.1.x (аудит боя): «−1 ход» у навыка с КД 2 упирается в пол, «+цель» у
+    // площадного не добавляет целей — такие уровни раньше брали кристаллы впустую.
+    const { deadPerkCount, DEAD_PERK_DAMAGE_BONUS } = require('../combat-engine');
+    assert.equal(DEAD_PERK_DAMAGE_BONUS, 0.10);
+    const strike = { damagePct: 200, cooldown: 2, behavior: {} };
+    assert.equal(deadPerkCount({ ...strike, level: 2 }), 0, 'до 3 уровня перков нет');
+    assert.equal(deadPerkCount({ ...strike, level: 3 }), 1, 'КД 2: «−1 ход» мёртвый');
+    assert.equal(deadPerkCount({ ...strike, level: 10 }), 2, 'КД 2: оба укорочения мёртвые, «+цель» живые');
+    const ult = { damagePct: 250, cooldown: 4, behavior: { aoe: true } };
+    assert.equal(deadPerkCount({ ...ult, level: 10 }), 2, 'AoE с КД 4: мёртвые обе «+цели», укорочения живые');
+    assert.equal(deadPerkCount({ damagePct: 200, cooldown: 3, behavior: {}, level: 7 }), 1, 'КД 3: живое только первое укорочение');
+    assert.equal(deadPerkCount({ damagePct: 0, cooldown: 2, behavior: { buffAtk: true }, level: 10 }), 0, 'баффу надбавки урона нет');
+  });
+
   it('мягкая ветка (хил, длительность) растёт медленнее силовой', () => {
     assert.ok(SKILL_STEP_SOFT < SKILL_STEP_HERO);
     assert.ok(skillLevelScale({ level: 5 }, SKILL_STEP_SOFT) < skillLevelScale({ level: 5 }, SKILL_STEP_HERO));

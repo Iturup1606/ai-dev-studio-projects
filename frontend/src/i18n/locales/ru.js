@@ -304,6 +304,7 @@ export default {
     skillPerkCooldown: 'КД {from} → {to}',
     skillPerkSplash: '+вторая цель, пробитие эффектов',
     skillPerkThirdTarget: '+третья цель',
+    skillPerkDmgBonus: '+{n}% урона (перку некуда сработать)',
     skillLevelCurrent: 'Текущий',
     skillLevelNext: 'Следующий',
     skillLevelsMaxed: 'Навык прокачан до максимума',

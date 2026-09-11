@@ -300,6 +300,7 @@ export default {
     skillPerkCooldown: '冷却 {from} → {to}',
     skillPerkSplash: '+第二目标，效果穿透',
     skillPerkThirdTarget: '+第三目标',
+    skillPerkDmgBonus: '伤害 +{n}%（该技能无法触发此特效）',
     skillLevelCurrent: '当前',
     skillLevelNext: '下一级',
     skillLevelsMaxed: '技能已满级',

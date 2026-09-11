@@ -120,6 +120,26 @@ export const SKILL_SPLASH_LEVEL = 5;
 // 2.1.x: 7 — перезарядка короче ещё на ход, 9 — рикошет в третью цель.
 export const SKILL_COOLDOWN2_LEVEL = 7;
 export const SKILL_SPLASH2_LEVEL = 9;
+// Перк, которому некуда сработать (2.1.x) — зеркало combat-engine deadPerkCount:
+// «−1 ход» у навыка с перезарядкой 2 упирается в пол, «+цель» у площадного не
+// добавляет целей. Такой уровень платит +10% прямого урона навыка. Паритет
+// с сервером держит skillDeadPerk.test.js.
+export const MIN_SKILL_COOLDOWN = 2;
+export const DEAD_PERK_DAMAGE_BONUS = 0.10;
+export function skillDeadPerkCount(skill) {
+  const lv = Number(skill?.level) || 0;
+  if (lv < SKILL_COOLDOWN_LEVEL || lv > SKILL_MAX_LEVEL) return 0;
+  if (!(Number(skill?.damagePct) > 0)) return 0;
+  const cd = Math.round(Number(skill?.cooldown) || 0);
+  const b = inferSkillBehavior(skill);
+  const area = b.aoe !== false && !(b.splash === true && b.aoe !== true) && (b.aoe === true || b.actionType === 'aoe');
+  let n = 0;
+  if (lv >= SKILL_COOLDOWN_LEVEL && cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
+  if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
+  if (lv >= SKILL_SPLASH_LEVEL && area) n += 1;
+  if (lv >= SKILL_SPLASH2_LEVEL && area) n += 1;
+  return n;
+}
 function skillDamageSteps(level) {
   return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
 }
@@ -170,7 +190,8 @@ export function skillCombatStats(skill) {
   if (!skill) {
     return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0, damageCapped: false };
   }
-  const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO);
+  // Надбавка за «мёртвые» перки — как в бою (deadPerkDamageMult).
+  const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO) * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkCount(skill));
   const healScale = skillLevelScale(skill, SKILL_STEP_SOFT);
   const rawDamage = Math.max(0, Number(skill.damagePct) || 0);
   return {

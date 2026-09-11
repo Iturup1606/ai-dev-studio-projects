@@ -1594,6 +1594,29 @@ const SKILL_SPLASH_LEVEL = 5;    // с этого — одиночный уда�
 // на 6/8/10), а поведением навыка, которое снаряжение не покупает.
 const SKILL_COOLDOWN2_LEVEL = 7; // перезарядка короче ещё на ход (всего −2, не ниже 2)
 const SKILL_SPLASH2_LEVEL = 9;   // рикошет задевает и третью цель
+// Перк, которому некуда сработать (2.1.x, аудит боя). У навыка с перезарядкой 2
+// «−1 ход» упирается в пол MIN_SKILL_COOLDOWN, у площадного «+цель» целей не
+// добавляет — на главных навыках 4 уровня из 10 брали кристаллы впустую. Такой
+// уровень платит +10% к ПРЯМОМУ урону навыка. Только героям (как и сами перки).
+const DEAD_PERK_DAMAGE_BONUS = 0.10;
+/** Сколько перков навыка на его уровне не могут сработать (0–4). */
+function deadPerkCount(skill) {
+  const lv = Number(skill?.level) || 0;
+  if (lv < SKILL_COOLDOWN_LEVEL || lv > SKILL_MAX_LEVEL) return 0;
+  if (!(Number(skill?.damagePct) > 0)) return 0;
+  const cd = Math.round(Number(skill?.cooldown) || 0);
+  const area = isAoeSkill(skill);
+  let n = 0;
+  if (lv >= SKILL_COOLDOWN_LEVEL && cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
+  if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
+  if (lv >= SKILL_SPLASH_LEVEL && area) n += 1;
+  if (lv >= SKILL_SPLASH2_LEVEL && area) n += 1;
+  return n;
+}
+function deadPerkDamageMult(fighter, skill) {
+  if (String(fighter?.unitType || '') === 'monster' || fighter?.isBoss) return 1;
+  return 1 + DEAD_PERK_DAMAGE_BONUS * deadPerkCount(skill);
+}
 // 2.0.19 (ТЗ владельца: «навыки должны быть на первом месте»). Замер до правки:
 // полная прокачка навыков (1→5) проигрывала простому +20% к статам — 38.7%
 // побед. Причина в том, что урон навыка и так считается от статов, поэтому
@@ -3128,7 +3151,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // «щит себе» у Everflame не появлялся. Применяем тем же путём, что и удары.
       const aoeGuard = applyGuardBuffsIfNeeded(action.skill);
       if (aoeGuard?.applied?.length) logBuffAction(action.skill, aoeGuard.applied);
-      const actionMult = skillDamageMultiplier(action.skill, 0.65, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 0.65, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO)
+        * deadPerkDamageMult(fighter, action.skill);
       const hitKind = (action.skill?.slot === 4) ? 'ultimate' : 'aoe';
       const strikeAll = (targets) => {
         let landed = false;
@@ -3192,7 +3216,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (guard?.applied?.length) {
         logBuffAction(action.skill, guard.applied);
       }
-      const actionMult = skillDamageMultiplier(action.skill, 1.25, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 1.25, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO)
+        * deadPerkDamageMult(fighter, action.skill);
       const strike = () => {
         const tgt = pickSkillTarget(behavior);
         if (!tgt) return null;
@@ -3224,7 +3249,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       // Slot-4 AoE ultimates keep area targeting with ultimate FX/kind.
       if (isAoeSkill(action.skill)) {
-        const actionMult = skillDamageMultiplier(action.skill, 0.85, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+        const actionMult = skillDamageMultiplier(action.skill, 0.85, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO)
+          * deadPerkDamageMult(fighter, action.skill);
         for (const tgt of liveEnemies) {
           if (fighter.curHp <= 0) break; // dead caster stops the ultimate AoE
           const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
@@ -3234,7 +3260,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         return;
       }
       const tgt = pickTarget(fighter, liveEnemies, focus, rng, round);
-      const actionMult = skillDamageMultiplier(action.skill, 2.2, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 2.2, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO)
+        * deadPerkDamageMult(fighter, action.skill);
       const { damage, isCrit } = resolveHit(fighter, base * actionMult, rng, round);
       pushHit(fighter, tgt, damage, isCrit, 'ultimate', action.skill.name, 'ultimate', action.skill);
       // Одиночная ульта тоже задевает вторую цель на пятом уровне.
@@ -3254,7 +3281,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const behavior = resolveSkillBehavior(action.skill);
       const guard = applyGuardBuffsIfNeeded(action.skill);
       if (guard?.applied?.length) logBuffAction(action.skill, guard.applied);
-      const actionMult = skillDamageMultiplier(action.skill, 1.4, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
+      const actionMult = skillDamageMultiplier(action.skill, 1.4, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO)
+        * deadPerkDamageMult(fighter, action.skill);
       const strike = () => {
         const tgt = pickSkillTarget(behavior);
         if (!tgt) return null;
@@ -3448,6 +3476,8 @@ module.exports = {
   skillCooldownRounds,
   SKILL_COOLDOWN_LEVEL,
   SKILL_SPLASH_LEVEL,
+  DEAD_PERK_DAMAGE_BONUS,
+  deadPerkCount,
   SKILL_COOLDOWN2_LEVEL,
   SKILL_SPLASH2_LEVEL,
   SKILL_DAMAGE_LEVELS,

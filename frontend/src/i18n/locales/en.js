@@ -300,6 +300,7 @@ export default {
     skillPerkCooldown: 'CD {from} → {to}',
     skillPerkSplash: '+second target, effect pierce',
     skillPerkThirdTarget: '+third target',
+    skillPerkDmgBonus: '+{n}% damage (perk has no effect here)',
     skillLevelCurrent: 'Current',
     skillLevelNext: 'Next',
     skillLevelsMaxed: 'Skill is maxed out',

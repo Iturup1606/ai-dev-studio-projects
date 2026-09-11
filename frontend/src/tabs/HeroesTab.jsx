@@ -39,6 +39,7 @@ import {
 import {
   skillStatChips, formatSkillStatsLine, skillNextLevelHint, skillTaxonomy,
   SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_SPLASH2_LEVEL,
+  skillDeadPerkCount, DEAD_PERK_DAMAGE_BONUS,
 } from '../utils/skillStats';
 import { heroSkillText } from '../utils/heroSkillText';
 import { heroDisplayName } from '../utils/heroName';
@@ -600,6 +601,9 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                         const lvChips = skillStatChips({ ...s, level: lv }, { role: heroRole, perLevel: true });
                         const isCurrent = curLevel === lv;
                         const isNext = !maxed && lv === curLevel + 1;
+                        // Перк этого уровня не может сработать на навыке (КД уже 2 или
+                        // навык и так бьёт всех) — уровень платит +10% урона (2.1.x).
+                        const deadHere = skillDeadPerkCount({ ...s, level: lv }) > skillDeadPerkCount({ ...s, level: lv - 1 });
                         return (
                           <div
                             key={lv}
@@ -607,7 +611,12 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                           >
                             <div className="skill-levels__head">
                               <span className="skill-levels__lvl">{t('heroes.skillLevelRow', { n: lv })}</span>
-                              {lv === SKILL_COOLDOWN_LEVEL && (() => {
+                              {deadHere && (
+                                <span className="skill-levels__badge skill-levels__badge--perk">
+                                  {t('heroes.skillPerkDmgBonus', { n: Math.round(DEAD_PERK_DAMAGE_BONUS * 100) })}
+                                </span>
+                              )}
+                              {!deadHere && lv === SKILL_COOLDOWN_LEVEL && (() => {
                                 // Бейдж согласован с чипом КД: показываем базовый КД → КД после
                                 // перка (−1 ход в боевом движке), а не голую дельту.
                                 const baseCd = Math.max(0, Math.round(Number(s.cooldown) || 0));
@@ -617,10 +626,10 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                                   </span>
                                 );
                               })()}
-                              {lv === SKILL_SPLASH_LEVEL && (
+                              {!deadHere && lv === SKILL_SPLASH_LEVEL && (
                                 <span className="skill-levels__badge skill-levels__badge--perk">{t('heroes.skillPerkSplash')}</span>
                               )}
-                              {lv === SKILL_COOLDOWN2_LEVEL && (() => {
+                              {!deadHere && lv === SKILL_COOLDOWN2_LEVEL && (() => {
                                 // Второе укорочение КД: движок режет ещё ход, но не ниже 2 раундов.
                                 const baseCd = Math.max(0, Math.round(Number(s.cooldown) || 0));
                                 return (
@@ -629,7 +638,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                                   </span>
                                 );
                               })()}
-                              {lv === SKILL_SPLASH2_LEVEL && (
+                              {!deadHere && lv === SKILL_SPLASH2_LEVEL && (
                                 <span className="skill-levels__badge skill-levels__badge--perk">{t('heroes.skillPerkThirdTarget')}</span>
                               )}
                               {isCurrent && (
