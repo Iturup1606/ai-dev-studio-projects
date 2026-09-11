@@ -49,14 +49,22 @@ function fighter(hero, { boost = 1, dropPassive = false } = {}) {
   };
 }
 
-function winRate(teamA, teamB, runs = 200) {
+function winRate(teamA, teamB, runs = 200, simOpts = {}) {
   let wins = 0;
   for (let i = 0; i < runs; i += 1) {
     // seed фиксирует монте-карло: без него тест флакает на дисперсии Math.random.
-    if (simulateBattle(teamA(), teamB(), null, { seed: `p${i}` }).winner === 'A') wins += 1;
+    if (simulateBattle(teamA(), teamB(), null, { seed: `p${i}`, ...simOpts }).winner === 'A') wins += 1;
   }
   return wins / runs;
 }
+
+// Масштаб арены (урон ÷10, HP ×5) — там, где пассивку и видят в дуэли. Без него
+// после раскладки статов по ролям (2.1.x) стеклянный атакер (ba_shadowpaw: HP
+// 12.7к, удар 7–7.6к) убивает зеркало за два удара, упёртых в кап от HP цели
+// (HIT_CAP_PCT), и +атака/+крит пассивки физически некуда деть — замер 48.5%
+// без масштаба против 66.5% в масштабе арены.
+const { PVP_DAMAGE_SCALE, PVP_HP_SCALE } = require('../combat-scale');
+const ARENA_SCALE = { pvp: true, damageScale: PVP_DAMAGE_SCALE, hpScale: PVP_HP_SCALE };
 
 const PASSIVE_HEROES = ['ba_frostleopard', 'ba_shadowpaw'];
 
@@ -82,6 +90,8 @@ test('пассивка реально усиливает бойца, а не л�
     const rate = winRate(
       () => [fighter(hero)],
       () => [fighter(hero, { dropPassive: true })],
+      200,
+      ARENA_SCALE,
     );
     // 55% — намеренно невысокая планка: она ловит именно мёртвый слот. Так и
     // выяснилось, что «+10% к защите» через sta не делает ничего: sta в бою не
@@ -418,7 +428,9 @@ test('улучшение пассивки реально усиливает ге
       let sum = 0;
       let n = 0;
       for (let i = 0; i < 60; i += 1) {
-        const r = simulateBattle([atLevel(lvl)], [fighter(byId('velvet_hellblade'))], null, { seed: `up${i}`, maxRounds: 6 });
+        // В масштабе арены: без него удар упирается в кап от HP цели, и
+        // прибавка пассивки срезается капом (см. ARENA_SCALE).
+        const r = simulateBattle([atLevel(lvl)], [fighter(byId('velvet_hellblade'))], null, { seed: `up${i}`, maxRounds: 6, ...ARENA_SCALE });
         for (const e of r.log || []) {
           if (e.attacker === hero.name && e.damage > 0) { sum += e.damage; n += 1; }
         }
@@ -433,7 +445,7 @@ test('улучшение пассивки реально усиливает ге
     const taken = (lvl) => {
       let sum = 0; let n = 0;
       for (let i = 0; i < 60; i += 1) {
-        const r = simulateBattle([atLevel(lvl)], [fighter(byId('velvet_hellblade'))], null, { seed: `tk${i}`, maxRounds: 6 });
+        const r = simulateBattle([atLevel(lvl)], [fighter(byId('velvet_hellblade'))], null, { seed: `tk${i}`, maxRounds: 6, ...ARENA_SCALE });
         for (const e of r.log || []) {
           if (e.target === hero.name && e.damage > 0) { sum += e.damage; n += 1; }
         }

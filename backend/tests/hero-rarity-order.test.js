@@ -45,7 +45,17 @@ const tierMult = (tier) => 1 + Math.max(0, (tier ?? 2) - 2) * 0.10;
  * формулы показа двигала бы лестницу, хотя ни у кого не изменилась ни одна
  * характеристика. Держим их раздельно осознанно.
  */
+//
+// 2.1.x (статы по ролям): «основной» атакующий стат — тот, от которого роль
+// бьёт в бою (powerUsesInt: маг и поддержка бьют интеллектом). До раскладки по
+// ролям у магов было много силы, и роль-слепые веса (сила 2.2, интеллект 1.4)
+// ничего не искажали. После неё бюджет мага переехал в интеллект, и те же веса
+// оценили его на треть дешевле воина с той же суммой — мифики-маги «сравнялись»
+// с легендарками (0.6%), хотя ни один стат у них не упал. Вес по-прежнему не
+// зависит от ФОРМУЛЫ ПОКАЗА: основной стат 2.2 и вторичный 1.4 одинаковы для
+// всех, меняется только то, какой из них основной — ровно как в baseDamage.
 const LADDER_WEIGHTS = { str: 2.2, int: 1.4, sta: 1.0, agi: 0.9, acc: 1.0 };
+const INT_PRIMARY_ROLES = new Set(['mage', 'support']);
 function heroPowerAtBase(hero) {
   const b = hero.base || {};
   const boost = RARITY_STAT_BOOST[hero.rarity] || RARITY_STAT_BOOST_DEFAULT;
@@ -57,7 +67,11 @@ function heroPowerAtBase(hero) {
     agi: (Number(b.agi) || 0) * m * boost,
     acc: (Number(b.acc) || 0) * m * boost,
   };
-  return Object.entries(LADDER_WEIGHTS).reduce((sum, [k, w]) => sum + stats[k] * w, 0);
+  const intPrimary = INT_PRIMARY_ROLES.has(String(hero.role || '').toLowerCase());
+  const weights = intPrimary
+    ? { ...LADDER_WEIGHTS, str: LADDER_WEIGHTS.int, int: LADDER_WEIGHTS.str }
+    : LADDER_WEIGHTS;
+  return Object.entries(weights).reduce((sum, [k, w]) => sum + stats[k] * w, 0);
 }
 const effectiveStats = heroPowerAtBase;
 

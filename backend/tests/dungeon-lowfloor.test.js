@@ -107,7 +107,12 @@ test('F1: уровни 1/2/3, скелет «танк+боец+маг», ста�
   const effective = estimateBattlerPower({ ...team[0], skills: active }) * (1 + dungeonKitSurcharge(active));
   assert.ok(Math.abs(effective / target - 1) < 0.12,
     `эффективная мощь врага ${Math.round(effective)} далека от целевой ${Math.round(target)}`);
-  assert.ok(team[0].stats.str < MONSTER_BASE_STATS.ba_inferno.str * 0.5 * MONSTER_STAT_SCALE,
+  // Сравниваем ВЕСЬ бюджет статов, а не одну силу. С раскладкой статов по ролям
+  // (2.1.x) у танка ba_inferno сырая сила мала (13 из 86), а нормализованный
+  // враг входа держит усреднённый профиль — по одной силе он «сильнее» сырой
+  // базы, хотя в сумме заметно слабее. Инвариант теста — именно сумма.
+  const budget = (st) => ['str', 'int', 'sta', 'agi', 'acc'].reduce((sum, k) => sum + (Number(st[k]) || 0), 0);
+  assert.ok(budget(team[0].stats) < budget(MONSTER_BASE_STATS.ba_inferno) * 0.5 * MONSTER_STAT_SCALE,
     'вход в подземелье заметно слабее «сырой» базы mid-game врага');
 });
 

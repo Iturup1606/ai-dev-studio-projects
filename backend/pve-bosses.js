@@ -36,6 +36,22 @@ function mythicBossDefForFloor(floor) {
   const k = ref && ref.base ? baseSum(ref.base) / Math.max(1, baseSum(h.base)) : 1;
   const base = {};
   for (const bk of BASE_KEYS) base[bk] = Math.max(1, Math.round((Number(h.base[bk]) || 0) * k));
+  // 2.1.x (статы по ролям): база героев переразложена по ролям, и у мифика-
+  // атакера выносливость упала почти вдвое (ba_dragonlord sta 50 → 26) — рубеж
+  // потерял половину запаса (F10 12.3к HP при коридоре 13.5–27к), а с ним и
+  // боссы подземелья (они идут этим же путём с opts.scale). Долю sta берём у
+  // прежнего босса рубежа, остальное делим в пропорциях самого мифика: личность
+  // (маг — интеллект, воин — сила) остаётся, запас — боссовый. Сумма та же.
+  if (ref && ref.base && BASE_KEYS.includes('sta')) {
+    const total = baseSum(ref.base);
+    const staShare = (Number(ref.base.sta) || 0) / Math.max(1, total);
+    const offKeys = BASE_KEYS.filter((bk) => bk !== 'sta');
+    const offSum = offKeys.reduce((s, bk) => s + (Number(h.base[bk]) || 0), 0) || 1;
+    base.sta = Math.max(1, Math.round(total * staShare));
+    for (const bk of offKeys) {
+      base[bk] = Math.max(1, Math.round(((Number(h.base[bk]) || 0) / offSum) * total * (1 - staShare)));
+    }
+  }
 
   return {
     templateId: id,
