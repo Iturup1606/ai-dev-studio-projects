@@ -18,6 +18,9 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const cfg = JSON.parse(fs.readFileSync(path.join(root, 'shared/heroes-config.json'), 'utf8'));
+// Пять старых героев носят в каталоге не ba_-id (velvet_hellblade → helena …):
+// без карты они выпадали из сверки, и она рапортовала «всё совпадает».
+const idMap = JSON.parse(fs.readFileSync(path.join(root, 'frontend/src/data/arenaIdMap.json'), 'utf8'));
 const heroesSrc = fs.readFileSync(path.join(root, 'frontend/public/arena/heroes.js'), 'utf8');
 const engine = fs.readFileSync(path.join(root, 'frontend/public/arena/engine.js'), 'utf8');
 
@@ -59,7 +62,7 @@ const problems = [];
 let pairs = 0; let matched = 0; const noVfxVariety = [];
 
 for (const hero of cfg.heroes || []) {
-  const arenaId = String(hero.heroId || '').replace(/^ba_/, '');
+  const arenaId = idMap[hero.heroId] || String(hero.heroId || '').replace(/^ba_/, '');
   const abs = arena.get(arenaId);
   if (!abs || !abs.length) continue;               // герой не из ростера арены
   const byName = new Map(abs.map((a) => [a.name, a]));

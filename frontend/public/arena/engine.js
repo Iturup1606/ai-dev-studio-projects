@@ -570,11 +570,20 @@ function replayExpireStatuses(r, actorU) {
     });
   }
 }
-// Имена навыков сервера и способностей арены совпадают один в один (196/196,
-// см. scripts/audit-hero-skill-fx.mjs) — сравниваем в нижнем регистре и без
-// внешних пробелов, чтобы правка регистра в каталоге не роняла эффект молча.
-function normSkillName(s) { return String(s || '').trim().toLowerCase(); }
-function pickReplayAbility(at, isSuper, actionType, skillName) {
+// Имена, порядок, КД, цели и статусы способностей арены генерируются из
+// серверного каталога (shared/heroes-config.json → scripts/sync-arena-roster.mjs,
+// дрейф ловит src/utils/arenaRosterSync.test.js). Прежняя пометка «196/196
+// совпадают» была неверной: у 38 из 54 героев второй навык на арене был чужим.
+// Сравниваем в нижнем регистре, без внешних пробелов и с одним видом апострофа,
+// чтобы правка регистра или типографики в каталоге не роняла эффект молча.
+function normSkillName(s) { return String(s || '').replace(/[‘’ʼ`]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase(); }
+// Слот навыка из ключа перевода сервера: heroSkill.<heroId>.<slot>.name.
+// Слоты 1–3 — abilities[0..2] (3 — ульта), тот же порядок, что у генератора.
+function slotFromSkillKey(key) {
+  const m = /\.(\d)\.name$/.exec(String(key || ''));
+  return m ? Number(m[1]) : 0;
+}
+function pickReplayAbility(at, isSuper, actionType, skillName, skillNameKey) {
   const abs = (at.def && at.def.abilities) || [];
   // ГЛАВНОЕ: берём ту способность, которую применил сервер. Пока выбирали по
   // порядку, Storm Herald на «Chain Lightning» (vfx storm — молния сверху)
@@ -585,6 +594,10 @@ function pickReplayAbility(at, isSuper, actionType, skillName) {
     const exact = abs.find((a) => normSkillName(a.name) === want);
     if (exact) return exact;
   }
+  // Имя не нашлось (переименование в каталоге раньше, чем пересобран ростер) —
+  // слот из skillNameKey всё равно указывает на нужную способность.
+  const slot = slotFromSkillKey(skillNameKey);
+  if (slot >= 1 && slot <= 3 && abs.length === 3 && abs[slot - 1]) return abs[slot - 1];
   if (isSuper) return abs.find((a) => a.ult) || abs[abs.length - 1] || null;
   if (actionType === 'buff' || actionType === 'support' || actionType === 'heal' || actionType === 'revive') return abs.find((a) => a.mult === 0) || abs[0] || null;
   return abs.find((a) => !a.ult && a.mult > 0) || abs[0] || null;
@@ -3798,7 +3811,8 @@ function stepSim(dt) {
               // skillName берём и с самого хода, и с его событий: у составных
               // ходов (несколько целей) имя лежит на первом событии.
               const skillName = turn.skillName || (turn.events || []).map((e) => e.skillName).find(Boolean);
-              const ab = pickReplayAbility(at, isSuper, turn.actionType, skillName);
+              const skillNameKey = (turn.events || []).map((e) => e.skillNameKey).find(Boolean);
+              const ab = pickReplayAbility(at, isSuper, turn.actionType, skillName, skillNameKey);
               // Имя навыка у кастера на КАЖДОМ навыке, не только на ульте: иначе
               // игрок не понимал, чем именно герой сейчас ударил/подлечил.
               // У ульты остаётся свой большой баннер (startAttack).
@@ -4197,6 +4211,7 @@ const STATUS_NAME = {
   burn: 'burn', curse: 'curse', slow: 'slow', frozen: 'freeze', stun: 'stun',
   bleed: 'bleed', wither: 'wither', shield: 'shield', buff: 'attack buff', regen: 'regen',
   vamp: 'vampirism', rage: 'rage', taunt: 'taunt', fortify: 'fortify', expose: 'expose', immune: 'control immunity',
+  evasion: 'evasion', haste: 'haste', poison: 'poison', silence: 'silence', blind: 'blind', thorns: 'thorns',
 };
 // что делает статус (для тап-тултипа в бою)
 const STATUS_DESC = {
@@ -4207,6 +4222,8 @@ const STATUS_DESC = {
   shield: 'absorbs part of damage', fortify: 'takes less damage', expose: 'takes more damage',
   taunt: 'draws enemy attacks to self', vamp: 'heals from damage dealt',
   immune: 'cannot be stunned or frozen',
+  evasion: 'dodges some attacks', haste: 'acts more often', poison: 'loses HP each round',
+  silence: 'cannot use skills', blind: 'misses some attacks', thorns: 'reflects part of damage',
 };
 function statusTipText(h) {
   const name = STATUS_NAME[h.type] || h.type;
