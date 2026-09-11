@@ -241,7 +241,7 @@ export default {
     activateError: '无法切换小队',
     line: { front: '前排', back: '后排', hint: '第一个格子是前排：承受攻击（+耐久，−伤害）。后排伤害更高，但会被刺客突破。' },
     commander: '指挥官',
-    commanderHint: '指挥官（法师/骑兵/刺客/弓手）增益全队。坦克和辅助则增益自己和指挥官。',
+    commanderHint: '指挥官（法师或输出）增益全队。坦克和辅助则增益自己和指挥官。',
     pickerTitle: '选择英雄 — 队伍 {n}',
     emptySlot: '空位',
     squadTab: '队伍 {n}',
@@ -299,6 +299,7 @@ export default {
     skillLevelRow: '{n} 级',
     skillPerkCooldown: '冷却 {from} → {to}',
     skillPerkSplash: '+第二目标，效果穿透',
+    skillPerkThirdTarget: '+第三目标',
     skillLevelCurrent: '当前',
     skillLevelNext: '下一级',
     skillLevelsMaxed: '技能已满级',
@@ -2116,7 +2117,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   codex: {
     filterGroup: { rarity: '稀有度', class: '职业', element: '属性' },
     filter: {
-      tank: '坦克', attacker: '输出', mageClass: '法师', archer: '弓手', assassin: '刺客', cavalry: '骑兵', universal: '全能',
+      tank: '坦克', attacker: '输出', mageClass: '法师', archer: '输出', assassin: '输出', cavalry: '输出', universal: '全能',
       fire: '火', ice: '冰', lightning: '雷',
       all: '全部',
       mythic: '💎 神话',
@@ -2500,12 +2501,10 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   synergy: {
-    class: { tank: '坦克', mage: '法师', archer: '弓手', assassin: '刺客', cavalry: '骑兵', support: '辅助', universal: '全能', attacker: '输出', any: '任意职业' },
+    class: { tank: '坦克', mage: '法师', archer: '输出', assassin: '输出', cavalry: '输出', support: '辅助', universal: '全能', attacker: '输出', any: '任意职业' },
     tank: { strength: '海量 HP，将敌方攻击吸引到自身', tip: '放在小队首位——为脆弱的队友抵挡伤害' },
     mage: { strength: '打击敌方防御最薄弱的目标', tip: '缺乏保护时很快阵亡——身边留一名坦克' },
-    archer: { strength: '收割剩余 HP 最少的敌人', tip: '在战斗后半段、敌人被削弱后大放异彩' },
-    assassin: { strength: '高暴击率，专注削弱的敌人', tip: '最佳搭档是吸引火力的坦克' },
-    cavalry: { strength: '高敏捷——常在回合中先手', tip: '比其他人更早开战，掌控节奏' },
+    support: { strength: '治疗并保护盟友，驱散其减益', tip: '放在指挥官身边——辅助会强化指挥官和坦克' },
     universal: { strength: '属性均衡，无明显弱点', tip: '很好地填补小队中任何缺失的位置' },
     attacker: { strength: '正面交锋中的高伤害', tip: '需要保护才能有时间打出伤害' },
   },
@@ -2678,7 +2677,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     },
   },
   worldBoss: {
-    role: { tank: '坦克', cavalry: '骑兵', archer: '弓手', assassin: '刺客', mage: '法师' },
+    role: { tank: '坦克', attacker: '输出', mage: '法师', support: '辅助', cavalry: '输出', archer: '输出', assassin: '输出' },
     element: { dark: '暗', blood: '血', ice: '冰', earth: '土', fire: '火', light: '光' },
     dossier: {
       skills: '技能',

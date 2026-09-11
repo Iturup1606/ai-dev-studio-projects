@@ -72,6 +72,7 @@ const PRIMARY_STAT_BY_ROLE = {
   tank: 'sta',
   mage: 'int',
   support: 'int',
+  attacker: 'str',
   archer: 'str',
   assassin: 'str',
   cavalry: 'str',

@@ -275,8 +275,9 @@ describe('combat mechanics', () => {
     attacker.level = 30;
     // Потолок навыков поднят 5 → 10 (WIP 04.09, SKILL_MAX_LEVEL = 10): уровень
     // 10 попадает в окно перков hasSkillPerk, поэтому этот навык уже получил
-    // «−1 ход перезарядки» за 3-й уровень (SKILL_COOLDOWN_LEVEL) — от него ждём
-    // разрыв 4, а контрольный навык 1 уровня с тем же cooldown 5 — разрыв 5.
+    // «−1 ход перезарядки» за 3-й уровень (SKILL_COOLDOWN_LEVEL) и ещё −1 за 7-й
+    // (SKILL_COOLDOWN2_LEVEL, 2.1.x) — от него ждём разрыв 3, а контрольный навык
+    // 1 уровня с тем же cooldown 5 — разрыв 5.
     attacker.skills = [{ slot: 1, name: 'Heavy Slash', unlockLevel: 1, damagePct: 250, cooldown: 5, level: 10 }];
     const rookie = baseFighter('Rookie');
     rookie.level = 30;
@@ -287,7 +288,7 @@ describe('combat mechanics', () => {
     assert.ok(uses.length > 0);
     if (uses.length > 1) {
       const roundsGap = uses[1].round - uses[0].round;
-      assert.ok(roundsGap >= 4, `навык 10 уровня с перком «−1 ход»: разрыв ${roundsGap} < 4`);
+      assert.ok(roundsGap >= 3, `навык 10 уровня с перками «−1 ход» ×2: разрыв ${roundsGap} < 3`);
     }
     const rookieUses = result.log.filter((e) => e.attacker === 'Rookie' && e.skillName === 'Rookie Slash');
     assert.ok(rookieUses.length > 0);

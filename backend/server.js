@@ -96,7 +96,7 @@ const {
   SACRIFICE_REASONS,
 } = require('./hero-fusion');
 const {
-  inferRole, simulateBattle, estimateBattlerPower, buildCombatReport,
+  inferRole, roleFamily, simulateBattle, estimateBattlerPower, buildCombatReport,
   // 1.9.73: экран прокачки показывает проценты навыка по уровню — считаем их
   // теми же функциями, что и бой, а не копией шага в интерфейсе.
   skillLevelScale, SKILL_STEP_HERO, SKILL_STEP_SOFT,
@@ -6033,11 +6033,13 @@ function applyBuildingCombatBonus(team, buildings, isPvp, researchBonus = 0, vip
 
 // ── Синергия отряда: 2+ героя одной стихии ИЛИ одной роли в команде дают бонус +8% (за каждый тип, суммируется) ──
 // Парные классовые синергии (обещаны в тултипах CLASS_SYNERGY): дополняющие
-// роли в одном отряде — танк прикрывает дамагеров, маг/лучник/конница добивают.
+// роли в одном отряде — танк прикрывает дамагеров, маг и атакер добивают.
 // +4% к str/int, складывается с однородной синергией.
+// 2.1.x: пары — по СЕМЕЙСТВАМ ролей (roleFamily), как видит игрок: танк, атакер,
+// маг. Раньше пары шли по внутренним стилям атакеров (лучник/конница/ассасин),
+// и «танк + атакер» давал бонус с ассасином, но не с «конницей».
 const SYNERGY_ROLE_PAIRS = [
-  ['tank', 'mage'], ['tank', 'archer'], ['tank', 'assassin'],
-  ['mage', 'archer'], ['mage', 'cavalry'], ['archer', 'cavalry'],
+  ['tank', 'mage'], ['tank', 'attacker'], ['mage', 'attacker'],
 ];
 /**
  * Ролевая синергия отряда.
@@ -6054,7 +6056,7 @@ function applySquadSynergy(team) {
   if (!team || team.length < 2) return team;
   const roleCounts = {};
   team.forEach(h => {
-    const role = h.role || inferRole(h.stats);
+    const role = roleFamily(h.role || inferRole(h.stats));
     roleCounts[role] = (roleCounts[role] || 0) + 1;
   });
   const hasRoleSynergy = Object.values(roleCounts).some(c => c >= 2);

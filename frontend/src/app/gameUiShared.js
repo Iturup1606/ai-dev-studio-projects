@@ -435,6 +435,7 @@ export const VISIBLE_CLASS_BY_ROLE = {
   tank: 'tank',
   mage: 'mage',
   support: 'support',
+  attacker: 'attacker',
   cavalry: 'attacker',
   assassin: 'attacker',
   archer: 'attacker',

@@ -184,7 +184,7 @@ for (const id of UNDEAD_MONSTER_IDS) {
 Object.assign(MONSTER_BASE_STATS, {
   gravemaw_colossus_prime: { str: 17, int: 7, sta: 24, agi: 8, acc: 11, element: 'earth', role: 'tank', rarity: 'legendary' },
   varkhan_world_devourer: { str: 20, int: 11, sta: 21, agi: 10, acc: 13, element: 'dark', role: 'tank', rarity: 'legendary' },
-  tharos_abyssal_leviathan: { str: 19, int: 12, sta: 19, agi: 16, acc: 14, element: 'ice', role: 'cavalry', rarity: 'legendary' },
+  tharos_abyssal_leviathan: { str: 19, int: 12, sta: 19, agi: 16, acc: 14, element: 'ice', role: 'attacker', rarity: 'legendary' },
   morvella_blood_eclipse: { str: 10, int: 22, sta: 17, agi: 13, acc: 16, element: 'blood', role: 'mage', rarity: 'legendary' },
 });
 
@@ -239,54 +239,56 @@ const MONSTER_TYPE_MODS = {
  * до боя, и урон «своего» класса выше на 35% (MONSTER_WEAKNESS_BONUS в
  * combat-engine).
  */
+// 2.1.x (решение владельца: «лучников и конницы у нас нет»): слабости — только
+// из классов игры (танк / атакер / маг). Прежние «конница», «лучник», «ассасин»
+// стали «атакером»: их бьют все 18 атакеров, а не 10, 1 и 7 героев внутренних
+// стилей, о которых игрок не знает.
 const MONSTER_WEAKNESS = {
   // Пул подземелья (герои battle-arena)
   ba_inferno: 'mage',        // лавовый танк — броня плавится магией
-  ba_arachnid: 'cavalry',    // паук-ассасин — рой давится натиском конницы
-  ba_timewarden: 'archer',   // маг времени — снимается стрелой до каста
+  ba_arachnid: 'attacker',   // паук-ассасин — рой давится натиском
+  ba_timewarden: 'attacker', // маг времени — снимается до каста
   ba_shadowpaw: 'tank',      // хищник вязнет об танка
-  ba_duskblade: 'archer',
-  ba_celestial: 'assassin',  // небесный судья не ждёт клинка в спину
-  ba_magma: 'cavalry',       // медленный колосс — объезжается конницей
+  ba_duskblade: 'attacker',
+  ba_celestial: 'attacker',  // небесный судья не ждёт клинка в спину
+  ba_magma: 'attacker',      // медленный колосс — его обходят и рубят
   ba_lich: 'tank',           // лич не пробивает стену щитов
   // Пул первой Карты (герои battle-arena)
   ba_cinderhorn: 'mage',
-  ba_duskthorn: 'assassin',
-  ba_stormstone: 'cavalry',
-  ba_reeftide: 'archer',
-  ba_stonehoof: 'assassin',
+  ba_duskthorn: 'attacker',
+  ba_stormstone: 'attacker',
+  ba_reeftide: 'attacker',
+  ba_stonehoof: 'attacker',
   ba_brassram: 'mage',
   ba_frostleopard: 'tank',
-  ba_dustcobra: 'cavalry',
-  ba_briarback: 'archer',
+  ba_dustcobra: 'attacker',
+  ba_briarback: 'attacker',
   // Боссы башни и подземелья — по одному классу на каждого, чтобы состав
   // приходилось перекраивать от босса к боссу, а не собирать один «универсальный».
   boss_gravemaw_colossus: 'mage',
-  boss_bloodroot_matriarch: 'archer',
-  boss_abyssal_chain_tyrant: 'assassin',
-  boss_frosthorn_behemoth: 'cavalry',
-  boss_stormscale_devourer: 'tank',
-  // Мифик-боссы рубежей (2.1.x): классы слабостей — как у сменённых ими
-  // шаблонных боссов того же рубежа, чтобы выученные контр-составы игроков
-  // не ломались. Иначе fallback по роли схлопывал пятерых в три класса
-  // (cavalry/mage/mage/support/support → assassin×4) и «универсальный отряд»
-  // снова проходил всё.
+  boss_bloodroot_matriarch: 'attacker',
+  boss_abyssal_chain_tyrant: 'tank',
+  boss_frosthorn_behemoth: 'mage',
+  boss_stormscale_devourer: 'attacker',
+  // Мифик-боссы рубежей F10–F50: слабость меняется от рубежа к рубежу (маг →
+  // атакер → танк → маг → атакер), чтобы один «универсальный» отряд не проходил
+  // всё. Классов слабости три — повтор через рубеж неизбежен.
   ba_dragonlord: 'mage',
-  ba_tempestgod: 'archer',
-  ba_chaos: 'assassin',
-  ba_phoenix: 'cavalry',
-  ba_gaia: 'tank',
+  ba_tempestgod: 'attacker',
+  ba_chaos: 'tank',
+  ba_phoenix: 'mage',
+  ba_gaia: 'attacker',
   // Мировые боссы Карты — слабости те же, что в событии «Мировой босс»
   // (world-boss.js): игрок, разобравшийся с боссом на карте, знает, чем бить
   // его же в событии.
   varkhan_world_devourer: 'mage',
-  morvella_blood_eclipse: 'assassin',
-  tharos_abyssal_leviathan: 'archer',
-  gravemaw_colossus_prime: 'cavalry',
+  morvella_blood_eclipse: 'attacker',
+  tharos_abyssal_leviathan: 'tank',
+  gravemaw_colossus_prime: 'mage',
 };
 
 function monsterWeakness(monsterId, role) {
-  return MONSTER_WEAKNESS[monsterId] || counterRoleFor(role) || 'assassin';
+  return MONSTER_WEAKNESS[monsterId] || counterRoleFor(role) || 'attacker';
 }
 
 function getMonsterTypeMods(monsterId) {

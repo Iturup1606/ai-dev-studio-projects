@@ -124,9 +124,12 @@ const BOSS_SKILLS = {
 // стихии/слабости сохранены, чтобы не двигать кольцо контр и пороги рейтинга —
 // у каждого добавлен только СУПЕР (slot 3, см. BOSS_SKILLS).
 const WORLD_BOSSES = [
-  { id: 'morvella_blood_eclipse', name: 'Морвелла, Кровавое Затмение', role: 'mage', element: 'blood', weakTo: 'assassin' },
-  { id: 'tharos_abyssal_leviathan', name: 'Тарос, Левиафан Бездны', role: 'cavalry', element: 'ice', weakTo: 'archer' },
-  { id: 'gravemaw_colossus_prime', name: 'Первородный Колосс Могильной Пасти', role: 'tank', element: 'earth', weakTo: 'cavalry' },
+  // 2.1.x: роли и слабости — только из четырёх классов игры (танк/атакер/маг/
+  // поддержка). «Уязвим к лучникам» срабатывало от одного героя из 54, а
+  // конницы как класса в игре нет. Слабость = контр-роль по треугольнику.
+  { id: 'morvella_blood_eclipse', name: 'Морвелла, Кровавое Затмение', role: 'mage', element: 'blood', weakTo: 'attacker' },
+  { id: 'tharos_abyssal_leviathan', name: 'Тарос, Левиафан Бездны', role: 'attacker', element: 'ice', weakTo: 'tank' },
+  { id: 'gravemaw_colossus_prime', name: 'Первородный Колосс Могильной Пасти', role: 'tank', element: 'earth', weakTo: 'mage' },
 ].map((b) => ({ ...b, skills: BOSS_SKILLS[b.id] || [] }));
 
 /**
@@ -300,7 +303,8 @@ const BOSS_WEAKNESS_BONUS_PCT = 35;
 const BOSS_COUNTER_BONUS_PCT = 18;
 const BOSS_DEFENSE_PCT = 65;
 /** Роль, которая контрит цель по кольцу контр: кто «бьёт» эту роль. */
-const ROLE_COUNTER_RING = { tank: 'cavalry', cavalry: 'archer', archer: 'assassin', assassin: 'mage', mage: 'tank' };
+// То же, что ROLE_COUNTER движка (треугольник по семействам ролей, 2.1.x).
+const ROLE_COUNTER_RING = require('./combat-engine').ROLE_COUNTER;
 
 function bossDossier(boss) {
   if (!boss) return null;

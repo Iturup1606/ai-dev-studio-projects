@@ -34,7 +34,24 @@ const THREAT_WEIGHT = { tank: 4, cavalry: 1.4, support: 1, mage: 0.8, archer: 0.
 //    оставшиеся обходы: провокацию (taunt) и ручной фокус игрока.
 // Веса агро (tankFocus) больше нет: цель определяется строем, а не рулеткой.
 const COMBAT_TARGETING = { rangedCoverPenalty: 0.12 };
-const ROLE_COUNTER = { tank: 'cavalry', cavalry: 'archer', archer: 'assassin', assassin: 'mage', mage: 'tank' };
+/**
+ * Семейство роли — то, что ВИДИТ игрок (2.1.x, решение владельца: «у нас нет
+ * лучников и конницы»). Классов в игре четыре: танк, атакер, маг, поддержка.
+ * Внутренние стили атакеров (cavalry/assassin/archer из combatRole) остаются
+ * чертами набора — прорыв ассасина, аура командира, эффекты, — но всё, что
+ * игроку показывается как роль (кольцо контр, слабость врага, синергия пар),
+ * сравнивается по семейству. Иначе «уязвим к лучникам» срабатывало от одного
+ * героя из 54, а «кавалерия» стояла в подписях без единого такого класса.
+ */
+const ROLE_FAMILY = { cavalry: 'attacker', assassin: 'attacker', archer: 'attacker', melee: 'attacker', attacker: 'attacker' };
+function roleFamily(role) {
+  const r = String(role || '').toLowerCase();
+  return ROLE_FAMILY[r] || r || null;
+}
+// Треугольник контр по семействам: танк держит атакеров, атакер добирается до
+// мага, магия пробивает танка. Это прежнее кольцо (танк→конница, ассасин→маг,
+// маг→танк) без внутренних звеньев, которых игрок не видит. Поддержка вне его.
+const ROLE_COUNTER = { tank: 'attacker', attacker: 'mage', mage: 'tank' };
 const ROLE_COUNTER_BONUS = 1.18;
 // 1.9.1 (решение владельца): «у монстров должны быть разные слабости, чтобы игрок
 // менял составы». Кольцо контр в игре было и раньше, но давало всего +18% и
@@ -44,7 +61,8 @@ const MONSTER_WEAKNESS_BONUS = 1.35;
 
 /** Роль, которая контрит цель по кольцу контр (кто «бьёт» эту роль). */
 function counterRoleFor(role) {
-  return Object.keys(ROLE_COUNTER).find((attacker) => ROLE_COUNTER[attacker] === role) || null;
+  const fam = roleFamily(role);
+  return Object.keys(ROLE_COUNTER).find((attacker) => ROLE_COUNTER[attacker] === fam) || null;
 }
 /**
  * Стихии и бой (1.9.44, решение владельца).
@@ -499,10 +517,13 @@ function createSeededRng(seedStr) {
 function roleCounterMultiplier(attackerRole, defenderRole, defender = null) {
   // Явная слабость монстра сильнее общего кольца контр — ради неё и стоит
   // перекраивать отряд. У героев (PvP/арена) кольцо остаётся прежним.
-  if (defender?.weakTo && attackerRole && defender.weakTo === attackerRole) {
+  // Сравнение — по семейству: слабость «атакеры» бьют все атакеры, а не один
+  // внутренний стиль (раньше «лучники» — ровно один герой из 54).
+  const atk = roleFamily(attackerRole);
+  if (defender?.weakTo && atk && roleFamily(defender.weakTo) === atk) {
     return MONSTER_WEAKNESS_BONUS;
   }
-  return ROLE_COUNTER[attackerRole] === defenderRole ? ROLE_COUNTER_BONUS : 1;
+  return ROLE_COUNTER[atk] === roleFamily(defenderRole) ? ROLE_COUNTER_BONUS : 1;
 }
 
 /**
@@ -1240,7 +1261,9 @@ function skillCooldownRounds(skill, fallback = 0, caster = null) {
   // Третий уровень укорачивает перезарядку на ход (2.0.19). При базе 4 хода это
   // +33% к тому, как часто навык вообще случается, — прибавка, которую нельзя
   // купить снаряжением. Нижняя граница в два раунда остаётся неприкосновенной.
-  const cut = hasSkillPerk(caster, skill, SKILL_COOLDOWN_LEVEL) ? 1 : 0;
+  // Седьмой уровень — ещё один ход (2.1.x): всего −2, пол в два раунда тот же.
+  const cut = (hasSkillPerk(caster, skill, SKILL_COOLDOWN_LEVEL) ? 1 : 0)
+    + (hasSkillPerk(caster, skill, SKILL_COOLDOWN2_LEVEL) ? 1 : 0);
   const raw = Number(skill?.cooldown);
   if (!Number.isFinite(raw) || raw < 0) return Math.max(MIN_SKILL_COOLDOWN, fallback - cut);
   return Math.max(MIN_SKILL_COOLDOWN, Math.round(raw) - cut);
@@ -1533,6 +1556,11 @@ function hasSkillPerk(fighter, skill, level) {
 }
 const SKILL_COOLDOWN_LEVEL = 3;  // с этого уровня перезарядка короче на ход
 const SKILL_SPLASH_LEVEL = 5;    // с этого — одиночный удар бьёт вторую цель
+// 2.1.x (жалоба «уровни 7 и 9 берут кристаллы и ничего не дают»): верхние
+// нечётные уровни повторяют перки нижних — процентом их не платим (урон растёт
+// на 6/8/10), а поведением навыка, которое снаряжение не покупает.
+const SKILL_COOLDOWN2_LEVEL = 7; // перезарядка короче ещё на ход (всего −2, не ниже 2)
+const SKILL_SPLASH2_LEVEL = 9;   // рикошет задевает и третью цель
 // 2.0.19 (ТЗ владельца: «навыки должны быть на первом месте»). Замер до правки:
 // полная прокачка навыков (1→5) проигрывала простому +20% к статам — 38.7%
 // побед. Причина в том, что урон навыка и так считается от статов, поэтому
@@ -2993,6 +3021,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const splashMult = Math.max(0.35, actionMult * 0.5);
       const { damage, isCrit } = resolveHit(fighter, base * splashMult, rng, round);
       pushHit(fighter, second, damage, isCrit, hitKind, skill.name, actionType, skill);
+      // Девятый уровень (2.1.x): рикошет идёт дальше — в третью цель той же силы.
+      if (!hasSkillPerk(fighter, skill, SKILL_SPLASH2_LEVEL) || fighter.curHp <= 0) return;
+      const rest = enemies.filter((e) => e.curHp > 0 && e.name !== primaryTarget.name && e.name !== second.name);
+      if (!rest.length) return;
+      const third = rest.reduce((best, e) => (e.curHp < best.curHp ? e : best), rest[0]);
+      const hit3 = resolveHit(fighter, base * splashMult, rng, round);
+      pushHit(fighter, third, hit3.damage, hit3.isCrit, hitKind, skill.name, actionType, skill);
     }
 
     // preferHighAtk (Blade Orbit): цель — живой враг с макс. str+int вместо
@@ -3299,6 +3334,8 @@ module.exports = {
   // конфига — каждая пассивка ростера обязана быть из этого списка).
   BA_PASSIVE_IDS,
   counterRoleFor,
+  roleFamily,
+  ROLE_COUNTER,
   SAME_ELEMENT_BONUS,
   squadElement,
   applySquadElementBonus,
@@ -3345,6 +3382,8 @@ module.exports = {
   skillCooldownRounds,
   SKILL_COOLDOWN_LEVEL,
   SKILL_SPLASH_LEVEL,
+  SKILL_COOLDOWN2_LEVEL,
+  SKILL_SPLASH2_LEVEL,
   SKILL_DAMAGE_LEVELS,
   PASSIVE_DEFS,
   COMMANDER_AURA,

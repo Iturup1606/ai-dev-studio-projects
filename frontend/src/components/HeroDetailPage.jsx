@@ -14,7 +14,7 @@ import {
 } from '../utils/heroDisplay';
 import { EXPERTISE_STAT_ORDER } from '../utils/expertiseConfig';
 import { GEAR_SLOT_ICONS, estimateHeroPower } from './HeroCard';
-import { RARITY_STYLES, RES_ICON_PATHS, fmt } from '../app/gameUiShared';
+import { RARITY_STYLES, RES_ICON_PATHS, fmt, visibleHeroClass } from '../app/gameUiShared';
 import HeroResetButton from './HeroResetButton';
 import { assetUrl, uiAsset } from '../utils/imageAssets';
 import { gearSetProgress } from '../utils/gearSets';
@@ -121,7 +121,10 @@ export default function HeroDetailPage({
   const maxLevel = hero.level >= 50;
   const gearBusySlot = gearBusy || null;
   const combatRole = hero.combatRole || catalogEntry?.combatRole || null;
-  const roleLabel = combatRole ? t(`synergy.class.${combatRole}`) : (hero.role || local.role || '');
+  // Показываем КЛАСС игры (танк/атакер/маг/поддержка), а не внутренний стиль
+  // атакера: иначе в шапке стояло «Конница» или «Лучник», которых в игре нет.
+  const visibleClass = visibleHeroClass({ combatRole, role: hero.role });
+  const roleLabel = visibleClass ? t(`synergy.class.${visibleClass}`) : (hero.role || local.role || '');
   // Ключ стихии для иконки-бейджа (fire/ice/lightning/neutral).
   const rawElementKey = local.elementKey || catalogEntry?.elementKey || null;
   const elementKey = ['fire', 'ice', 'lightning', 'neutral'].includes(rawElementKey) ? rawElementKey : null;

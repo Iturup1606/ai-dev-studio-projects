@@ -114,6 +114,9 @@ export const SKILL_DAMAGE_CAP_MULT = 3.4;
 export const SKILL_DEEP_CAP_MULT = 2.5;
 export const SKILL_COOLDOWN_LEVEL = 3;
 export const SKILL_SPLASH_LEVEL = 5;
+// 2.1.x: 7 — перезарядка короче ещё на ход, 9 — рикошет в третью цель.
+export const SKILL_COOLDOWN2_LEVEL = 7;
+export const SKILL_SPLASH2_LEVEL = 9;
 function skillDamageSteps(level) {
   return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
 }

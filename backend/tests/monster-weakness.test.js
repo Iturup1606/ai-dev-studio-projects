@@ -13,7 +13,10 @@ const { MONSTER_WEAKNESS, monsterWeakness, buildEnemyHeroTeam } = require('../pv
 const { buildSuperMonsterTeam } = require('../pve-bosses');
 const { counterRoleFor, MONSTER_WEAKNESS_BONUS, simulateBattle } = require('../combat-engine');
 
-const ROLES = ['tank', 'cavalry', 'archer', 'assassin', 'mage'];
+// 2.1.x (решение владельца: «лучников и конницы у нас нет»): классов героев
+// четыре — танк, атакер, маг, поддержка; слабость врага — один из боевых трёх.
+// Прежние «конница/лучник/ассасин» — внутренние стили атакера, не классы.
+const ROLES = ['tank', 'attacker', 'mage'];
 
 describe('таблица слабостей', () => {
   it('каждая слабость — существующий класс героев', () => {
@@ -22,22 +25,29 @@ describe('таблица слабостей', () => {
     }
   });
 
-  it('в таблице представлены все пять классов — состав придётся менять', () => {
+  it('в таблице представлены все три боевых класса — состав придётся менять', () => {
     const used = new Set(Object.values(MONSTER_WEAKNESS));
     for (const role of ROLES) {
       assert.ok(used.has(role), `никто не слаб к классу ${role}`);
     }
   });
 
-  it('без записи в таблице слабость берётся из кольца контр', () => {
-    assert.equal(monsterWeakness('нет_такого_монстра', 'cavalry'), counterRoleFor('cavalry'));
-    assert.equal(monsterWeakness('нет_такого_монстра', 'странная_роль'), 'assassin');
+  it('без записи в таблице слабость берётся из треугольника контр', () => {
+    // Внутренний стиль атакера («конница») ищет контру своего семейства.
+    assert.equal(monsterWeakness('нет_такого_монстра', 'cavalry'), counterRoleFor('attacker'));
+    assert.equal(counterRoleFor('attacker'), 'tank');
+    assert.equal(monsterWeakness('нет_такого_монстра', 'странная_роль'), 'attacker');
   });
 
-  it('у боссов слабости разные — один универсальный отряд не проходит всё', () => {
+  it('у рубежных боссов слабость меняется от рубежа к рубежу — один отряд не проходит всё', () => {
+    // Классов слабости три, рубежей пять — повтор неизбежен, но соседние
+    // рубежи не совпадают и все три класса в ходу.
     const weaknesses = [10, 20, 30, 40, 50]
       .map((floor) => buildSuperMonsterTeam(floor, 20, 1700000000000)[0].weakTo);
-    assert.equal(new Set(weaknesses).size, weaknesses.length, `боссы повторяются: ${weaknesses.join(', ')}`);
+    for (let i = 1; i < weaknesses.length; i += 1) {
+      assert.notEqual(weaknesses[i], weaknesses[i - 1], `рубежи подряд с одной слабостью: ${weaknesses.join(', ')}`);
+    }
+    assert.equal(new Set(weaknesses).size, ROLES.length, `не все классы в ходу: ${weaknesses.join(', ')}`);
   });
 });
 
@@ -81,8 +91,8 @@ describe('слабость доезжает до боя и до игрока', (
       }
       return hits ? total / hits : 0;
     };
-    // Маг бьёт слабость (×1.35), лучник — нет.
-    assert.ok(damageOf('mage') > damageOf('archer') * 1.15,
+    // Маг бьёт слабость (×1.35), атакер — нет.
+    assert.ok(damageOf('mage') > damageOf('attacker') * 1.15,
       'класс из слабости должен наносить заметно больше');
   });
 });

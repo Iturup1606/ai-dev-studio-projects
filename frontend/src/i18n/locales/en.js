@@ -241,7 +241,7 @@ export default {
     activateError: 'Could not switch squad',
     line: { front: 'FRONT', back: 'BACK', hint: 'Slot one is the front line: it takes the hits (+durability, −damage). The back deals more, but assassins can reach it.' },
     commander: 'COMMANDER',
-    commanderHint: 'The commander (mage/cavalry/assassin/archer) buffs the whole squad. Tanks and supports buff themselves and the commander.',
+    commanderHint: 'The commander (a mage or an attacker) buffs the whole squad. Tanks and supports buff themselves and the commander.',
     pickerTitle: 'Pick a hero — Squad {n}',
     emptySlot: 'empty',
     squadTab: 'Squad {n}',
@@ -299,6 +299,7 @@ export default {
     skillLevelRow: 'Lv. {n}',
     skillPerkCooldown: 'CD {from} → {to}',
     skillPerkSplash: '+second target, effect pierce',
+    skillPerkThirdTarget: '+third target',
     skillLevelCurrent: 'Current',
     skillLevelNext: 'Next',
     skillLevelsMaxed: 'Skill is maxed out',
@@ -2118,7 +2119,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   codex: {
     filterGroup: { rarity: 'Rarity', class: 'Class', element: 'Element' },
     filter: {
-      tank: 'Tank', attacker: 'Attacker', mageClass: 'Mage', archer: 'Archer', assassin: 'Assassin', cavalry: 'Cavalry', universal: 'Versatile',
+      tank: 'Tank', attacker: 'Attacker', mageClass: 'Mage', archer: 'Attacker', assassin: 'Attacker', cavalry: 'Attacker', universal: 'Versatile',
       fire: 'Fire', ice: 'Ice', lightning: 'Lightning',
       all: 'All',
       mythic: '💎 Mythic',
@@ -2502,12 +2503,10 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   synergy: {
-    class: { tank: 'Tank', mage: 'Mage', archer: 'Archer', assassin: 'Assassin', cavalry: 'Cavalry', support: 'Support', universal: 'Versatile', attacker: 'Attacker', any: 'any class' },
+    class: { tank: 'Tank', mage: 'Mage', archer: 'Attacker', assassin: 'Attacker', cavalry: 'Attacker', support: 'Support', universal: 'Versatile', attacker: 'Attacker', any: 'any class' },
     tank: { strength: 'Huge HP pool, draws enemy hits onto itself', tip: 'Put it first in the squad — it shields fragile allies from damage' },
     mage: { strength: 'Strikes the enemy\'s least protected targets', tip: 'Dies fast without cover — keep a Tank nearby' },
-    archer: { strength: 'Finishes off enemies with the lowest remaining HP', tip: 'Shines in the second half of the fight, once enemies are weakened' },
-    assassin: { strength: 'High crit chance, focuses weakened enemies', tip: 'Best partner is a Tank that draws attention away' },
-    cavalry: { strength: 'High Agility — often strikes first in the round', tip: 'Opens the fight before the others, sets the pace' },
+    support: { strength: 'Heals and shields allies, cleanses their debuffs', tip: 'Keep next to the commander — support empowers it and the tanks' },
     universal: { strength: 'Balanced stats with no obvious weaknesses', tip: 'Covers any missing role in the squad well' },
     attacker: { strength: 'High damage in a direct clash', tip: 'Needs cover to have time to deal its damage' },
   },
@@ -2680,7 +2679,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
   },
   worldBoss: {
-    role: { tank: 'Tanks', cavalry: 'Cavalry', archer: 'Archers', assassin: 'Assassins', mage: 'Mages' },
+    role: { tank: 'Tanks', attacker: 'Attackers', mage: 'Mages', support: 'Supports', cavalry: 'Attackers', archer: 'Attackers', assassin: 'Attackers' },
     element: { dark: 'Dark', blood: 'Blood', ice: 'Ice', earth: 'Earth', fire: 'Fire', light: 'Light' },
     dossier: {
       skills: 'Skills',

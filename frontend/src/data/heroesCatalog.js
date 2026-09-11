@@ -230,12 +230,15 @@ export function heroCodexFrameClass(hero) {
   return rarityFrameClass(rarity);
 }
 
+// Четыре класса игры (2.1.x): танк, атакер, маг, саппорт. «Лучника», «ассасина»
+// и «конницы» как классов нет — это внутренние стили атакеров, и подсказка «?»
+// показывала их третьей ролью рядом с «Атакер (Attacker)». Пары — ровно те, что
+// дают бонус на сервере (SYNERGY_ROLE_PAIRS: танк+маг, танк+атакер, маг+атакер);
+// у саппорта парного бонуса нет, строку пар он не показывает.
 export const CLASS_SYNERGY = {
-  'танк':      { strength: 'Огромный запас HP, тянет удары противников на себя', pairsWith: ['маг','лучник','ассасин'], tip: 'Ставь первым в отряд — прикроет хрупких союзников от урона', classKey: 'synergy.class.tank', strengthKey: 'synergy.tank.strength', tipKey: 'synergy.tank.tip', pairKeys: ['mage','archer','assassin'] },
-  'маг':       { strength: 'Бьёт по самым незащищённым целям противника',        pairsWith: ['танк'],                   tip: 'Без прикрытия гибнет быстро — держи рядом Танка', classKey: 'synergy.class.mage', strengthKey: 'synergy.mage.strength', tipKey: 'synergy.mage.tip', pairKeys: ['tank'] },
-  'лучник':    { strength: 'Добивает противников с наименьшим остатком HP',      pairsWith: ['танк','маг'],             tip: 'Раскрывается во второй половине боя, когда враги уже ослаблены', classKey: 'synergy.class.archer', strengthKey: 'synergy.archer.strength', tipKey: 'synergy.archer.tip', pairKeys: ['tank','mage'] },
-  'ассасин':   { strength: 'Высокий шанс крита, фокусит ослабленных врагов',     pairsWith: ['танк','маг'],             tip: 'Лучший напарник — Танк, отвлекающий на себя внимание', classKey: 'synergy.class.assassin', strengthKey: 'synergy.assassin.strength', tipKey: 'synergy.assassin.tip', pairKeys: ['tank','mage'] },
-  'конница':   { strength: 'Высокая Ловкость — часто бьёт первым в раунде',      pairsWith: ['маг','лучник'],           tip: 'Открывает бой раньше остальных, задаёт темп', classKey: 'synergy.class.cavalry', strengthKey: 'synergy.cavalry.strength', tipKey: 'synergy.cavalry.tip', pairKeys: ['mage','archer'] },
+  'танк':      { strength: 'Огромный запас HP, тянет удары противников на себя', pairsWith: ['маг','атакер'],           tip: 'Ставь первым в отряд — прикроет хрупких союзников от урона', classKey: 'synergy.class.tank', strengthKey: 'synergy.tank.strength', tipKey: 'synergy.tank.tip', pairKeys: ['mage','attacker'] },
+  'маг':       { strength: 'Бьёт по самым незащищённым целям противника',        pairsWith: ['танк','атакер'],          tip: 'Без прикрытия гибнет быстро — держи рядом Танка', classKey: 'synergy.class.mage', strengthKey: 'synergy.mage.strength', tipKey: 'synergy.mage.tip', pairKeys: ['tank','attacker'] },
+  'атакер':    { strength: 'Высокий урон в прямом столкновении',                 pairsWith: ['танк','маг'],             tip: 'Нуждается в прикрытии, чтобы успеть реализовать урон', classKey: 'synergy.class.attacker', strengthKey: 'synergy.attacker.strength', tipKey: 'synergy.attacker.tip', pairKeys: ['tank','mage'] },
+  'саппорт':   { strength: 'Лечит и защищает союзников, снимает с них дебаффы',  pairsWith: [],                          tip: 'Держи рядом с командиром — поддержка усиливает его и танков', classKey: 'synergy.class.support', strengthKey: 'synergy.support.strength', tipKey: 'synergy.support.tip', pairKeys: [] },
   'универсал': { strength: 'Сбалансированные статы без явных слабостей',        pairsWith: ['любой класс'],            tip: 'Хорошо закрывает любую недостающую роль в отряде', classKey: 'synergy.class.universal', strengthKey: 'synergy.universal.strength', tipKey: 'synergy.universal.tip', pairKeys: ['any'] },
-  'атакер':    { strength: 'Высокий урон в прямом столкновении',                 pairsWith: ['танк'],                   tip: 'Нуждается в прикрытии, чтобы успеть реализовать урон', classKey: 'synergy.class.attacker', strengthKey: 'synergy.attacker.strength', tipKey: 'synergy.attacker.tip', pairKeys: ['tank'] },
 };

@@ -65,18 +65,32 @@ describe('шаг уровня навыка', () => {
     }
   });
 
-  it('уровни 7 и 9 тоже платят игроку чем-то', {
-    // ОСТАТОК той же жалобы: 3 и 5 не дают процента, но платят перезарядкой и
-    // второй целью. У 7 и 9 нет ни процента, ни перка — они по-прежнему берут
-    // кристаллы просто за счётчик. Нужен перк (или силовая ступень) на каждый
-    // из них; чем именно — решает владелец, тест снимет флаг.
-    // B2: perk design pending — отдельная задача владельца, логику не глушим.
-    todo: 'уровни 7 и 9 боевого навыка берут кристаллы, но не дают ни процента, ни перка (B2: perk design pending)',
-  }, () => {
-    for (const lv of [7, 9]) {
-      const gain = skillLevelScale({ level: lv }) - skillLevelScale({ level: lv - 1 });
-      assert.ok(gain > 0, `уровень ${lv} не усиливает боевой навык`);
-    }
+  it('уровни 7 и 9 тоже платят игроку чем-то — перками, как 3 и 5', () => {
+    // ОСТАТОК той же жалобы: 7 и 9 брали кристаллы просто за счётчик. Теперь
+    // они повторяют перки нижних нечётных уровней: 7 — перезарядка короче ещё
+    // на ход, 9 — рикошет задевает третью цель. Процентом не платят (урон
+    // растёт на 6/8/10), поэтому проверяем поведение, а не множитель.
+    const { skillCooldownRounds, SKILL_COOLDOWN2_LEVEL, SKILL_SPLASH2_LEVEL, simulateBattle } = require('../combat-engine');
+    assert.equal(SKILL_COOLDOWN2_LEVEL, 7);
+    assert.equal(SKILL_SPLASH2_LEVEL, 9);
+    const hero = {};
+    assert.equal(skillCooldownRounds({ level: 6, cooldown: 5 }, 0, hero), 4, 'до 7-го — только −1');
+    assert.equal(skillCooldownRounds({ level: 7, cooldown: 5 }, 0, hero), 3, '7-й — ещё −1');
+    assert.equal(skillCooldownRounds({ level: 7, cooldown: 3 }, 0, hero), 2, 'пол в два раунда не пробивается');
+    assert.equal(skillCooldownRounds({ level: 7, cooldown: 5 }, 0, { unitType: 'monster' }), 5, 'монстрам перк не положен');
+
+    // Девятый уровень: одиночный удар навыка задевает третью цель.
+    const mk = (name, extra = {}) => ({
+      name, templateId: name, level: 30, element: 'neutral',
+      stats: { str: 900, int: 100, sta: 400, agi: 300, acc: 200 }, maxHp: 400000, ...extra,
+    });
+    const strike = (lvl) => ({ slot: 1, name: 'Strike', damagePct: 200, cooldown: 2, unlockLevel: 1, level: lvl, behavior: {} });
+    const targetsHitBySkill = (lvl) => {
+      const r = simulateBattle([mk('Hero', { skills: [strike(lvl)] })], [mk('E1'), mk('E2'), mk('E3')], null, { seed: 's9', maxRounds: 3 });
+      const hits = (r.log || []).filter((e) => e.attacker === 'Hero' && e.damage > 0 && e.skillName === 'Strike');
+      return new Set(hits.map((e) => e.target)).size;
+    };
+    assert.ok(targetsHitBySkill(9) > targetsHitBySkill(8), `9-й уровень должен задевать больше целей: ${targetsHitBySkill(9)} против ${targetsHitBySkill(8)}`);
   });
 
   it('мягкая ветка (хил, длительность) растёт медленнее силовой', () => {

@@ -17,7 +17,7 @@ const BOSS = {
   dossier: {
     weakTo: 'mage', weakToBonusPct: 35,
     counteredBy: null, counterBonusPct: 18,
-    strongAgainst: 'cavalry',
+    strongAgainst: 'attacker',
     role: 'tank', element: 'dark', defensePct: 30,
     skills: [
       { name: 'Всепоглощающий укус', nameKey: 'worldBoss.skill.varkhan_bite', desc: 'Тяжёлый удар по одному бойцу, поглощает его защиту.', damagePct: 100, cooldown: 3, tags: ['curse'] },
@@ -28,9 +28,9 @@ const BOSS = {
 };
 
 const UPCOMING = [
-  { date: '2026-08-12', id: 'morvella_blood_eclipse', nameKey: 'worldBoss.name.morvella_blood_eclipse', name: 'Морвелла, Кровавое Затмение', art: '/images/monsters/world-boss/morvella_blood_eclipse.webp', weakTo: 'assassin', role: 'mage', element: 'blood' },
-  { date: '2026-08-13', id: 'tharos_abyssal_leviathan', nameKey: 'worldBoss.name.tharos_abyssal_leviathan', name: 'Тарос, Левиафан Бездны', art: '/images/monsters/world-boss/tharos_abyssal_leviathan.webp', weakTo: 'archer', role: 'cavalry', element: 'ice' },
-  { date: '2026-08-14', id: 'gravemaw_colossus_prime', nameKey: 'worldBoss.name.gravemaw_colossus_prime', name: 'Первородный Колосс Могильной Пасти', art: '/images/monsters/world-boss/gravemaw_colossus_prime.webp', weakTo: 'cavalry', role: 'tank', element: 'earth' },
+  { date: '2026-08-12', id: 'morvella_blood_eclipse', nameKey: 'worldBoss.name.morvella_blood_eclipse', name: 'Морвелла, Кровавое Затмение', art: '/images/monsters/world-boss/morvella_blood_eclipse.webp', weakTo: 'attacker', role: 'mage', element: 'blood' },
+  { date: '2026-08-13', id: 'tharos_abyssal_leviathan', nameKey: 'worldBoss.name.tharos_abyssal_leviathan', name: 'Тарос, Левиафан Бездны', art: '/images/monsters/world-boss/tharos_abyssal_leviathan.webp', weakTo: 'tank', role: 'attacker', element: 'ice' },
+  { date: '2026-08-14', id: 'gravemaw_colossus_prime', nameKey: 'worldBoss.name.gravemaw_colossus_prime', name: 'Первородный Колосс Могильной Пасти', art: '/images/monsters/world-boss/gravemaw_colossus_prime.webp', weakTo: 'mage', role: 'tank', element: 'earth' },
 ];
 
 export default function WorldBossDossierStand() {

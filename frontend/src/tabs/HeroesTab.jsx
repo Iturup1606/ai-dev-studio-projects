@@ -38,7 +38,7 @@ import {
 } from '../utils/heroDisplay';
 import {
   skillStatChips, formatSkillStatsLine, skillNextLevelHint, skillTaxonomy,
-  SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL,
+  SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_SPLASH2_LEVEL,
 } from '../utils/skillStats';
 import { heroSkillText } from '../utils/heroSkillText';
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
@@ -147,12 +147,14 @@ export function CodexDetail({ hero, onClose, owned = true }) {
                 if (!syn) return <p>{t('heroes.synergyEmpty')}</p>;
                 return (
                   <>
-                    <p><b>{t('heroes.synClass')}</b> {syn.classKey ? t(syn.classKey) : hero.class}{hero.role ? ` (${hero.role})` : ''}</p>
-                    {hero.combatRole && (
-                      <p><b>{t('heroes.synCombatRole')}</b> {t(`synergy.class.${hero.combatRole}`)}</p>
-                    )}
+                    {/* Одна роль — класс игры. Раньше рядом стояли «(Attacker)» и
+                        «Боевая роль: Конница/Лучник» — внутренний стиль атакера,
+                        которого игрок как класса не видит нигде. */}
+                    <p><b>{t('heroes.synClass')}</b> {syn.classKey ? t(syn.classKey) : hero.class}</p>
                     <p><b>{t('heroes.synStrength')}</b> {syn.strengthKey ? t(syn.strengthKey) : syn.strength}</p>
-                    <p><b>{t('heroes.synPairs')}</b> {(syn.pairKeys ? syn.pairKeys.map((k) => t(`synergy.class.${k}`)) : syn.pairsWith).join(', ')}</p>
+                    {(syn.pairKeys || syn.pairsWith || []).length > 0 && (
+                      <p><b>{t('heroes.synPairs')}</b> {(syn.pairKeys ? syn.pairKeys.map((k) => t(`synergy.class.${k}`)) : syn.pairsWith).join(', ')}</p>
+                    )}
                     <p><b>{t('heroes.synTip')}</b> {syn.tipKey ? t(syn.tipKey) : syn.tip}</p>
                   </>
                 );
@@ -615,6 +617,18 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                               })()}
                               {lv === SKILL_SPLASH_LEVEL && (
                                 <span className="skill-levels__badge skill-levels__badge--perk">{t('heroes.skillPerkSplash')}</span>
+                              )}
+                              {lv === SKILL_COOLDOWN2_LEVEL && (() => {
+                                // Второе укорочение КД: движок режет ещё ход, но не ниже 2 раундов.
+                                const baseCd = Math.max(0, Math.round(Number(s.cooldown) || 0));
+                                return (
+                                  <span className="skill-levels__badge skill-levels__badge--perk">
+                                    {t('heroes.skillPerkCooldown', { from: Math.max(2, baseCd - 1), to: Math.max(2, baseCd - 2) })}
+                                  </span>
+                                );
+                              })()}
+                              {lv === SKILL_SPLASH2_LEVEL && (
+                                <span className="skill-levels__badge skill-levels__badge--perk">{t('heroes.skillPerkThirdTarget')}</span>
                               )}
                               {isCurrent && (
                                 <span className="skill-levels__badge skill-levels__badge--current">{t('heroes.skillLevelCurrent')}</span>
