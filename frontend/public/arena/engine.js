@@ -1,5 +1,6 @@
 import { ROSTER, BACKGROUNDS, VFX, HERO_CLASS, CLASS_META } from './heroes.js';
 import { SHEET_FIT } from './sheet-fit.js';
+import { sheetGeom, frameDrawRect } from './sheet-geom.js';
 
 // ── Telegram WebApp + API ──
 const TG = window.Telegram?.WebApp;
@@ -435,11 +436,12 @@ function measureFootPad(h) {
   const img = sh && IMG[sh.src];
   if (!img || h.id in FOOT_PAD) return;
   try {
-    const cw = img.width / sh.cols, ch = img.height / sh.rows;
+    // первый кадр в полном логическом размере (у обрезанного листа — ячейка на своём смещении)
+    const fg = sheetGeom(sh, img);
     const c = document.createElement('canvas');
-    c.width = Math.round(cw); c.height = Math.round(ch);
+    c.width = Math.round(fg.fw); c.height = Math.round(fg.fh);
     const g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0, cw, ch, 0, 0, c.width, c.height);
+    g.drawImage(img, 0, 0, fg.cw, fg.ch, fg.ox, fg.oy, fg.cw, fg.ch);
     const scan = Math.min(c.height, 90);
     const d = g.getImageData(0, c.height - scan, c.width, scan).data;
     for (let y = scan - 1; y >= 0; y--) {
@@ -1503,9 +1505,7 @@ function drawLavas() {
 // рисует один кадр спрайт-листа. frac 0..1 -> номер кадра. blend='lighter' для аддитивного свечения.
 function drawSheetFrame(sheet, x, y, size, frac, rot, alpha, blend) {
   const img = sheet && (sheet.img || IMG[sheet.src]); if (!img) return false;
-  const cw = img.width / sheet.cols, ch = img.height / sheet.rows;
   const fr = Math.max(0, Math.min(sheet.frames - 1, Math.floor(frac * sheet.frames)));
-  const sx0 = (fr % sheet.cols) * cw, sy0 = Math.floor(fr / sheet.cols) * ch;
   ctx.save();
   if (blend) ctx.globalCompositeOperation = blend;
   ctx.globalAlpha = alpha == null ? 1 : alpha;
@@ -1513,7 +1513,8 @@ function drawSheetFrame(sheet, x, y, size, frac, rot, alpha, blend) {
   if (rot) ctx.rotate(rot);
   // отступ 1px внутрь кадра: у листов эффектов (fireball/ice) содержимое подходит
   // к краю на 2px, и при увеличении в шар затягивало кусок соседнего кадра
-  ctx.drawImage(img, sx0 + 1, sy0 + 1, cw - 2, ch - 2, -size / 2, -size / 2, size, size);
+  const r = frameDrawRect(sheet, img, fr, 1, -size / 2, -size / 2, size, size);
+  ctx.drawImage(img, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
   ctx.restore();
   return true;
 }
@@ -3379,9 +3380,9 @@ function drawUnit(u) {
   if (u.hurt > 0) ctx.translate((Math.random() - .5) * 6, 0);
 
   if (img && sheet) {
-    const cw = img.width / sheet.cols, ch = img.height / sheet.rows;
-    const f = sheetFrame;
-    const cx = (f % sheet.cols) * cw, cy = Math.floor(f / sheet.cols) * ch;
+    // cw×ch — ИСХОДНЫЙ кадр листа: у обрезанных листов (crop) раскладка считается
+    // по нему, а рисуется только ячейка обрезки на своём месте (sheet-geom.js)
+    const { fw: cw, fh: ch } = sheetGeom(sheet, img);
     // Габариты листа из sheet-fit.js: k — осторожная поправка размера (лист атаки
     // нарисован мельче стойки), bottom — линия ног, cx — центр тела. Позы вроде
     // прыжка-приседа не трогаются: там замеры расходятся и k = 1.
@@ -3391,12 +3392,13 @@ function drawUnit(u) {
     const foot = (fit ? (ch - fit.bottom) : (FOOT_PAD[u.def.id] == null ? 17 : FOOT_PAD[u.def.id])) * sc;
     const offCx = fit ? (fit.cx - cw / 2) * sc : 0;   // центр тела на позицию героя
     // полпикселя внутрь: без этого при увеличении в кадр затягивает соседний кадр листа
-    ctx.drawImage(img, cx + 0.5, cy + 0.5, cw - 1, ch - 1, -dw / 2 - offCx, -dh + foot, dw, dh);
+    const r = frameDrawRect(sheet, img, sheetFrame, 0.5, -dw / 2 - offCx, -dh + foot, dw, dh);
+    ctx.drawImage(img, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
     if (u.flash > 0) {
       // светлеет только персонаж (прозрачные области ничего не добавляют — фон не белим)
       ctx.globalCompositeOperation = 'lighter';
       ctx.globalAlpha = u.alpha * Math.min(1, u.flash * 2);
-      ctx.drawImage(img, cx + 0.5, cy + 0.5, cw - 1, ch - 1, -dw / 2 - offCx, -dh + foot, dw, dh);
+      ctx.drawImage(img, r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = u.alpha;
     }
