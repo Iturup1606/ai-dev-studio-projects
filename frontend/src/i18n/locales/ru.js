@@ -3111,6 +3111,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       empty: 'Соперников пока нет — попробуйте позже.',
       myRating: 'Ваш рейтинг',
       power: 'сила',
+      mySquadPower: 'сила отряда',
+      defensePower: 'сила защиты',
       winLoss: '{wins}П / {losses}П',
       attack: 'Атаковать',
       blocked: 'Недоступен',

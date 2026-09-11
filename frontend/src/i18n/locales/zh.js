@@ -3098,6 +3098,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       empty: '暂时没有对手——请稍后再试。',
       myRating: '你的评级',
       power: '战力',
+      mySquadPower: '队伍战力',
+      defensePower: '防守战力',
       winLoss: '{wins}胜 / {losses}负',
       attack: '攻击',
       blocked: '不可用',

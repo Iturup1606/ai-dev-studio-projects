@@ -1017,9 +1017,17 @@ function estimateBattlerPower(f) {
   const usesInt = powerUsesInt(s, f.role);
   const primary = usesInt ? (s.int || 0) : (s.str || 0);
   const secondary = usesInt ? (s.str || 0) : (s.int || 0);
+  // Живучесть сверх эталона (2.1.x): казармы, замок, строка «Здоровье», стихия,
+  // строй, черты мификов. Раньше мощь читала только sta, а maxHp не видела
+  // вовсе — прибавки HP бой выигрывали, а в числе мощи не появлялись. Лишнее HP
+  // переводится в «эквивалент sta» (powerHpPerSta — боевое HP за единицу sta).
+  // Эталон ставит heroToBattler; у врагов PvE его нет — их мощь не меняется.
+  const hpExtraSta = (f.powerRefHp > 0 && f.powerHpPerSta > 0 && f.maxHp > 0)
+    ? Math.max(-0.5 * (s.sta || 0), (f.maxHp - f.powerRefHp) / f.powerHpPerSta)
+    : 0;
   const statCore = primary * 2.2
     + secondary * 1.4
-    + (s.sta || 0) * 1.0
+    + ((s.sta || 0) + hpExtraSta) * 1.0
     + (s.agi || 0) * 0.9
     + (s.acc || 0) * 1.0;
   const core = statCore * (1 + skillsPowerFactor(f));
@@ -3022,6 +3030,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     if (action.type === 'aoe') {
       const behavior = resolveSkillBehavior(action.skill);
+      // Само/командные баффы AoE-навыка (щит, провокация, +атака, укреп): power/
+      // hybrid-ветки их применяют, а площадная — нет, и «Challenge» не провоцировал,
+      // «щит себе» у Everflame не появлялся. Применяем тем же путём, что и удары.
+      const aoeGuard = applyGuardBuffsIfNeeded(action.skill);
+      if (aoeGuard?.applied?.length) logBuffAction(action.skill, aoeGuard.applied);
       const actionMult = skillDamageMultiplier(action.skill, 0.65, fighter) * skillLevelScale(action.skill, SKILL_STEP_HERO);
       const hitKind = (action.skill?.slot === 4) ? 'ultimate' : 'aoe';
       const strikeAll = (targets) => {

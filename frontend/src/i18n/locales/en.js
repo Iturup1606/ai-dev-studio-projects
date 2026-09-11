@@ -3100,6 +3100,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       empty: 'No opponents yet — try again later.',
       myRating: 'Your rating',
       power: 'power',
+      mySquadPower: 'squad power',
+      defensePower: 'defense power',
       winLoss: '{wins}W / {losses}L',
       attack: 'Attack',
       blocked: 'Unavailable',

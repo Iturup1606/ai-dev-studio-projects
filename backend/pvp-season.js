@@ -323,12 +323,21 @@ function applyPvpSeasonOutcome(user, { won, opponentId, opponentRating, userRati
   };
 }
 
-function pickPvpOpponent(userId, users, heroPowerFn) {
+// Сила и герои на арене — у ОТРЯДОВ, что выйдут в бой: heroPowerFn(user, side)
+// получает 'attack' для игрока (боевой отряд) и 'defense' для соперника
+// (защитный отряд, он обороняет город). squadHeroesFn(opp) — герои того же
+// защитного отряда для карточки; без него — первые три героя коллекции.
+function cardHeroes(opp, squadHeroesFn) {
+  const list = typeof squadHeroesFn === 'function' ? squadHeroesFn(opp) : null;
+  return (Array.isArray(list) && list.length ? list : (opp.heroes || [])).slice(0, 3);
+}
+
+function pickPvpOpponent(userId, users, heroPowerFn, { squadHeroesFn } = {}) {
   const user = users[userId];
   if (!user) return null;
   ensurePvpSeasonUser(user);
   const myRating = user.arenaRating || DEFAULT_RATING;
-  const myPower = Math.max(1, heroPowerFn(user));
+  const myPower = Math.max(1, heroPowerFn(user, 'attack'));
 
   const candidates = Object.values(users)
     .filter((u) => u.id !== userId && (u.heroes || []).length > 0)
@@ -336,7 +345,7 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
       // Чужие профили в read-only подборе не мутируем — их сброс сделает ролловер при входе.
       ensurePvpSeasonUser(u, { applySeasonReset: false });
       const rating = u.arenaRating || DEFAULT_RATING;
-      const power = heroPowerFn(u);
+      const power = heroPowerFn(u, 'defense');
       const powerRatio = power / myPower;
       return {
         user: u,
@@ -367,7 +376,7 @@ function pickPvpOpponent(userId, users, heroPowerFn) {
       opponentRating: pick.rating,
       power: pick.power,
       matchQuality,
-      heroes: opp.heroes.slice(0, 3).map((h) => ({
+      heroes: cardHeroes(opp, squadHeroesFn).map((h) => ({
         name: h.name,
         templateId: h.templateId,
         level: h.level,
@@ -411,7 +420,7 @@ function opponentBlockReason(/* powerRatio, ratingDist */) {
   return null;
 }
 
-function opponentCard(opp, myPower) {
+function opponentCard(opp, myPower, squadHeroesFn = null) {
   // Карточка чужого игрока — read-only: сезонный сброс здесь не применяем.
   ensurePvpSeasonUser(opp, { applySeasonReset: false });
   const rating = opp.arenaRating || DEFAULT_RATING;
@@ -425,7 +434,7 @@ function opponentCard(opp, myPower) {
     lordAvatarTemplateId: effectiveLordAvatarId(opp),
     wins: opp.seasonPvpWins || 0,
     losses: opp.seasonPvpLosses || 0,
-    heroes: (opp.heroes || []).slice(0, 3).map((h) => ({
+    heroes: cardHeroes(opp, squadHeroesFn).map((h) => ({
       name: h.name,
       templateId: h.templateId,
       level: h.level,
@@ -438,13 +447,13 @@ function opponentCard(opp, myPower) {
 // Сколько соперников показывать по каждую сторону рейтинга (выше/ниже игрока).
 const PVP_LIST_PER_SIDE = 10;
 
-function listPvpOpponents(userId, users, heroPowerFn, { limit } = {}) {
+function listPvpOpponents(userId, users, heroPowerFn, { limit, squadHeroesFn } = {}) {
   const { isTestAccount } = require('./guest-auth');
   const user = users[userId];
   if (!user) return { myRating: DEFAULT_RATING, myPower: 0, opponents: [] };
   ensurePvpSeasonUser(user);
   const myRating = user.arenaRating || DEFAULT_RATING;
-  const myPower = Math.max(1, heroPowerFn(user));
+  const myPower = Math.max(1, heroPowerFn(user, 'attack'));
   // По запросу: список = 10 соперников ВЫШЕ по рейтингу + 10 НИЖЕ (ближайшие
   // соседи по очкам). limit (если задан) делится поровну на обе стороны.
   const perSide = limit ? Math.max(1, Math.floor(limit / 2)) : PVP_LIST_PER_SIDE;
@@ -452,9 +461,9 @@ function listPvpOpponents(userId, users, heroPowerFn, { limit } = {}) {
   const all = Object.values(users)
     .filter((u) => u.id !== userId && (u.heroes || []).length > 0 && !isTestAccount(u.id))
     .map((u) => {
-      const power = heroPowerFn(u);
+      const power = heroPowerFn(u, 'defense');
       const powerRatio = power / myPower;
-      const { _myPower, ...card } = opponentCard(u, myPower);
+      const { _myPower, ...card } = opponentCard(u, myPower, squadHeroesFn);
       const ratingDist = Math.abs(card.opponentRating - myRating);
       const blockedReason = opponentBlockReason(powerRatio, ratingDist);
       return {
@@ -497,18 +506,18 @@ function listPvpOpponents(userId, users, heroPowerFn, { limit } = {}) {
 }
 
 /** Превью конкретного соперника для сессии боя (или null, если бить нельзя). */
-function previewPvpOpponent(userId, opponentId, users, heroPowerFn) {
+function previewPvpOpponent(userId, opponentId, users, heroPowerFn, { squadHeroesFn } = {}) {
   const user = users[userId];
   const opp = users[opponentId];
   if (!user || !opp || opp.id === userId || !(opp.heroes || []).length) return null;
   ensurePvpSeasonUser(user);
   const myRating = user.arenaRating || DEFAULT_RATING;
-  const myPower = Math.max(1, heroPowerFn(user));
-  const power = heroPowerFn(opp);
+  const myPower = Math.max(1, heroPowerFn(user, 'attack'));
+  const power = heroPowerFn(opp, 'defense');
   const ratingDist = Math.abs((opp.arenaRating || DEFAULT_RATING) - myRating);
   if (opponentBlockReason(power / myPower, ratingDist)) return null;
 
-  const { _myPower, seasonPoints, tier, lordAvatarTemplateId, wins, losses, ...base } = opponentCard(opp, myPower);
+  const { _myPower, seasonPoints, tier, lordAvatarTemplateId, wins, losses, ...base } = opponentCard(opp, myPower, squadHeroesFn);
   const dist = Math.abs(base.opponentRating - myRating);
   return {
     ...base,

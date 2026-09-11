@@ -28,6 +28,9 @@ const SOURCES = [
   path.join(__dirname, '..', 'shared', 'heroes-config.json'),
   path.join(__dirname, 'hero-power.js'),
   path.join(__dirname, 'hero-stats.js'),
+  // Сама формула мощи (estimateBattlerPower) живёт здесь: без этого файла
+  // правка мощи (2.1.x: живучесть в мощи) не пересчитывала рейтинг.
+  path.join(__dirname, 'combat-engine.js'),
 ];
 
 let cached = null;

@@ -379,7 +379,7 @@ const { orderByFormation, applyFormation } = require('./formation');
 const {
   applySquadElementBonus, SAME_ELEMENT_BONUS, applyMythicRivalry, mythicCount, MYTHIC_RIVALRY_HP_PENALTY,
 } = require('./combat-engine');
-const { publicDefenseSquad, updateDefenseSquad } = require('./defense-squad');
+const { publicDefenseSquad, updateDefenseSquad, resolveDefenders } = require('./defense-squad');
 const { touchStreak, streakMultiplier, publicStreak, pendingMilestone, markMilestone } = require('./daily-streak');
 const { publicWeeklyGoals, weeklyProgress, claimWeeklyGoal, ensureWeeklyGoals } = require('./weekly-goals');
 const GAME_CONFIG_VERSION = 'cfg-v4';
@@ -2431,6 +2431,13 @@ function heroToBattler(h, kazarmaLvl, user = null) {
   const maxHp = Math.round(
     heroMaxHp(h, kazarmaLvl, user) * traitBonus.maxHpMult * balanceMods.hpMult * BATTLE_HP_MULT,
   ) + healthBonusBattleExtra(h.statLevels, BATTLE_HP_MULT);
+  // Эталон живучести для мощи: боевое HP, которое дал бы этот же sta без казарм,
+  // строки «Здоровье», черт мификов и прочих множителей. estimateBattlerPower
+  // доплачивает мощь за всё, что сверх эталона (замок, стихия, строй тоже),
+  // переводя лишнее HP в «эквивалент sta». Врагам PvE эталон не ставится — их
+  // мощь и калибровка башни прежние.
+  const powerHpPerSta = HP_PER_STA * 1.05 * BATTLE_HP_MULT;
+  const powerRefHp = Math.round((stats.sta * HP_PER_STA + 600 * HERO_STAT_SCALE) * 1.05 * BATTLE_HP_MULT);
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,
@@ -2442,6 +2449,8 @@ function heroToBattler(h, kazarmaLvl, user = null) {
     stats,
     maxHp,
     hp,
+    powerRefHp,
+    powerHpPerSta,
     mythicTraitKey,
     mythicTrait: h.mythicTrait || HERO_MYTHIC_TRAIT_BY_ID[h.templateId] || null,
     statBonuses: {
@@ -3387,6 +3396,35 @@ function squadPowerFor(user, uids) {
   return calcHeroPower(teamUser, (h) => statsAtLevel(h, user), getEquippedItems);
 }
 
+// ── Сила отряда на арене (2.1.x) ──
+// Арена показывает силу ТЕХ героев, что реально выйдут в бой: у себя — боевой
+// отряд (им нападаешь), у соперника — ЗАЩИТНЫЙ (он обороняет город, см.
+// routes/battle.js). Считается боевым путём с isPvp:true — как сам бой: бонус
+// арены входит, VIP (в PvP выключен) — нет. Раньше и у себя, и у соперника шла
+// heroPower (боевой отряд, isPvp:false): у обороны мог стоять совсем другой
+// состав, а VIP раздувал число, которого на арене нет.
+function pvpSquadUids(user, side = 'attack') {
+  const battle = resolveBattleTeamUids(user);
+  return side === 'defense' ? resolveDefenders(user, battle) : battle;
+}
+
+function pvpSquadPower(user, side = 'attack') {
+  const ids = pvpSquadUids(user, side);
+  if (!ids.length) return heroPower(user);
+  try {
+    const built = buildPlayerBattleTeam(user, { isPvp: true, heroUids: ids });
+    if (built.ok) return Math.round(teamPowerSum(built.team));
+  } catch { /* неполный профиль — базовый расчёт ниже */ }
+  return squadPowerFor(user, ids);
+}
+
+/** Герои отряда для карточки соперника — те же, что выйдут в бой. */
+function pvpSquadHeroes(user, side = 'defense') {
+  const byUid = new Map((user?.heroes || []).map((h) => [h.uid, h]));
+  const list = pvpSquadUids(user, side).map((id) => byUid.get(id)).filter(Boolean);
+  return list.length ? list : (user?.heroes || []).slice(0, 3);
+}
+
 function userPowerBreakdown(user) {
   return computeUserPower(user, (h) => statsAtLevel(h, user), getEquippedItems);
 }
@@ -3911,7 +3949,7 @@ function publicState(user, { lite = false } = {}) {
 // Арена/PvP показывает ПОЛНУЮ мощь игрока (весь ростер + экипировка + синергия +
 // бонусы витрины) — heroPower, как главная и рейтинг. Единое число везде.
 function pickPvpOpponent(userId) {
-  return pickPvpOpponentSeason(userId, users, heroPower);
+  return pickPvpOpponentSeason(userId, users, pvpSquadPower, { squadHeroesFn: pvpSquadHeroes });
 }
 
 // 1.6.0: /api/battle/pvp-opponents считал heroPower для ВСЕХ игроков на каждый
@@ -3935,15 +3973,18 @@ function sweepPvpPowerCache(now) {
     pvpPowerCache.delete(id);
   }
 }
-function heroPowerCached(user) {
-  if (!user?.id) return heroPower(user);
+// side: 'attack' — боевой отряд игрока, 'defense' — защитный отряд соперника
+// (см. pvpSquadPower). Кэш раздельный: у одного игрока это два разных числа.
+function heroPowerCached(user, side = 'attack') {
+  if (!user?.id) return pvpSquadPower(user, side);
+  const key = `${user.id}|${side}`;
   const stamp = user.updatedAt || user._savedAt || 0;
   const now = Date.now();
-  const hit = pvpPowerCache.get(user.id);
+  const hit = pvpPowerCache.get(key);
   if (hit && hit.stamp === stamp && now - hit.at < PVP_POWER_CACHE_TTL_MS) return hit.power;
-  const power = heroPower(user);
+  const power = pvpSquadPower(user, side);
   if (pvpPowerCache.size >= PVP_POWER_CACHE_MAX) sweepPvpPowerCache(now);
-  pvpPowerCache.set(user.id, { power, at: now, stamp });
+  pvpPowerCache.set(key, { power, at: now, stamp });
   return power;
 }
 
@@ -3966,7 +4007,7 @@ async function listPvpOpponents(userId, opts) {
     if (neighbours) {
       const pool = { [userId]: me };
       for (const u of neighbours) pool[u.id] = users[u.id] || u;
-      return listPvpOpponentsSeason(userId, pool, heroPowerCached, opts);
+      return listPvpOpponentsSeason(userId, pool, heroPowerCached, { ...opts, squadHeroesFn: pvpSquadHeroes });
     }
   }
   // Фолбэк (ZSET пуст/недоступен): прежний путь по снапшоту KV.
@@ -3977,11 +4018,11 @@ async function listPvpOpponents(userId, opts) {
       if (kv) allUsers = { ...kv, ...users }; // in-memory (свежее) поверх KV-снапшота
     } catch { /* fallback — in-memory */ }
   }
-  return listPvpOpponentsSeason(userId, allUsers, heroPowerCached, opts);
+  return listPvpOpponentsSeason(userId, allUsers, heroPowerCached, { ...opts, squadHeroesFn: pvpSquadHeroes });
 }
 
 function previewPvpOpponent(userId, opponentId) {
-  return previewPvpOpponentSeason(userId, opponentId, users, heroPower);
+  return previewPvpOpponentSeason(userId, opponentId, users, pvpSquadPower, { squadHeroesFn: pvpSquadHeroes });
 }
 
 function addHeroToUser(user, template) {
