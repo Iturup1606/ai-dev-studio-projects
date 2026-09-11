@@ -623,7 +623,7 @@ export const ROSTER = [
     passive: { id: 'berserk', icon: 'assets/skills/frc_roar.webp', name: 'Blazing Fury', desc: '+25% damage when below 50% HP' },
     abilities: [
       { id: 'cin_fist', icon: 'assets/skills/emb_slash.webp', name: 'Ember Fist', cd: 2, anim: 'attack', target: 'one', mult: 2.03, vfx: 'melee', onHit: [{ st: 'burn', n: 3 }] },
-      { id: 'cin_charge', icon: 'assets/skills/hel_bless.webp', name: 'Second Wind', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
+      { id: 'cin_charge', icon: 'assets/skills/hel_bless.webp', name: 'Second Wind', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'regen', n: 2 }] },
       { id: 'cin_rampage', icon: 'assets/skills/inf_hellstorm.webp', name: 'Cinder Rampage', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.03, vfx: 'firewhirl', onHit: [{ st: 'burn', n: 3 }] },
     ],
     sheets: {
@@ -654,7 +654,7 @@ export const ROSTER = [
     abilities: [
       { id: 'bra_slam', icon: 'assets/skills/ss_smash.webp', name: 'Ram Slam', cd: 2, anim: 'attack', target: 'one', mult: 1.15, vfx: 'melee', onHit: [{ st: 'stun', n: 1 }] },
       { id: 'bra_bulwark', icon: 'assets/skills/lh_aegis.webp', name: 'Bastion', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, shield: 0.2, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'bra_quake', icon: 'assets/skills/ss_quake.webp', name: 'Quaking Guard', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.2, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }, { st: 'slow', n: 2 }] },
+      { id: 'bra_quake', icon: 'assets/skills/ss_quake.webp', name: 'Quaking Guard', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.2, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }, { st: 'taunt', n: 2, self: true }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/brassram_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [50, 176, 262, 219], frameW: 400, frameH: 400 },
@@ -695,7 +695,7 @@ export const ROSTER = [
   {
     id: 'stonehoof', name: 'Stonehoof Axeman', side: 'left', role: 'melee', rarity: 'rare', bench: true,
     hp: 17000, atk: 500, spd: 0.9, portrait: 'assets/card/stonehoof.webp', card: 'assets/card/stonehoof.webp',
-    passive: { id: 'warcry', icon: 'assets/skills/gh_roar.webp', name: 'War Cry', desc: 'All allies deal +8% damage' },
+    passive: { id: 'guardian', icon: 'assets/skills/gh_roar.webp', name: 'Bedrock Hide', desc: 'Takes 15% less damage' },
     abilities: [
       { id: 'sto_cleave', icon: 'assets/skills/gh_cleave.webp', name: 'Axe Cleave', cd: 2, anim: 'attack', target: 'two', mult: 1.69, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'sto_pound', icon: 'assets/skills/ree_ward.webp', name: 'Stoneward', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
@@ -740,7 +740,7 @@ export const ROSTER = [
   {
     id: 'stormstone', name: 'Stormstone Golem', side: 'right', role: 'melee', rarity: 'rare', bench: true,
     hp: 20000, atk: 400, spd: 0.8, portrait: 'assets/card/stormstone.webp', card: 'assets/card/stormstone.webp',
-    passive: { id: 'ironshell', icon: 'assets/skills/guardian.webp', name: 'Stone Hide', desc: 'Takes 10% less damage' },
+    passive: { id: 'static', icon: 'assets/skills/guardian.webp', name: 'Storm Charge', desc: '+30% damage to stunned/slowed targets' },
     abilities: [
       { id: 'stm_fist', icon: 'assets/skills/ss_smash.webp', name: 'Stone Fist', cd: 2, anim: 'attack', target: 'one', mult: 1.15, vfx: 'melee', onHit: [{ st: 'stun', n: 1 }] },
       { id: 'stm_ward', icon: 'assets/skills/lh_aegis.webp', name: 'Granite Ward', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
