@@ -10,9 +10,12 @@ import { HeroDetailCard, HeroGearSheet, estimateHeroPower } from './HeroCard';
 import HeroesTab from '../tabs/HeroesTab';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 import { I18nProvider } from '../i18n';
+import ru from '../i18n/locales/ru';
 import { InfoProvider } from '../components/InfoTooltip';
 
 const catalogHero = HEROES_CATALOG[0];
+// Тесты рендерят в ru: имя героя на экране — из словаря heroName.
+const heroName = ru.heroName[catalogHero.templateId];
 
 function makeOwnedHero(overrides = {}) {
   return {
@@ -139,7 +142,7 @@ describe('HeroesTab · экипировка героя (флоу с api)', () =>
   async function openDetail() {
     // WIP 04.09: карточка кодекса — ArenaHeroCard (div.ba-card без role=
     // "button"); открываем деталь кликом по карточке с именем героя (.cname).
-    const nameEl = await screen.findByText(catalogHero.name, { selector: '.cname' });
+    const nameEl = await screen.findByText(heroName, { selector: '.cname' });
     fireEvent.click(nameEl.closest('.ba-card'));
     await screen.findByTestId('gear-slot-weapon');
   }

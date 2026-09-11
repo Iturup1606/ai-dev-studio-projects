@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { api } from '../../utils/api.js';
+import { heroDisplayName } from '../../utils/heroName';
 import PlayerAvatar from '../PlayerAvatar';
 import { CHANNEL_ICON, UI_ICON } from './vestnikAssets';
 
@@ -54,7 +55,7 @@ function PlayerProfileSheet({ profile, onClose, t }) {
                 <span className="vs-profile__slot">
                   {i === 0 ? t('heroes.line.front') : t('heroes.line.back')}
                 </span>
-                <b>{h.name}</b>
+                <b>{heroDisplayName(t, h)}</b>
                 <em>{t('common.lvlShort', { n: h.level })} · {'★'.repeat(h.stars)}</em>
               </div>
             ))}
@@ -325,10 +326,11 @@ export default function VestnikChat({ userId, allianceId, pinned, onOpenPinned, 
               // Фразу собираем на клиенте из структуры, чтобы она читалась на
               // языке игрока; m.text остаётся запасным вариантом.
               if (m.event === 'hero_drop') {
-                // Имена героев в игре везде английские (отдельного словаря нет),
-                // локализуется только сама фраза.
+                // Имя героя — по templateId из словаря heroName (фолбэк — heroName
+                // из сообщения), чтобы и фраза, и герой читались на языке игрока.
                 const key = `vestnik.chat.drop.${m.rarity}`;
-                const phrase = t(key, { name: m.userName || t('hub.lordDefault'), hero: m.heroName || '' });
+                const hero = heroDisplayName(t, { templateId: m.templateId, name: m.heroName });
+                const phrase = t(key, { name: m.userName || t('hub.lordDefault'), hero });
                 return (
                   <div key={m.id} className={`vs-msg vs-msg--drop vs-msg--drop-${m.rarity}`}>
                     <p className="vs-drop">

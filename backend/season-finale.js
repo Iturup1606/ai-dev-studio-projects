@@ -74,7 +74,8 @@ function attackSeasonFinale(user, teamPower, now = Date.now()) {
     if (hero) {
       hero.stars = Math.min(hero.maxStars || 7, (hero.stars || 1) + 1);
       state.rewardedHeroUid = hero.uid;
-      starReward = { heroUid: hero.uid, heroName: hero.name, stars: hero.stars };
+      // templateId — чтобы клиент показал имя героя на языке игрока (heroName.<id>).
+      starReward = { heroUid: hero.uid, templateId: hero.templateId || null, heroName: hero.name, stars: hero.stars };
     }
   }
   return { ok: true, damage, defeated: state.defeated, starReward, finale: publicSeasonFinale(user, teamPower, now) };

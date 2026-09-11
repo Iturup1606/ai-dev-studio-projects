@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useI18n } from '../i18n';
 import { rarityOf } from '../app/gameUiShared';
 import { heroCodexPortraitSrc } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 
 // ── modals/WelcomeTicketsModal.jsx ──
 export default function WelcomeTicketsModal({ pulls, onDone }) {
@@ -26,6 +27,7 @@ export default function WelcomeTicketsModal({ pulls, onDone }) {
           {pulls.map((hero, i) => {
             const rarity = rarityOf(hero);
             const portrait = heroCodexPortraitSrc(hero);
+            const name = heroDisplayName(t, hero);
             return (
               <button
                 key={i}
@@ -41,9 +43,9 @@ export default function WelcomeTicketsModal({ pulls, onDone }) {
                 ) : (
                   <>
                     <div className="welcome-ticket-portrait">
-                      <img src={portrait} alt={hero.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+                      <img src={portrait} alt={name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
                     </div>
-                    <p className="welcome-ticket-name">{hero.name}</p>
+                    <p className="welcome-ticket-name">{name}</p>
                   </>
                 )}
               </button>

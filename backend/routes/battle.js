@@ -359,6 +359,8 @@ function registerBattleRoutes(app, deps) {
         uid: h.uid,
         name: h.name,
         nameKey: h.nameKey || null,
+        // templateId — клиент показывает имя героя на языке игрока (heroName.<id>).
+        templateId: h.templateId || null,
         level: h.level,
         role: h.role || null,
         rarity: h.rarity || null,

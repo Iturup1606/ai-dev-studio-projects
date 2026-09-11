@@ -18,6 +18,7 @@ import ModalSheet from '../components/ModalSheet';
 import SoonModal from '../components/SoonModal';
 import { EquipCraftReveal } from '../components/EquipCraftReveal';
 import { EQUIP_SELL_GOLD } from '../utils/backpackItems';
+import { heroDisplayName } from '../utils/heroName';
 import ResourceFloatLayer from '../components/ResourceFloatLayer';
 import TabTransition from '../components/TabTransition';
 import BottomNav from '../components/BottomNav';
@@ -93,7 +94,7 @@ export default function GameLayout(props) {
           <p className="sheet-desc">{t('shards.gained', { n: shardResult.gained })}</p>
           {shardResult.unlockedHero ? (
             <p className="sheet-desc" style={{color:'#6fcf97',fontWeight:700}}>
-              {t('shards.unlocked', { name: shardResult.unlockedHero.name })}
+              {t('shards.unlocked', { name: heroDisplayName(t, shardResult.unlockedHero) })}
             </p>
           ) : (
             <>

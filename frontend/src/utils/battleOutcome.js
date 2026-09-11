@@ -1,6 +1,7 @@
 /**
  * Форматирование итога боя (этап 3 — combat polish).
  */
+import { heroDisplayName } from './heroName';
 
 export const BATTLE_RESOURCE_META = [
   { key: 'gold', icon: '🪙', label: 'Золото', labelKey: 'battleReward.gold' },
@@ -293,7 +294,7 @@ export function buildLossReasons(battleResult, context = {}, t, fmt = (n) => Str
         key: 'fallen',
         icon: isHealer ? '🩸' : '🪦',
         head: t(isHealer ? 'battleReport.reasonHealerHead' : 'battleReport.reasonFallenHead', {
-          name: hero?.nameKey ? t(hero.nameKey) : (hero?.name || fallen.target),
+          name: hero ? heroDisplayName(t, hero, fallen.target) : fallen.target,
           round,
         }),
         body: t(isHealer ? 'battleReport.reasonHealerBody' : 'battleReport.reasonFallenBody', {

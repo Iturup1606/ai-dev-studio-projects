@@ -19,6 +19,7 @@ import { api } from '../utils/api.js';
 import { fmt, normalizeAppError } from '../utils/gameFormat';
 import { allianceHitReward } from '../app/gameUiShared';
 import { HEROES_CATALOG, HERO_LOCAL, heroThumbSrc } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 import './AllianceTab.css';
 
 const SiegeBattleScene = lazy(() => import('../components/BattleScene'));
@@ -279,7 +280,7 @@ function AllianceBossPanel({ userId, guild, heroes, battleTeam, squads: squadsPr
                 <img
                   className="squad-card__img"
                   src={heroThumbSrc(h.templateId)}
-                  alt={h.name}
+                  alt={heroDisplayName(t, h)}
                   onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
                 />
                 <span className="squad-card__lvl">{h.level}</span>
@@ -757,7 +758,7 @@ function AllianceWarPanel({ userId, guild, heroes, battleTeam, canManage, onUpda
                   {siegeSquad.map((hero) => (
                     <div key={hero.uid} className="siege-squad__hero">
                       <img src={heroThumbSrc(hero.templateId)} alt="" />
-                      <span>{hero.name}</span>
+                      <span>{heroDisplayName(t, hero)}</span>
                       <small>{t('alliance.lvlShort', { n: hero.level })}</small>
                     </div>
                   ))}

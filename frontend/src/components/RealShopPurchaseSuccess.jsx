@@ -7,6 +7,7 @@ import { formatShopPrice, explorerMainnetTxUrl } from '../utils/solanaPay';
 import { cosmeticDisplay } from '../utils/cosmeticStatus';
 import { useI18n } from '../i18n';
 import { productName, chestName, destinationText } from '../utils/shopText';
+import { heroDisplayName } from '../utils/heroName';
 import './RealShopPurchaseSuccess.css';
 
 function buildGrantedLines(granted, product, locale, t) {
@@ -103,7 +104,7 @@ function buildGrantedLines(granted, product, locale, t) {
     lines.push({
       key: 'epic-hero',
       label: t('shop.success.epicHero'),
-      node: <span className="purchase-success__line-val">{granted.epicHero.name}</span>,
+      node: <span className="purchase-success__line-val">{heroDisplayName(t, granted.epicHero)}</span>,
     });
   }
 

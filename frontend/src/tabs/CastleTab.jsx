@@ -13,6 +13,7 @@ import DisabledCtaHint, {
   altarGoldSummonDisabledReason,
 } from '../components/DisabledCtaHint';
 import { HERO_LOCAL, heroCodexPortraitSrc } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 import { useConfirm } from '../components/ConfirmDialog';
 import IsoTownMap from '../components/IsoTownMap';
 import TabTitleRow from '../components/TabTitleRow';
@@ -678,7 +679,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
                 )}
                 {assignedHero ? (
                   portrait
-                    ? <img src={portrait} alt={assignedHero.name} />
+                    ? <img src={portrait} alt={heroDisplayName(t, assignedHero)} />
                     : <span className="cds-slot-emoji">{local?.element || '⚔️'}</span>
                 ) : (
                   <span className="cds-slot-plus">＋</span>
@@ -687,7 +688,7 @@ export function CastleDisplaySection({ heroes, displaySlots, onAssign, castleLev
 
               {/* Инфо */}
               <p className="cds-slot-name">
-                {assignedHero ? assignedHero.name.split(' ')[0] : (slot.nameKey ? t(slot.nameKey) : slot.name)}
+                {assignedHero ? heroDisplayName(t, assignedHero).split(' ')[0] : (slot.nameKey ? t(slot.nameKey) : slot.name)}
               </p>
               <p className="cds-slot-desc">
                 {assignedHero

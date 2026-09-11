@@ -8,6 +8,7 @@ import EquipSprite from './EquipSprite';
 import { equipImageSrc } from '../utils/backpackItems';
 import { gearOwnerMap, groupByOwner } from '../utils/gearOwners';
 import { heroPortraitUrl } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 
 /**
  * Раздел «Заточка» (2.0.16, переработка по ТЗ владельца).
@@ -206,7 +207,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, e
               {!group.plain && (
                 <p className="forge-owner-group__title">
                   {group.hero
-                    ? t('forge.owner.wornBy', { name: group.hero.name })
+                    ? t('forge.owner.wornBy', { name: heroDisplayName(t, group.hero) })
                     : t('forge.owner.inBackpack')}
                   <span className="forge-owner-group__count">{group.items.length}</span>
                 </p>
@@ -249,7 +250,7 @@ export default function ForgingSection({ userId, resources, ownedIds, recipes, e
                       {/* В режиме «Все» заголовков групп нет, а «надет или лежит» —
                           первое, что нужно знать перед ковкой. Внутри групп имя
                           не повторяем: оно уже стоит заголовком. */}
-                      {!byHero && owner && <span className="forging-pick__owner">{owner.name}</span>}
+                      {!byHero && owner && <span className="forging-pick__owner">{heroDisplayName(t, owner)}</span>}
                       <span className="forging-pick__lvl">{lvl > 0 ? `+${lvl}` : '—'}</span>
                     </button>
                   );

@@ -10,6 +10,7 @@ import { HEROES_CATALOG } from '../data/heroesCatalog';
 import { CODEX_FILTERS } from '../app/gameUiShared';
 import { InfoProvider } from '../components/InfoTooltip';
 import { I18nProvider } from '../i18n';
+import ru from '../i18n/locales/ru';
 
 const sampleHero = HEROES_CATALOG[0];
 
@@ -203,7 +204,8 @@ describe('HeroesTab · отряд по слотам', () => {
     fireEvent.click(document.querySelectorAll('.squad-card--empty')[0]);
     const picker = document.querySelector('.squad-picker');
     const pick = [...picker.querySelectorAll('.squad-picker__hero')]
-      .find((b) => b.textContent.includes(heroes[3].name));
+      // Рендер в ru — имя героя из словаря heroName (фолбэк — name фикстуры).
+      .find((b) => b.textContent.includes(ru.heroName[heroes[3].templateId] || heroes[3].name));
     // WIP 04.09: обёртка .squad-picker__hero — div, кликабельна сама карточка
     // ArenaHeroCard (.ba-card) внутри неё.
     fireEvent.click(pick.querySelector('.ba-card'));

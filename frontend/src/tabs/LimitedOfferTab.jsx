@@ -3,7 +3,8 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { isTG } from '../platform';
 import { assetUrl } from '../utils/imageAssets';
-import { heroCodexPortraitSrc, HEROES_CATALOG } from '../data/heroesCatalog';
+import { heroCodexPortraitSrc } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 import { useMainnetWallet } from '../hooks/useMainnetWallet';
 import { usePaymentCurrency } from '../hooks/usePaymentCurrency';
 import { runRealShopPurchase } from '../utils/realShopPurchase';
@@ -18,7 +19,6 @@ import { rpcProxyUrl } from '../utils/solanaPay';
 import TabTitleRow from '../components/TabTitleRow';
 import './LimitedOfferTab.css';
 
-const HERO_NAME = Object.fromEntries(HEROES_CATALOG.map((h) => [h.templateId, h.name]));
 
 const OFFER_ICON = '/images/ui/offer/limited-offer.svg';
 const CONTEST_ICON = '/images/ui/offer/contest.svg';
@@ -160,7 +160,7 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
 
         <div className="lo-cards">
           {offer.heroes.map((h) => {
-            const name = HERO_NAME[h.heroId] || h.heroId;
+            const name = heroDisplayName(t, h.heroId);
             return (
               <div key={h.productId} className={`lo-card${h.bought ? ' lo-card--bought' : ''}`}>
                 <div className="lo-card__portrait">
@@ -209,7 +209,7 @@ export default function LimitedOfferTab({ userId, onInvite, onUserUpdate }) {
 
           <div className="lo-cards">
             {mythicOffer.heroes.map((h) => {
-              const name = HERO_NAME[h.heroId] || h.heroId;
+              const name = heroDisplayName(t, h.heroId);
               const left = Math.max(0, mythicOffer.purchaseLimit - (h.bought || 0));
               return (
                 <div key={h.productId} className={`lo-card lo-card--mythic${left === 0 ? ' lo-card--bought' : ''}`}>

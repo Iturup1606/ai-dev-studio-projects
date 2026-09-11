@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { useI18n } from '../i18n';
 import { filterBackpackGearGrid, resolveBackpackItemDisplay, CRAFT_MATERIALS, MATERIAL_RARITY_META, BOSS_CHEST_IDS, CHEST_META, EQUIP_SELL_GOLD } from '../utils/backpackItems';
 import { HEROES_CATALOG, HERO_LOCAL, heroCardThumbSrc } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 import EquipSprite from '../components/EquipSprite';
 import { RES_ICON_PATHS, fmt } from '../app/gameUiShared';
 import { uiAsset, materialAsset } from '../utils/imageAssets';
@@ -14,15 +15,9 @@ const BP_FILTERS = ['all', 'upgrade', 'equipped', 'free'];
 
 const heroPortraitSrc = (hero) => heroCardThumbSrc(hero?.templateId || hero);
 
-/**
- * Имя носителя для ленты. Обрезаем МНОГОТОЧИЕМ (в CSS), а не по словам:
- * разбиение давало «Chronarch of the Void» → «Void» и «Widow Matriarch» →
- * «Matriarch», то есть героя было не узнать.
- */
-function heroDisplayName(t, hero) {
-  const local = HERO_LOCAL[hero?.templateId];
-  return (local?.nameKey ? t(local.nameKey) : null) || hero?.name || hero?.templateId || '';
-}
+// Имя носителя для ленты — heroDisplayName (utils/heroName.js). Обрезаем
+// МНОГОТОЧИЕМ (в CSS), а не по словам: разбиение давало «Chronarch of the
+// Void» → «Void» и «Widow Matriarch» → «Matriarch», то есть героя было не узнать.
 
 export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed, backpackItems, materials, heroDust = 0, bloodRubies = 0, craftConfig, resources, equipmentCatalog, equipmentRolls, forgeLevels = {}, heroes = [], onExpand, onUseCrafted, onSell, craftBuffs, userId, onUserUpdate, onError }) {
   const { t } = useI18n();
@@ -240,7 +235,7 @@ export default function BackpackTab({ backpackGrid, backpackSlots, backpackUsed,
                         {item.count > 1 && <span className="backpack-slot__count">×{item.count}</span>}
                         {/* Стрелка апгрейда: сколько мощи добавит лучшему кандидату. */}
                         {upgrade && (
-                          <span className="backpack-slot__upgrade" title={t('backpack.upgradeFor', { hero: upgrade.heroName || '', n: fmt(upgrade.delta) })}>
+                          <span className="backpack-slot__upgrade" title={t('backpack.upgradeFor', { hero: heroDisplayName(t, heroes.find((h) => h?.uid === upgrade.heroUid), upgrade.heroName || ''), n: fmt(upgrade.delta) })}>
                             ▲{fmt(upgrade.delta)}
                           </span>
                         )}

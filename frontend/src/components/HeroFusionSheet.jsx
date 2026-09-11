@@ -3,6 +3,7 @@ import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { normalizeAppError } from '../utils/gameFormat';
 import { heroPortraitUrl } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 import ModalSheet from './ModalSheet';
 import GameButton from './GameButton';
 import './HeroFusionSheet.css';
@@ -120,7 +121,7 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
           <div className={`fusion__cards${enoughCards ? ' is-ok' : ' is-missing'}`}>
             <img src={heroPortraitUrl(hero.templateId)} alt="" aria-hidden />
             <div>
-              <span className="fusion__cardsName">{hero.name}</span>
+              <span className="fusion__cardsName">{heroDisplayName(t, hero)}</span>
               <b className="fusion__cardsCount">{cards.have} / {cards.need}</b>
             </div>
             <span className="fusion__cardsMark" aria-hidden>{enoughCards ? '✓' : '!'}</span>
@@ -145,7 +146,7 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
                 onClick={() => toggleCard(c.templateId, c.count)}
               >
                 <img src={heroPortraitUrl(c.templateId)} alt="" aria-hidden loading="lazy" />
-                <span className="fusion__heroName">{c.name}</span>
+                <span className="fusion__heroName">{heroDisplayName(t, c)}</span>
                 <span className="fusion__cardBadge">×{c.count}</span>
                 {!!pickedCards[c.templateId] && (
                   <span className="fusion__picked" aria-hidden>{pickedCards[c.templateId]}</span>
@@ -160,7 +161,7 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
                 onClick={() => toggle(c.uid)}
               >
                 <img src={heroPortraitUrl(c.templateId)} alt="" aria-hidden loading="lazy" />
-                <span className="fusion__heroName">{c.name}</span>
+                <span className="fusion__heroName">{heroDisplayName(t, c)}</span>
                 {pickedSet.has(c.uid) && <span className="fusion__picked" aria-hidden>✓</span>}
               </button>
             ))}
@@ -182,7 +183,7 @@ export default function HeroFusionSheet({ userId, hero, onClose, onUserUpdate, o
   // пришёл именно за звездой. Модалка осталась для вызова из других мест.
   if (inline) return body;
   return (
-    <ModalSheet title={t('fusion.title', { name: hero.name })} icon="★" onClose={onClose}>
+    <ModalSheet title={t('fusion.title', { name: heroDisplayName(t, hero) })} icon="★" onClose={onClose}>
       {body}
     </ModalSheet>
   );

@@ -9,6 +9,7 @@ import { formatHeroHp, heroMaxHpDisplay } from '../utils/heroDisplay';
 import { EXPERTISE_STAT_ORDER, expertiseStatMeta } from '../utils/expertiseConfig';
 import { RES_ICON_PATHS, fmt } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
+import { heroDisplayName } from '../utils/heroName';
 import './HeroCard.css';
 
 function StarRow({ stars, maxStars }) {
@@ -43,6 +44,7 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
   const portrait = local.portrait || null;
   const rarity = local.rarity || (hero.maxStars > 5 ? 'epic' : 'blue');
   const maxHp = heroMaxHpDisplay(hero);
+  const displayName = heroDisplayName(t, hero);
 
   return (
     <div
@@ -60,7 +62,7 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
       <div className="hero-card-img">
         <LazyImg
           src={heroCardThumbSrc(hero)}
-          alt={hero.name}
+          alt={displayName}
           rootMargin="280px"
           onError={(e) => {
             const img = e.target;
@@ -79,7 +81,7 @@ export default function HeroCard({ hero, onClick, selected, compact, codex, pick
         )}
       </div>
 
-      <div className="hero-card-name">{hero.name}</div>
+      <div className="hero-card-name">{displayName}</div>
 
       {!picker && <StarRow stars={hero.stars} maxStars={hero.maxStars} />}
     </div>
@@ -234,6 +236,7 @@ export function HeroDetailCard({
   const power = estimateHeroPower(hero);
   const stats = hero.stats || hero.base || {};
   const gearBusySlot = gearBusy || null;
+  const displayName = heroDisplayName(t, hero);
 
   return (
     <div className={`hdc hdc-${rarity}`}>
@@ -248,11 +251,11 @@ export function HeroDetailCard({
           <div className={`hdc-art hdc-art-${rarity}`}>
             <img
               src={portrait || heroPortraitUrl(hero.templateId)}
-              alt={hero.name}
+              alt={displayName}
               onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
             />
           </div>
-          <h3 className="hdc-name">{hero.name}</h3>
+          <h3 className="hdc-name">{displayName}</h3>
           <div className="hdc-title-row">
             <StarRow stars={hero.stars} maxStars={hero.maxStars} />
           </div>

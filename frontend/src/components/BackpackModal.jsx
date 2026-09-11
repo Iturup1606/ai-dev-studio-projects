@@ -3,6 +3,7 @@ import GameButton, { useBodyScrollLock } from './GameButton';
 import { InfoTip } from './InfoTooltip';
 import { HEROES_CATALOG, HERO_LOCAL, normalizeHeroRarity } from '../data/heroesCatalog';
 import { useI18n } from '../i18n';
+import { heroDisplayName } from '../utils/heroName';
 
 export default function BackpackModal({ backpack, onClose, onDestroy }) {
   const { t } = useI18n();
@@ -37,7 +38,7 @@ export default function BackpackModal({ backpack, onClose, onDestroy }) {
                   {local.portrait ? <img src={local.portrait} alt="" /> : <span>⚔️</span>}
                 </div>
                 <div className="backpack-row-info">
-                  <p className="backpack-row-name">{catalogHero?.name || tid}</p>
+                  <p className="backpack-row-name">{heroDisplayName(t, catalogHero || tid)}</p>
                   <p className="backpack-row-count">{t('heroCards.cardCount', { n: count })}</p>
                   {/*
                     Что именно даёт разрушение — рядом с картой, а не в кнопке.

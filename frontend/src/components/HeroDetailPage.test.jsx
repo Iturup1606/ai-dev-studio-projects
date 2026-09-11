@@ -12,10 +12,14 @@ import { HEROES_CATALOG } from '../data/heroesCatalog';
 import { formatHeroHp, resolveCombatProfile } from '../utils/heroDisplay';
 import { fmt } from '../utils/gameFormat';
 import { I18nProvider } from '../i18n';
+import ru from '../i18n/locales/ru';
 import { InfoProvider } from '../components/InfoTooltip';
 
 const catalogHero = HEROES_CATALOG[0];
 const catalogHero2 = HEROES_CATALOG[1];
+// Тесты рендерят в ru: имя героя на экране — из словаря heroName, не английское.
+const heroName = ru.heroName[catalogHero.templateId];
+const heroName2 = ru.heroName[catalogHero2.templateId];
 
 function makeOwnedHero(overrides = {}) {
   return {
@@ -94,7 +98,7 @@ describe('HeroDetailPage · layout (референс «Fingers of Twilight»)', 
   it('верх: имя по центру, Lock недоступен, Reborn зовёт onCodex', () => {
     const onCodex = vi.fn();
     wrap(<HeroDetailPage hero={makeOwnedHero()} onCodex={onCodex} />);
-    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero.name);
+    expect(document.querySelector('.hdp-name').textContent).toContain(heroName);
     const lock = screen.getByTestId('hero-lock');
     expect(lock.disabled).toBe(true);
     expect(lock.querySelector('img').getAttribute('src')).toContain('hero-lock.webp');
@@ -350,7 +354,7 @@ describe('HeroesTab · детальная страница (интеграция
       })],
       { onHeroReset },
     );
-    await openDetail(new RegExp(catalogHero.name, 'i'));
+    await openDetail(new RegExp(heroName, 'i'));
     fireEvent.click(screen.getByTestId('hero-reset-level'));
     fireEvent.click(screen.getByTestId('hero-reset-yes-level'));
     await waitFor(() => expect(onHeroReset).toHaveBeenCalledWith('h1', 'level'));
@@ -360,18 +364,18 @@ describe('HeroesTab · детальная страница (интеграция
     const h1 = makeOwnedHero();
     const h2 = { ...makeOwnedHero(), ...catalogHero2, uid: 'h2', templateId: catalogHero2.templateId };
     renderTab([h1, h2]);
-    await openDetail(catalogHero.name);
-    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero.name);
+    await openDetail(heroName);
+    expect(document.querySelector('.hdp-name').textContent).toContain(heroName);
     fireEvent.click(screen.getByTestId('hero-next'));
-    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero2.name);
+    expect(document.querySelector('.hdp-name').textContent).toContain(heroName2);
     fireEvent.click(screen.getByTestId('hero-prev'));
-    expect(document.querySelector('.hdp-name').textContent).toContain(catalogHero.name);
+    expect(document.querySelector('.hdp-name').textContent).toContain(heroName);
   });
 
   it('«Снять всё» последовательно зовёт /api/hero/gear/unequip по надетым слотам', async () => {
     const hero = makeOwnedHero({ gear: { weapon: 'eq_1', helm: null, armor: null, boots: null, ring: 'eq_2' } });
     renderTab([hero]);
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     fireEvent.click(screen.getByTestId('hero-unequip-all'));
     await waitFor(() => {
       expect(api).toHaveBeenCalledWith('/api/hero/gear/unequip', { userId: 'u1', heroUid: 'h1', slot: 'weapon' });
@@ -383,13 +387,13 @@ describe('HeroesTab · детальная страница (интеграция
 
   it('«Снять всё» скрыта, когда снаряжения нет', async () => {
     renderTab([makeOwnedHero()]);
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     expect(screen.queryByTestId('hero-unequip-all')).toBeNull();
   });
 
   it('кнопки «Удалить» на странице нет', async () => {
     renderTab([makeOwnedHero()], { backpack: { [catalogHero.templateId]: 3 } });
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     expect(screen.queryByTestId('hero-destroy')).toBeNull();
   });
 
@@ -400,7 +404,7 @@ describe('HeroesTab · детальная страница (интеграция
       equipmentRolls: { eq_1: { itemUid: 'eq_1', bonus: { atk: 5 }, power: 42 } },
       backpackItems: { 'equip:eq_1': 1 },
     });
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     const stats = screen.getByTestId('hero-stats');
     // ATK = combatProfile каталога + 5*1.8 (atk с оружия → str)
     const expected = String(Math.round(catalogHero.combatProfile.atk) + 9);
@@ -421,7 +425,7 @@ describe('HeroesTab · детальная страница (интеграция
       },
       backpackItems: { 'equip:eq_1': 1 },
     });
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     const baseAtk = Math.round(catalogHero.combatProfile.atk);
     // +20% ATK от базы носителя → str-дельта → ATK-клетка через ×1.8.
     const delta = Math.max(1, Math.round(baseAtk * 0.2));
@@ -440,21 +444,21 @@ describe('HeroesTab · детальная страница (интеграция
 
   it('«Обновление» вызывает onLevelUp(uid), testid сохранён для онбординга', async () => {
     const { onLevelUp } = renderTab([makeOwnedHero()]);
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     fireEvent.click(screen.getByTestId('hero-levelup'));
     expect(onLevelUp).toHaveBeenCalledWith('h1');
   });
 
   it('кнопка «назад» возвращает к списку героев', async () => {
     renderTab([makeOwnedHero()]);
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     fireEvent.click(screen.getByTestId('hero-back'));
     expect(screen.queryByTestId('hero-power-banner')).toBeNull();
   });
 
   it('вкладки рендерят реальные секции: Старс / Скилы / Мастерство', async () => {
     renderTab([makeOwnedHero()]);
-    await openDetail(catalogHero.name);
+    await openDetail(heroName);
     fireEvent.click(screen.getByTestId('hero-nav-stars'));
     expect(document.querySelector('[data-testid="hero-page-stars"] .star-up-wrap, [data-testid="hero-page-stars"] .empty-text')).toBeTruthy();
     fireEvent.click(screen.getByTestId('hero-nav-skills'));

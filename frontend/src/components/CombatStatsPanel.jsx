@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api.js';
 import { fmt } from '../app/gameUiShared';
+import { heroDisplayName } from '../utils/heroName';
 import './CombatStatsPanel.css';
 
 /**
@@ -78,7 +79,7 @@ export default function CombatStatsPanel({ userId }) {
           {(data.heroes || []).map((h) => (
             <div key={h.uid} className="cstats__hero">
               <p className="cstats__hero-name">
-                {h.nameKey ? t(h.nameKey) : h.name} <span>· {t('common.level')} {h.level}</span>
+                {heroDisplayName(t, h)} <span>· {t('common.level')} {h.level}</span>
               </p>
               <div className="cstats__hero-grid">
                 {ROWS.map((row) => (

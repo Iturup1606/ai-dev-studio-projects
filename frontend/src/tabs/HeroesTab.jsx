@@ -41,6 +41,7 @@ import {
   SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_SPLASH2_LEVEL,
 } from '../utils/skillStats';
 import { heroSkillText } from '../utils/heroSkillText';
+import { heroDisplayName } from '../utils/heroName';
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
 import WalletConnectChip from '../components/WalletConnectChip';
 import BackpackModal from '../components/BackpackModal';
@@ -141,7 +142,7 @@ export function CodexDetail({ hero, onClose, owned = true }) {
         <button className="codex-close" onClick={onClose}>✕</button>
         {phase >= 3 && (
           <div className="codex-help-anchor">
-            <HelpButton helpId="hero.class_synergy" title={t('heroes.synergyTitle', { name: hero.name })}>
+            <HelpButton helpId="hero.class_synergy" title={t('heroes.synergyTitle', { name: heroDisplayName(t, hero) })}>
               {(() => {
                 const syn = CLASS_SYNERGY[hero.class] || null;
                 if (!syn) return <p>{t('heroes.synergyEmpty')}</p>;
@@ -171,7 +172,7 @@ export function CodexDetail({ hero, onClose, owned = true }) {
         )}
 
         <div className={`codex-dheader ${isLegendary && phase < 3 ? 'opacity-0' : ''}`}>
-          <h3 className="codex-dname">{hero.name}</h3>
+          <h3 className="codex-dname">{heroDisplayName(t, hero)}</h3>
           {!owned && phase >= 3 && (
             <p className="codex-unowned-hint">{t('heroes.notOwnedHint')}</p>
           )}
@@ -193,7 +194,7 @@ export function CodexDetail({ hero, onClose, owned = true }) {
         <div className="codex-portrait-row">
           <div style={{ width: 150, flex: '0 0 150px' }}>
             <ArenaHeroCard
-              name={hero.name}
+              name={heroDisplayName(t, hero)}
               rarity={hero.rarity}
               portrait={`/images/battle-arena/heroes/${hero.templateId}/card.webp`}
               fallbackPortrait={heroCodexPortraitSrc(hero)}
@@ -297,9 +298,10 @@ export function CodexDetail({ hero, onClose, owned = true }) {
 export function CodexCard({ hero, onClick, locked = false, selected = false, disabled = false, level }) {
   // Карточка героя — точь-в-точь battle-arena (рамка по редкости, карт-арт, тег
   // класса, иконка навыка, имя, звёзды). Данные — из каталога/инстанса игрока.
+  const { t } = useI18n();
   return (
     <ArenaHeroCard
-      name={hero.name}
+      name={heroDisplayName(t, hero)}
       rarity={hero.rarity}
       portrait={`/images/battle-arena/heroes/${hero.templateId}/card.webp`}
       fallbackPortrait={heroCodexPortraitSrc(hero)}
@@ -890,11 +892,12 @@ export function CodexHeroSlotLocked({ hero }) {
 
 export function CodexHeroSlot({ hero, onClick, selected, disabled }) {
   // Слот выбора отряда — карточка с рамкой точь-в-точь battle-arena.
+  const { t } = useI18n();
   const cat = HEROES_CATALOG.find((c) => c.templateId === hero.templateId) || {};
   return (
     <div className={disabled ? 'codex-hero-slot--disabled' : ''} style={disabled ? { opacity: 0.5, pointerEvents: 'none' } : undefined}>
       <ArenaHeroCard
-        name={hero.name}
+        name={heroDisplayName(t, hero)}
         rarity={hero.rarity || cat.rarity}
         portrait={`/images/battle-arena/heroes/${hero.templateId}/card.webp`}
         fallbackPortrait={heroCodexPortraitSrc(hero)}
@@ -1052,11 +1055,14 @@ export default function HeroesTab({
   const catalogList = HEROES_CATALOG.filter((catalogHero) => (
     heroMatchesCodexFilter(catalogHero, filter)
     && (showFullCollection || ownedByTemplate.has(catalogHero.templateId))
-    && (!searchQuery || String(catalogHero.name || '').toLowerCase().includes(searchQuery))
+    // Поиск — и по имени на языке игрока, и по каноническому английскому.
+    && (!searchQuery
+      || String(catalogHero.name || '').toLowerCase().includes(searchQuery)
+      || heroDisplayName(t, catalogHero).toLowerCase().includes(searchQuery))
   )).slice().sort((a, b) => {
     const ownedA = ownedByTemplate.get(a.templateId);
     const ownedB = ownedByTemplate.get(b.templateId);
-    if (sortBy === 'name') return String(a.name || '').localeCompare(String(b.name || ''));
+    if (sortBy === 'name') return heroDisplayName(t, a).localeCompare(heroDisplayName(t, b));
     if (sortBy === 'level') return (ownedB?.level || 0) - (ownedA?.level || 0);
     if (sortBy === 'stars') return (ownedB?.stars || 0) - (ownedA?.stars || 0);
     // default: selected squad heroes pinned to the top in their battleTeam slot order;
@@ -1467,7 +1473,7 @@ export default function HeroesTab({
                     onClick={(e) => { e.stopPropagation(); assignHero(h.uid); }}
                   >✕</button>
                   <ArenaHeroCard
-                    name={h.name}
+                    name={heroDisplayName(t, h)}
                     rarity={h.rarity || cat.rarity}
                     portrait={`/images/battle-arena/heroes/${h.templateId}/card.webp`}
                     fallbackPortrait={heroCodexPortraitSrc(h)}
@@ -1613,7 +1619,7 @@ export default function HeroesTab({
                   <div key={h.uid} className={`squad-picker__hero squad-picker__hero--arena${busy ? ' squad-picker__hero--busy' : ''}`}
                     style={busy ? { opacity: 0.55, pointerEvents: 'none' } : undefined}>
                     <ArenaHeroCard
-                      name={h.name}
+                      name={heroDisplayName(t, h)}
                       rarity={h.rarity || cat.rarity}
                       portrait={`/images/battle-arena/heroes/${h.templateId}/card.webp`}
                       fallbackPortrait={heroCodexPortraitSrc(h)}

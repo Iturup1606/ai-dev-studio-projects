@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { api } from '../utils/api.js';
 import { teamPowerLayerRows } from '../utils/battleOutcome';
 import { useI18n } from '../i18n';
+import { heroDisplayName } from '../utils/heroName';
 import './BattleTeamPowerPanel.css';
 
 export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, fmt }) {
@@ -88,7 +89,7 @@ export default function BattleTeamPowerPanel({ userId, battleMode, battleTeam, f
               {snapshot.heroes.map((h) => (
                 <div key={h.templateId || h.name} className="battle-team-power__hero-block">
                   <div className="battle-team-power__hero">
-                    <span>{h.name}</span>
+                    <span>{heroDisplayName(t, h)}</span>
                     <b>{fmt(h.power || 0)}</b>
                   </div>
                   {h.powerParts && (

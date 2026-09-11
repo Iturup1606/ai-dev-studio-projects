@@ -3,6 +3,7 @@ import StarRow from './StarRow';
 import { heroCodexPortraitSrc } from '../data/heroesCatalog';
 import { rarityOf } from '../app/gameUiShared';
 import { useI18n } from '../i18n';
+import { heroDisplayName } from '../utils/heroName';
 
 const REWARDS_BACKGROUNDS = [
   '/images/rewards-bg/hall.webp',
@@ -10,8 +11,10 @@ const REWARDS_BACKGROUNDS = [
 ];
 
 function SummonCard({ hero, revealed, onClick }) {
+  const { t } = useI18n();
   const rarity = rarityOf(hero);
   const portrait = heroCodexPortraitSrc(hero);
+  const name = heroDisplayName(t, hero);
   return (
     <button
       className={`summon-card summon-card-${rarity.key} ${revealed ? 'summon-card-revealed' : ''}`}
@@ -23,9 +26,9 @@ function SummonCard({ hero, revealed, onClick }) {
         </div>
         <div className="summon-card-face summon-card-front">
           <div className="summon-card-img">
-            <img src={portrait} alt={hero.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+            <img src={portrait} alt={name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
           </div>
-          <p className="summon-card-name">{hero.name}</p>
+          <p className="summon-card-name">{name}</p>
         </div>
       </div>
     </button>
@@ -37,6 +40,7 @@ function RewardsSplash({ hero, index, total, onNext, onSkipAll }) {
   const rarity = rarityOf(hero);
   const isHighRarity = rarity.key === 'epic' || rarity.key === 'legendary' || rarity.key === 'mythic';
   const portrait = heroCodexPortraitSrc(hero);
+  const name = heroDisplayName(t, hero);
   const [bg] = useState(() => REWARDS_BACKGROUNDS[Math.floor(Math.random() * REWARDS_BACKGROUNDS.length)]);
   return (
     <div
@@ -53,11 +57,11 @@ function RewardsSplash({ hero, index, total, onNext, onSkipAll }) {
         </button>
       )}
       <div className="rewards-splash-art">
-        <img src={portrait} alt={hero.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+        <img src={portrait} alt={name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
       </div>
       <div className="rewards-splash-info">
         <h2 className="rewards-title">✦ Rewards ✦</h2>
-        <p className="rewards-hero-name">{hero.name}</p>
+        <p className="rewards-hero-name">{name}</p>
         <StarRow stars={hero.stars} maxStars={hero.maxStars} />
         {hero.isDuplicate && hero.wentToBackpack && (
           <p className="rewards-dust-badge">🎒 {t('summonReveal.dupToBackpack')}</p>

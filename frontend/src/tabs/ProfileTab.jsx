@@ -15,6 +15,7 @@ import { talentName } from '../utils/equipText';
 import {
   heroCodexPortraitSrc, heroCardInsertSrc, resolveLordAvatar, resolveLordAvatarTemplateId,
 } from '../data/heroesCatalog';
+import { heroDisplayName } from '../utils/heroName';
 import TabTitleRow from '../components/TabTitleRow';
 import AccountUpgrade from '../components/AccountUpgrade';
 import PurchaseHistorySection from '../components/PurchaseHistorySection';
@@ -1711,7 +1712,7 @@ function SquadShowcase({ heroes, battleTeam, onOpenHeroes }) {
               />
             </div>
             <span className="profile-squad__rar">{t(`ui.rarity.${h.rarity || 'common'}`)}</span>
-            <p className="profile-squad__name">{h.name}</p>
+            <p className="profile-squad__name">{heroDisplayName(t, h)}</p>
             <p className="profile-squad__pw">⚡ {fmt(estimateHeroPower(h))}</p>
           </article>
         ))}
@@ -2362,9 +2363,9 @@ export default function ProfileTab({ userId, user, lordNick, lordLevel, lord, po
               className={`profile-avatar-picker__slot ${activeAvatarId === h.templateId ? 'profile-avatar-picker__slot--active' : ''}`}
               disabled={avatarBusy || !heroes.length}
               onClick={() => pickAvatar(h.templateId)}
-              title={h.name}
+              title={heroDisplayName(t, h)}
             >
-              <img className="hero-bust-crop" src={heroCardInsertSrc(h.templateId)} alt={h.name} onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
+              <img className="hero-bust-crop" src={heroCardInsertSrc(h.templateId)} alt={heroDisplayName(t, h)}onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }} />
               </button>
             ))}
           </div>

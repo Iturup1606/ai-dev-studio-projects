@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useI18n } from '../i18n';
+import { heroDisplayName } from '../utils/heroName';
 import StarRow from './StarRow';
 import EquipSprite from './EquipSprite';
 import SkillIcon from './SkillIcon';
@@ -195,7 +196,7 @@ export default function HeroDetailPage({
                 <img src={uiAsset('/images/ui/hero-lock.webp')} alt="" aria-hidden className="hdp-round__img" />
               </button>
             </div>
-            <h2 className="hdp-name">{hero.name}</h2>
+            <h2 className="hdp-name">{heroDisplayName(t, hero)}</h2>
             <div className="hdp-top-side hdp-top-side--right">
               <button
                 type="button"
@@ -238,7 +239,7 @@ export default function HeroDetailPage({
               <img
                 className="hdp-figure__img"
                 src={heroCardInsertSrc(hero)}
-                alt={hero.name}
+                alt={heroDisplayName(t, hero)}
                 draggable={false}
                 data-testid="hero-card-insert"
                 onError={(e) => {
@@ -444,7 +445,7 @@ export default function HeroDetailPage({
         /* ── Страницы вкладок: Мастерство / Старс / Скилы ── */
         <div className="hdp-page" data-testid={`hero-page-${activeSection}`}>
           <div className="hdp-page__head">
-            <span className="hdp-page__name">{hero.name}</span>
+            <span className="hdp-page__name">{heroDisplayName(t, hero)}</span>
             <h3 className="hdp-page__title">{t(`heroDetail.nav.${activeSection}`)}</h3>
           </div>
           {pages?.[activeSection] || null}

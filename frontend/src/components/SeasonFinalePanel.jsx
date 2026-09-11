@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useI18n } from '../i18n';
 import { api } from '../utils/api';
 import { fmt } from '../utils/gameFormat';
+import { heroDisplayName } from '../utils/heroName';
 
 export default function SeasonFinalePanel({ userId, finale, onUserUpdate }) {
   const { t } = useI18n();
@@ -44,7 +45,7 @@ export default function SeasonFinalePanel({ userId, finale, onUserUpdate }) {
         </div>
         {finale.defeated && <strong className="season-finale__victory">✓ {t('finale.defeated')}</strong>}
         {result?.damage > 0 && <p className="season-finale__result">{t('finale.damage', { value: fmt(result.damage) })}</p>}
-        {result?.starReward && <p className="season-finale__star">⭐ {t('finale.starReward', { hero: result.starReward.heroName })}</p>}
+        {result?.starReward && <p className="season-finale__star">⭐ {t('finale.starReward', { hero: heroDisplayName(t, { templateId: result.starReward.templateId, name: result.starReward.heroName }) })}</p>}
         {error && <p className="season-finale__error">{error}</p>}
       </div>
     </section>

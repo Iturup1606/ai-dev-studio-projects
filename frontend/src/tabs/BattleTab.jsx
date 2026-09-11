@@ -35,6 +35,7 @@ import {
 import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
+import { heroDisplayName } from '../utils/heroName';
 import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
 import {
   EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
@@ -157,7 +158,7 @@ export function BattleTeamPanel({ heroes, battleTeam, territorySquads, freeSquad
               <div
                 key={i}
                 className={`arena-hero-picker__slot arena-hero-picker__slot--readonly ${h ? `arena-hero-picker__slot--filled arena-hero-picker__slot--${frameClass || 'common'}` : ''}`}
-                aria-label={h ? t('battle.team.slotHeroAria', { name: h.name, n: i + 1 }) : t('battle.team.slotEmptyAria', { n: i + 1 })}
+                aria-label={h ? t('battle.team.slotHeroAria', { name: heroDisplayName(t, h), n: i + 1 }) : t('battle.team.slotEmptyAria', { n: i + 1 })}
               >
                 {h ? (
                   <>
@@ -169,7 +170,7 @@ export function BattleTeamPanel({ heroes, battleTeam, territorySquads, freeSquad
                       <ElementBadge element={local.elementKey || h.elementKey} size={11} className="arena-hero-picker__elem-badge" />
                       <img
                         src={portrait}
-                        alt={h.name}
+                        alt={heroDisplayName(t, h)}
                         style={portraitStyle}
                         onError={(e) => { e.target.src = '/images/heroes/placeholder.png'; }}
                       />
@@ -358,7 +359,7 @@ export function BattleModeSwitcher({ battleMode, onChange, towerFloor = 0, pveTi
 /** Портрет бойца в карточке отчёта: рамка по редкости, звёзды, сила снизу. */
 function ReportHero({ hero, t }) {
   if (!hero) return <span className="pvp-report__hero pvp-report__hero--empty" aria-hidden />;
-  const name = hero.nameKey ? t(hero.nameKey) : hero.name;
+  const name = heroDisplayName(t, hero);
   const rarity = (hero.rarity || 'common').toLowerCase();
   return (
     <span className={`pvp-report__hero pvp-report__hero--${rarity}`} title={name}>
@@ -391,7 +392,7 @@ function ReportRoster({ title, team, t }) {
       <p className="pvp-report__roster-title">{title}</p>
       {members.map((h, i) => (
         <span key={i} className="pvp-report__member">
-          <span className="pvp-report__member-name">{h.nameKey ? t(h.nameKey) : h.name}</span>
+          <span className="pvp-report__member-name">{heroDisplayName(t, h)}</span>
           {h.stars > 0 && (
             <span className="pvp-report__member-stars">{heroStarsText(h.stars)}</span>
           )}
@@ -1018,7 +1019,7 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
                   {slotBadge}
                   <button type="button" className="squad-card__remove" title={t('heroes.removeFromSquad')}
                     onClick={(e) => { e.stopPropagation(); removeFrom(slot); }}>✕</button>
-                  <img className="squad-card__img" src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name} loading="lazy" decoding="async"
+                  <img className="squad-card__img" src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={heroDisplayName(t, h)} loading="lazy" decoding="async"
                     onError={(e) => {
                       // полный рост может отсутствовать — падаем на портрет, затем на заглушку
                       if (!e.target.dataset.fb) { e.target.dataset.fb = '1'; e.target.src = heroCodexPortraitSrc(h); }
@@ -1056,12 +1057,12 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
                     className={`squad-picker__hero${busySlot ? ' squad-picker__hero--busy' : ''}`}
                     disabled={busySlot}
                     onClick={() => { assignTo(h.uid, pickerSlot); setPickerSlot(null); }}>
-                    <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={h.name} loading="lazy" decoding="async"
+                    <img src={heroCardThumbSrc(h) || heroCodexPortraitSrc(h)} alt={heroDisplayName(t, h)} loading="lazy" decoding="async"
                       onError={(e) => {
                         if (!e.target.dataset.fb) { e.target.dataset.fb = '1'; e.target.src = heroCodexPortraitSrc(h); }
                         else e.target.src = '/images/heroes/placeholder.png';
                       }} />
-                    <span className="squad-picker__name">{h.name}</span>
+                    <span className="squad-picker__name">{heroDisplayName(t, h)}</span>
                     <span className="squad-picker__lvl">{t('common.lvlShort', { n: h.level })}</span>
                     {busySlot && <span className="squad-picker__busy">{t('battle.defense.inDefense')}</span>}
                   </button>
