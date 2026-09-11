@@ -932,8 +932,17 @@ const HIT_COLOR = {
   dragonlord: '#ff5a2a', tempestgod: '#7fb8ff', chaos: '#b060ff', phoenix: '#ff8a3c', gaia: '#7fe27f',
   gravemaw_colossus_prime: '#d0a840', morvella_blood_eclipse: '#7fd94a', tharos_abyssal_leviathan: '#7ab8ff',
 };
-// точечная подгонка экранного размера отдельных героев (1 = как есть)
-const HERO_SCALE = { stoneshell: 1.25, gravemaw_colossus_prime: 1.5, morvella_blood_eclipse: 1.38, tharos_abyssal_leviathan: 1.5 };
+// точечная подгонка экранного размера отдельных героев (1 = как есть).
+// Боссы и stoneshell крупнее нарочно. Остальные — выравнивание роста: лист стойки
+// должен занимать ~0.49 кадра (union всех кадров), коэффициент = 0.49 / замер.
+const HERO_SCALE = {
+  stoneshell: 1.25, gravemaw_colossus_prime: 1.5, morvella_blood_eclipse: 1.38, tharos_abyssal_leviathan: 1.5,
+  aeon: 0.79, gaia: 0.84, tempestgod: 0.87, chaos: 0.89, inferno: 0.89, dawnacolyte: 0.89, duskthorn: 0.89,
+  briarback: 0.89, stonehoof: 0.9, dustcobra: 0.9, stormstone: 0.9, duskblade: 0.91, cinderhorn: 0.91,
+  timewarden: 0.92, ironwolf: 0.92, voidreaper: 0.92, grimhorn: 0.92, silverwind: 0.92, frostleopard: 0.92,
+  phoenix: 0.92, frostclaw: 0.93, starweaver: 0.93, reeftide: 0.93, lunara: 0.94, celestial: 0.94,
+  dragonlord: 0.94, lionheart: 0.95, brassram: 0.95,
+};
 // названия супер-навыков (для баннера)
 const SKILL_NAME = {
   helena: 'BLESSING OF LIGHT', ocean: 'CLEAVING WAVE', frostmourne: 'ICE EXECUTION',
