@@ -1,7 +1,46 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import pkg from './package.json' assert { type: 'json' };
+
+/**
+ * Версии картинок движка боя (public/arena/assets): хэш содержимого каждого
+ * файла вписывается в dist/arena/index.html как window.BA_ASSET_VER, движок
+ * добавляет ?v=хэш к адресу листа, а vercel.json отдаёт такие адреса с годовым
+ * кэшем. Лист перерисовали — хэш сменился, адрес новый, старый кэш не мешает.
+ */
+function arenaAssetVersions() {
+  let outDir = 'dist';
+  const IMG_RE = /\.(webp|png|jpe?g|gif)$/i;
+  const walk = (dir, rel, out) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const p = join(dir, e.name);
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(p, r, out);
+      else if (IMG_RE.test(e.name)) out[`assets/${r}`] = createHash('md5').update(readFileSync(p)).digest('hex').slice(0, 10);
+    }
+    return out;
+  };
+  return {
+    name: 'arena-asset-versions',
+    apply: 'build',
+    configResolved(c) { outDir = resolve(c.root, c.build.outDir); },
+    closeBundle() {
+      const arena = join(outDir, 'arena');
+      const html = join(arena, 'index.html');
+      if (!existsSync(html) || !existsSync(join(arena, 'assets'))) return;
+      const map = walk(join(arena, 'assets'), '', {});
+      const src = readFileSync(html, 'utf8');
+      const marker = '<script type="module" src="engine.js';
+      if (!src.includes(marker)) { this.warn('arena/index.html: нет тега engine.js — версии картинок не вписаны'); return; }
+      const tag = `<script>window.BA_ASSET_VER=${JSON.stringify(map)};</script>\n`;
+      writeFileSync(html, src.replace(marker, tag + marker));
+    },
+  };
+}
 
 const API_TARGET = process.env.VITE_API_PROXY_TARGET || 'http://127.0.0.1:3001';
 // Версия приложения — из package.json, показывается игроку на экране входа (1.5.8).
@@ -37,6 +76,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    arenaAssetVersions(),
     VitePWA({
       registerType: 'autoUpdate',
       minify: false,
@@ -68,6 +108,18 @@ export default defineConfig({
         // document request, so the battle rendered the home screen + controls.
         navigateFallbackDenylist: [/^\/api/, /^\/health/, /^\/admin/, /^\/arena/],
         runtimeCaching: [
+          {
+            // Листы героев/эффектов движка боя с версией в адресе (?v=хэш):
+            // содержимое по такому адресу не меняется — отдаём из кэша без сети,
+            // и бой с уже виденными героями открывается сразу.
+            urlPattern: /\/arena\/assets\/.+\.(webp|png|jpe?g)\?(.*&)?v=/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'aob-arena-sheets',
+              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 60 },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             urlPattern: /\/assets\/battle-.+\.(js|css)$/i,
             handler: 'StaleWhileRevalidate',

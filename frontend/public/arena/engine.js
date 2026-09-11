@@ -330,12 +330,22 @@ const SFX = {
 };
 
 // ---------- загрузка изображений ----------
+// Версия файла в адресе (?v=хэш содержимого). Карту вписывает в index.html
+// сборка (vite-плагин arenaAssetVersions). С версией Vercel отдаёт лист с
+// годовым кэшем: бой с уже виденным героем не ходит в сеть даже за 304, а
+// раньше /arena/ шёл с max-age=0 и каждый бой перепроверял каждый лист.
+// Без карты (dev) адрес как есть.
+const ASSET_VER = (typeof window !== 'undefined' && window.BA_ASSET_VER) || {};
+function assetUrl(src) {
+  const v = ASSET_VER[src];
+  return v ? `${src}${src.includes('?') ? '&' : '?'}v=${v}` : src;
+}
 function loadImg(src) {
   return new Promise((res) => {
     const im = new Image();
     im.onload = () => res(im);
     im.onerror = () => res(null);
-    im.src = src;
+    im.src = assetUrl(src);
   });
 }
 // Общая загрузка на лист: прогрев (warmHeroes) и старт боя (preloadHeroes)
@@ -460,18 +470,27 @@ function measureFootPad(h) {
   } catch (_) { FOOT_PAD[h.id] = 17; }
 }
 
-// Блокирующе ждём только то, без чего нельзя показать первый кадр: idle+attack
-// (+портрет). Листы super догружаются В ФОНЕ — они нужны лишь в момент ульты, а
-// pickSheet штатно откатывается на attack, пока super не в кэше (см. ~1460).
-// Это снимает треть старта: 6 участников × super ≈ 2.2 МБ и ~24 млн пикселей.
+// Блокирующе ждём только то, без чего нельзя показать первый кадр: стойку idle
+// (+портрет). attack и super догружаются В ФОНЕ сразу после неё: drawUnit без
+// листа атаки рисует петлю стойки, sheetOf отдаёт super → attack, а тайминги
+// удара без листа берут запасную длительность. Старт ждёт 6 стоек (~1.5 МБ)
+// вместо стоек + атак (~3.2 МБ): на мобильной сети это вдвое быстрее первый кадр.
+// attack ставится в очередь раньше super — он нужен с первого хода.
 async function preloadHeroes(ids) {
   const srcs = new Set();
   const deferred = new Set();
   for (const id of ids || []) {
     const h = HERO[id]; if (!h) continue;
     if (h.portrait) srcs.add(h.portrait);
-    for (const k of ['idle', 'attack']) if (h.sheets && h.sheets[k]) srcs.add(h.sheets[k].src);
-    if (h.sheets && h.sheets.super) deferred.add(h.sheets.super.src);
+    const sh = h.sheets || {};
+    if (sh.idle) srcs.add(sh.idle.src);
+    else if (sh.attack) srcs.add(sh.attack.src);   // без стойки рисовать нечего — ждём атаку
+  }
+  for (const k of ['attack', 'super']) {
+    for (const id of ids || []) {
+      const s = HERO[id] && HERO[id].sheets && HERO[id].sheets[k];
+      if (s && !srcs.has(s.src)) deferred.add(s.src);
+    }
   }
   await Promise.all([...srcs].filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImgShared(s); }));
   for (const id of ids || []) measureFootPad(HERO[id]);
@@ -4363,7 +4382,7 @@ function openHeroDetail(id) {
   const clsKeys = Array.isArray(HERO_CLASS[id]) ? HERO_CLASS[id] : [HERO_CLASS[id]];
   document.getElementById('hmName').textContent = h.name;
   document.getElementById('hmStars').innerHTML = '★★★★★'; // легендарный — 5 золотых
-  document.getElementById('hmArt').src = h.portrait;
+  document.getElementById('hmArt').src = assetUrl(h.portrait);
   // классы (бейджи-щиты слева)
   document.getElementById('hmClasses').innerHTML = clsKeys.map((k) => {
     const cm = CLASS_META[k]; if (!cm) return '';
