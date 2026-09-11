@@ -3100,6 +3100,20 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     // extraAttack: шанс бесплатно повторить навык один раз (кулдаун уже
     // выставлен; повтор не вызывает новый повтор — цепочек нет by design).
+    // Скорость атаки (2.1.x, аудит боя): шанс дополнительного удара после
+    // АТАКУЮЩЕГО навыка, а не только после обычной атаки. Навыки выходят каждый
+    // раз, как готовы, и обычных атак почти нет — стат был пустышкой (+10 п. →
+    // 50.8% побед в зеркале). Удар после навыка — половина базового урона.
+    function maybeAttackSpeedHit() {
+      const atkSpdSkill = fighter.equipSpecials?.attackSpeed || 0;
+      if (!(atkSpdSkill > 0) || fighter.curHp <= 0 || rng() >= atkSpdSkill) return;
+      const live3 = enemies.filter((e) => e.curHp > 0);
+      if (!live3.length) return;
+      const tgt3 = pickTarget(fighter, live3, focus, rng, round);
+      const extra3 = resolveHit(fighter, base * 0.5, rng, round);
+      pushHit(fighter, tgt3, extra3.damage, extra3.isCrit, 'attack', 'Доп. удар', 'attack', null);
+    }
+
     function maybeExtraAttack(behavior, first, strike) {
       if (!behavior.extraAttack || !first?.landed || fighter.curHp <= 0) return;
       if (rng() < Math.min(1, Number(behavior.extraAttack.chance) || 0)) {
@@ -3136,6 +3150,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       }
       // Hybrid AoE (Bloodstorm, Siphon, …): area damage then heal
       if (skillHasHeal(action.skill)) applySupportHeal(action.skill, 0.14);
+      if (landed) maybeAttackSpeedHit();
       return;
     }
 
@@ -3191,6 +3206,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (!first) return;
       applyCleaveSplash(first.tgt, action.skill, actionMult, 'power', 'hybrid');
       maybeExtraAttack(behavior, first, strike);
+      maybeAttackSpeedHit();
       return;
     }
 
@@ -3252,6 +3268,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (!first) return;
       applyCleaveSplash(first.tgt, action.skill, actionMult, 'power', 'power');
       maybeExtraAttack(behavior, first, strike);
+      maybeAttackSpeedHit();
       return;
     }
 

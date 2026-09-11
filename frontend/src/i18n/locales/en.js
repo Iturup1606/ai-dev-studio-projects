@@ -3229,7 +3229,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
   // Hero skills (shared/heroes-config.json): nameKey/descKey heroSkill.<heroId>.<slot>.*.
   heroSkill: {
     velvet_hellblade: {
-      1: { name: "Bloody Slash", desc: "A slanting cut splits one enemy's armor." },
+      1: { name: "Bloody Slash", desc: "A slanting cut splits one enemy's armor and leaves them bleeding." },
       2: { name: "Battle Cry", desc: "The cry lifts the squad: wounds close, blows land heavier." },
       3: { name: "Blessing of Light", desc: "Light floods the line — heals, lifts curses, keeps the attack up." },
       4: { name: "Vampiric Blood", desc: "The blade drinks enemy blood and gives it back to its owner." },
@@ -3579,7 +3579,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Everflame Aegis", desc: "The everflame shields allies from foreign blows." },
     },
     ba_tempestgod: {
-      1: { name: "Thunderlance", desc: "The storm spear finds the wounded, stuns and cracks their armor." },
+      1: { name: "Thunderlance", desc: "The storm spear finds the wounded and cracks their armor." },
       2: { name: "Heaven's Canopy", desc: "The sky closes over the squad, cutting off foreign will." },
       3: { name: "Heaven’s Verdict", desc: "The verdict falls twice, stunning and baring everyone." },
       4: { name: "Stormcrown Banner", desc: "The banner of the tempest crown raises the whole squad's damage." },

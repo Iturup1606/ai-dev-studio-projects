@@ -3227,7 +3227,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
   // 英雄技能（shared/heroes-config.json）：nameKey/descKey heroSkill.<heroId>.<slot>.*。
   heroSkill: {
     velvet_hellblade: {
-      1: { name: "血腥斩击", desc: "一记斜斩劈开敌人的护甲。" },
+      1: { name: "血腥斩击", desc: "一记斜斩劈开敌人的护甲，并留下流血的伤口。" },
       2: { name: "战斗怒吼", desc: "号令振奋小队：伤口愈合，攻击更重。" },
       3: { name: "光明祝福", desc: "圣光洒落：治疗、驱散诅咒，并维持攻势。" },
       4: { name: "吸血之血", desc: "刀刃汲敌之血，回馈其主。" },
@@ -3577,7 +3577,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       passive: { name: "永焰庇护", desc: "永焰护住同伴免受打击。" },
     },
     ba_tempestgod: {
-      1: { name: "雷霆之矛", desc: "雷矛寻向伤者，眩晕并撕开护甲。" },
+      1: { name: "雷霆之矛", desc: "雷矛寻向伤者，撕开其护甲。" },
       2: { name: "天穹帷幕", desc: "天幕合拢，隔绝外来意志。" },
       3: { name: "天堂裁决", desc: "裁决两度落下，眩晕并剥露全场。" },
       4: { name: "风暴王冠战旗", desc: "雷冠战旗提升全队伤害。" },

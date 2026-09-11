@@ -59,13 +59,15 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/hel_cut.webp",
           "name": "Bloody Slash",
-          "desc": "A slanting cut splits one enemy's armor.",
+          "desc": "A slanting cut splits one enemy's armor and leaves them bleeding.",
           "unlockLevel": 1,
-          "damagePct": 170,
+          "damagePct": 230,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
-          "behavior": {},
+          "behavior": {
+            "bleed": true
+          },
           "nameKey": "heroSkill.velvet_hellblade.1.name",
           "descKey": "heroSkill.velvet_hellblade.1.desc"
         },
@@ -7334,7 +7336,7 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/zep_bolt.webp",
           "name": "Thunderlance",
-          "desc": "The storm spear finds the wounded, stuns and cracks their armor.",
+          "desc": "The storm spear finds the wounded and cracks their armor.",
           "unlockLevel": 1,
           "damagePct": 251,
           "healPct": 0,
@@ -7342,7 +7344,6 @@
           "cooldown": 2,
           "behavior": {
             "preferLowHp": true,
-            "stun": true,
             "expose": true
           },
           "nameKey": "heroSkill.ba_tempestgod.1.name",
