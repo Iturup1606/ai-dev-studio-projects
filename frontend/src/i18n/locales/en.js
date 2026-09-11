@@ -3231,7 +3231,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     velvet_hellblade: {
       1: { name: "Bloody Slash", desc: "A slanting cut splits one enemy's armor and leaves them bleeding." },
       2: { name: "Battle Cry", desc: "The cry lifts the squad: wounds close, blows land heavier." },
-      3: { name: "Blessing of Light", desc: "Light floods the line — heals, lifts curses, keeps the attack up." },
+      3: { name: "Blessing of Light", desc: "A blinding blessing of light sears every enemy and leaves them bleeding." },
       4: { name: "Vampiric Blood", desc: "The blade drinks enemy blood and gives it back to its owner." },
       passive: { name: "Vampiric Blood", desc: "The blade drinks enemy blood and gives it back to its owner." },
     },

@@ -92,17 +92,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/hel_bless.webp",
           "name": "Blessing of Light",
-          "desc": "Light floods the line — heals, lifts curses, keeps the attack up.",
+          "desc": "A blinding blessing of light sears every enemy and leaves them bleeding.",
           "unlockLevel": 5,
-          "damagePct": 0,
-          "healPct": 10,
+          "damagePct": 220,
+          "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "teamHeal": true,
-            "cleanse": true,
-            "regen": true,
-            "buffAtk": true
+            "aoe": true,
+            "bleed": true
           },
           "nameKey": "heroSkill.velvet_hellblade.3.name",
           "descKey": "heroSkill.velvet_hellblade.3.desc"
