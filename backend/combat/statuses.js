@@ -16,6 +16,11 @@ function hasActiveStatus(fighter, types, currentRound) {
   return (fighter.statuses || []).some((s) => types.has(s.type) && s.expiresRound > currentRound);
 }
 
+/** Цель ещё пропускает ходы от стана/заморозки — новый контроль её не продлит. */
+function isSkipControlled(fighter) {
+  return (fighter?.statuses || []).some((s) => CC_SKIP_TURN.has(s.type) && (s.remainingSkips || 0) > 0);
+}
+
 
 /**
  * ЗАТУХАНИЕ КОНТРОЛЯ (1.9.68).
@@ -164,6 +169,11 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
   const newExpires = currentRound + normalizedDuration;
   if (!target.statuses) target.statuses = [];
   const existing = target.statuses.find((s) => s.type === statusType);
+  // Повторный стан/заморозка по уже запертой цели не продлевает блок (пункт 3
+  // плана после аудита навыков): два станящих навыка подряд держали героя по
+  // 4 хода вместо 2, и 13% станов в PvP ложились на уже оглушённых. Пока цель
+  // пропускает ходы, новое наложение ничего не делает и не копит затухание.
+  if (existing && CC_SKIP_TURN.has(statusType) && (existing.remainingSkips || 0) > 0) return 0;
   if (existing) {
     if (DOT_STACK_TYPES.has(statusType)) {
       // Урон по времени копится стаками, а не перезаписывается. Сила растёт
@@ -258,6 +268,7 @@ module.exports = {
   CC_BLOCK_SKILLS,
   hasTaunt,
   hasActiveStatus,
+  isSkipControlled,
   CC_DR_TYPES,
   CC_DR_STEPS,
   CC_DR_RESET_ROUNDS,

@@ -83,7 +83,9 @@ const {
 const {
   CC_SKIP_TURN,
   CC_BLOCK_SKILLS,
+  hasTaunt,
   hasActiveStatus,
+  isSkipControlled,
   intShare,
   intHealFactor,
   intCcFactor,
@@ -562,6 +564,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // В лог попадает только ФАКТ наложения: иммунитет или затухание контроля
       // могли отклонить статус — тогда событие не должно его показывать.
       // Возвращает фактическую длительность (0 — не наложился) для правки бейджа.
+      // Убитый этим ударом статусов не получает (пункт 3 плана после аудита:
+      // 4% дебаффов в PvP и 21% в PvE уходили в труп).
+      if (target.curHp <= 0) return 0;
       const applied = applyStatusToTarget(target, type, duration, round, power, tickCap, attacker, skill);
       if (applied) behaviorStatuses.push(type);
       return applied;
@@ -1107,7 +1112,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         statusDuration: 0,
       });
     }
-    if (offensiveFxStatus && offensiveFxDuration > 0) {
+    // Стан/заморозку, которые навык вешает и по fx, и по поведению, накладываем
+    // ОДНИМ наложением в ветке поведения ниже (длительность — большая из двух).
+    // Раньше их было два за удар: второе продлевало блок и лишний раз двигало
+    // затухание контроля, а теперь считалось бы повторным станом и отклонялось.
+    const fxCcMerged = CC_SKIP_TURN.has(offensiveFxStatus) && !!skillBehavior[offensiveFxStatus];
+    const fxCcDuration = fxCcMerged ? offensiveFxDurationApplied : 0;
+    if (offensiveFxStatus && offensiveFxDuration > 0 && target.curHp > 0 && !fxCcMerged) {
       const statusPow = skill ? skillLevelScale(skill, SKILL_STEP_HERO) : 1;
       // Кап тика вычисляется в момент наложения и хранится на статусе — поэтому
       // работает и после смерти кастера (аудит §10: burn по 30M-HP боссу).
@@ -1134,17 +1145,27 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       applyBehaviorStatus('blind', Math.max(1, Number(skill?.durationTurns) || 1), skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.stun) {
-      const applied = applyBehaviorStatus('stun', ccDurationTurns(Number(skill?.durationTurns) || 1, skill), 1);
+      const applied = applyBehaviorStatus('stun', Math.max(ccDurationTurns(Number(skill?.durationTurns) || 1, skill),
+        offensiveFxStatus === 'stun' ? fxCcDuration : 0), 1);
       // Бейдж — на РЕАЛЬНЫЙ срок пропусков (INT-резист/DR цели могли урезать
       // стан): иначе клиент держит «оглушён» дольше, чем боец пропускает, и тот
       // «атакует под оглушением».
-      if (applied && hitEntry.statusApply === 'stun') hitEntry.statusDuration = applied;
+      // Стан по уже оглушённой цели не наложился — бейджа быть не должно (иначе
+      // клиент показывает свежий стан, а цель ходит по старому сроку).
+      if (hitEntry.statusApply === 'stun') {
+        if (applied) hitEntry.statusDuration = applied;
+        else { hitEntry.statusApply = null; hitEntry.statusDuration = 0; }
+      }
     }
     if (skillBehavior.freeze) {
       // Раньше freeze с удара жил только в логе (реально вешал его FX-маппинг);
       // behavior-заморозка теперь применяется по-настоящему, с ростом длительности.
-      const applied = applyBehaviorStatus('freeze', ccDurationTurns(1, skill), 1);
-      if (applied && hitEntry.statusApply === 'freeze') hitEntry.statusDuration = applied;
+      const applied = applyBehaviorStatus('freeze', Math.max(ccDurationTurns(1, skill),
+        offensiveFxStatus === 'freeze' ? fxCcDuration : 0), 1);
+      if (hitEntry.statusApply === 'freeze') {
+        if (applied) hitEntry.statusDuration = applied;
+        else { hitEntry.statusApply = null; hitEntry.statusDuration = 0; }
+      }
     }
     // battle-arena: статусы с удара по явному ключу поведения (а не только по
     // fx-маппингу имён): burn/bleed/wither/expose. Проклятие — ТОЛЬКО через
@@ -1184,7 +1205,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (skillBehavior.stealAtk) {
       const stealDur = Math.max(1, Math.round(Number(skillBehavior.stealAtk.duration) || 2));
       const stealPow = skillLevelScale(skill, SKILL_STEP_HERO);
-      applyStatusToTarget(target, 'curse', stealDur, round, stealPow, null, attacker);
+      if (target.curHp > 0) applyStatusToTarget(target, 'curse', stealDur, round, stealPow, null, attacker);
       applyStatusToTarget(attacker, 'buff', stealDur, round, stealPow);
     }
     // Ускорение по помеченной цели: markPow посчитан до удара — «на момент удара»
@@ -1199,7 +1220,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // применения, а иммунитет/затухание контроля могли его отклонить (или
     // weekly-статус не встал из-за dmg=0/гибели цели). Если на цели статуса
     // нет — убираем его из события, иначе фронт рисует эффект, которого не было.
-    if (hitEntry.statusApply && statusPower(target, hitEntry.statusApply, round) <= 0) {
+    if (hitEntry.statusApply && (target.curHp <= 0 || statusPower(target, hitEntry.statusApply, round) <= 0)) {
       hitEntry.statusApply = null;
       hitEntry.statusDuration = 0;
       delete hitEntry.statusDurationApplied;
@@ -1755,7 +1776,15 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (behavior.preferLowHp) {
         return live.reduce((best, e) => (e.curHp < best.curHp ? e : best), live[0]);
       }
-      return pickTarget(fighter, live, focus, rng, round);
+      const tgt = pickTarget(fighter, live, focus, rng, round);
+      // Станящий навык не тратится на уже оглушённого (пункт 3 плана после
+      // аудита навыков): повторный стан блок не продлевает, поэтому бьём того,
+      // кто ещё ходит. Провокация по-прежнему сильнее этого правила.
+      if ((behavior.stun || behavior.freeze) && tgt && isSkipControlled(tgt) && !hasTaunt(tgt, round)) {
+        const fresh = live.filter((e) => !isSkipControlled(e));
+        if (fresh.length) return pickTarget(fighter, fresh, focus, rng, round);
+      }
+      return tgt;
     }
 
     // doubleHit: второй удар по той же цели с ×0.6 урона, тоже через pushHit

@@ -6,7 +6,7 @@
 const { isSupportRole } = require('../commander');
 const { classifySkillAction, resolveSkillBehavior } = require('../skill-behavior');
 const { hasSkillPerk, SKILL_COOLDOWN_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_STEP_HERO, skillLevelScale, ccDurationTurns, MIN_SKILL_COOLDOWN, skillRarityMult } = require('./skill-levels');
-const { applyStatusToTarget } = require('./statuses');
+const { applyStatusToTarget, isSkipControlled } = require('./statuses');
 
 const RAGE_PER_ACTION = 16;
 const RAGE_PER_HIT_TAKEN = 12;
@@ -360,10 +360,14 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   const liveEnemies = (enemies || []).filter((e) => e.curHp > 0);
   const aoeDebuff = /all\s+enem|delays?\s+all\s+enem/i.test(text) && (behavior.stun || behavior.slow || behavior.freeze);
   if (liveEnemies.length && (behavior.slow || behavior.silence || behavior.mark || behavior.antiHeal || behavior.curse || behavior.blind || behavior.stun || behavior.freeze || behavior.bleed || behavior.wither || behavior.expose || behavior.dispel)) {
+    // Одиночный стан/заморозка — по тому, кто ещё ходит: повторный контроль по
+    // запертой цели ничего не даёт (пункт 3 плана после аудита навыков).
+    const ccPool = (behavior.stun || behavior.freeze) ? liveEnemies.filter((e) => !isSkipControlled(e)) : [];
+    const pool = ccPool.length ? ccPool : liveEnemies;
     const foes = aoeDebuff
       ? liveEnemies
-      : [liveEnemies.reduce((best, e) =>
-        ((e.curHp / e.maxHp) < (best.curHp / best.maxHp) ? e : best), liveEnemies[0])];
+      : [pool.reduce((best, e) =>
+        ((e.curHp / e.maxHp) < (best.curHp / best.maxHp) ? e : best), pool[0])];
     for (const foe of foes) {
       if (behavior.slow) {
         applyStatusToTarget(foe, 'slow', duration, round, power);
@@ -371,16 +375,16 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
       }
       if (behavior.stun) {
         const stunDur = ccDurationTurns(Number(skill?.durationTurns) || 1, skill);
-        applyStatusToTarget(foe, 'stun', stunDur, round, 1);
-        track({ type: 'stun', target: foe.name, duration: stunDur }, foe);
+        const stunApplied = applyStatusToTarget(foe, 'stun', stunDur, round, 1);
+        if (stunApplied) track({ type: 'stun', target: foe.name, duration: stunApplied }, foe);
       }
       if (behavior.freeze) {
         // Action-gauge freeze is brief; paired slow may use the full durationTurns.
         const freezeDur = behavior.slow
           ? ccDurationTurns(1, skill)
           : ccDurationTurns(Math.min(2, duration), skill);
-        applyStatusToTarget(foe, 'freeze', freezeDur, round, 1);
-        track({ type: 'freeze', target: foe.name, duration: freezeDur }, foe);
+        const freezeApplied = applyStatusToTarget(foe, 'freeze', freezeDur, round, 1);
+        if (freezeApplied) track({ type: 'freeze', target: foe.name, duration: freezeApplied }, foe);
       }
       if (behavior.silence) {
         const silenceDur = ccDurationTurns(duration, skill);
