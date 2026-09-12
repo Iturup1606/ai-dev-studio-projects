@@ -226,8 +226,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_stormherald.2.name",
           "descKey": "heroSkill.ba_stormherald.2.desc"
@@ -244,8 +243,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
-            "slow": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_stormherald.3.name",
           "descKey": "heroSkill.ba_stormherald.3.desc"
@@ -362,7 +360,6 @@
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "cleanse": true,
             "buffAtk": true,
             "buffEvasion": true
           },
@@ -524,8 +521,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "freeze": true,
-            "slow": true
+            "freeze": true
           },
           "nameKey": "heroSkill.frostmourne_empress.3.name",
           "descKey": "heroSkill.frostmourne_empress.3.desc"
@@ -669,7 +665,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "shield": true
           },
           "nameKey": "heroSkill.grave_king_malachar.3.name",
@@ -813,8 +808,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "burn": true,
-            "buffAtk": true
+            "burn": true
           },
           "nameKey": "heroSkill.infernal_war_god.3.name",
           "descKey": "heroSkill.infernal_war_god.3.desc"
@@ -1086,7 +1080,6 @@
           "cooldown": 3,
           "behavior": {
             "aoe": true,
-            "expose": true,
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_aeon.2.name",
@@ -1104,7 +1097,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "shield": true,
             "immune": true
           },
           "nameKey": "heroSkill.ba_aeon.3.name",
@@ -1374,7 +1366,6 @@
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "cleanse": true,
             "buffAtk": true,
             "buffEvasion": true
           },
@@ -1502,7 +1493,6 @@
           "cooldown": 2,
           "behavior": {
             "preferLowHp": true,
-            "wither": true,
             "bleed": true
           },
           "nameKey": "heroSkill.ba_sovereign.1.name",
@@ -1520,8 +1510,7 @@
           "cooldown": 5,
           "behavior": {
             "teamHeal": true,
-            "regen": true,
-            "cleanse": true
+            "regen": true
           },
           "nameKey": "heroSkill.ba_sovereign.2.name",
           "descKey": "heroSkill.ba_sovereign.2.desc"
@@ -1648,7 +1637,6 @@
           "cooldown": 2,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "regen": true
           },
           "nameKey": "heroSkill.ba_soulbinder.1.name",
@@ -1666,8 +1654,7 @@
           "cooldown": 3,
           "behavior": {
             "preferLowHp": true,
-            "curseOnHit": true,
-            "slow": true
+            "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_soulbinder.2.name",
           "descKey": "heroSkill.ba_soulbinder.2.desc"
@@ -1684,8 +1671,7 @@
           "cooldown": 5,
           "behavior": {
             "teamHeal": true,
-            "revive": 0.4,
-            "regen": true
+            "revive": 0.4
           },
           "nameKey": "heroSkill.ba_soulbinder.3.name",
           "descKey": "heroSkill.ba_soulbinder.3.desc"
@@ -1812,8 +1798,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_crusher.2.name",
           "descKey": "heroSkill.ba_crusher.2.desc"
@@ -1830,7 +1815,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
             "bleed": true
           },
           "nameKey": "heroSkill.ba_crusher.3.name",
@@ -1958,8 +1942,7 @@
           "cooldown": 5,
           "behavior": {
             "teamHeal": true,
-            "regen": true,
-            "cleanse": true
+            "regen": true
           },
           "nameKey": "heroSkill.ba_dawnguard.2.name",
           "descKey": "heroSkill.ba_dawnguard.2.desc"
@@ -2263,7 +2246,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "slow": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_naga.3.name",
@@ -2407,7 +2389,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "slow": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_tempest.3.name",
@@ -2533,7 +2514,6 @@
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "cleanse": true,
             "buffAtk": true,
             "buffEvasion": true
           },
@@ -2678,8 +2658,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_glacia.2.name",
           "descKey": "heroSkill.ba_glacia.2.desc"
@@ -2696,8 +2675,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "freeze": true,
-            "slow": true
+            "freeze": true
           },
           "nameKey": "heroSkill.ba_glacia.3.name",
           "descKey": "heroSkill.ba_glacia.3.desc"
@@ -2966,8 +2944,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_magma.2.name",
           "descKey": "heroSkill.ba_magma.2.desc"
@@ -2984,8 +2961,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "burn": true,
-            "stun": true
+            "burn": true
           },
           "nameKey": "heroSkill.ba_magma.3.name",
           "descKey": "heroSkill.ba_magma.3.desc"
@@ -3128,8 +3104,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "wither": true,
-            "curseOnHit": true
+            "wither": true
           },
           "nameKey": "heroSkill.ba_plague.3.name",
           "descKey": "heroSkill.ba_plague.3.desc"
@@ -3416,7 +3391,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "regen": true
           },
           "nameKey": "heroSkill.ba_thornweaver.3.name",
@@ -3543,7 +3517,6 @@
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "cleanse": true,
             "buffAtk": true,
             "buffEvasion": true
           },
@@ -3688,8 +3661,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_frostclaw.2.name",
           "descKey": "heroSkill.ba_frostclaw.2.desc"
@@ -3832,8 +3804,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_inferno.2.name",
           "descKey": "heroSkill.ba_inferno.2.desc"
@@ -3853,8 +3824,7 @@
             "extraAttack": {
               "chance": 1
             },
-            "burn": true,
-            "stun": true
+            "burn": true
           },
           "nameKey": "heroSkill.ba_inferno.3.name",
           "descKey": "heroSkill.ba_inferno.3.desc"
@@ -3996,7 +3966,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "slow": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_timewarden.3.name",
@@ -4123,7 +4092,6 @@
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "cleanse": true,
             "buffAtk": true,
             "buffEvasion": true
           },
@@ -4142,7 +4110,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_shadowpaw.3.name",
@@ -4269,8 +4236,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_ironwolf.2.name",
           "descKey": "heroSkill.ba_ironwolf.2.desc"
@@ -4287,8 +4253,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
-            "slow": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_ironwolf.3.name",
           "descKey": "heroSkill.ba_ironwolf.3.desc"
@@ -4414,7 +4379,6 @@
           "cooldown": 5,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "regen": true
           },
           "nameKey": "heroSkill.ba_lunara.2.name",
@@ -4432,7 +4396,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "slow": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_lunara.3.name",
@@ -4559,8 +4522,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_stoneshell.2.name",
           "descKey": "heroSkill.ba_stoneshell.2.desc"
@@ -4577,8 +4539,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
-            "slow": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_stoneshell.3.name",
           "descKey": "heroSkill.ba_stoneshell.3.desc"
@@ -4703,7 +4664,6 @@
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "cleanse": true,
             "buffAtk": true,
             "buffEvasion": true
           },
@@ -4722,7 +4682,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_duskblade.3.name",
@@ -4849,8 +4808,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_lionheart.2.name",
           "descKey": "heroSkill.ba_lionheart.2.desc"
@@ -4867,7 +4825,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_lionheart.3.name",
@@ -4993,7 +4950,6 @@
           "durationTurns": 2,
           "cooldown": 5,
           "behavior": {
-            "cleanse": true,
             "buffAtk": true,
             "buffEvasion": true
           },
@@ -5012,8 +4968,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true,
-            "curseOnHit": true
+            "bleed": true
           },
           "nameKey": "heroSkill.ba_voidreaper.3.name",
           "descKey": "heroSkill.ba_voidreaper.3.desc"
@@ -5156,8 +5111,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "shield": true,
-            "regen": true
+            "shield": true
           },
           "nameKey": "heroSkill.ba_starweaver.3.name",
           "descKey": "heroSkill.ba_starweaver.3.desc"
@@ -5284,8 +5238,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_grimhorn.2.name",
           "descKey": "heroSkill.ba_grimhorn.2.desc"
@@ -5302,8 +5255,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true,
-            "stun": true
+            "bleed": true
           },
           "nameKey": "heroSkill.ba_grimhorn.3.name",
           "descKey": "heroSkill.ba_grimhorn.3.desc"
@@ -5412,8 +5364,7 @@
           "durationTurns": 3,
           "cooldown": 2,
           "behavior": {
-            "burn": true,
-            "expose": true
+            "burn": true
           },
           "nameKey": "heroSkill.ba_celestial.1.name",
           "descKey": "heroSkill.ba_celestial.1.desc"
@@ -5446,8 +5397,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
-            "expose": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_celestial.3.name",
           "descKey": "heroSkill.ba_celestial.3.desc"
@@ -5734,8 +5684,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "shield": true,
-            "regen": true
+            "shield": true
           },
           "nameKey": "heroSkill.ba_reeftide.3.name",
           "descKey": "heroSkill.ba_reeftide.3.desc"
@@ -6022,7 +5971,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "regen": true
           },
           "nameKey": "heroSkill.ba_dawnacolyte.3.name",
@@ -6149,8 +6097,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_brassram.2.name",
           "descKey": "heroSkill.ba_brassram.2.desc"
@@ -6167,8 +6114,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
-            "taunt": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_brassram.3.name",
           "descKey": "heroSkill.ba_brassram.3.desc"
@@ -6453,8 +6399,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "freeze": true,
-            "slow": true
+            "freeze": true
           },
           "nameKey": "heroSkill.ba_frostleopard.3.name",
           "descKey": "heroSkill.ba_frostleopard.3.desc"
@@ -6581,8 +6526,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_stonehoof.2.name",
           "descKey": "heroSkill.ba_stonehoof.2.desc"
@@ -6599,7 +6543,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
             "bleed": true
           },
           "nameKey": "heroSkill.ba_stonehoof.3.name",
@@ -6742,7 +6685,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "slow": true,
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_dustcobra.3.name",
@@ -7012,8 +6954,7 @@
           "cooldown": 5,
           "behavior": {
             "shield": true,
-            "taunt": true,
-            "cleanse": true
+            "taunt": true
           },
           "nameKey": "heroSkill.ba_stormstone.2.name",
           "descKey": "heroSkill.ba_stormstone.2.desc"
@@ -7030,8 +6971,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "stun": true,
-            "slow": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_stormstone.3.name",
           "descKey": "heroSkill.ba_stormstone.3.desc"
@@ -7140,8 +7080,7 @@
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "bleed": true,
-            "expose": true
+            "bleed": true
           },
           "nameKey": "heroSkill.ba_dragonlord.1.name",
           "descKey": "heroSkill.ba_dragonlord.1.desc"
@@ -7178,8 +7117,7 @@
             "extraAttack": {
               "chance": 1
             },
-            "burn": true,
-            "stun": true
+            "burn": true
           },
           "nameKey": "heroSkill.ba_dragonlord.3.name",
           "descKey": "heroSkill.ba_dragonlord.3.desc"
@@ -7325,8 +7263,7 @@
             "extraAttack": {
               "chance": 1
             },
-            "stun": true,
-            "expose": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_tempestgod.3.name",
           "descKey": "heroSkill.ba_tempestgod.3.desc"
@@ -7435,7 +7372,6 @@
           "durationTurns": 3,
           "cooldown": 2,
           "behavior": {
-            "curseOnHit": true,
             "wither": true
           },
           "nameKey": "heroSkill.ba_chaos.1.name",
@@ -7578,8 +7514,7 @@
           "durationTurns": 3,
           "cooldown": 2,
           "behavior": {
-            "burn": true,
-            "expose": true
+            "burn": true
           },
           "nameKey": "heroSkill.ba_phoenix.1.name",
           "descKey": "heroSkill.ba_phoenix.1.desc"
@@ -7596,8 +7531,7 @@
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
-            "regen": true,
-            "buffAtk": true
+            "regen": true
           },
           "nameKey": "heroSkill.ba_phoenix.2.name",
           "descKey": "heroSkill.ba_phoenix.2.desc"
@@ -7614,8 +7548,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "revive": 0.45,
-            "regen": true
+            "revive": 0.45
           },
           "nameKey": "heroSkill.ba_phoenix.3.name",
           "descKey": "heroSkill.ba_phoenix.3.desc"
@@ -7742,8 +7675,7 @@
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
-            "shield": true,
-            "regen": true
+            "shield": true
           },
           "nameKey": "heroSkill.ba_gaia.2.name",
           "descKey": "heroSkill.ba_gaia.2.desc"
@@ -7760,7 +7692,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "shield": true,
             "fortify": true
           },
           "nameKey": "heroSkill.ba_gaia.3.name",

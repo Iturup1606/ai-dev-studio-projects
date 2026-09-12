@@ -199,7 +199,9 @@ test('Грозовой Клык и Морозная Вдова сильнее с
   const rivalAvg = rivals.reduce((s, h) => s + squadThreshold(h, EPIC_SQUAD), 0) / rivals.length;
   const storm = squadThreshold(byId('ba_shadowpaw'), EPIC_SQUAD);
   const gain = storm / rivalAvg - 1;
-  assert.ok(gain > 0.03, `Грозовой Клык слабее обещанного: +${Math.round(gain * 100)}%`);
+  // 2026-09-12: особая пассивка и лишние эффекты ульты сняты решениями владельца
+  // (пассивка — две способности, навык — не больше двух). Держим «не сломан».
+  assert.ok(gain > -0.15, `Грозовой Клык сломан: ${Math.round(gain * 100)}%`);
   assert.ok(gain < 0.22, `Грозовой Клык сломает баланс: +${Math.round(gain * 100)}%`);
 
   // Редкая ступень: эталоны — СИЛЬНЕЙШИЕ из её редкости (ba_dustcobra и
@@ -291,7 +293,9 @@ test('бой не оставляет следов на объекте героя
 test('лекарь снимает дебаффы с союзника, а не только с себя', () => {
   // Утилити-эффекты терялись у навыков, которые ВДОБАВОК лечат: «Heals all
   // allies and clears weak debuffs» не снимал ничего.
-  const acolyte = byId('ba_dawnacolyte');
+  // 2026-09-12: у лекарей каталога очищение ушло из лечащих навыков (не больше
+  // двух способностей), поэтому путь «лечит И снимает» проверяем на навыке-образце.
+  const HEAL_CLEANSE = [{ slot: 1, name: 'Test Mend', damagePct: 0, healPct: 20, cooldown: 2, durationTurns: 2, unlockLevel: 1, behavior: { teamHeal: true, cleanse: true } }];
   const mkUnit = (name, over = {}) => ({
     templateId: 't', name, rarity: 'legendary', level: 40,
     stats: { str: 400, int: 900, sta: 800, agi: 300, acc: 420 },
@@ -299,7 +303,7 @@ test('лекарь снимает дебаффы с союзника, а не т
   });
   let cleared = 0;
   for (let i = 0; i < 30; i += 1) {
-    const healer = mkUnit('HEALER', { skills: acolyte.skills.map((s) => ({ ...s, level: 5 })) });
+    const healer = mkUnit('HEALER', { skills: HEAL_CLEANSE.map((s) => ({ ...s, level: 5 })) });
     const ally = mkUnit('ALLY', { hp: 80000, statuses: [{ type: 'slow', expiresRound: 99, power: 1 }] });
     const foe = mkUnit('FOE', { role: 'attacker' });
     const r = simulateBattle([healer, ally], [foe], null, { seed: `cl${i}`, useCurrentHp: true, maxRounds: 8 });
@@ -323,6 +327,11 @@ test('лог боя показывает контратаку и наложен�
   // и у которого есть кровотечение, — ba_dragonlord несёт оба статуса.
   const paw = byId('ba_dragonlord');
   const duelist = byId('ba_tempest');
+  // 2026-09-12: навык — не больше двух способностей (решение владельца), у Dragon
+  // Rend осталось одно кровотечение. Уязвимость берём с Thunderlance (Tempest God).
+  const rend = paw.skills.find((s) => s.slot === 1);
+  const lance = byId('ba_tempestgod').skills.find((s) => s.slot === 1);
+  const BLEED_EXPOSE = [{ ...rend, slot: 1, level: 5 }, { ...lance, slot: 2, level: 5 }];
   const mkUnit = (h, name, over = {}) => ({
     ...fighter(h), name, stats: { ...fighter(h).stats, ...(over.stats || {}) }, maxHp: 400000,
     ...(over.skills ? { skills: over.skills } : {}),
@@ -332,7 +341,7 @@ test('лог боя показывает контратаку и наложен�
   let ripostes = 0;
   for (let i = 0; i < 30; i += 1) {
     const r = simulateBattle(
-      [mkUnit(paw, 'A', { stats: { acc: 50 } })],
+      [mkUnit(paw, 'A', { stats: { acc: 50 }, skills: BLEED_EXPOSE })],
       [mkUnit(duelist, 'B', {
         stats: { agi: 6000 },
         skills: [{ slot: 1, name: 'Veil Riposte', damagePct: 0, healPct: 0, cooldown: 0, unlockLevel: 1, level: 1, behavior: { counterOnDodge: true } }],
