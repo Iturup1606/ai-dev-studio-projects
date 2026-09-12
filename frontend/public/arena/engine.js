@@ -180,6 +180,7 @@ let CW = W, CH = H, offX = 0, offY = 0;
 // единицах, становился нечитаемым: полоса HP 31×2.7 px, бейджи статусов 6.8 px.
 // drawBars держит по нему минимальные размеры в CSS-пикселях.
 let cssPerUnit = 1;
+let RENDER_K = 1;   // пикселей канваса на мировую единицу (см. layoutStage)
 
 function layoutStage() {
   const host = cvs.parentElement;
@@ -189,10 +190,19 @@ function layoutStage() {
   // масштаб — максимальный, при котором SAFE ещё влезает целиком
   const scale = Math.min(cw / (SAFE.x1 - SAFE.x0), chh / (SAFE.y1 - SAFE.y0));
   cssPerUnit = scale;
-  CW = Math.round(cw / scale);
+  CW = Math.round(cw / scale);      // окно в МИРОВЫХ единицах (раскладка, камера, тапы)
   CH = Math.round(chh / scale);
-  if (cvs.width !== CW) cvs.width = CW;
-  if (cvs.height !== CH) cvs.height = CH;
+  // Пиксели канваса — по экрану, а не по миру (аудит 2026-09): раньше канвас был
+  // CW×CH мировых единиц, т.е. 1 пиксель = 1 единица. На телефоне в портрете
+  // это ~2.3 Мп на экран 1.2 Мп (DPR 2) — лишняя заливка и нагрев, а в альбоме
+  // и на десктопе — наоборот мыло. Теперь CSS-размер × min(DPR, 2), мир рисуем
+  // через setTransform(RENDER_K) — координаты мира не меняются.
+  const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+  const pw = Math.max(1, Math.round(cw * dpr));
+  const ph = Math.max(1, Math.round(chh * dpr));
+  RENDER_K = pw / CW;
+  if (cvs.width !== pw) cvs.width = pw;
+  if (cvs.height !== ph) cvs.height = ph;
   // окно не выпускаем за пределы карты — иначе по краю пойдёт чёрное поле
   let cx = (SAFE.x0 + SAFE.x1) / 2, cy = (SAFE.y0 + SAFE.y1) / 2;
   cx = CW >= W ? W / 2 : Math.min(Math.max(cx, CW / 2), W - CW / 2);
@@ -3244,7 +3254,7 @@ function ease(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
 let bgKey = 'forest';
 
 function draw() {
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(RENDER_K, 0, 0, RENDER_K, 0, 0);   // мировые единицы → пиксели канваса
   ctx.clearRect(0, 0, CW, CH);
   ctx.translate(offX, offY);        // сцена 1280×720 по центру канваса любой формы
   let sx = 0, sy = 0;
@@ -3298,9 +3308,9 @@ function draw() {
   drawMotes(true);   // частицы перед героями (парой ярких)
 
   ctx.restore();
-  // интерфейс — в координатах КАНВАСА (прижат к краям экрана), а не сцены:
+  // интерфейс — в координатах ОКНА (CW×CH, прижат к краям экрана), а не сцены:
   // вертикальное поле в 3 раза выше кадра, полосы команд ушли бы за экран
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.setTransform(RENDER_K, 0, 0, RENDER_K, 0, 0);
   drawVignette();
   drawHUD();
   drawSuperFx();
