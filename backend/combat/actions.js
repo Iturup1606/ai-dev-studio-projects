@@ -4,7 +4,7 @@
  * поведения — сторожит tests/combat-golden.test.js.
  */
 const { isSupportRole } = require('../commander');
-const { classifySkillAction, resolveSkillBehavior } = require('../skill-behavior');
+const { classifySkillAction, resolveSkillBehavior, hasCatalogBehavior } = require('../skill-behavior');
 const { hasSkillPerk, SKILL_COOLDOWN_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_STEP_HERO, skillLevelScale, ccDurationTurns, MIN_SKILL_COOLDOWN, skillRarityMult } = require('./skill-levels');
 const { applyStatusToTarget, isSkipControlled } = require('./statuses');
 
@@ -194,7 +194,9 @@ function utilityTargets(caster, allies, skill) {
   const behavior = resolveSkillBehavior(skill);
   const liveAllies = (allies || []).filter((f) => f.curHp > 0);
   const text = `${skill?.name || ''} ${skill?.desc || ''}`;
-  const teamWide = behavior.teamHeal || behavior.teamBuff || TEAM_ALLY_RE.test(text);
+  // У навыка каталога охват решают флаги (пункт 5 плана после аудита навыков);
+  // слова «союзник/отряд» в тексте — только у навыков без каталожного behavior.
+  const teamWide = behavior.teamHeal || behavior.teamBuff || (!hasCatalogBehavior(skill) && TEAM_ALLY_RE.test(text));
   const commander = liveAllies.find((f) => f.isCommander)
     || (allies || []).find((f) => f.isCommander) || null;
   // Явный флаг «на весь отряд» (teamHeal/teamBuff) сильнее ролевого правила
@@ -358,7 +360,7 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
 
   // Debuffs from utility skills target enemies, not allies
   const liveEnemies = (enemies || []).filter((e) => e.curHp > 0);
-  const aoeDebuff = /all\s+enem|delays?\s+all\s+enem/i.test(text) && (behavior.stun || behavior.slow || behavior.freeze);
+  const aoeDebuff = utilityDebuffIsAoe(skill, behavior);
   if (liveEnemies.length && (behavior.slow || behavior.silence || behavior.mark || behavior.antiHeal || behavior.curse || behavior.blind || behavior.stun || behavior.freeze || behavior.bleed || behavior.wither || behavior.expose || behavior.dispel)) {
     // Одиночный стан/заморозка — по тому, кто ещё ходит: повторный контроль по
     // запертой цели ничего не даёт (пункт 3 плана после аудита навыков).
@@ -456,12 +458,25 @@ function utilityTargetScope(skill, role) {
   if (behavior.teamHeal || behavior.teamBuff) return 'team';
   if (isSupportRole(role)) return 'selfCommander';
   if (behavior.allyTwo) return 'allyTwo';
-  if (TEAM_ALLY_RE.test(`${skill?.name || ''} ${skill?.desc || ''}`)) return 'team';
+  if (!hasCatalogBehavior(skill) && TEAM_ALLY_RE.test(`${skill?.name || ''} ${skill?.desc || ''}`)) return 'team';
   return 'selfOrTeam';
+}
+
+/**
+ * Контроль навыка поддержки — по всем врагам или по одному. У навыка каталога
+ * решает флаг aoe, у остальных (монстры) — слова «all enemies» в описании.
+ */
+function utilityDebuffIsAoe(skill, behavior = resolveSkillBehavior(skill)) {
+  if (!(behavior.stun || behavior.slow || behavior.freeze)) return false;
+  // Ударный AoE-навык уже разложил контроль ударами по целям — повторно по всем
+  // его не раскладываем (иначе стан доставался бы и увернувшимся).
+  if (hasCatalogBehavior(skill)) return behavior.aoe === true && !(Number(skill?.damagePct) > 0);
+  return /all\s+enem|delays?\s+all\s+enem/i.test(`${skill?.name || ''} ${skill?.desc || ''}`);
 }
 
 module.exports = {
   utilityTargetScope,
+  utilityDebuffIsAoe,
   utilityTargets,
   skillWouldHelp,
   RAGE_PER_ACTION,

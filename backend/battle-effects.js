@@ -278,6 +278,21 @@ function fxFromBehavior(skill, kind) {
   return null;
 }
 
+/**
+ * Стихия удара из ЯВНОГО поля навыка каталога (`skill.fx`), а не из имени
+ * (пункт 5 плана после аудита навыков). Раньше визуал выводился регулярками по
+ * имени: переименование навыка меняло стихию, а у старых сейвов имя навыка своё
+ * (syncHeroSkillCombatStats берёт s.name из профиля), и один навык выглядел
+ * по-разному у разных игроков. Поле — снимок прежнего вывода по имени, поэтому
+ * картинка не изменилась. status здесь — только значок визуала: реальные
+ * статусы вешает behavior, fx-статус каталожного навыка снимает catalogFx.
+ */
+function explicitFx(skill) {
+  const f = skill && typeof skill === 'object' ? skill.fx : null;
+  if (!f || typeof f !== 'object' || !f.groundFx) return null;
+  return { groundFx: f.groundFx, status: f.status || null, duration: Number(f.duration) || 0 };
+}
+
 function fallbackByKind(kind, actionType) {
   if (kind === 'heal' || actionType === 'support') {
     return { groundFx: 'heal', status: 'regen', duration: 2 };
@@ -348,7 +363,7 @@ function resolveSkillFx(skillName, kind, actionType, skill = null) {
       statusDuration: o.duration || (o.status ? STATUS_DURATIONS[o.status] : 0) || 0,
     };
   } else {
-    const inferred = fxFromBehavior(skill, kind) || inferFromName(skillName, skill);
+    const inferred = fxFromBehavior(skill, kind) || explicitFx(skill) || inferFromName(skillName, skill);
     if (inferred) {
       const dur = inferred.duration || (inferred.status ? STATUS_DURATIONS[inferred.status] : 0);
       raw = {
@@ -371,6 +386,9 @@ function resolveSkillFx(skillName, kind, actionType, skill = null) {
 
 module.exports = {
   resolveSkillFx,
+  inferFromName,
+  fxFromBehavior,
+  explicitFx,
   STATUS_DURATIONS,
   SKILL_OVERRIDES,
   OFFENSIVE_STATUSES,

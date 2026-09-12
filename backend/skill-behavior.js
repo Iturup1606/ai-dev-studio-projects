@@ -163,6 +163,10 @@ function isAoeSkill(skill, behavior = null) {
   if (b.aoe === false) return false;
   if (b.splash === true && b.aoe !== true) return false;
   if (b.aoe === true || b.actionType === 'aoe') return true;
+  // Навык каталога — массовость только по флагу aoe (пункт 5 плана после
+  // аудита навыков): текст описания механику больше не решает. Регулярки
+  // остаются для навыков без каталожного behavior (монстры, старые шаблоны).
+  if (hasCatalogBehavior(skill)) return false;
   const text = `${skill?.name || ''} ${skill?.desc || ''}`;
   if (SPLASH_RE.test(text)) return false;
   return AOE_RE.test(text);
@@ -188,7 +192,9 @@ function classifySkillAction(skill, fallbackType) {
     if (behavior.shield || behavior.buffDef || behavior.taunt) {
       return isAoeSkill(skill, behavior) ? 'aoe' : 'hybrid';
     }
-    if (behavior.buffAtk && (behavior.teamHeal || TEAM_HEAL_RE.test(text) || /\bsquad\b|allies|отряд/i.test(text))) {
+    const catalog = hasCatalogBehavior(skill);
+    const teamByText = !catalog && (TEAM_HEAL_RE.test(text) || /\bsquad\b|allies|отряд/i.test(text));
+    if (behavior.buffAtk && (behavior.teamHeal || behavior.teamBuff || teamByText)) {
       return 'hybrid';
     }
     if (isAoeSkill(skill, behavior)) return 'aoe';
@@ -196,7 +202,7 @@ function classifySkillAction(skill, fallbackType) {
     // Never promote to aoe just because slot-2 preferred fallback is aoe
     return fallbackType === 'ultimate' ? 'ultimate' : 'power';
   }
-  if (SUPPORT_SKILL_RE.test(text)) return 'support';
+  if (!hasCatalogBehavior(skill) && SUPPORT_SKILL_RE.test(text)) return 'support';
   if (fallbackType === 'support') return 'support';
   return fallbackType;
 }

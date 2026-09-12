@@ -704,6 +704,8 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
     nameKey: s.nameKey,
     descKey: s.descKey,
     ...(s.behavior ? { behavior: s.behavior } : {}),
+    // Стихия удара — явным полем каталога, а не из имени (battle-effects explicitFx).
+    ...(s.fx ? { fx: s.fx } : {}),
     // Множитель урона навыка по редкости героя — карточка умножает на него,
     // своей копии таблицы редкостей у клиента нет.
     rarityMult: skillRarityMult(h.rarity),
@@ -769,6 +771,9 @@ function syncHeroSkillCombatStats(hero) {
       name: s.name || cat.name,
       unlockLevel: s.unlockLevel ?? cat.unlockLevel,
       behavior: cat.behavior || s.behavior,
+      // Имя навыка — из профиля (может быть старым), поэтому стихию удара несём
+      // из каталога явно: иначе визуал выводился бы из устаревшего имени.
+      ...(cat.fx ? { fx: cat.fx } : {}),
     };
   });
 }

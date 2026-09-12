@@ -488,7 +488,7 @@ export const ROSTER = [
     passive: { id: 'ironshell', icon: 'assets/skills/ironshell.webp', name: 'Iron Shell', desc: '+14.5% defense to the whole squad; +5.8% health to self and commander' },
     abilities: [
       { id: 'ss_smash', icon: 'assets/skills/ss_smash.webp', name: 'Hammer Smash', cd: 2, anim: 'attack', target: 'one', mult: 1.2, vfx: 'melee', onHit: [{ st: 'stun', n: 1 }] },
-      { id: 'ss_fortify', icon: 'assets/skills/ss_fortify.webp', name: 'Tidal Fortress', cd: 5, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'buff', shield: 0.15, onHit: [{ st: 'taunt', n: 2, self: true }] },
+      { id: 'ss_fortify', icon: 'assets/skills/ss_fortify.webp', name: 'Tidal Fortress', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.15, onHit: [{ st: 'taunt', n: 2, self: true }] },
       { id: 'ss_quake', icon: 'assets/skills/ss_quake.webp', name: 'Earthshatter', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.1, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {

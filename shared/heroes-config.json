@@ -69,7 +69,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.velvet_hellblade.1.name",
-          "descKey": "heroSkill.velvet_hellblade.1.desc"
+          "descKey": "heroSkill.velvet_hellblade.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -103,7 +106,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.velvet_hellblade.3.name",
-          "descKey": "heroSkill.velvet_hellblade.3.desc"
+          "descKey": "heroSkill.velvet_hellblade.3.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 4,
@@ -212,7 +218,10 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_stormherald.1.name",
-          "descKey": "heroSkill.ba_stormherald.1.desc"
+          "descKey": "heroSkill.ba_stormherald.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -229,7 +238,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_stormherald.2.name",
-          "descKey": "heroSkill.ba_stormherald.2.desc"
+          "descKey": "heroSkill.ba_stormherald.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -246,7 +260,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_stormherald.3.name",
-          "descKey": "heroSkill.ba_stormherald.3.desc"
+          "descKey": "heroSkill.ba_stormherald.3.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -347,7 +366,10 @@
             "splash": true
           },
           "nameKey": "heroSkill.ba_ocean.1.name",
-          "descKey": "heroSkill.ba_ocean.1.desc"
+          "descKey": "heroSkill.ba_ocean.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -364,7 +386,12 @@
             "buffEvasion": true
           },
           "nameKey": "heroSkill.ba_ocean.2.name",
-          "descKey": "heroSkill.ba_ocean.2.desc"
+          "descKey": "heroSkill.ba_ocean.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -381,7 +408,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_ocean.3.name",
-          "descKey": "heroSkill.ba_ocean.3.desc"
+          "descKey": "heroSkill.ba_ocean.3.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -491,7 +523,12 @@
             "slow": true
           },
           "nameKey": "heroSkill.frostmourne_empress.1.name",
-          "descKey": "heroSkill.frostmourne_empress.1.desc"
+          "descKey": "heroSkill.frostmourne_empress.1.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -507,7 +544,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.frostmourne_empress.2.name",
-          "descKey": "heroSkill.frostmourne_empress.2.desc"
+          "descKey": "heroSkill.frostmourne_empress.2.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -524,7 +566,12 @@
             "freeze": true
           },
           "nameKey": "heroSkill.frostmourne_empress.3.name",
-          "descKey": "heroSkill.frostmourne_empress.3.desc"
+          "descKey": "heroSkill.frostmourne_empress.3.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -633,7 +680,10 @@
             "curseOnHit": true
           },
           "nameKey": "heroSkill.grave_king_malachar.1.name",
-          "descKey": "heroSkill.grave_king_malachar.1.desc"
+          "descKey": "heroSkill.grave_king_malachar.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -651,7 +701,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.grave_king_malachar.2.name",
-          "descKey": "heroSkill.grave_king_malachar.2.desc"
+          "descKey": "heroSkill.grave_king_malachar.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -668,7 +723,12 @@
             "shield": true
           },
           "nameKey": "heroSkill.grave_king_malachar.3.name",
-          "descKey": "heroSkill.grave_king_malachar.3.desc"
+          "descKey": "heroSkill.grave_king_malachar.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -777,7 +837,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.infernal_war_god.1.name",
-          "descKey": "heroSkill.infernal_war_god.1.desc"
+          "descKey": "heroSkill.infernal_war_god.1.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -794,7 +859,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.infernal_war_god.2.name",
-          "descKey": "heroSkill.infernal_war_god.2.desc"
+          "descKey": "heroSkill.infernal_war_god.2.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -811,7 +881,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.infernal_war_god.3.name",
-          "descKey": "heroSkill.infernal_war_god.3.desc"
+          "descKey": "heroSkill.infernal_war_god.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -920,7 +995,10 @@
             "preferLowHp": true
           },
           "nameKey": "heroSkill.chronarch_of_the_void.1.name",
-          "descKey": "heroSkill.chronarch_of_the_void.1.desc"
+          "descKey": "heroSkill.chronarch_of_the_void.1.desc",
+          "fx": {
+            "groundFx": "wind"
+          }
         },
         {
           "slot": 2,
@@ -936,7 +1014,10 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.chronarch_of_the_void.2.name",
-          "descKey": "heroSkill.chronarch_of_the_void.2.desc"
+          "descKey": "heroSkill.chronarch_of_the_void.2.desc",
+          "fx": {
+            "groundFx": "dark"
+          }
         },
         {
           "slot": 3,
@@ -956,7 +1037,10 @@
             "slow": true
           },
           "nameKey": "heroSkill.chronarch_of_the_void.3.name",
-          "descKey": "heroSkill.chronarch_of_the_void.3.desc"
+          "descKey": "heroSkill.chronarch_of_the_void.3.desc",
+          "fx": {
+            "groundFx": "lightning"
+          }
         },
         {
           "slot": 4,
@@ -1066,7 +1150,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_aeon.1.name",
-          "descKey": "heroSkill.ba_aeon.1.desc"
+          "descKey": "heroSkill.ba_aeon.1.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -1083,7 +1172,10 @@
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_aeon.2.name",
-          "descKey": "heroSkill.ba_aeon.2.desc"
+          "descKey": "heroSkill.ba_aeon.2.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 3,
@@ -1100,7 +1192,12 @@
             "immune": true
           },
           "nameKey": "heroSkill.ba_aeon.3.name",
-          "descKey": "heroSkill.ba_aeon.3.desc"
+          "descKey": "heroSkill.ba_aeon.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -1227,7 +1324,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_warlord.2.name",
-          "descKey": "heroSkill.ba_warlord.2.desc"
+          "descKey": "heroSkill.ba_warlord.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "shield",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -1244,7 +1346,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_warlord.3.name",
-          "descKey": "heroSkill.ba_warlord.3.desc"
+          "descKey": "heroSkill.ba_warlord.3.desc",
+          "fx": {
+            "groundFx": "earth",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -1353,7 +1460,10 @@
             "preferLowHp": true
           },
           "nameKey": "heroSkill.ba_reaper.1.name",
-          "descKey": "heroSkill.ba_reaper.1.desc"
+          "descKey": "heroSkill.ba_reaper.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -1370,7 +1480,12 @@
             "buffEvasion": true
           },
           "nameKey": "heroSkill.ba_reaper.2.name",
-          "descKey": "heroSkill.ba_reaper.2.desc"
+          "descKey": "heroSkill.ba_reaper.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -1386,7 +1501,10 @@
             "preferLowHp": true
           },
           "nameKey": "heroSkill.ba_reaper.3.name",
-          "descKey": "heroSkill.ba_reaper.3.desc"
+          "descKey": "heroSkill.ba_reaper.3.desc",
+          "fx": {
+            "groundFx": "wind"
+          }
         },
         {
           "slot": 4,
@@ -1513,7 +1631,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_sovereign.2.name",
-          "descKey": "heroSkill.ba_sovereign.2.desc"
+          "descKey": "heroSkill.ba_sovereign.2.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -1640,7 +1763,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_soulbinder.1.name",
-          "descKey": "heroSkill.ba_soulbinder.1.desc"
+          "descKey": "heroSkill.ba_soulbinder.1.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -1674,7 +1802,12 @@
             "revive": 0.4
           },
           "nameKey": "heroSkill.ba_soulbinder.3.name",
-          "descKey": "heroSkill.ba_soulbinder.3.desc"
+          "descKey": "heroSkill.ba_soulbinder.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -1801,7 +1934,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_crusher.2.name",
-          "descKey": "heroSkill.ba_crusher.2.desc"
+          "descKey": "heroSkill.ba_crusher.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "shield",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -1818,7 +1956,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_crusher.3.name",
-          "descKey": "heroSkill.ba_crusher.3.desc"
+          "descKey": "heroSkill.ba_crusher.3.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 4,
@@ -1945,7 +2086,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_dawnguard.2.name",
-          "descKey": "heroSkill.ba_dawnguard.2.desc"
+          "descKey": "heroSkill.ba_dawnguard.2.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -1962,7 +2108,12 @@
             "expose": true
           },
           "nameKey": "heroSkill.ba_dawnguard.3.name",
-          "descKey": "heroSkill.ba_dawnguard.3.desc"
+          "descKey": "heroSkill.ba_dawnguard.3.desc",
+          "fx": {
+            "groundFx": "holy",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -2071,7 +2222,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_ember.1.name",
-          "descKey": "heroSkill.ba_ember.1.desc"
+          "descKey": "heroSkill.ba_ember.1.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -2089,7 +2245,12 @@
             "teamBuff": true
           },
           "nameKey": "heroSkill.ba_ember.2.name",
-          "descKey": "heroSkill.ba_ember.2.desc"
+          "descKey": "heroSkill.ba_ember.2.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -2106,7 +2267,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_ember.3.name",
-          "descKey": "heroSkill.ba_ember.3.desc"
+          "descKey": "heroSkill.ba_ember.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -2215,7 +2381,10 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_naga.1.name",
-          "descKey": "heroSkill.ba_naga.1.desc"
+          "descKey": "heroSkill.ba_naga.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -2249,7 +2418,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_naga.3.name",
-          "descKey": "heroSkill.ba_naga.3.desc"
+          "descKey": "heroSkill.ba_naga.3.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -2358,7 +2532,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_tempest.1.name",
-          "descKey": "heroSkill.ba_tempest.1.desc"
+          "descKey": "heroSkill.ba_tempest.1.desc",
+          "fx": {
+            "groundFx": "lightning",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -2375,7 +2554,10 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_tempest.2.name",
-          "descKey": "heroSkill.ba_tempest.2.desc"
+          "descKey": "heroSkill.ba_tempest.2.desc",
+          "fx": {
+            "groundFx": "lightning"
+          }
         },
         {
           "slot": 3,
@@ -2392,7 +2574,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_tempest.3.name",
-          "descKey": "heroSkill.ba_tempest.3.desc"
+          "descKey": "heroSkill.ba_tempest.3.desc",
+          "fx": {
+            "groundFx": "lightning",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -2501,7 +2688,10 @@
             "preferLowHp": true
           },
           "nameKey": "heroSkill.ba_blade.1.name",
-          "descKey": "heroSkill.ba_blade.1.desc"
+          "descKey": "heroSkill.ba_blade.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -2518,7 +2708,12 @@
             "buffEvasion": true
           },
           "nameKey": "heroSkill.ba_blade.2.name",
-          "descKey": "heroSkill.ba_blade.2.desc"
+          "descKey": "heroSkill.ba_blade.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -2535,7 +2730,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_blade.3.name",
-          "descKey": "heroSkill.ba_blade.3.desc"
+          "descKey": "heroSkill.ba_blade.3.desc",
+          "fx": {
+            "groundFx": "lightning"
+          }
         },
         {
           "slot": 4,
@@ -2644,7 +2842,12 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_glacia.1.name",
-          "descKey": "heroSkill.ba_glacia.1.desc"
+          "descKey": "heroSkill.ba_glacia.1.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -2661,7 +2864,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_glacia.2.name",
-          "descKey": "heroSkill.ba_glacia.2.desc"
+          "descKey": "heroSkill.ba_glacia.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "shield",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -2678,7 +2886,12 @@
             "freeze": true
           },
           "nameKey": "heroSkill.ba_glacia.3.name",
-          "descKey": "heroSkill.ba_glacia.3.desc"
+          "descKey": "heroSkill.ba_glacia.3.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "freeze",
+            "duration": 1
+          }
         },
         {
           "slot": 4,
@@ -2788,7 +3001,10 @@
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_lich.1.name",
-          "descKey": "heroSkill.ba_lich.1.desc"
+          "descKey": "heroSkill.ba_lich.1.desc",
+          "fx": {
+            "groundFx": "wind"
+          }
         },
         {
           "slot": 2,
@@ -2804,7 +3020,10 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_lich.2.name",
-          "descKey": "heroSkill.ba_lich.2.desc"
+          "descKey": "heroSkill.ba_lich.2.desc",
+          "fx": {
+            "groundFx": "dark"
+          }
         },
         {
           "slot": 3,
@@ -2930,7 +3149,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_magma.1.name",
-          "descKey": "heroSkill.ba_magma.1.desc"
+          "descKey": "heroSkill.ba_magma.1.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -2947,7 +3171,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_magma.2.name",
-          "descKey": "heroSkill.ba_magma.2.desc"
+          "descKey": "heroSkill.ba_magma.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "shield",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -2964,7 +3193,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_magma.3.name",
-          "descKey": "heroSkill.ba_magma.3.desc"
+          "descKey": "heroSkill.ba_magma.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -3074,7 +3308,12 @@
             "wither": true
           },
           "nameKey": "heroSkill.ba_plague.1.name",
-          "descKey": "heroSkill.ba_plague.1.desc"
+          "descKey": "heroSkill.ba_plague.1.desc",
+          "fx": {
+            "groundFx": "poison",
+            "status": "poison",
+            "duration": 3
+          }
         },
         {
           "slot": 2,
@@ -3090,7 +3329,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_plague.2.name",
-          "descKey": "heroSkill.ba_plague.2.desc"
+          "descKey": "heroSkill.ba_plague.2.desc",
+          "fx": {
+            "groundFx": "poison",
+            "status": "poison",
+            "duration": 3
+          }
         },
         {
           "slot": 3,
@@ -3216,7 +3460,10 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_pharaoh.1.name",
-          "descKey": "heroSkill.ba_pharaoh.1.desc"
+          "descKey": "heroSkill.ba_pharaoh.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -3250,7 +3497,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_pharaoh.3.name",
-          "descKey": "heroSkill.ba_pharaoh.3.desc"
+          "descKey": "heroSkill.ba_pharaoh.3.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -3360,7 +3612,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_thornweaver.1.name",
-          "descKey": "heroSkill.ba_thornweaver.1.desc"
+          "descKey": "heroSkill.ba_thornweaver.1.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -3394,7 +3651,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_thornweaver.3.name",
-          "descKey": "heroSkill.ba_thornweaver.3.desc"
+          "descKey": "heroSkill.ba_thornweaver.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -3504,7 +3766,10 @@
             "wither": true
           },
           "nameKey": "heroSkill.ba_arachnid.1.name",
-          "descKey": "heroSkill.ba_arachnid.1.desc"
+          "descKey": "heroSkill.ba_arachnid.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -3521,7 +3786,12 @@
             "buffEvasion": true
           },
           "nameKey": "heroSkill.ba_arachnid.2.name",
-          "descKey": "heroSkill.ba_arachnid.2.desc"
+          "descKey": "heroSkill.ba_arachnid.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -3647,7 +3917,12 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_frostclaw.1.name",
-          "descKey": "heroSkill.ba_frostclaw.1.desc"
+          "descKey": "heroSkill.ba_frostclaw.1.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -3664,7 +3939,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_frostclaw.2.name",
-          "descKey": "heroSkill.ba_frostclaw.2.desc"
+          "descKey": "heroSkill.ba_frostclaw.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -3681,7 +3961,12 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_frostclaw.3.name",
-          "descKey": "heroSkill.ba_frostclaw.3.desc"
+          "descKey": "heroSkill.ba_frostclaw.3.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -3790,7 +4075,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_inferno.1.name",
-          "descKey": "heroSkill.ba_inferno.1.desc"
+          "descKey": "heroSkill.ba_inferno.1.desc",
+          "fx": {
+            "groundFx": "earth",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -3807,7 +4097,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_inferno.2.name",
-          "descKey": "heroSkill.ba_inferno.2.desc"
+          "descKey": "heroSkill.ba_inferno.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -3827,7 +4122,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_inferno.3.name",
-          "descKey": "heroSkill.ba_inferno.3.desc"
+          "descKey": "heroSkill.ba_inferno.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -3936,7 +4236,12 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_timewarden.1.name",
-          "descKey": "heroSkill.ba_timewarden.1.desc"
+          "descKey": "heroSkill.ba_timewarden.1.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -3952,7 +4257,10 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_timewarden.2.name",
-          "descKey": "heroSkill.ba_timewarden.2.desc"
+          "descKey": "heroSkill.ba_timewarden.2.desc",
+          "fx": {
+            "groundFx": "wind"
+          }
         },
         {
           "slot": 3,
@@ -3969,7 +4277,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_timewarden.3.name",
-          "descKey": "heroSkill.ba_timewarden.3.desc"
+          "descKey": "heroSkill.ba_timewarden.3.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -4096,7 +4409,12 @@
             "buffEvasion": true
           },
           "nameKey": "heroSkill.ba_shadowpaw.2.name",
-          "descKey": "heroSkill.ba_shadowpaw.2.desc"
+          "descKey": "heroSkill.ba_shadowpaw.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -4113,7 +4431,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_shadowpaw.3.name",
-          "descKey": "heroSkill.ba_shadowpaw.3.desc"
+          "descKey": "heroSkill.ba_shadowpaw.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -4222,7 +4545,10 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_ironwolf.1.name",
-          "descKey": "heroSkill.ba_ironwolf.1.desc"
+          "descKey": "heroSkill.ba_ironwolf.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -4239,7 +4565,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_ironwolf.2.name",
-          "descKey": "heroSkill.ba_ironwolf.2.desc"
+          "descKey": "heroSkill.ba_ironwolf.2.desc",
+          "fx": {
+            "groundFx": "holy",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -4256,7 +4587,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_ironwolf.3.name",
-          "descKey": "heroSkill.ba_ironwolf.3.desc"
+          "descKey": "heroSkill.ba_ironwolf.3.desc",
+          "fx": {
+            "groundFx": "holy",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -4365,7 +4701,12 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_lunara.1.name",
-          "descKey": "heroSkill.ba_lunara.1.desc"
+          "descKey": "heroSkill.ba_lunara.1.desc",
+          "fx": {
+            "groundFx": "holy",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -4382,7 +4723,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_lunara.2.name",
-          "descKey": "heroSkill.ba_lunara.2.desc"
+          "descKey": "heroSkill.ba_lunara.2.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -4399,7 +4745,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_lunara.3.name",
-          "descKey": "heroSkill.ba_lunara.3.desc"
+          "descKey": "heroSkill.ba_lunara.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -4508,7 +4859,10 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_stoneshell.1.name",
-          "descKey": "heroSkill.ba_stoneshell.1.desc"
+          "descKey": "heroSkill.ba_stoneshell.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -4525,7 +4879,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_stoneshell.2.name",
-          "descKey": "heroSkill.ba_stoneshell.2.desc"
+          "descKey": "heroSkill.ba_stoneshell.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -4542,7 +4901,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_stoneshell.3.name",
-          "descKey": "heroSkill.ba_stoneshell.3.desc"
+          "descKey": "heroSkill.ba_stoneshell.3.desc",
+          "fx": {
+            "groundFx": "earth",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -4651,7 +5015,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_duskblade.1.name",
-          "descKey": "heroSkill.ba_duskblade.1.desc"
+          "descKey": "heroSkill.ba_duskblade.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -4668,7 +5035,12 @@
             "buffEvasion": true
           },
           "nameKey": "heroSkill.ba_duskblade.2.name",
-          "descKey": "heroSkill.ba_duskblade.2.desc"
+          "descKey": "heroSkill.ba_duskblade.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -4685,7 +5057,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_duskblade.3.name",
-          "descKey": "heroSkill.ba_duskblade.3.desc"
+          "descKey": "heroSkill.ba_duskblade.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -4794,7 +5171,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_lionheart.1.name",
-          "descKey": "heroSkill.ba_lionheart.1.desc"
+          "descKey": "heroSkill.ba_lionheart.1.desc",
+          "fx": {
+            "groundFx": "holy",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -4828,7 +5210,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_lionheart.3.name",
-          "descKey": "heroSkill.ba_lionheart.3.desc"
+          "descKey": "heroSkill.ba_lionheart.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -4937,7 +5324,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_voidreaper.1.name",
-          "descKey": "heroSkill.ba_voidreaper.1.desc"
+          "descKey": "heroSkill.ba_voidreaper.1.desc",
+          "fx": {
+            "groundFx": "dark"
+          }
         },
         {
           "slot": 2,
@@ -4954,7 +5344,12 @@
             "buffEvasion": true
           },
           "nameKey": "heroSkill.ba_voidreaper.2.name",
-          "descKey": "heroSkill.ba_voidreaper.2.desc"
+          "descKey": "heroSkill.ba_voidreaper.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -5080,7 +5475,10 @@
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_starweaver.1.name",
-          "descKey": "heroSkill.ba_starweaver.1.desc"
+          "descKey": "heroSkill.ba_starweaver.1.desc",
+          "fx": {
+            "groundFx": "arcane"
+          }
         },
         {
           "slot": 2,
@@ -5114,7 +5512,12 @@
             "shield": true
           },
           "nameKey": "heroSkill.ba_starweaver.3.name",
-          "descKey": "heroSkill.ba_starweaver.3.desc"
+          "descKey": "heroSkill.ba_starweaver.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -5224,7 +5627,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_grimhorn.1.name",
-          "descKey": "heroSkill.ba_grimhorn.1.desc"
+          "descKey": "heroSkill.ba_grimhorn.1.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 2,
@@ -5241,7 +5647,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_grimhorn.2.name",
-          "descKey": "heroSkill.ba_grimhorn.2.desc"
+          "descKey": "heroSkill.ba_grimhorn.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -5367,7 +5778,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_celestial.1.name",
-          "descKey": "heroSkill.ba_celestial.1.desc"
+          "descKey": "heroSkill.ba_celestial.1.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -5400,7 +5816,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_celestial.3.name",
-          "descKey": "heroSkill.ba_celestial.3.desc"
+          "descKey": "heroSkill.ba_celestial.3.desc",
+          "fx": {
+            "groundFx": "holy",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -5509,7 +5930,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_silverwind.1.name",
-          "descKey": "heroSkill.ba_silverwind.1.desc"
+          "descKey": "heroSkill.ba_silverwind.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -5526,7 +5950,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_silverwind.2.name",
-          "descKey": "heroSkill.ba_silverwind.2.desc"
+          "descKey": "heroSkill.ba_silverwind.2.desc",
+          "fx": {
+            "groundFx": "buff",
+            "status": "buff",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -5543,7 +5972,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_silverwind.3.name",
-          "descKey": "heroSkill.ba_silverwind.3.desc"
+          "descKey": "heroSkill.ba_silverwind.3.desc",
+          "fx": {
+            "groundFx": "wind"
+          }
         },
         {
           "slot": 4,
@@ -5652,7 +6084,10 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_reeftide.1.name",
-          "descKey": "heroSkill.ba_reeftide.1.desc"
+          "descKey": "heroSkill.ba_reeftide.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -5670,7 +6105,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_reeftide.2.name",
-          "descKey": "heroSkill.ba_reeftide.2.desc"
+          "descKey": "heroSkill.ba_reeftide.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -5687,7 +6127,12 @@
             "shield": true
           },
           "nameKey": "heroSkill.ba_reeftide.3.name",
-          "descKey": "heroSkill.ba_reeftide.3.desc"
+          "descKey": "heroSkill.ba_reeftide.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -5796,7 +6241,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.1.name",
-          "descKey": "heroSkill.ba_cinderhorn.1.desc"
+          "descKey": "heroSkill.ba_cinderhorn.1.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -5813,7 +6263,10 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.2.name",
-          "descKey": "heroSkill.ba_cinderhorn.2.desc"
+          "descKey": "heroSkill.ba_cinderhorn.2.desc",
+          "fx": {
+            "groundFx": "wind"
+          }
         },
         {
           "slot": 3,
@@ -5830,7 +6283,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.3.name",
-          "descKey": "heroSkill.ba_cinderhorn.3.desc"
+          "descKey": "heroSkill.ba_cinderhorn.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -5940,7 +6398,10 @@
             "expose": true
           },
           "nameKey": "heroSkill.ba_dawnacolyte.1.name",
-          "descKey": "heroSkill.ba_dawnacolyte.1.desc"
+          "descKey": "heroSkill.ba_dawnacolyte.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -5957,7 +6418,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_dawnacolyte.2.name",
-          "descKey": "heroSkill.ba_dawnacolyte.2.desc"
+          "descKey": "heroSkill.ba_dawnacolyte.2.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -5974,7 +6440,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_dawnacolyte.3.name",
-          "descKey": "heroSkill.ba_dawnacolyte.3.desc"
+          "descKey": "heroSkill.ba_dawnacolyte.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -6083,7 +6554,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_brassram.1.name",
-          "descKey": "heroSkill.ba_brassram.1.desc"
+          "descKey": "heroSkill.ba_brassram.1.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -6100,7 +6576,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_brassram.2.name",
-          "descKey": "heroSkill.ba_brassram.2.desc"
+          "descKey": "heroSkill.ba_brassram.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -6117,7 +6598,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_brassram.3.name",
-          "descKey": "heroSkill.ba_brassram.3.desc"
+          "descKey": "heroSkill.ba_brassram.3.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -6226,7 +6712,10 @@
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_duskthorn.1.name",
-          "descKey": "heroSkill.ba_duskthorn.1.desc"
+          "descKey": "heroSkill.ba_duskthorn.1.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 2,
@@ -6242,7 +6731,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_duskthorn.2.name",
-          "descKey": "heroSkill.ba_duskthorn.2.desc"
+          "descKey": "heroSkill.ba_duskthorn.2.desc",
+          "fx": {
+            "groundFx": "dark",
+            "status": "curse",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -6259,7 +6753,12 @@
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_duskthorn.3.name",
-          "descKey": "heroSkill.ba_duskthorn.3.desc"
+          "descKey": "heroSkill.ba_duskthorn.3.desc",
+          "fx": {
+            "groundFx": "poison",
+            "status": "poison",
+            "duration": 3
+          }
         },
         {
           "slot": 4,
@@ -6368,7 +6867,12 @@
             "slow": true
           },
           "nameKey": "heroSkill.ba_frostleopard.1.name",
-          "descKey": "heroSkill.ba_frostleopard.1.desc"
+          "descKey": "heroSkill.ba_frostleopard.1.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -6385,7 +6889,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_frostleopard.2.name",
-          "descKey": "heroSkill.ba_frostleopard.2.desc"
+          "descKey": "heroSkill.ba_frostleopard.2.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "slow",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -6402,7 +6911,12 @@
             "freeze": true
           },
           "nameKey": "heroSkill.ba_frostleopard.3.name",
-          "descKey": "heroSkill.ba_frostleopard.3.desc"
+          "descKey": "heroSkill.ba_frostleopard.3.desc",
+          "fx": {
+            "groundFx": "ice",
+            "status": "freeze",
+            "duration": 1
+          }
         },
         {
           "slot": 4,
@@ -6512,7 +7026,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_stonehoof.1.name",
-          "descKey": "heroSkill.ba_stonehoof.1.desc"
+          "descKey": "heroSkill.ba_stonehoof.1.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 2,
@@ -6529,7 +7046,10 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_stonehoof.2.name",
-          "descKey": "heroSkill.ba_stonehoof.2.desc"
+          "descKey": "heroSkill.ba_stonehoof.2.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 3,
@@ -6546,7 +7066,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_stonehoof.3.name",
-          "descKey": "heroSkill.ba_stonehoof.3.desc"
+          "descKey": "heroSkill.ba_stonehoof.3.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 4,
@@ -6655,7 +7178,12 @@
             "wither": true
           },
           "nameKey": "heroSkill.ba_dustcobra.1.name",
-          "descKey": "heroSkill.ba_dustcobra.1.desc"
+          "descKey": "heroSkill.ba_dustcobra.1.desc",
+          "fx": {
+            "groundFx": "poison",
+            "status": "poison",
+            "duration": 3
+          }
         },
         {
           "slot": 2,
@@ -6671,7 +7199,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_dustcobra.2.name",
-          "descKey": "heroSkill.ba_dustcobra.2.desc"
+          "descKey": "heroSkill.ba_dustcobra.2.desc",
+          "fx": {
+            "groundFx": "wind",
+            "status": "evasion",
+            "duration": 1
+          }
         },
         {
           "slot": 3,
@@ -6797,7 +7330,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_briarback.1.name",
-          "descKey": "heroSkill.ba_briarback.1.desc"
+          "descKey": "heroSkill.ba_briarback.1.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 2,
@@ -6814,7 +7350,10 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_briarback.2.name",
-          "descKey": "heroSkill.ba_briarback.2.desc"
+          "descKey": "heroSkill.ba_briarback.2.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 3,
@@ -6831,7 +7370,10 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_briarback.3.name",
-          "descKey": "heroSkill.ba_briarback.3.desc"
+          "descKey": "heroSkill.ba_briarback.3.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 4,
@@ -6940,7 +7482,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_stormstone.1.name",
-          "descKey": "heroSkill.ba_stormstone.1.desc"
+          "descKey": "heroSkill.ba_stormstone.1.desc",
+          "fx": {
+            "groundFx": "earth",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -6957,7 +7504,12 @@
             "taunt": true
           },
           "nameKey": "heroSkill.ba_stormstone.2.name",
-          "descKey": "heroSkill.ba_stormstone.2.desc"
+          "descKey": "heroSkill.ba_stormstone.2.desc",
+          "fx": {
+            "groundFx": "shield",
+            "status": "taunt",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -6974,7 +7526,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_stormstone.3.name",
-          "descKey": "heroSkill.ba_stormstone.3.desc"
+          "descKey": "heroSkill.ba_stormstone.3.desc",
+          "fx": {
+            "groundFx": "earth",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -7100,7 +7657,12 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_dragonlord.2.name",
-          "descKey": "heroSkill.ba_dragonlord.2.desc"
+          "descKey": "heroSkill.ba_dragonlord.2.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -7120,7 +7682,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_dragonlord.3.name",
-          "descKey": "heroSkill.ba_dragonlord.3.desc"
+          "descKey": "heroSkill.ba_dragonlord.3.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -7230,7 +7797,10 @@
             "expose": true
           },
           "nameKey": "heroSkill.ba_tempestgod.1.name",
-          "descKey": "heroSkill.ba_tempestgod.1.desc"
+          "descKey": "heroSkill.ba_tempestgod.1.desc",
+          "fx": {
+            "groundFx": "lightning"
+          }
         },
         {
           "slot": 2,
@@ -7246,7 +7816,10 @@
             "cleanse": true
           },
           "nameKey": "heroSkill.ba_tempestgod.2.name",
-          "descKey": "heroSkill.ba_tempestgod.2.desc"
+          "descKey": "heroSkill.ba_tempestgod.2.desc",
+          "fx": {
+            "groundFx": "lightning"
+          }
         },
         {
           "slot": 3,
@@ -7266,7 +7839,12 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_tempestgod.3.name",
-          "descKey": "heroSkill.ba_tempestgod.3.desc"
+          "descKey": "heroSkill.ba_tempestgod.3.desc",
+          "fx": {
+            "groundFx": "arcane",
+            "status": "stun",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -7375,7 +7953,10 @@
             "wither": true
           },
           "nameKey": "heroSkill.ba_chaos.1.name",
-          "descKey": "heroSkill.ba_chaos.1.desc"
+          "descKey": "heroSkill.ba_chaos.1.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 2,
@@ -7408,7 +7989,10 @@
             "stun": true
           },
           "nameKey": "heroSkill.ba_chaos.3.name",
-          "descKey": "heroSkill.ba_chaos.3.desc"
+          "descKey": "heroSkill.ba_chaos.3.desc",
+          "fx": {
+            "groundFx": "physical"
+          }
         },
         {
           "slot": 4,
@@ -7517,7 +8101,12 @@
             "burn": true
           },
           "nameKey": "heroSkill.ba_phoenix.1.name",
-          "descKey": "heroSkill.ba_phoenix.1.desc"
+          "descKey": "heroSkill.ba_phoenix.1.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 2,
@@ -7534,7 +8123,12 @@
             "regen": true
           },
           "nameKey": "heroSkill.ba_phoenix.2.name",
-          "descKey": "heroSkill.ba_phoenix.2.desc"
+          "descKey": "heroSkill.ba_phoenix.2.desc",
+          "fx": {
+            "groundFx": "fire",
+            "status": "burn",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -7551,7 +8145,12 @@
             "revive": 0.45
           },
           "nameKey": "heroSkill.ba_phoenix.3.name",
-          "descKey": "heroSkill.ba_phoenix.3.desc"
+          "descKey": "heroSkill.ba_phoenix.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,
@@ -7661,7 +8260,10 @@
             "expose": true
           },
           "nameKey": "heroSkill.ba_gaia.1.name",
-          "descKey": "heroSkill.ba_gaia.1.desc"
+          "descKey": "heroSkill.ba_gaia.1.desc",
+          "fx": {
+            "groundFx": "earth"
+          }
         },
         {
           "slot": 2,
@@ -7678,7 +8280,12 @@
             "shield": true
           },
           "nameKey": "heroSkill.ba_gaia.2.name",
-          "descKey": "heroSkill.ba_gaia.2.desc"
+          "descKey": "heroSkill.ba_gaia.2.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 3,
@@ -7695,7 +8302,12 @@
             "fortify": true
           },
           "nameKey": "heroSkill.ba_gaia.3.name",
-          "descKey": "heroSkill.ba_gaia.3.desc"
+          "descKey": "heroSkill.ba_gaia.3.desc",
+          "fx": {
+            "groundFx": "heal",
+            "status": "regen",
+            "duration": 2
+          }
         },
         {
           "slot": 4,

@@ -36,9 +36,9 @@ const HEROES = path.join(root, 'frontend/public/arena/heroes.js');
 const ID_MAP = path.join(root, 'frontend/src/data/arenaIdMap.json');
 const SKILL_ICONS = path.join(root, 'frontend/public/arena/assets/skills');
 
-// То же правило «баф на весь отряд», что в applyUtilityBuffEffects сервера.
-// Зеркало backend/combat/actions.js: словесные границы («Rally» ≠ ally), охват
-// Ember Rally задан флагом behavior.teamBuff.
+// То же правило «баф на весь отряд», что в utilityTargets сервера
+// (backend/combat/actions.js): у навыка каталога охват решают флаги
+// teamHeal/teamBuff, слова в тексте — только у навыков без behavior.
 const TEAM_ALLY_RE = /\ball(?:y|ies|ied)\b|союз|отряд|\bteam|\bparty\b|всех/i;
 // Ключи, при которых ударный навык ещё и баффает (applyGuardBuffsIfNeeded).
 const GUARD_KEYS = ['shield', 'buffDef', 'buffAtk', 'buffCrit', 'buffEvasion', 'haste', 'taunt', 'cleanse', 'reflect'];
@@ -104,7 +104,7 @@ export function deriveAbility(skill, old, ctx = {}) {
   const dmg = num(skill.damagePct) > 0;
   const healPct = num(skill.healPct);
   const text = `${skill.name || ''} ${skill.desc || ''}`;
-  const teamWide = !!b.teamHeal || !!b.teamBuff || TEAM_ALLY_RE.test(text);
+  const teamWide = !!b.teamHeal || !!b.teamBuff || (!skill.behavior && TEAM_ALLY_RE.test(text));
   const oldIsDmg = num(old.mult) > 0;
 
   const a = { id: old.id, icon: old.icon, name: skill.name };
