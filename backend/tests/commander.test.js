@@ -77,7 +77,7 @@ describe('пассивка через командира усиливает от
   });
 
   it('здоровье растёт вместе с текущим, крит — отдельным бонусом', () => {
-    const team = [mk('Cmd', 'mage', 'passiveHp', 0.2), mk('A', 'assassin', 'passiveCrit', 0.1)];
+    const team = [mk('Cmd', 'mage', 'passiveHp', 0.2), mk('A', 'tank', 'passiveCrit', 0.1)];
     const cmd = designateCommander(team);
     applyCommanderAura(team, cmd);
     const hpMult = 1 + 0.2 * LEADERSHIP.commanderShare;
@@ -91,6 +91,18 @@ describe('пассивка через командира усиливает от
     const before = team.map((f) => ({ ...f.stats }));
     applyCommanderAura(team, designateCommander(team));
     team.forEach((f, i) => assert.deepEqual(f.stats, before[i], `${f.name} статы не тронуты`));
+  });
+
+  it('атакер без командирства бонуса отряду не даёт («не должно быть слишком много баффов»)', () => {
+    const team = [mk('Cmd', 'mage'), mk('A', 'cavalry', 'passiveDef', 0.2)];
+    applyCommanderAura(team, designateCommander(team));
+    team.forEach((f) => assert.ok(!f.passiveDefPct, `${f.name}: лишний бонус`));
+  });
+
+  it('танк и саппорт дают свою прибавку всему отряду', () => {
+    const team = [mk('Cmd', 'mage'), { ...mk('T', 'tank'), teamStat: 'passiveDef', teamValue: 0.12 }, mk('A', 'cavalry')];
+    applyCommanderAura(team, designateCommander(team));
+    team.forEach((f) => close(f.passiveDefPct, 0.12, `${f.name}: защита от танка`));
   });
 
   it('командир даёт отряду больше, чем не командир себе', () => {

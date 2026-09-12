@@ -10,30 +10,24 @@ import { describeSkill } from './skillDescribe';
 import ru from '../i18n/locales/ru.js';
 
 const passiveSkills = cfg.heroes
-  .map((h) => ({ hero: h, skill: (h.skills || []).find((s) => s.behavior?.passiveId) }))
+  .map((h) => ({ hero: h, skill: (h.skills || []).find((s) => s.passive) }))
   .filter((x) => x.skill);
 
 describe('паспорт навыка и механика пассивки', () => {
-  it('у каждого героя пассивка описана своей механикой, а не общей прибавкой', () => {
-    expect(passiveSkills.length).toBeGreaterThan(40);
+  // 2026-09-12 (решение владельца): особые механики пассивок убраны — пассивка
+  // это своя прибавка и бонус через командира (behavior.leaderStat).
+  it('у каждого героя пассивка — своя прибавка и бонус через командира', () => {
+    expect(passiveSkills.length).toBe(54);
     for (const { hero, skill } of passiveSkills) {
-      const chip = passiveMechanicChip(skill);
-      expect(chip, `${hero.heroId}: механика пассивки не описана`).toBeTruthy();
-      const key = chip.labelKey.replace('passiveMech.', '');
-      expect(ru.passiveMech[key], `нет русского текста для ${chip.labelKey}`).toBeTruthy();
+      expect(skill.behavior.passiveId, `${hero.heroId}: у пассивки снова особая механика`).toBeUndefined();
+      expect(skill.behavior.leaderStat, `${hero.heroId}: нет бонуса через командира`).toBeTruthy();
     }
   });
 
-  it('описания пассивок реально разные — иначе жалоба вернётся', () => {
-    const texts = new Set();
-    for (const { skill } of passiveSkills) {
-      const chip = passiveMechanicChip(skill);
-      const tpl = ru.passiveMech[chip.labelKey.replace('passiveMech.', '')];
-      texts.add(tpl.replace('{n}', chip.labelParams.n).replace('{t}', chip.labelParams.t ?? ''));
-    }
-    // 54 героя, 37 разных пассивок — карточка обязана различать хотя бы два
-    // десятка формулировок, а не показывать всем одно и то же.
-    expect(texts.size).toBeGreaterThanOrEqual(20);
+  it('пассивки разные — прибавки и бонусы отряду различаются', () => {
+    const own = (b) => Object.keys(b).find((k) => /^passive(Atk|Def|Hp|Crit|Spd)$/.test(k));
+    const combos = new Set(passiveSkills.map(({ skill }) => `${own(skill.behavior)}>${skill.behavior.leaderStat}`));
+    expect(combos.size).toBeGreaterThanOrEqual(5);
   });
 
   it('числа берутся из таблицы, которую читает бой', () => {
@@ -78,14 +72,14 @@ describe('паспорт навыка и механика пассивки', () 
       const lines = describeSkill({ ...skill, level: 1 }, { t, locale: 'ru', role });
       const ownStat = ru.skillText.stat[Object.keys(skill.behavior).find((k) => /^passive(Atk|Def|Hp|Crit|Spd)$/.test(k))];
       const teamStat = ru.skillText.stat[skill.behavior.leaderStat];
+      expect(lines.length, `${hero.heroId}: у пассивки ровно две способности`).toBe(2);
       expect(lines[0], `${hero.heroId}: первая строка — своя характеристика`).toContain(ownStat);
+      expect(lines[1]).toContain(teamStat);
       if (cmdRoles.has(role)) {
         expect(lines[1], `${hero.heroId}: строка командира`).toMatch(/^Если герой — командир/);
-        expect(lines[1]).toContain(teamStat);
-        expect(lines[2], `${hero.heroId}: строка не командира`).toMatch(/^Если герой не командир/);
       } else {
+        expect(lines[0], `${hero.heroId}: прибавка всему отряду`).toContain('всего отряда');
         expect(lines[1], `${hero.heroId}: себе и командиру`).toContain('себе и командиру');
-        expect(lines[1]).toContain(teamStat);
       }
     }
   });

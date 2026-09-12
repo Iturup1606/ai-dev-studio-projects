@@ -2570,6 +2570,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
     taunt: 'Draws enemy attacks to the hero for {turns}',
     passiveSelf: 'Increases the hero\'s {stat} by {v}',
+    passiveTeam: 'Increases {stat} of the whole squad by {v}',
     leaderCommander: 'If the hero is commander: increases {stat} of all allies by {v}',
     leaderFollower: 'If the hero is not commander: increases {stat} of the hero and the commander by {v}',
     leaderSupport: 'Increases {stat} of the hero and the squad commander by {v}',
@@ -3434,7 +3435,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_aeon: {
       1: { name: "Temporal Mend", desc: "Time rewinds: the whole squad heals, and the hero and the squad leader keep regenerating." },
       2: { name: "Astral Collapse", desc: "The collapse crushes every enemy, cursing and exposing them." },
-      3: { name: "Eternal Rewind", desc: "The rewind heals the whole squad; the hero and the leader gain a shield, regen, a cleanse and stun/freeze immunity." },
+      3: { name: "Eternal Rewind", desc: "The rewind heals the whole squad and grants it a shield and stun/freeze immunity." },
       4: { name: "Timeless Grace", desc: "Near her time flows softer, and the squad recovers every turn." },
       passive: { name: "Timeless Grace", desc: "Near her time flows softer, and the squad recovers every turn." },
     },
@@ -3462,7 +3463,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_soulbinder: {
       1: { name: "Soul Summon", desc: "The soul call heals the whole squad; the hero and the squad leader shed debuffs and regenerate." },
       2: { name: "Soul Chains", desc: "Chains seize the enemy with the lowest HP, cursing and slowing them." },
-      3: { name: "Soul Gate", desc: "The gate raises a fallen ally and heals the whole squad; the hero and the leader shed debuffs and regenerate." },
+      3: { name: "Soul Gate", desc: "The gate raises a fallen ally, heals the whole squad and grants it regen." },
       4: { name: "Soul Keeper", desc: "While she lives, each ally’s death heals the rest of the squad." },
       passive: { name: "Soul Keeper", desc: "While she lives, each ally’s death heals the rest of the squad." },
     },
@@ -3630,7 +3631,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_starweaver: {
       1: { name: "Arcane Bolt", desc: "The discharge brands one enemy with a star curse." },
       2: { name: "Astral Empower", desc: "Constellations empower the whole squad: blows land heavier for a while." },
-      3: { name: "Starfall Grace", desc: "The starfall heals the whole squad, shields it, lifts its debuffs and grants regen." },
+      3: { name: "Starfall Grace", desc: "The starfall heals the whole squad, shields it and grants regen." },
       4: { name: "Star Blessing", desc: "Starlight returns a little life to the squad every turn." },
       passive: { name: "Star Blessing", desc: "Starlight returns a little life to the squad every turn." },
     },
@@ -3658,7 +3659,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_reeftide: {
       1: { name: "Tide Bash", desc: "The tide strike slams one enemy and stuns them." },
       2: { name: "Reef Ward", desc: "The reef closes around the hero and the squad leader as a shield, and the hero taunts." },
-      3: { name: "Tidal Sanctuary", desc: "The sanctuary heals the whole squad; the hero and the squad leader gain a shield, regen and a debuff cleanse." },
+      3: { name: "Tidal Sanctuary", desc: "The sanctuary heals the whole squad and grants it a shield and regen." },
       4: { name: "Coral Shell", desc: "The coral growth absorbs part of every blow." },
       passive: { name: "Coral Shell", desc: "The coral growth absorbs part of every blow." },
     },
@@ -3742,21 +3743,21 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_chaos: {
       1: { name: "Entropy Rend", desc: "The entropy rupture curses one enemy and withers them." },
       2: { name: "Reality Mend", desc: "For a moment the world reassembles clean: his debuffs vanish — the whole squad’s when leading." },
-      3: { name: "The Unmaking", desc: "Unmaking hits every enemy with curse, withering and stun." },
+      3: { name: "The Unmaking", desc: "Unmaking strikes every enemy and stuns them." },
       4: { name: "Unmaking", desc: "The closer he is to decay, the more terrible his blow." },
       passive: { name: "Unmaking", desc: "The closer he is to decay, the more terrible his blow." },
     },
     ba_phoenix: {
       1: { name: "Solar Flare", desc: "The solar flare burns and cracks the armor open." },
       2: { name: "Emberheart", desc: "The burning heart heals the whole squad and stokes attack and regen for the hero and the squad leader." },
-      3: { name: "Undying Rebirth", desc: "Rebirth raises a fallen hero and heals the whole squad; she and the leader shed debuffs and regenerate." },
+      3: { name: "Undying Rebirth", desc: "Rebirth raises a fallen hero, heals the whole squad and grants it regen." },
       4: { name: "Undying Ember", desc: "The undying ember lifts the most wounded every turn." },
       passive: { name: "Undying Ember", desc: "The undying ember lifts the most wounded every turn." },
     },
     ba_gaia: {
       1: { name: "Bramble Lash", desc: "The bramble lashes two and cracks their armor." },
       2: { name: "Lifebloom", desc: "The bloom heals the whole squad and wraps the hero and the squad leader in a shield with regen." },
-      3: { name: "World-Tree Ascendant", desc: "The world tree heals the whole squad; the hero and the leader gain a shield, regen, less damage taken and a cleanse." },
+      3: { name: "World-Tree Ascendant", desc: "The world tree heals the whole squad and grants it a shield and less damage taken." },
       4: { name: "Everbloom Grace", desc: "The bond with the roots returns life to the squad every turn." },
       passive: { name: "Everbloom Grace", desc: "The bond with the roots returns life to the squad every turn." },
     },

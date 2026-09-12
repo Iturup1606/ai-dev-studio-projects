@@ -118,7 +118,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "lifesteal",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -264,7 +263,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "static",
             "passiveAtk": 0.125,
             "leaderStat": "passiveCrit"
           },
@@ -401,7 +399,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "execute",
             "passiveAtk": 0.125,
             "leaderStat": "passiveCrit"
           },
@@ -546,7 +543,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "chill",
             "passiveAtk": 0.08,
             "leaderStat": "passiveDef"
           },
@@ -692,7 +688,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "aegisward",
             "passiveDef": 0.14,
             "leaderStat": "passiveHp"
           },
@@ -837,7 +832,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "berserk",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -983,7 +977,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "resonance",
             "passiveAtk": 0.12,
             "leaderStat": "passiveDef"
           },
@@ -1103,7 +1096,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/aeo_rewind.webp",
           "name": "Eternal Rewind",
-          "desc": "The rewind heals the whole squad; the hero and the leader gain a shield, regen, a cleanse and stun/freeze immunity.",
+          "desc": "The rewind heals the whole squad and grants it a shield and stun/freeze immunity.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 20,
@@ -1111,9 +1104,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "shield": true,
-            "regen": true,
             "immune": true
           },
           "nameKey": "heroSkill.ba_aeon.3.name",
@@ -1132,7 +1123,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "timeless",
             "passiveDef": 0.1,
             "leaderStat": "passiveAtk"
           },
@@ -1277,7 +1267,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "warbanner",
             "passiveAtk": 0.12,
             "leaderStat": "passiveDef"
           },
@@ -1421,7 +1410,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "assassin",
             "passiveCrit": 0.12,
             "leaderStat": "passiveAtk"
           },
@@ -1568,7 +1556,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "bloodpact",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -1689,7 +1676,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/sou_gate.webp",
           "name": "Soul Gate",
-          "desc": "The gate raises a fallen ally and heals the whole squad; the hero and the leader shed debuffs and regenerate.",
+          "desc": "The gate raises a fallen ally, heals the whole squad and grants it regen.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 12,
@@ -1697,7 +1684,6 @@
           "cooldown": 5,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "revive": 0.4,
             "regen": true
           },
@@ -1717,7 +1703,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "soulward",
             "passiveDef": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -1864,7 +1849,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "thorns",
             "passiveDef": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -2010,7 +1994,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "dawnward",
             "passiveDef": 0.12,
             "leaderStat": "passiveHp"
           },
@@ -2155,7 +2138,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "aegisgen",
             "passiveDef": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -2300,7 +2282,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "undertow",
             "passiveAtk": 0.1,
             "leaderStat": "passiveDef"
           },
@@ -2445,7 +2426,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "stormreap",
             "passiveCrit": 0.14,
             "leaderStat": "passiveAtk"
           },
@@ -2590,7 +2570,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "assassin",
             "passiveCrit": 0.12,
             "leaderStat": "passiveAtk"
           },
@@ -2736,7 +2715,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "frostaura",
             "passiveAtk": 0.125,
             "leaderStat": "passiveDef"
           },
@@ -2880,7 +2858,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "lichlord",
             "passiveAtk": 0.125,
             "leaderStat": "passiveDef"
           },
@@ -3026,7 +3003,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "berserk",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -3171,7 +3147,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "plaguemark",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -3315,7 +3290,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "sandarmor",
             "passiveDef": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -3461,7 +3435,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "naturebond",
             "passiveHp": 0.145,
             "leaderStat": "passiveDef"
           },
@@ -3607,7 +3580,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "venomfang",
             "passiveAtk": 0.125,
             "leaderStat": "passiveCrit"
           },
@@ -3752,7 +3724,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "frostguard",
             "passiveDef": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -3901,7 +3872,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "demonwrath",
             "passiveAtk": 0.145,
             "leaderStat": "passiveHp"
           },
@@ -4045,7 +4015,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "temporal",
             "passiveAtk": 0.1,
             "leaderStat": "passiveDef"
           },
@@ -4192,7 +4161,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "predator",
             "passiveCrit": 0.145,
             "leaderStat": "passiveAtk"
           },
@@ -4338,7 +4306,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "moonborn",
             "passiveAtk": 0.12,
             "leaderStat": "passiveDef"
           },
@@ -4484,7 +4451,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "luminance",
             "passiveAtk": 0.12,
             "leaderStat": "passiveHp"
           },
@@ -4630,7 +4596,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "ironshell",
             "passiveDef": 0.145,
             "leaderStat": "passiveHp"
           },
@@ -4776,7 +4741,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "soulreap",
             "passiveCrit": 0.125,
             "leaderStat": "passiveAtk"
           },
@@ -4922,7 +4886,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "valor",
             "passiveAtk": 0.125,
             "leaderStat": "passiveDef"
           },
@@ -5068,7 +5031,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "deathmark",
             "passiveCrit": 0.125,
             "leaderStat": "passiveAtk"
           },
@@ -5186,7 +5148,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/sw_nova.webp",
           "name": "Starfall Grace",
-          "desc": "The starfall heals the whole squad, shields it, lifts its debuffs and grants regen.",
+          "desc": "The starfall heals the whole squad, shields it and grants regen.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 16,
@@ -5194,7 +5156,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "shield": true,
             "regen": true
           },
@@ -5214,7 +5175,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "starblessing",
             "passiveHp": 0.145,
             "leaderStat": "passiveDef"
           },
@@ -5361,7 +5321,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "warcry",
             "passiveAtk": 0.125,
             "leaderStat": "passiveDef"
           },
@@ -5506,7 +5465,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "starblessing",
             "passiveHp": 0.145,
             "leaderStat": "passiveDef"
           },
@@ -5650,7 +5608,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "shadowstep",
             "passiveCrit": 0.1,
             "leaderStat": "passiveAtk"
           },
@@ -5769,7 +5726,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/ree_sanct.webp",
           "name": "Tidal Sanctuary",
-          "desc": "The sanctuary heals the whole squad; the hero and the squad leader gain a shield, regen and a debuff cleanse.",
+          "desc": "The sanctuary heals the whole squad and grants it a shield and regen.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 12,
@@ -5777,7 +5734,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "shield": true,
             "regen": true
           },
@@ -5797,7 +5753,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "ironshell",
             "passiveDef": 0.145,
             "leaderStat": "passiveHp"
           },
@@ -5941,7 +5896,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "berserk",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -6087,7 +6041,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "valor",
             "passiveAtk": 0.125,
             "leaderStat": "passiveDef"
           },
@@ -6233,7 +6186,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "aegisward",
             "passiveDef": 0.14,
             "leaderStat": "passiveHp"
           },
@@ -6376,7 +6328,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "miasma",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -6521,7 +6472,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "chill",
             "passiveAtk": 0.08,
             "leaderStat": "passiveDef"
           },
@@ -6668,7 +6618,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "guardian",
             "passiveDef": 0.145,
             "leaderStat": "passiveHp"
           },
@@ -6812,7 +6761,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "starblessing",
             "passiveHp": 0.145,
             "leaderStat": "passiveDef"
           },
@@ -6956,7 +6904,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "thorns",
             "passiveDef": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -7102,7 +7049,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "static",
             "passiveAtk": 0.125,
             "leaderStat": "passiveCrit"
           },
@@ -7251,7 +7197,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "aegisward",
             "passiveDef": 0.14,
             "leaderStat": "passiveHp"
           },
@@ -7399,7 +7344,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "warbanner",
             "passiveAtk": 0.12,
             "leaderStat": "passiveDef"
           },
@@ -7517,7 +7461,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/xul_unmake.webp",
           "name": "The Unmaking",
-          "desc": "Unmaking hits every enemy with curse, withering and stun.",
+          "desc": "Unmaking strikes every enemy and stuns them.",
           "unlockLevel": 5,
           "damagePct": 268,
           "healPct": 0,
@@ -7525,8 +7469,6 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "curseOnHit": true,
-            "wither": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_chaos.3.name",
@@ -7545,7 +7487,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "berserk",
             "passiveAtk": 0.125,
             "leaderStat": "passiveHp"
           },
@@ -7665,7 +7606,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/aur_rebirth.webp",
           "name": "Undying Rebirth",
-          "desc": "Rebirth raises a fallen hero and heals the whole squad; she and the leader shed debuffs and regenerate.",
+          "desc": "Rebirth raises a fallen hero, heals the whole squad and grants it regen.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 15,
@@ -7673,7 +7614,6 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "revive": 0.45,
             "regen": true
           },
@@ -7693,7 +7633,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "valor",
             "passiveAtk": 0.125,
             "leaderStat": "passiveDef"
           },
@@ -7813,7 +7752,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/gaia_worldtree.webp",
           "name": "World-Tree Ascendant",
-          "desc": "The world tree heals the whole squad; the hero and the leader gain a shield, regen, less damage taken and a cleanse.",
+          "desc": "The world tree heals the whole squad and grants it a shield and less damage taken.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 16,
@@ -7821,9 +7760,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true,
             "shield": true,
-            "regen": true,
             "fortify": true
           },
           "nameKey": "heroSkill.ba_gaia.3.name",
@@ -7842,7 +7779,6 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveId": "naturebond",
             "passiveHp": 0.145,
             "leaderStat": "passiveDef"
           },

@@ -2,7 +2,7 @@
  * Core PvE/PvP battle simulation — shared by server and balance tools.
  */
 const { resolveSkillFx, OFFENSIVE_STATUSES } = require('./battle-effects');
-const { designateCommander } = require('./commander');
+const { designateCommander, isCommanderRole, isSupportRole } = require('./commander');
 // Одно правило выбора основного стата на оба калькулятора мощи — иначе они
 // снова разъедутся (см. комментарий в estimateBattlerPower).
 // Общий делитель урона — одна ручка на длину боя, см. combat-scale.js.
@@ -186,16 +186,27 @@ function applyStatBonus(f, stat, x) {
     f.curHp = Math.max(1, Math.round(f.curHp * (f.maxHp / Math.max(1, before))));
   }
 }
+// Уточнение владельца (2026-09-12): «у кого есть значок командира — пишешь
+// "если герой командир", у кого нет — "увеличивает себе и командиру"; если
+// герой не командир, не должно быть слишком много баффов». Поэтому:
+//   — атакер/маг (может быть командиром): бонус отряду ТОЛЬКО когда он командир;
+//   — танк/саппорт (командиром не бывает): своя прибавка — всему отряду
+//     (teamStat), вторая характеристика — себе и командиру.
 function applyCommanderAura(team, commander) {
   for (const f of team || []) {
-    if (!f || !f.leaderStat || !(f.leaderValue > 0)) continue;
-    if (commander && f === commander) {
+    if (!f) continue;
+    if (f.teamStat && f.teamValue > 0) {
+      for (const al of team) applyStatBonus(al, f.teamStat, f.teamValue);
+    }
+    if (!f.leaderStat || !(f.leaderValue > 0)) continue;
+    if (isCommanderRole(f.role)) {
+      if (f !== commander) continue;
       const x = f.leaderValue * LEADERSHIP.commanderShare;
       for (const al of team) { if (al) { applyStatBonus(al, f.leaderStat, x); al.commanderAura = true; } }
     } else {
       const x = f.leaderValue * LEADERSHIP.followerShare;
       applyStatBonus(f, f.leaderStat, x);
-      if (commander) applyStatBonus(commander, f.leaderStat, x);
+      if (commander && commander !== f) applyStatBonus(commander, f.leaderStat, x);
     }
   }
 }
@@ -420,7 +431,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // меньше чем на 4%. Такую прибавку за алмазы никто не заметит.
       const lvlScale = skillLevelScale(skill, PASSIVE_LEVEL_STEP);
       const gain = (v) => (Number(v) || 0) * lvlScale;
-      if (bh.passiveAtk) {
+      // 2026-09-12 (решение владельца): у танка и саппорта своя прибавка
+      // пассивки идёт ВСЕМУ отряду — её раздаёт applyCommanderAura вместе с
+      // бонусом командира; атакеры и маги получают её сами.
+      const teamPassive = isSupportRole(fighter.role);
+      if (bh.passiveAtk && !teamPassive) {
         const atk = gain(bh.passiveAtk);
         fighter.stats.str = Math.round(fighter.stats.str * (1 + atk));
         fighter.stats.int = Math.round(fighter.stats.int * (1 + atk));
@@ -428,10 +443,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // Защита — процент снижения входящего урона, а НЕ прибавка к sta: в бою
       // sta не участвует вовсе (живучесть приходит готовым maxHp), и «+10% к
       // защите» через неё было бы пустышкой — замер показал ровно это.
-      if (bh.passiveDef) fighter.passiveDefPct = (fighter.passiveDefPct || 0) + gain(bh.passiveDef);
-      if (bh.passiveSpd) fighter.stats.agi = Math.round(fighter.stats.agi * (1 + gain(bh.passiveSpd)));
-      if (bh.passiveCrit) fighter.critChanceBonus = (fighter.critChanceBonus || 0) + gain(bh.passiveCrit);
-      if (bh.passiveHp) hpMult *= 1 + gain(bh.passiveHp);
+      if (bh.passiveDef && !teamPassive) fighter.passiveDefPct = (fighter.passiveDefPct || 0) + gain(bh.passiveDef);
+      if (bh.passiveSpd && !teamPassive) fighter.stats.agi = Math.round(fighter.stats.agi * (1 + gain(bh.passiveSpd)));
+      if (bh.passiveCrit && !teamPassive) fighter.critChanceBonus = (fighter.critChanceBonus || 0) + gain(bh.passiveCrit);
+      if (bh.passiveHp && !teamPassive) hpMult *= 1 + gain(bh.passiveHp);
       // Отрядный бонус пассивки (2026-09-12, решение владельца: «командиру —
       // другая характеристика»). Себе пассивка даёт свою характеристику, а через
       // командира уходит ДРУГАЯ — behavior.leaderStat. Величина — от значения
@@ -440,6 +455,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (selfStat && bh.leaderStat) {
         fighter.leaderStat = bh.leaderStat;
         fighter.leaderValue = gain(bh[selfStat]);
+      }
+      if (selfStat && teamPassive) {
+        fighter.teamStat = selfStat;
+        fighter.teamValue = gain(bh[selfStat]);
       }
     }
     if (hpMult !== 1) {

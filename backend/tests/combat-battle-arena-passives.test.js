@@ -438,12 +438,14 @@ test('у каждого героя конфига есть passive с извес
   // молчаливый откат конфига (54 → меньше) ловился здесь, а не в проде.
   assert.equal(HEROES.length, 54);
   for (const h of HEROES) {
-    assert.ok(h.passive && h.passive.id, `${h.heroId}: нет hero-level passive`);
-    assert.ok(BA_PASSIVE_IDS.has(h.passive.id), `${h.heroId}: движок не знает пассивку "${h.passive.id}"`);
-    assert.ok(h.passive.name && h.passive.desc, `${h.heroId}: пустые name/desc пассивки`);
+    // 2026-09-12 (решение владельца): особые механики пассивок убраны —
+    // пассивка это своя прибавка и бонус через командира (behavior.leaderStat).
+    // Hero-level passive остаётся ради имени и иконки.
+    assert.ok(h.passive && h.passive.icon, `${h.heroId}: нет hero-level passive`);
     const slot4 = (h.skills || []).find((s) => s.passive);
     assert.ok(slot4, `${h.heroId}: нет пассивного слота в skills`);
-    assert.equal(slot4.behavior?.passiveId, h.passive.id, `${h.heroId}: слот-4 и hero-level passive разошлись`);
+    assert.equal(slot4.behavior?.passiveId, undefined, `${h.heroId}: у пассивки снова особая механика`);
+    assert.ok(slot4.behavior?.leaderStat, `${h.heroId}: нет бонуса через командира`);
     assert.equal(slot4.icon, h.passive.icon, `${h.heroId}: иконки слота-4 и passive разошлись`);
     // Иконка реально лежит в ассетах — иначе в UI будет битая картинка.
     const p = path.join(__dirname, '..', '..', 'frontend', 'public', h.passive.icon);
@@ -492,6 +494,6 @@ test('пассивный флаг доезжает до юнитов башни 
   for (const u of team) {
     const p = u.skills.find((s) => s.slot === 4);
     assert.ok(p && p.passive === true, `${u.templateId}: флаг passive потерялся на пути в башню`);
-    assert.ok(p.behavior?.passiveId, `${u.templateId}: passiveId потерялся на пути в башню`);
+    assert.ok(p.behavior?.leaderStat, `${u.templateId}: бонус через командира потерялся на пути в башню`);
   }
 });

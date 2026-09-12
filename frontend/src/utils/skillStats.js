@@ -506,6 +506,17 @@ export function skillTaxonomy(skill, { role } = {}) {
     if (byKind) return { type: 'passive', school: byKind.school, target: byKind.target };
   }
 
+  // Пассивка 2026-09-12: своя прибавка + бонус через командира. Школа — по
+  // характеристике (атака/крит — урон, защита/здоровье — поддержка), цель —
+  // отряд у танка и саппорта (их прибавка идёт всем), иначе сам герой.
+  if (b.passive) {
+    const offensive = Number(b.passiveAtk) > 0 || Number(b.passiveCrit) > 0;
+    return {
+      type: 'passive',
+      school: offensive ? (magicRole ? 'magic' : 'attack') : 'support',
+      target: role === 'tank' || role === 'support' ? 'allyGroup' : 'self',
+    };
+  }
   let school;
   if (b.passive) school = 'passive';
   else if (heal && !dmg) school = 'heal';

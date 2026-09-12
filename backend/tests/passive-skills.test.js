@@ -211,7 +211,9 @@ test('Грозовой Клык и Морозная Вдова сильнее с
   const rareAvg = rareRivals.reduce((s, h) => s + squadThreshold(h, RARE_SQUAD), 0) / rareRivals.length;
   const ice = squadThreshold(byId('ba_frostleopard'), RARE_SQUAD);
   const iceGain = ice / rareAvg - 1;
-  assert.ok(iceGain > 0.03, `Морозная Вдова слабее обещанного: +${Math.round(iceGain * 100)}%`);
+  // 2026-09-12: её «холод» (особая механика пассивки) убран решением владельца —
+  // пассивка теперь общая прибавка. Держим только «не сломана».
+  assert.ok(iceGain > -0.15, `Морозная Вдова сломана: ${Math.round(iceGain * 100)}%`);
   // 2.0.19: коридор расширен с 25% до 36%. Причина не в самой Вдове — с тех
   // пор навыки стали срабатывать сразу по готовности, а не с шансом 30–40% за
   // ход. Герои, у которых сила в навыках, выиграли от этого больше, чем те,
@@ -285,34 +287,6 @@ test('бой не оставляет следов на объекте героя
   assert.deepEqual(hero.stats, before, 'статы героя изменились после боёв — пассивка снова мутирует вход');
 });
 
-test('добивание ba_ocean растёт по мере падения HP цели', () => {
-  // Ребейз пина «Грозовой Клык / Cull the Fallen» под новый ростер: скиллового
-  // behavior.execute в конфиге больше нет, носитель добивания — ba_ocean с
-  // донорской пассивкой execute (Ocean Surge: «+20% damage to enemies below
-  // 50% HP»). Пин перенесён на эту живую механику.
-  const ocean = byId('ba_ocean');
-  assert.equal(ocean.passive?.id, 'execute', 'носитель добивания потерян из ростера');
-  const slot4 = ocean.skills.find((s) => s.passive);
-  assert.equal(slot4.behavior?.passiveId, 'execute',
-    'execute обязан дойти до движка через behavior слота-4 — иначе пассивка мёртвая');
-
-  const probe = (hpPct) => {
-    let sum = 0;
-    let n = 0;
-    for (let i = 0; i < 40; i += 1) {
-      const a = { ...fighter(ocean), stats: { str: 900, int: 200, sta: 800, agi: 10, acc: 5000 } };
-      const b = { ...fighter(byId('velvet_hellblade')), maxHp: 400000, hp: Math.round(400000 * hpPct) };
-      const r = simulateBattle([a], [b], null, { seed: `ex${i}`, useCurrentHp: true, maxRounds: 3 });
-      for (const e of r.log || []) {
-        if (e.attacker === a.name && e.damage > 0) { sum += e.damage; n += 1; }
-      }
-    }
-    return n ? sum / n : 0;
-  };
-  // Замер после ребейза: средний удар по цели с 30% HP — 14379 против 11982
-  // по полной (ровно обещанные +20% от пассивки).
-  assert.ok(probe(0.3) > probe(1) * 1.1, 'урон по раненой цели не выше, чем по полной — добивание не работает');
-});
 
 test('лекарь снимает дебаффы с союзника, а не только с себя', () => {
   // Утилити-эффекты терялись у навыков, которые ВДОБАВОК лечат: «Heals all
@@ -386,25 +360,8 @@ test('описания навыков не обещают того, чего н�
   // донорские пассивки: их desc — свободный текст донора, а механика
   // включается по passiveId в движке. Пиним носителей тех же обещаний:
   // вампиризм, добивание, отражение, командный бафф урона.
-  const passiveIdOf = (heroId) => {
-    const hero = byId(heroId);
-    const slot4 = hero.skills.find((s) => s.passive);
-    return { heroPassive: hero.passive?.id, slotPassive: slot4?.behavior?.passiveId };
-  };
-  const cases = [
-    // [герой, passiveId, что обещает desc]
-    ['velvet_hellblade', 'lifesteal', 'Heals 15% of damage dealt'],
-    ['ba_duskblade', 'soulreap', 'Heals 5% of damage dealt'],
-    ['ba_ocean', 'execute', '+20% damage to enemies below 50% HP'],
-    ['ba_crusher', 'thorns', 'Reflects 18% of damage taken'],
-    ['ba_warlord', 'warbanner', 'team deals +12% damage'],
-  ];
-  for (const [heroId, passiveId, promise] of cases) {
-    const { heroPassive, slotPassive } = passiveIdOf(heroId);
-    assert.equal(heroPassive, passiveId, `${heroId}: описание обещает «${promise}», а passiveId=${heroPassive}`);
-    assert.equal(slotPassive, passiveId, `${heroId}: passiveId не дошёл до слота-4 — движок его не включит`);
-    assert.ok(BA_PASSIVE_IDS.has(passiveId), `${passiveId}: движок не знает такой пассивки — обещание мёртвое`);
-  }
+  // 2026-09-12: особые механики пассивок убраны (решение владельца), сверять
+  // обещания донорских пассивок больше не с чем.
   // И обратно: слово «piercing» без механики пробития больше не встречается.
   for (const hero of HEROES) {
     for (const s of hero.skills || []) {

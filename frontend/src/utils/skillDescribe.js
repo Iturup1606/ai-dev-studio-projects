@@ -23,7 +23,6 @@ import {
   skillCooldownAtLevel,
   skillLevelScale,
   skillDeadPerkCount,
-  passiveMechanicChip,
   SKILL_MAX_LEVEL,
   SKILL_STEP_HERO,
   PASSIVE_LEVEL_STEP,
@@ -37,6 +36,8 @@ import {
 // Командиром бывает только атакующий герой — зеркало backend/commander.js
 // (isCommanderRole); тот же список держит app/gameUiShared.js.
 const COMMANDER_ROLES = new Set(['mage', 'cavalry', 'assassin', 'archer']);
+// Танк и саппорт — зеркало isSupportRole (backend/commander.js).
+const SUPPORT_ROLES = new Set(['tank', 'support']);
 const LEADERSHIP = passivesTable.leadership;
 const PASSIVE_STATS = ['passiveAtk', 'passiveDef', 'passiveHp', 'passiveCrit', 'passiveSpd'];
 
@@ -164,26 +165,23 @@ function describePassive(skill, { t, locale, role }) {
   const lv = Math.max(0, Number(skill?.level) || 0);
   const next = lv < SKILL_MAX_LEVEL ? lv + 1 : null;
   const pow = (l) => skillLevelScale({ level: l }, PASSIVE_LEVEL_STEP);
+  // Две способности (решение владельца): своя прибавка и бонус через
+  // командира. Танк и саппорт дают свою прибавку всему отряду, а вторую
+  // характеристику — себе и командиру; атакер и маг — себе, а отряду только
+  // когда герой командир. Зеркало applyPassives/applyCommanderAura в бою.
   const lines = [];
   const own = PASSIVE_STATS.find((k) => Number(b[k]) > 0);
-  if (own) {
-    const base = Number(b[own]) * 100;
-    const pct = (share) => grow(base * share * pow(lv), next ? base * share * pow(next) : null);
-    lines.push(`${t('skillText.passiveSelf', { stat: t(`skillText.stat.${own}`), v: pct(1) })}.`);
-    if (b.leaderStat) {
-      const stat = t(`skillText.stat.${b.leaderStat}`);
-      if (COMMANDER_ROLES.has(String(role || '').toLowerCase())) {
-        lines.push(`${t('skillText.leaderCommander', { stat, v: pct(LEADERSHIP.commanderShare) })}.`);
-        lines.push(`${t('skillText.leaderFollower', { stat, v: pct(LEADERSHIP.followerShare) })}.`);
-      } else {
-        lines.push(`${t('skillText.leaderSupport', { stat, v: pct(LEADERSHIP.followerShare) })}.`);
-      }
-    }
-  }
-  const mech = passiveMechanicChip(skill);
-  if (mech) {
-    const text = t(mech.labelKey, mech.labelParams);
-    lines.push(/[.!。]$/.test(text) ? text : `${text}.`);
+  if (!own) return lines;
+  const r = String(role || '').toLowerCase();
+  const base = Number(b[own]) * 100;
+  const pct = (share) => grow(base * share * pow(lv), next ? base * share * pow(next) : null);
+  const ownKey = SUPPORT_ROLES.has(r) ? 'skillText.passiveTeam' : 'skillText.passiveSelf';
+  lines.push(`${t(ownKey, { stat: t(`skillText.stat.${own}`), v: pct(1) })}.`);
+  if (b.leaderStat) {
+    const stat = t(`skillText.stat.${b.leaderStat}`);
+    lines.push(COMMANDER_ROLES.has(r)
+      ? `${t('skillText.leaderCommander', { stat, v: pct(LEADERSHIP.commanderShare) })}.`
+      : `${t('skillText.leaderSupport', { stat, v: pct(LEADERSHIP.followerShare) })}.`);
   }
   return lines;
 }
