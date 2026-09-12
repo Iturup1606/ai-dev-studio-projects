@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { PVP_DAMAGE_SCALE, PVP_HP_SCALE } = require('../combat-scale');
+const { PVP_DAMAGE_SCALE, PVP_HP_SCALE, PVP_DAMAGE_RAMP, pvpResilienceMult } = require('../combat-scale');
 const { resolveDefenders } = require('../defense-squad');
 const { hashBattleLog } = require('../battle-log');
 const {
@@ -934,7 +934,13 @@ function registerBattleRoutes(app, deps) {
       // упираются в предел и решаются по проценту HP (винрейт рубежей
       // подскакивает с 85% до 100%). Замеры — в combat-scale.js.
       damageScale: PVP_DAMAGE_SCALE,
-      hpScale: PVP_HP_SCALE,
+      // Стойкость и разгон (2026-09-12, цель владельца — PvP хотя бы 20
+      // раундов): множитель HP один на весь бой, от средней мощи бойца обеих
+      // сторон — расклад героев он не меняет, только длину. См. combat-scale.
+      hpScale: PVP_HP_SCALE * pvpResilienceMult(
+        [...team, ...enemyTeam].reduce((s, h) => s + estimateBattlerPower(h), 0) / Math.max(1, team.length + enemyTeam.length),
+      ),
+      damageRamp: PVP_DAMAGE_RAMP,
     }));
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';

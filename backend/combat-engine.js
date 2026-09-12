@@ -307,7 +307,18 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   // решались процентом HP. Множитель возвращает соотношение «урон : лечение :
   // DoT» к тому же, что в PvE (там оба масштаба = 1 и множитель = 1).
   // Вампиризм и шипы считаются от уже уменьшенного урона — их не трогаем.
-  const pctHpEffectScale = (Number(options.damageScale) > 0 ? Number(options.damageScale) : DAMAGE_SCALE) / hpScale;
+  const pctHpEffectBase = (Number(options.damageScale) > 0 ? Number(options.damageScale) : DAMAGE_SCALE) / hpScale;
+  // Разгон урона (PvP, см. PVP_DAMAGE_RAMP в combat-scale): первые раунды бьют
+  // слабее и доходят до полного к fullAt. Масштаб один на ВСЁ, что снимает или
+  // возвращает здоровье, — прямой урон (pushHit), DoT, лечение и реген навыков.
+  // Если разогнать только прямой урон, яды и хилеры в начале боя стали бы
+  // впятеро сильнее ударов и перекроили бы расклад героев.
+  const ramp = options.damageRamp;
+  const rampOn = !!(ramp && Number(ramp.fullAt) > 1 && Number(ramp.start) > 0 && Number(ramp.start) < 1);
+  const damageRampAt = (r) => (rampOn
+    ? Math.min(1, ramp.start + (1 - ramp.start) * (Math.max(1, r) - 1) / (ramp.fullAt - 1))
+    : 1);
+  let pctHpEffectScale = pctHpEffectBase * damageRampAt(1);
   const prep = (list, side) => list.map((h, index) => ({
     ...h,
     combatantId: `${side}-${h.uid || h.templateId || h.name || 'unit'}-${index}`,
@@ -501,7 +512,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // площадная почти нет (÷1.8) — площадь и часть навыков считают урон своим
     // путём. pushHit же — единственная точка, через которую проходит КАЖДЫЙ
     // удар, поэтому масштаб применяется ровно один раз и ко всему.
-    const dmgScale = attacker?.damageScale || DAMAGE_SCALE;
+    const dmgScale = (attacker?.damageScale || DAMAGE_SCALE) * damageRampAt(round);
     if (dmgScale !== 1) dmgRaw = Math.max(0, Math.round(dmgRaw * dmgScale));
     // Что именно повесил behavior-путь — для лога (2.0.11). Раньше в событии
     // стоял только статус из fx, и по логу нельзя было доказать, что метка,
@@ -1905,6 +1916,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   }
 
   while (aliveA().length > 0 && aliveB().length > 0 && round <= maxRounds) {
+    pctHpEffectScale = pctHpEffectBase * damageRampAt(round);
     expireStatuses([...a, ...b], round);
     applyRoundStatusEffects([...a, ...b]);
     // Тиковые пассивки battle-arena (naturebond/starblessing/timeless/moonborn/
