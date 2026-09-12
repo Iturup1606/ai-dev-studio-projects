@@ -749,6 +749,9 @@ function applyReplayEvent(u, tgt, ev) {
     const isDot = ev.kind === 'dot' || ev.actionType === 'status_tick';
     const isCrit = ev.kind === 'crit';
     const f = { x: tgt.x + (Math.random() * 2 - 1) * 16, y: topY, vy: -60, life: 1, dmg };
+    // Рикошет навыка (5/9 ур.) — вдвое слабее основного удара: рисуем мельче и
+    // со стрелкой, чтобы его не принимали за «навык бьёт слабо».
+    if (ev.isSplash) f.splash = true;
     if (isDot) {
       f.dot = true;
       // dotType — доминирующий источник тика с сервера; без него (старый лог)
@@ -3740,6 +3743,7 @@ function drawFloater(f) {
   // weak/roleCtr — оттенок цифры под подпись «СЛАБОСТЬ»/«КОНТРА» (крит и
   // супер сохраняют свой цвет — они важнее).
   else { t = (f.super ? TXT.super + ' ' : '') + '-' + f.dmg; color = f.super ? '#ff5bd0' : f.crit ? '#ffdb4a' : f.weak ? '#ff5a9a' : f.roleCtr ? '#ffb04a' : '#ff7a7a'; size = f.super ? 82 : f.crit ? 68 : 52; }
+  if (f.splash) { t = '↪ ' + t; size = Math.round(size * 0.72); }
   const age = 1 - f.life;                          // поп-масштаб при появлении
   const pop = age < 0.12 ? 1.5 - 0.5 * (age / 0.12) : 1;
   ctx.font = `900 ${size * pop}px Georgia, serif`;

@@ -3098,15 +3098,27 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (!others.length) return;
       const second = others.reduce((best, e) => (e.curHp < best.curHp ? e : best), others[0]);
       const splashMult = Math.max(0.35, actionMult * 0.5);
+      // Рикошет помечаем в логе (isSplash): он идёт тем же именем навыка и вдвое
+      // слабее — без пометки игрок видел мелкие цифры навыка и решал, что
+      // прокачка не работает (жалоба 2026-09: «прокачал — бьёт как раньше»).
+      const markSplash = (from, tgt) => {
+        for (let i = from; i < log.length; i += 1) {
+          if (log[i] && log[i].targetId === tgt.combatantId && log[i].skillName === skill.name) log[i].isSplash = true;
+        }
+      };
+      let from = log.length;
       const { damage, isCrit } = resolveHit(fighter, base * splashMult, rng, round);
       pushHit(fighter, second, damage, isCrit, hitKind, skill.name, actionType, skill);
+      markSplash(from, second);
       // Девятый уровень (2.1.x): рикошет идёт дальше — в третью цель той же силы.
       if (!hasSkillPerk(fighter, skill, SKILL_SPLASH2_LEVEL) || fighter.curHp <= 0) return;
       const rest = enemies.filter((e) => e.curHp > 0 && e.name !== primaryTarget.name && e.name !== second.name);
       if (!rest.length) return;
       const third = rest.reduce((best, e) => (e.curHp < best.curHp ? e : best), rest[0]);
+      from = log.length;
       const hit3 = resolveHit(fighter, base * splashMult, rng, round);
       pushHit(fighter, third, hit3.damage, hit3.isCrit, hitKind, skill.name, actionType, skill);
+      markSplash(from, third);
     }
 
     // preferHighAtk (Blade Orbit): цель — живой враг с макс. str+int вместо
