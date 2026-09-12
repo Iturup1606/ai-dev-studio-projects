@@ -93,7 +93,10 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
     { slot: 2, skill: s2, unlock: 20, fallbackCd: 4, kind: 'aoe' },
     { slot: 1, skill: s1, unlock: 10, fallbackCd: 3, kind: 'power' },
   ].filter((e) => e.skill && lvl >= (e.skill.unlockLevel || e.unlock) && (attacker.cds[e.slot] || 0) === 0
-    && !(e.slot === SUPER_SLOT && round < SUPER_FROM_ROUND));
+    && !(e.slot === SUPER_SLOT && round < SUPER_FROM_ROUND)
+    // Пункт 2 плана: бесполезный сейчас навык поддержки пропускаем, не тратя
+    // перезарядку (skillWouldHelp). Только у героев — у монстров и боссов как было.
+    && (rageFirst || typeof options.isUseful !== 'function' || options.isUseful(e.skill)));
 
   if (ready.length) {
     if (!attacker.skillLastUsed) attacker.skillLastUsed = {};
@@ -181,6 +184,86 @@ const NEGATIVE_STATUSES = new Set([
 // буквосочетания в имени). Такой охват теперь задаёт явный флаг teamBuff.
 const TEAM_ALLY_RE = /\ball(?:y|ies|ied)\b|союз|отряд|\bteam|\bparty\b|всех/i;
 
+/**
+ * На кого ложатся баффы, щит, реген и очищение навыка поддержки. Одна функция
+ * для применения (applyUtilityBuffEffects) и для проверки пользы
+ * (skillWouldHelp): иначе ИИ решал бы «полезно» по одним героям, а бафф
+ * ложился бы на других.
+ */
+function utilityTargets(caster, allies, skill) {
+  const behavior = resolveSkillBehavior(skill);
+  const liveAllies = (allies || []).filter((f) => f.curHp > 0);
+  const text = `${skill?.name || ''} ${skill?.desc || ''}`;
+  const teamWide = behavior.teamHeal || behavior.teamBuff || TEAM_ALLY_RE.test(text);
+  const commander = liveAllies.find((f) => f.isCommander)
+    || (allies || []).find((f) => f.isCommander) || null;
+  // Явный флаг «на весь отряд» (teamHeal/teamBuff) сильнее ролевого правила
+  // «танк и поддержка — себе и командиру» (аудит 2026-09-12: Eternal Rewind
+  // лечил всех, а щит, реген и очищение доставались двоим — в 87% кастов).
+  const explicitTeam = !!(behavior.teamHeal || behavior.teamBuff);
+  if (caster.isCommander || explicitTeam) return liveAllies.length ? liveAllies : [caster];
+  if (isSupportRole(caster.role)) {
+    return commander && commander !== caster && commander.curHp > 0 ? [caster, commander] : [caster];
+  }
+  if (behavior.allyTwo) {
+    // battle-arena allyTwo: два союзника с минимальным HP (щит/хил по двоим).
+    return [...liveAllies].sort((a, b) => (a.curHp / a.maxHp) - (b.curHp / b.maxHp)).slice(0, 2);
+  }
+  return teamWide && liveAllies.length ? liveAllies : [caster];
+}
+
+// Бафф → статус, который он вешает. «Уже висит» — если до конца больше хода.
+const BUFF_STATUS = {
+  shield: 'shield', buffDef: 'shield', buffAtk: 'buff', buffCrit: 'buff_crit', buffEvasion: 'evasion',
+  haste: 'haste', fortify: 'fortify', immune: 'immune', vamp: 'vamp', reflect: 'thorns',
+};
+const HEAL_USEFUL_BELOW = 0.9;   // лечить есть смысл, если кто-то ниже 90% HP
+const REGEN_USEFUL_BELOW = 0.95; // реген — если кому-то не хватает хотя бы 5%
+
+/**
+ * Будет ли от навыка польза прямо сейчас (пункт 2 плана после аудита навыков).
+ *
+ * Замер 2026-09-12 (1500 боёв PvP): половина чистых очищений снимала нечего,
+ * 30% лечений шли, когда никто не был ниже 90% HP, щит в четверти случаев
+ * обновлялся поверх действующего — из-за этого второй слот в среднем СНИЖАЛ
+ * шанс победы (−3.9 п.п.): ход уходил в пустоту вместо удара. Ударный навык
+ * полезен всегда; навык поддержки — если хоть одной его цели от него что-то
+ * достанется. Бесполезный навык остаётся готовым — перезарядка не тратится.
+ */
+function skillWouldHelp(caster, allies, skill, round) {
+  if (!skill || Number(skill.damagePct || 0) > 0) return true;
+  const b = resolveSkillBehavior(skill);
+  const live = (allies || []).filter((f) => f.curHp > 0);
+  const hpShare = (f) => (f.maxHp > 0 ? f.curHp / f.maxHp : 1);
+  const active = (f, type) => (f.statuses || []).some((s) => s.type === type && s.expiresRound > round + 1);
+  let known = false;
+  if (Number(skill.healPct || 0) > 0) {
+    known = true;
+    if (b.revive && (allies || []).some((f) => f.curHp <= 0)) return true;
+    if (live.some((f) => hpShare(f) < HEAL_USEFUL_BELOW)) return true;
+  }
+  const targets = utilityTargets(caster, allies, skill);
+  if (b.cleanse) {
+    known = true;
+    if (targets.some((t) => (t.statuses || []).some((s) => NEGATIVE_STATUSES.has(s.type) && s.expiresRound > round))) return true;
+  }
+  for (const [flag, type] of Object.entries(BUFF_STATUS)) {
+    if (!b[flag]) continue;
+    known = true;
+    if (targets.some((t) => !active(t, type))) return true;
+  }
+  if (b.regen) {
+    known = true;
+    if (targets.some((t) => hpShare(t) < REGEN_USEFUL_BELOW && !active(t, 'regen'))) return true;
+  }
+  if (b.taunt) {
+    known = true;
+    if (live.length > 1 && !active(caster, 'taunt')) return true;
+  }
+  // Навык без распознанных эффектов (или с эффектом по врагам) не блокируем.
+  return !known;
+}
+
 function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   const behavior = resolveSkillBehavior(skill);
   let power = skillLevelScale(skill, SKILL_STEP_HERO);
@@ -194,33 +277,13 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
       power = Math.min(2.5, power * Math.min(2, Number(guardBelow.powerMult) || 1));
     }
   }
-  const liveAllies = allies.filter((f) => f.curHp > 0);
   const text = `${skill?.name || ''} ${skill?.desc || ''}`;
-  const teamWide = behavior.teamHeal || behavior.teamBuff || TEAM_ALLY_RE.test(text);
-
   // КОМАНДИР (2.1.x): его баффы уходят на ВЕСЬ отряд. Танки и саппорты вместо
   // этого баффают себя И командира — «кормят» лидера. Прочие атакующие (не
   // командир) баффают по обычному правилу навыка. Хил у саппортов идёт другим
   // путём (applySupportHeal) и остаётся командным — здесь только атака/защита.
-  const commander = liveAllies.find((f) => f.isCommander)
-    || allies.find((f) => f.isCommander) || null;
-  let targets;
-  // Явный флаг «на весь отряд» (teamHeal/teamBuff) сильнее ролевого правила
-  // «танк и поддержка — себе и командиру» (аудит 2026-09-12: Eternal Rewind
-  // лечил всех, а щит, реген и очищение доставались двоим — в 87% кастов).
-  const explicitTeam = !!(behavior.teamHeal || behavior.teamBuff);
-  if (caster.isCommander || explicitTeam) {
-    targets = liveAllies.length ? liveAllies : [caster];
-  } else if (isSupportRole(caster.role)) {
-    targets = commander && commander !== caster && commander.curHp > 0
-      ? [caster, commander]
-      : [caster];
-  } else if (behavior.allyTwo) {
-    // battle-arena allyTwo: два союзника с минимальным HP (щит/хил по двоим).
-    targets = [...liveAllies].sort((a, b) => (a.curHp / a.maxHp) - (b.curHp / b.maxHp)).slice(0, 2);
-  } else {
-    targets = teamWide && liveAllies.length ? liveAllies : [caster];
-  }
+  // Само правило — в utilityTargets (им же пользуется skillWouldHelp).
+  const targets = utilityTargets(caster, allies, skill);
 
   const applied = [];
   // applied несёт combatantId цели: фронт вешает/снимает иконки статусов по id,
@@ -395,6 +458,8 @@ function utilityTargetScope(skill, role) {
 
 module.exports = {
   utilityTargetScope,
+  utilityTargets,
+  skillWouldHelp,
   RAGE_PER_ACTION,
   RAGE_PER_HIT_TAKEN,
   RAGE_PER_CRIT_TAKEN,

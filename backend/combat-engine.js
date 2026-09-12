@@ -136,6 +136,7 @@ const {
   skillHasHeal,
   NEGATIVE_STATUSES,
   applyUtilityBuffEffects,
+  skillWouldHelp,
   tickCooldowns,
 } = require('./combat/actions');
 
@@ -1509,7 +1510,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 
     const focus = fighter.side === 'A' ? focusTargetName : null;
     const skillsBlocked = hasActiveStatus(fighter, CC_BLOCK_SKILLS, round);
-    const action = chooseAction(fighter, { skillsBlocked, round }, rng);
+    // Пункт 2 плана после аудита навыков: навык поддержки, от которого сейчас
+    // нет пользы (нечего очищать, все здоровы, щит ещё висит), ИИ не тратит.
+    const isUseful = (skill) => skillWouldHelp(fighter, allies, skill, round);
+    const action = chooseAction(fighter, { skillsBlocked, round, isUseful }, rng);
     fighter.rage = Math.min(RAGE_MAX, (fighter.rage || 0) + RAGE_PER_ACTION);
     const base = baseDamage(fighter);
 
