@@ -76,7 +76,7 @@ describe('паспорт навыка и механика пассивки', () 
       expect(lines[0], `${hero.heroId}: первая строка — своя характеристика`).toContain(ownStat);
       expect(lines[1]).toContain(teamStat);
       if (cmdRoles.has(role)) {
-        expect(lines[1], `${hero.heroId}: строка командира`).toMatch(/^Если герой — командир/);
+        expect(lines[1], `${hero.heroId}: строка командира`).toMatch(/^Если герой на месте командира/);
       } else {
         expect(lines[0], `${hero.heroId}: прибавка всему отряду`).toContain('всего отряда');
         expect(lines[1], `${hero.heroId}: себе и командиру`).toContain('себе и командиру');

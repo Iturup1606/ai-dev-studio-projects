@@ -53,7 +53,7 @@ function PlayerProfileSheet({ profile, onClose, t }) {
             {profile.squad.map((h, i) => (
               <div key={h.uid} className={`vs-profile__hero rarity-${h.rarity || 'common'}`}>
                 <span className="vs-profile__slot">
-                  {i === 0 ? t('heroes.line.front') : t('heroes.line.back')}
+                  {i === 0 ? t('heroes.line.front') : i === 1 ? t('heroes.line.commander') : t('heroes.line.back')}
                 </span>
                 <b>{heroDisplayName(t, h)}</b>
                 <em>{t('common.lvlShort', { n: h.level })} · {'★'.repeat(h.stars)}</em>

@@ -1327,8 +1327,8 @@ export default function HeroesTab({
               // обязательна: без неё игрок не догадается, что расстановка вообще
               // на что-то влияет, и строй снова станет декорацией.
               const slotBadge = (
-                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : 'back'}`}>
-                  {t(slot === 0 ? 'heroes.line.front' : 'heroes.line.back')}
+                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : slot === 1 ? 'commander' : 'back'}`}>
+                  {t(slot === 0 ? 'heroes.line.front' : slot === 1 ? 'heroes.line.commander' : 'heroes.line.back')}
                 </span>
               );
               if (!h) {

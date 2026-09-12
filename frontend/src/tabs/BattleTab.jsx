@@ -999,8 +999,8 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
             {Array.from({ length: max }, (_, slot) => {
               const h = byUid.get(squad[slot]);
               const slotBadge = (
-                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : 'back'}`}>
-                  {t(slot === 0 ? 'heroes.line.front' : 'heroes.line.back')}
+                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : slot === 1 ? 'commander' : 'back'}`}>
+                  {t(slot === 0 ? 'heroes.line.front' : slot === 1 ? 'heroes.line.commander' : 'heroes.line.back')}
                 </span>
               );
               if (!h) {
@@ -1046,7 +1046,7 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
         <div className="squad-picker-backdrop" onClick={() => setPickerSlot(null)}>
           <div className="squad-picker" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <p className="squad-picker__title">
-              {t(pickerSlot === 0 ? 'battle.defense.pickFront' : 'battle.defense.pickBack')}
+              {t(pickerSlot === 0 ? 'battle.defense.pickFront' : pickerSlot === 1 ? 'battle.defense.pickCommander' : 'battle.defense.pickBack')}
             </p>
             <div className="squad-picker__grid">
               {(heroes || []).map((h) => {

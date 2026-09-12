@@ -39,12 +39,32 @@ function isSupportRole(role) {
  * fighter.isCommander на ровно одного бойца (или ни на кого, если атакующих
  * нет). Возвращает командира или null.
  */
+/**
+ * Место «КОМАНДИР» в строю (2026-09-12, решение владельца): вместо второго
+ * «ТЫЛ» — [ПЕРЕДНИЙ] [КОМАНДИР] [ТЫЛ]. Командирская часть пассивки работает
+ * только у героя на этом месте, даже если в отряде три героя со значком
+ * командира. На месте может стоять кто угодно, но командиром он станет, только
+ * если его роль может вести отряд; танк или саппорт там — командира нет.
+ * Механически место остаётся тыловым (formation.js: +15% урона, достают ассасины).
+ */
+const COMMANDER_SLOT = 1;
+
+const hasFormationSlot = (f) => f && f.formationSlot != null && Number.isFinite(Number(f.formationSlot));
+
 function designateCommander(team) {
   const list = Array.isArray(team) ? team : [];
   for (const f of list) if (f) f.isCommander = false;
   let commander = null;
-  for (const f of list) {
-    if (f && isCommanderRole(f.role)) { commander = f; break; }
+  if (list.some(hasFormationSlot)) {
+    // Отряд игрока: командир — тот, кто стоит на месте «КОМАНДИР».
+    const onSlot = list.find((f) => hasFormationSlot(f) && Number(f.formationSlot) === COMMANDER_SLOT);
+    if (onSlot && isCommanderRole(onSlot.role)) commander = onSlot;
+  } else {
+    // Отряд без расстановки (враги PvE, башня): прежнее правило — ближайший к
+    // первому слоту атакующий, иначе их сложность съехала бы.
+    for (const f of list) {
+      if (f && isCommanderRole(f.role)) { commander = f; break; }
+    }
   }
   if (commander) commander.isCommander = true;
   return commander;
@@ -61,6 +81,7 @@ function heroCanCommand(hero) {
 }
 
 module.exports = {
+  COMMANDER_SLOT,
   COMMANDER_ROLES,
   SUPPORT_ROLES,
   isCommanderRole,

@@ -109,3 +109,33 @@ describe('пассивка через командира усиливает от
     assert.ok(LEADERSHIP.commanderShare > LEADERSHIP.followerShare);
   });
 });
+
+// 2026-09-12 (решение владельца): в выборе отряда вместо второго «ТЫЛ» — место
+// «КОМАНДИР»: [ПЕРЕДНИЙ] [КОМАНДИР] [ТЫЛ]. Командирская часть пассивки
+// работает только у героя на этом месте.
+describe('место «КОМАНДИР» в строю', () => {
+  const f = (name, role, formationSlot) => ({ name, role, formationSlot });
+
+  it('командир — герой на среднем месте', () => {
+    const team = [f('T', 'tank', 0), f('M', 'mage', 1), f('C', 'cavalry', 2)];
+    assert.equal(designateCommander(team)?.name, 'M');
+  });
+
+  it('трое атакующих — командир только тот, кто на месте командира', () => {
+    const team = [f('A', 'assassin', 0), f('M', 'mage', 1), f('C', 'cavalry', 2)];
+    assert.equal(designateCommander(team)?.name, 'M');
+    assert.equal(team[0].isCommander, false);
+    assert.equal(team[2].isCommander, false);
+  });
+
+  it('танк на месте командира — командира нет', () => {
+    const team = [f('A', 'cavalry', 0), f('T', 'tank', 1), f('M', 'mage', 2)];
+    assert.equal(designateCommander(team), null);
+    assert.ok(team.every((x) => x.isCommander === false));
+  });
+
+  it('отряд без расстановки (враги PvE) — прежнее правило', () => {
+    const team = [{ name: 'T', role: 'tank' }, { name: 'M', role: 'mage' }];
+    assert.equal(designateCommander(team)?.name, 'M');
+  });
+});
