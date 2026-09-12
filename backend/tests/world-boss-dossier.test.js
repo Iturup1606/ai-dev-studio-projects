@@ -21,17 +21,16 @@ describe('досье мирового босса', () => {
   });
 
   it('проценты слабости и кольца контр совпадают с боевыми константами', () => {
-    const engine = fs.readFileSync(path.join(__dirname, '..', 'combat-engine.js'), 'utf8');
-    const weakness = Number(/MONSTER_WEAKNESS_BONUS = ([\d.]+)/.exec(engine)[1]);
-    const counter = Number(/ROLE_COUNTER_BONUS = ([\d.]+)/.exec(engine)[1]);
+    // Сами боевые константы (combat/roles — модуль движка), а не разбор текста
+    // файла: после разбиения combat-engine.js регулярка их больше не находила.
+    const { MONSTER_WEAKNESS_BONUS: weakness, ROLE_COUNTER_BONUS: counter } = require('../combat/roles');
     const d = wb.bossDossier(wb.WORLD_BOSSES[0]);
     assert.equal(d.weakToBonusPct, Math.round((weakness - 1) * 100), 'слабость на экране ≠ слабость в бою');
     assert.equal(d.counterBonusPct, Math.round((counter - 1) * 100), 'кольцо контр на экране ≠ в бою');
   });
 
   it('кто контрит босса — считается по тому же кольцу, что и в бою', () => {
-    const engine = fs.readFileSync(path.join(__dirname, '..', 'combat-engine.js'), 'utf8');
-    const ring = eval(`(${/const ROLE_COUNTER = (\{[^}]*\})/.exec(engine)[1]})`);
+    const ring = require('../combat/roles').ROLE_COUNTER;
     for (const boss of wb.WORLD_BOSSES) {
       const d = wb.bossDossier(boss);
       // Кого босс бьёт больнее сам.
