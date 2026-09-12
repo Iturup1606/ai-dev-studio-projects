@@ -2,11 +2,9 @@
  * Core PvE/PvP battle simulation — shared by server and balance tools.
  */
 const { resolveSkillFx, OFFENSIVE_STATUSES } = require('./battle-effects');
-const { pickByFormation } = require('./formation');
-const { designateCommander, isSupportRole } = require('./commander');
+const { designateCommander } = require('./commander');
 // Одно правило выбора основного стата на оба калькулятора мощи — иначе они
 // снова разъедутся (см. комментарий в estimateBattlerPower).
-const { powerUsesInt } = require('./hero-power');
 // Общий делитель урона — одна ручка на длину боя, см. combat-scale.js.
 const { DAMAGE_SCALE } = require('./combat-scale');
 const {
@@ -23,7 +21,6 @@ const {
   SKILL_DAMAGE_LEVELS,
   SKILL_DAMAGE_CAP_MULT,
   SKILL_DEEP_CAP_MULT,
-  skillDamageSteps,
   hasSkillPerk,
   SKILL_COOLDOWN_LEVEL,
   SKILL_SPLASH_LEVEL,
@@ -40,25 +37,19 @@ const {
   CC_DURATION_CAP,
   ccDurationTurns,
   MIN_SKILL_COOLDOWN,
-  RARITY_SKILL_MULT,
-  skillRarityMult,
 } = require('./combat/skill-levels');
 // Роли, контры и состав отряда — отдельный модуль.
 const {
   inferRole,
-  THREAT_WEIGHT,
   COMBAT_TARGETING,
-  ROLE_FAMILY,
   roleFamily,
   ROLE_COUNTER,
-  ROLE_COUNTER_BONUS,
   MONSTER_WEAKNESS_BONUS,
   counterRoleFor,
   SAME_ELEMENT_BONUS,
   squadElement,
   applySquadElementBonus,
   MYTHIC_RIVALRY_HP_PENALTY,
-  isMythic,
   mythicCount,
   applyMythicRivalry,
   roleCounterMultiplier,
@@ -68,8 +59,6 @@ const {
   SKILL_POWER_DAMAGE,
   SKILL_POWER_HEAL,
   SKILL_POWER_BEHAVIOR,
-  SKILL_POWER_HIT_CAP,
-  SKILL_POWER_HEAL_CAP,
   skillsPowerFactor,
   estimateBattlerPower,
 } = require('./combat/power');
@@ -81,20 +70,12 @@ const {
   CRIT_MULT_CAP,
   ACC_CRIT_DMG_PER_POINT,
   ACC_CRIT_DMG_CAP,
-  STAT_DEF_WEIGHT_ACC,
-  STAT_DEF_WEIGHT_STA,
   STAT_DEF_ATTACK_WEIGHT,
   STAT_DEF_MAX,
-  STAT_DEF_MAX_PVP,
-  STAT_DEF_ROLE_BONUS,
-  STAT_DEF_TANK_BONUS,
   statDefenseValue,
-  ACC_PIERCE_MAX,
-  ACC_PIERCE_HALF,
   accuracyPierce,
   statDefenseMitigation,
   RARITY_CRIT_MULT,
-  DEFAULT_CRIT_MULT,
   baseCritMultiplier,
   accCritDamageBonus,
 } = require('./combat/crit-defense');
@@ -102,27 +83,11 @@ const {
 const {
   CC_SKIP_TURN,
   CC_BLOCK_SKILLS,
-  hasTaunt,
   hasActiveStatus,
-  CC_DR_TYPES,
-  CC_DR_STEPS,
-  CC_DR_RESET_ROUNDS,
-  CC_SKIP_MAX_TURNS,
-  ccDiminishFactor,
-  noteCcApplied,
-  DOT_STACK_TYPES,
-  DOT_MAX_STACKS,
   intShare,
-  INT_HEAL_BASE,
-  INT_HEAL_SPAN,
-  INT_CC_BASE,
-  INT_CC_SPAN,
-  INT_CC_RESIST_COEF,
-  INT_CC_RESIST_MAX,
   intHealFactor,
   intCcFactor,
   intCcResist,
-  INT_RESISTABLE,
   applyStatusToTarget,
   statusPower,
   expireStatuses,
@@ -141,19 +106,12 @@ const {
   passiveNum,
   passiveTriggerFires,
   BA_PASSIVE_IDS,
-  BA_DEBUFFS,
-  BA_STUN_SLOW,
-  BA_SLOW_FROZEN,
-  BA_CURSE_WITHER,
-  BA_CURSE_POISON,
-  BA_BLEED_BURN,
   expectedHitForDotCap,
   dotTickCapForCaster,
 } = require('./combat/passives');
 // Цели и попадание: сидированный ГСЧ, центр строя, выбор цели, расчёт удара с критом, уклонение. — отдельный модуль.
 const {
   createSeededRng,
-  frontlineOf,
   pickTarget,
   resolveHit,
   baseDodgeChance,
@@ -161,7 +119,6 @@ const {
 } = require('./combat/targeting');
 // Отчёт о бое: сводка урона, лечения и действий по сторонам. — отдельный модуль.
 const {
-  emptySideCombatStats,
   buildCombatReport,
 } = require('./combat/report');
 // Действия бойца: ярость, выбор действия (ульта, навык, атака), перезарядки, множители урона и лечения навыка, эффекты навыков-баффов. — отдельный модуль.
@@ -171,8 +128,6 @@ const {
   RAGE_PER_CRIT_TAKEN,
   RAGE_MAX,
   SKILLS_FROM_ROUND,
-  SUPER_SLOT,
-  SUPER_FROM_ROUND,
   chooseAction,
   skillCooldownRounds,
   skillDamageMultiplier,
@@ -180,7 +135,6 @@ const {
   skillHasDamage,
   skillHasHeal,
   NEGATIVE_STATUSES,
-  TEAM_ALLY_RE,
   applyUtilityBuffEffects,
   tickCooldowns,
 } = require('./combat/actions');
