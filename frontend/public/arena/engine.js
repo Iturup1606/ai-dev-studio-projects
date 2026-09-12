@@ -125,7 +125,11 @@ const SCENES = {
     left: [{ x: 305, y: 2160 }, { x: 330, y: 1840 }, { x: 335, y: 2545 }],
     right: [{ x: 975, y: 2160 }, { x: 950, y: 1840 }, { x: 945, y: 2545 }],
     depth: { yBack: 1840, yFront: 2545, sBack: 0.90, sFront: 1.12 },
-    safe: { x0: 70, x1: 1210, y0: 900, y1: 2640 },
+    // Ширина safe решает масштаб на телефоне (высоты с запасом): 70..1210 давало
+    // 0.33 CSS px на единицу — герой ~75 px, верх экрана пустой. 120..1160
+    // (команды стоят на x 305..975) — герои крупнее на ~10%, а хвосты и оружие
+    // крайних (черепаха спереди слева) ещё не упираются в край (аудит 2026-09).
+    safe: { x0: 120, x1: 1160, y0: 900, y1: 2640 },
   },
 };
 let sceneKey = 'land';
@@ -3286,7 +3290,8 @@ function draw() {
   drawProjectiles();
   drawDeaths();    // души/пепел павших
   drawImpacts();
-  for (const f of floaters) drawFloater(f);
+  // На итоге цифры добивания гаснут — не лезут поверх надписи победы.
+  if (!over || overT < 0.25) for (const f of floaters) drawFloater(f);
   drawMotes(true);   // частицы перед героями (парой ярких)
 
   ctx.restore();
@@ -3804,23 +3809,51 @@ function roundRect(x, y, w, h, r) {
   ctx.closePath();
 }
 
+// Итог боя (аудит 2026-09): раньше — 72 мировые единицы (на телефоне ~24 CSS px)
+// на затемнении, поверх летели цифры добивания. Теперь размер в CSS px, лента
+// через весь экран, появление с доводкой масштаба; цифры гаснут (см. draw).
 function drawOutcome() {
+  const k = Math.min(1, overT * 2.5);
+  const pop = 0.72 + 0.28 * ease(k) + 0.05 * Math.sin(Math.min(1, overT * 2) * Math.PI);
+  const cssK = Math.max(1, 1 / (cssPerUnit || 1));   // мировых единиц на CSS px
+  const size = Math.max(72, 46 * cssK);
+  const bandH = size * 1.9;
+  const cy = CH * 0.42;
+  const col = winner === 'draw' ? '#e3dcc8' : (winner === 'left' ? '#ffd24a' : '#ff5a5f');
   ctx.save();
-  ctx.globalAlpha = Math.min(0.75, overT);
+  ctx.globalAlpha = Math.min(0.62, overT);
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, CW, CH);
-  ctx.globalAlpha = Math.min(1, overT * 1.5);
-  ctx.textAlign = 'center';
+  ctx.globalAlpha = k;
+  // лента: тёмная середина, края в прозрачность, золотые (красные) нити
+  const g = ctx.createLinearGradient(0, 0, CW, 0);
+  g.addColorStop(0, 'rgba(8,6,4,0)'); g.addColorStop(0.18, 'rgba(8,6,4,0.88)');
+  g.addColorStop(0.82, 'rgba(8,6,4,0.88)'); g.addColorStop(1, 'rgba(8,6,4,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, cy - bandH / 2, CW, bandH);
+  ctx.fillStyle = col;
+  const line = Math.max(2, 2 * cssK);
+  ctx.globalAlpha = k * 0.85;
+  ctx.fillRect(CW * 0.12, cy - bandH / 2, CW * 0.76, line);
+  ctx.fillRect(CW * 0.12, cy + bandH / 2 - line, CW * 0.76, line);
+  ctx.globalAlpha = k;
+  ctx.translate(CW / 2, cy);
+  ctx.scale(pop, pop);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.font = `900 ${Math.round(size)}px Georgia, serif`;
   // Ничья — своё состояние: раньше она рисовалась как победа/поражение по
   // случайному «кто жив», а панель AoB под ней писала «Ничья».
-  ctx.fillStyle = winner === 'draw' ? '#d8d2c0' : (winner === 'left' ? '#ffd24a' : '#e5484d');
-  ctx.font = '900 72px Georgia, serif';
-  ctx.fillText(winner === 'draw' ? TXT.draw : (winner === 'left' ? TXT.victory : TXT.defeat), CW / 2, CH / 2);
+  const text = winner === 'draw' ? TXT.draw : (winner === 'left' ? TXT.victory : TXT.defeat);
+  ctx.lineWidth = Math.max(4, 5 * cssK); ctx.strokeStyle = 'rgba(0,0,0,0.85)'; ctx.lineJoin = 'round';
+  ctx.strokeText(text, 0, 0);
+  ctx.shadowColor = col; ctx.shadowBlur = size * 0.35;
+  ctx.fillStyle = col;
+  ctx.fillText(text, 0, 0);
   ctx.restore();
 }
 
 // ---------- главный цикл ----------
-// Фиксированный шаг + аккумулятор на setInterval — идёт даже когда таб «hidden»
-// (requestAnimationFrame в фоне заморожен). speed заводим через аккумулятор.
+// Фиксированный шаг + аккумулятор (кадры — requestAnimationFrame, см. frame):
+// в скрытой вкладке бой стоит и ждёт игрока. speed заводим через аккумулятор.
 const STEP = 1 / 60;
 
 function stepSim(dt) {
