@@ -217,6 +217,12 @@ const MAX_ROUNDS_HARD_CAP = 50;
 // бой за 19.6 раунда (это и есть цель владельца), а голый отряд — за 28.1, и
 // при прежнем пределе почти треть таких боёв не доводилась до добивания.
 const ELIMINATION_MAX_ROUNDS = 44;
+// PvP без предела раундов (решение владельца 2026-09-12: «убери лимит раундов,
+// он не нужен»): бой идёт до гибели стороны, итога «по доле HP» нет. Конец
+// гарантирует нарастание с SUDDEN_DEATH_FROM_ROUND — урон +12% за раунд без
+// потолка, лечение затухает до нуля, кап удара растёт. Это число — только
+// страховка сервера от зависания, живой бой до него не доходит.
+const PVP_SAFETY_MAX_ROUNDS = 300;
 // Раунд, с которого начинается sudden death. Та же точка, что была при
 // пределе 24 (maxRounds − 4 = 20): темп обычных боёв не меняется.
 // Точка добивания сдвинута вместе с пределом (та же дистанция в 10 раундов до
@@ -278,7 +284,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const budgetMode = explicitMaxRounds != null;
   const maxRounds = budgetMode
     ? Math.max(1, Math.min(MAX_ROUNDS_HARD_CAP, explicitMaxRounds))
-    : ELIMINATION_MAX_ROUNDS;
+    : (options.pvp ? PVP_SAFETY_MAX_ROUNDS : ELIMINATION_MAX_ROUNDS);
   const suddenDeathFrom = budgetMode
     ? Math.max(1, maxRounds - 4)
     : SUDDEN_DEATH_FROM_ROUND;
@@ -2045,6 +2051,7 @@ module.exports = {
   MONSTER_WEAKNESS_BONUS,
   BOSS_BATTLE_ROUNDS,
   ELIMINATION_MAX_ROUNDS,
+  PVP_SAFETY_MAX_ROUNDS,
   SUDDEN_DEATH_FROM_ROUND,
   MAX_ROUNDS_HARD_CAP,
   inferRole,
