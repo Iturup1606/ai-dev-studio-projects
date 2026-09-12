@@ -140,8 +140,12 @@ export function skillDeadPerkCount(skill) {
   if (lv >= SKILL_SPLASH2_LEVEL && area) n += 1;
   return n;
 }
+// Зеркало backend/combat/skill-levels.js: нечётные уровни 3/5/7/9 — пол-ступени
+// урона (решение владельца 2026-09-12: «каждый уровень должен повышаться»).
+export const SKILL_HALF_STEP_LEVELS = [3, 5, 7, 9];
 function skillDamageSteps(level) {
-  return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
+  const full = SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
+  return full + (SKILL_HALF_STEP_LEVELS.includes(Math.round(level)) ? 0.5 : 0);
 }
 
 export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = SKILL_DAMAGE_CAP_MULT) {

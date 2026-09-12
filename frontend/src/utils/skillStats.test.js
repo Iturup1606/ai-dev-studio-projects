@@ -50,21 +50,23 @@ describe('карточка навыка: контроль с числами (1.9
     // b — потолок 10-го уровня: 18 × 3.4 = 61 (2.1.x, урон растёт и за пятым).
     expect(chip(webSkill(0), 'slow').labelParams).toEqual({ a: 18, b: 61 });
     expect(chip(webSkill(0), 'slow').labelKey).toBe('skillChip.slowPct');
-    expect(chip(webSkill(5), 'slow').value).toBe(40); // 18 × 2.2 на 5 ур
+    expect(chip(webSkill(5), 'slow').value).toBe(43); // 18 × 2.4 на 5 ур (пол-ступени, 2026-09-12)
     // Пятый больше не потолок — «Max»-подпись теперь у десятого.
     expect(chip(webSkill(10), 'slow').labelKey).toBe('skillChip.slowPctMax');
   });
 
-  it('силовые уровни двигают число, а 3-й и 5-й платят иным', () => {
-    // 2.1.x: силу растят уровни 1, 2, 4, 6, 8 и 10 — отсюда семь разных значений
-    // на одиннадцати уровнях (0 и шесть ступеней). Третий укорачивает
-    // перезарядку, пятый добавляет вторую цель и пробивает сопротивление:
-    // числом на этом чипе они не видны.
+  it('каждый уровень двигает число: нечётные 3/5/7/9 — на пол-ступени', () => {
+    // 2026-09-12 (решение владельца: «навыки каждый уровень должен повышаться»):
+    // все одиннадцать уровней (0–10) дают разное число, нечётный — ровно
+    // посередине между соседними силовыми. Перки 3/5/7/9 остаются сверху.
     const seen = new Set();
     for (let lv = 0; lv <= SKILL_MAX_LEVEL; lv += 1) seen.add(chip(webSkill(lv), 'slow').value);
-    expect(seen.size).toBe(7);
-    expect(chip(webSkill(3), 'slow').value).toBe(chip(webSkill(2), 'slow').value);
-    expect(chip(webSkill(5), 'slow').value).toBe(chip(webSkill(4), 'slow').value);
+    expect(seen.size).toBe(SKILL_MAX_LEVEL + 1);
+    for (const lv of [3, 5, 7, 9]) {
+      const v = chip(webSkill(lv), 'slow').value;
+      expect(v).toBeGreaterThan(chip(webSkill(lv - 1), 'slow').value);
+      expect(v).toBeLessThan(chip(webSkill(lv + 1), 'slow').value);
+    }
   });
 
   it('общий чип «Эффект» остаётся только навыкам без конкретных чисел', () => {
@@ -103,7 +105,7 @@ describe('карточка навыка: урон без потолка (2.0.19)
     const c = chip(dmgSkill(0), 'dmg');
     expect(c.value).toBe(1030);
     expect(c.labelKey).toBe('skillChip.dmgPct');
-    expect(chip(dmgSkill(5), 'dmg').value).toBe(2266); // 1030% × 2.2
+    expect(chip(dmgSkill(5), 'dmg').value).toBe(2472); // 1030% × 2.4 (5-й — пол-ступени, 2026-09-12)
     expect(SKILL_DAMAGE_CAP_PCT).toBe(Infinity);
   });
 
@@ -120,9 +122,9 @@ describe('карточка навыка: урон без потолка (2.0.19)
   });
 
   it('эффективный урон: процент навыка × шкала уровня, как в бою', () => {
-    // Атака 1000: 1030% идёт целиком, на 5 ур ×10.3 × 2.25 = ×23.18.
+    // Атака 1000: 1030% идёт целиком, на 5 ур ×10.3 × 2.4 = ×24.72.
     expect(effectiveSkillDamage(dmgSkill(0), 1000)).toBe(10300);
-    expect(effectiveSkillDamage(dmgSkill(5), 1000)).toBe(22660);
+    expect(effectiveSkillDamage(dmgSkill(5), 1000)).toBe(24720);
   });
 
   it('зажатых навыков больше нет — пометка «макс» не ставится никому', () => {
@@ -145,8 +147,8 @@ describe('прирост за уровень', () => {
 
   it('кнопка улучшения показывает прирост следующего уровня', () => {
     expect(skillNextLevelGainPct({ level: 0 })).toBe(40);
-    // Пятый уровень платит не процентом, а второй целью и пробитием стойкости.
-    expect(skillNextLevelGainPct({ level: 4 })).toBe(0);
+    // 2026-09-12: пятый уровень даёт пол-ступени (+20%) сверх второй цели и пробития.
+    expect(skillNextLevelGainPct({ level: 4 })).toBe(20);
     expect(skillNextLevelGainPct({ level: SKILL_MAX_LEVEL })).toBe(0);
   });
 
@@ -175,23 +177,23 @@ describe('чипы баффов — числа как в бою', () => {
     const c0 = chip({ name: 'Blood Frenzy', level: 0 }, 'buffAtk');
     expect(c0.value).toBe(8);            // 8 × pow(1.0)
     const c5 = chip({ name: 'Blood Frenzy', level: 5 }, 'buffAtk');
-    expect(c5.value).toBe(18);           // 8 × pow(2.2) = 17.6 → 18
+    expect(c5.value).toBe(19);           // 8 × pow(2.4) = 19.2 → 19
     expect(c0.valueMax).toBe(27);        // потолок 10-го уровня: 8 × 3.4 = 27.2 → 27
   });
 
-  it('крит: +10% → +22%', () => {
+  it('крит: +10% → +24%', () => {
     expect(chip({ name: 'Ash Brand', level: 0 }, 'buffCrit').value).toBe(10);
-    expect(chip({ name: 'Ash Brand', level: 5 }, 'buffCrit').value).toBe(22);
+    expect(chip({ name: 'Ash Brand', level: 5 }, 'buffCrit').value).toBe(24);
   });
 
-  it('уклонение: +8% → +18%', () => {
+  it('уклонение: +8% → +19%', () => {
     expect(chip({ name: 'Veil Riposte', level: 0 }, 'buffEvasion').value).toBe(8);
-    expect(chip({ name: 'Veil Riposte', level: 5 }, 'buffEvasion').value).toBe(18);
+    expect(chip({ name: 'Veil Riposte', level: 5 }, 'buffEvasion').value).toBe(19);
   });
 
   it('щит зажат потолком поглощения 35%, как в бою', () => {
     const c = chip({ name: 'Iron Vein', level: 5 }, 'shield');
-    expect(c.value).toBe(33);            // 15 × 2.2, зажат потолком поглощения
+    expect(c.value).toBe(35);            // 15 × 2.4 = 36, зажат потолком поглощения 35
     expect(c.valueMax).toBeLessThanOrEqual(35);
   });
 

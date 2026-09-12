@@ -52,8 +52,15 @@ const SKILL_DAMAGE_CAP_MULT = 3.4;
  */
 const SKILL_DEEP_CAP_MULT = 2.5;
 /** Сколько «силовых» ступеней пройдено к этому уровню навыка. */
+// Нечётные уровни 3/5/7/9 — ПОЛ-ступени урона (решение владельца 2026-09-12:
+// «навыки каждый уровень должен повышаться»). Раньше они платили только
+// перком, и «прокачал — бьёт как раньше» было правдой. Теперь 3-й уровень —
+// середина между 2-м и 4-м и т.д.: ни один уровень не слабее прежнего, потолок
+// ×3.4 на 10-м тот же, перки (перезарядка, рикошет) остаются.
+const SKILL_HALF_STEP_LEVELS = [3, 5, 7, 9];
 function skillDamageSteps(level) {
-  return SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
+  const full = SKILL_DAMAGE_LEVELS.filter((l) => l <= level).length;
+  return full + (SKILL_HALF_STEP_LEVELS.includes(Math.round(level)) ? 0.5 : 0);
 }
 /**
  * Ступени 3 и 5 — привилегия ПРОКАЧКИ, а не всякого, у кого высокий «уровень
