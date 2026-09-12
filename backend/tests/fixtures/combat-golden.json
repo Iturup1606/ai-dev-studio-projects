@@ -1,42 +1,42 @@
 {
   "pve-3v3-mixed": {
-    "hash": "50d6bfc8d04dad17",
-    "winner": "A",
-    "events": 167
+    "hash": "f6dbfd8af9c7b7ab",
+    "winner": "B",
+    "events": 186
   },
   "pvp-3v3-mixed": {
-    "hash": "65276c336f0b7709",
-    "winner": "A",
-    "events": 555
+    "hash": "49f841e0e5140942",
+    "winner": "B",
+    "events": 506
   },
   "pvp-healer-vs-dps": {
-    "hash": "cdc5d75e8782f877",
-    "winner": "B",
-    "events": 539
+    "hash": "b527bc6f45f4cac8",
+    "winner": "A",
+    "events": 582
   },
   "pvp-cc-heavy": {
-    "hash": "5913936e33853e15",
-    "winner": "B",
-    "events": 525
+    "hash": "346f001ad45a3ffe",
+    "winner": "A",
+    "events": 553
   },
   "pve-1v1": {
-    "hash": "29c809ffec2c6133",
+    "hash": "ce5e49531bc68d5c",
     "winner": "B",
-    "events": 60
+    "events": 83
   },
   "pvp-perks-lv9": {
-    "hash": "f2ebf8dc5d12547b",
+    "hash": "8e9d8b62bbcf1443",
     "winner": "A",
-    "events": 310
+    "events": 268
   },
   "pve-boss": {
-    "hash": "de1d23e18b27db55",
+    "hash": "3920cbf96a462dc4",
     "winner": "A",
-    "events": 117
+    "events": 120
   },
   "pvp-dot-heavy": {
-    "hash": "d459ce4793418a36",
+    "hash": "c935ac125d989bf1",
     "winner": "A",
-    "events": 570
+    "events": 510
   }
 }

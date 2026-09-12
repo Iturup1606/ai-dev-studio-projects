@@ -61,7 +61,14 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
     if (s4Type === 'hybrid') return { type: 'hybrid', skill: s4 };
     return { type: 'ultimate', skill: s4 };
   }
-  if (!s4 && (attacker.rage || 0) >= RAGE_MAX) {
+  // Удар ярости у ГЕРОЕВ — только когда нет готового навыка (аудит 2026-09-12):
+  // ветка стояла раньше очереди навыков и забирала 20% ходов PvP, в 93% случаев
+  // вытесняя готовый навык (в 58% — ульту), хотя сам удар вдвое слабее навыка.
+  // Ярость при этом не сгорает — ждёт хода без готовых навыков. У монстров и
+  // боссов порядок прежний: на него откалиброваны мировой и ежедневный боссы.
+  const rageReady = !s4 && (attacker.rage || 0) >= RAGE_MAX;
+  const rageFirst = String(attacker.unitType || '') === 'monster' || !!attacker.isBoss;
+  if (rageReady && rageFirst) {
     attacker.rage = 0;
     return { type: 'rage_power', skill: null };
   }
@@ -108,6 +115,10 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
     attacker.cds[pick.slot] = skillCooldownRounds(pick.skill, pick.fallbackCd, attacker);
     attacker.skillLastUsed[pick.slot] = round;
     return { type: classifySkillAction(pick.skill, pick.kind), skill: pick.skill };
+  }
+  if (rageReady) {
+    attacker.rage = 0;
+    return { type: 'rage_power', skill: null };
   }
   return { type: 'attack', skill: null };
 }
