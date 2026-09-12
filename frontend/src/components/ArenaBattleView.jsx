@@ -44,6 +44,9 @@ let engineRetry = 0;
 // гейту авто-старта (BattleTab) и старту доставки; сама доставка надёжна и без
 // него — см. цикл переотправок до ack ba:battleStarted.
 let engineReady = false;
+// Версия формата лога, которую понимает поднятый движок (из ba:ready; старый
+// движок без поля — 0). Лог сервера новее — движок открыт до деплоя, пересоздаём.
+let engineLogVersion = 0;
 const engineReadyWaiters = new Set();
 const engineMsgListeners = new Set();
 const frameLoadListeners = new Set();
@@ -64,12 +67,23 @@ function onEngineMessage(fn) {
   return () => engineMsgListeners.delete(fn);
 }
 
+// Одно сообщение движка слышат два слушателя (модульный и компонента) —
+// обрабатываем его один раз: иначе один ba:ready дважды будил ожидающих.
+const dispatchedEngineMessages = new WeakSet();
+
 function dispatchEngineMessage(d) {
   if (!d || typeof d !== 'object') return;
+  if (dispatchedEngineMessages.has(d)) return;
+  dispatchedEngineMessages.add(d);
   if (d.type === 'ba:ready') {
     engineReady = true;
-    [...engineReadyWaiters].forEach((fn) => { try { fn(); } catch (_) {} });
+    engineLogVersion = Number(d.logVersion) || 0;
+    // Сначала забираем и чистим список, потом зовём: ожидающий может тут же
+    // подписаться снова (пересоздал устаревший движок и ждёт его ba:ready) —
+    // чистка после вызова стёрла бы эту подписку.
+    const waiters = [...engineReadyWaiters];
     engineReadyWaiters.clear();
+    waiters.forEach((fn) => { try { fn(); } catch (_) {} });
   }
   [...engineMsgListeners].forEach((fn) => { try { fn(d); } catch (_) {} });
 }
@@ -124,6 +138,7 @@ export function __resetArenaEngineForTests() {
   engineHost = null;
   engineFrame = null;
   engineReady = false;
+  engineLogVersion = 0;
   engineRetry = 0;
   engineReadyWaiters.clear();
   engineMsgListeners.clear();
@@ -362,6 +377,7 @@ export default function ArenaBattleView({
         }])),
       log,
       winner: battleResult?.winner,
+      logVersion: Number(battleResult?.logVersion) || 0,
       strings,
       skillNames,
     };
@@ -439,13 +455,33 @@ export default function ArenaBattleView({
     let watchdog2 = 0;
     let firstFrameTimer = 0;
     let gotFirstFrame = false;
+    let versionRetried = false;
+    // Лог новее движка (движок поднят до деплоя сервера): такой реплей он
+    // покажет неверно — не шлём, пересоздаём документ один раз; не помогло
+    // (кэш отдал старый движок) — сразу итог без анимации.
+    const engineTooOld = () => replay.logVersion > engineLogVersion;
     const push = () => {
       if (stopped || acked) return;
+      if (engineTooOld()) return;
       postToEngine({ ...replay, speed: speedRef.current });
       pushTimer = setTimeout(push, 500);
     };
-    const start = () => { if (!stopped && !acked) push(); };
     let offReady = () => {};
+    const start = () => {
+      if (stopped || acked) return;
+      if (engineTooOld()) {
+        if (!versionRetried) {
+          versionRetried = true;
+          recreateEngineFrame();
+          offReady = subscribeArenaEngineReady(start);
+        } else {
+          stopped = true;
+          setDone(true);
+        }
+        return;
+      }
+      push();
+    };
     if (isArenaEngineReady()) start();
     else offReady = subscribeArenaEngineReady(start);
     // Перезагрузка документа iframe — доталкиваем реплей вне очереди 500мс.

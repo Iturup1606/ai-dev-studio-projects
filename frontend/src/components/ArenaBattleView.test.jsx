@@ -222,6 +222,44 @@ describe('ArenaBattleView — скрытый движок, сеть и чужи�
     expect(posts.find((m) => m.type === 'ba:skip')).toBeUndefined();
   });
 
+  it('лог новее движка: старый движок пересоздаём, реплей шлём только новому', () => {
+    // Движок поднят до деплоя сервера (ba:ready без logVersion = 0), а бой
+    // пришёл в формате 1 — старый реплей показал бы его неверно.
+    const br = { ...mkBattleResult(), logVersion: 1 };
+    render(
+      <I18nProvider initialLocale="ru">
+        <ArenaBattleView battleResult={br} outcomeContext={{ mode: 'dungeon', floor: 1 }} onDone={() => {}} />
+      </I18nProvider>,
+    );
+    const oldFrame = engineFrame();
+    const oldPosts = [];
+    oldFrame.contentWindow.postMessage = (msg) => oldPosts.push(msg);
+    sendToWindow({ type: 'ba:ready' });
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(oldPosts.filter((m) => m.type === 'ba:replay')).toHaveLength(0);
+    const fresh = engineFrame();
+    expect(fresh).not.toBe(oldFrame);
+    expect(fresh.src).toContain('retry=1');
+
+    const posts = [];
+    fresh.contentWindow.postMessage = (msg) => posts.push(msg);
+    sendToWindow({ type: 'ba:ready', logVersion: 1 });
+    const rp = posts.find((m) => m.type === 'ba:replay');
+    expect(rp && rp.logVersion).toBe(1);
+  });
+
+  it('лог новее и после пересоздания — итог без анимации, а не битый реплей', () => {
+    const br = { ...mkBattleResult(), logVersion: 2 };
+    render(
+      <I18nProvider initialLocale="ru">
+        <ArenaBattleView battleResult={br} outcomeContext={{ mode: 'dungeon', floor: 1 }} onDone={() => {}} />
+      </I18nProvider>,
+    );
+    sendToWindow({ type: 'ba:ready', logVersion: 1 });
+    sendToWindow({ type: 'ba:ready', logVersion: 1 });   // кэш отдал тот же старый движок
+    expect(screen.getByText('🏆 Победа!')).toBeTruthy();
+  });
+
   it('чужой ba:battleEnded не показывает итог, свой — показывает', () => {
     const { nonce } = startBattle();
     sendToWindow({ type: 'ba:battleFirstFrame', nonce });

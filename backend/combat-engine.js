@@ -1690,6 +1690,14 @@ function tickCooldowns(fighter) {
   }
 }
 
+/**
+ * Версия формата лога боя. Поднимать, когда клиентский реплей
+ * (frontend/public/arena/engine.js, ENGINE_LOG_VERSION) без обновления покажет
+ * новый лог неверно: новое обязательное поле, смена смысла существующего.
+ * Необязательные новые поля версию не требуют — движок их просто не читает.
+ */
+const BATTLE_LOG_VERSION = 1;
+
 function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const rng = createSeededRng(options.seed);
   const useCurrentHp = options.useCurrentHp === true;
@@ -3409,6 +3417,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   }));
   return {
     winner, log,
+    // Версия формата лога для реплея клиента: движок боя сообщает свою в
+    // ba:ready, и хост пересоздаёт устаревший (открытый до деплоя) движок.
+    logVersion: BATTLE_LOG_VERSION,
     teamAResult: serializeSide(a),
     teamBResult: serializeSide(b),
     powerA: a.reduce((s, h) => s + battlerPower(h), 0),
@@ -3421,6 +3432,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
 }
 
 module.exports = {
+  BATTLE_LOG_VERSION,
   skillsPowerFactor,
   SKILL_POWER_DAMAGE,
   SKILL_POWER_HEAL,

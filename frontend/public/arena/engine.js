@@ -876,6 +876,9 @@ function buildReplayTurns(log) {
 // Ключ активного реплея: фронт шлёт его повторно, пока не получит ack
 // (ba:battleStarted) — дубликаты одного и того же реплея не должны
 // перезапускать бой посреди показа.
+// Формат серверного лога, который понимает этот движок (= BATTLE_LOG_VERSION в
+// backend/combat-engine.js на момент правки реплея). Поднимать вместе с сервером.
+const ENGINE_LOG_VERSION = 1;
 let activeReplayKey = null;
 let activeReplayNonce = null;   // эхом в ba:battleEnded — хост отличает свой бой от чужого
 let replayLoading = false;
@@ -4799,7 +4802,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     if (qp0.has('teamL') && qp0.has('teamR')) launchBattle(qp0.get('teamL'), qp0.get('teamR'));
   } catch (_) {}
   // Рукопожатие с ArenaBattleView: слушатель зарегистрирован — движок готов.
-  try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:ready' }, '*'); } catch (_) {}
+  // logVersion — какой формат серверного лога этот движок умеет показывать
+  // (BATTLE_LOG_VERSION в backend/combat-engine.js): лог новее — хост пересоздаст движок.
+  try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:ready', logVersion: ENGINE_LOG_VERSION }, '*'); } catch (_) {}
   // Встроенному движку цикл нужен сразу (он на паузе до реплея), а не после
   // авторизации и загрузки всего ядра ниже.
   if (EMBEDDED) startLoop();
