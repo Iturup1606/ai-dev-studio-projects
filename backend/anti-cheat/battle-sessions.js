@@ -174,6 +174,35 @@ async function consumePveBattleSession(user, battleId) {
   return { ok: true, session };
 }
 
+/**
+ * Вернуть погашенную PvE-сессию в игру — ТОЛЬКО когда сейв игрока после боя
+ * точно не лёг (конфликт версии, STORAGE_CONFLICT). Раньше сессия сгорала до
+ * сохранения: сейв 503 → автоповтор клиента → «Этот бой уже завершён», и игрок
+ * терял бой без итога. Seed в сессии тот же — повтор сыграет тот же бой.
+ *
+ * Без Lua: повтор придёт только после ответа на этот запрос, а параллельный
+ * двойной клик и так получил «уже сыгран». Истёкшую сессию не воскрешаем.
+ */
+async function releasePveBattleSession(user, battleId) {
+  const key = pveKvKey(user.id, battleId);
+  const now = Date.now();
+  const s = ensureSecurityProfile(user);
+  const local = s.battleSessions[battleId];
+  if (local) { local.consumed = false; delete local.consumedAt; }
+  if (!getRedis()) {
+    if (local && Number(local.expiresAt || 0) > now) await kvSet(key, local, local.expiresAt - now);
+    return { ok: !!local };
+  }
+  const session = await kvGet(key);
+  if (!session || !session.consumed) return { ok: false };
+  const left = Number(session.expiresAt || 0) - now;
+  if (left <= 0) return { ok: false };
+  session.consumed = false;
+  delete session.consumedAt;
+  await kvSet(key, session, left);
+  return { ok: true };
+}
+
 async function createPvpSession(user, opponentPreview) {
   pruneExpiredSessions(user);
   const s = ensureSecurityProfile(user);
@@ -238,6 +267,7 @@ module.exports = {
   createPveBattleSession,
   getPveBattleSession,
   consumePveBattleSession,
+  releasePveBattleSession,
   createPvpSession,
   consumePvpSession,
   makeBattleId,

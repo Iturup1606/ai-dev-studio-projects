@@ -17,6 +17,7 @@ const { territoryExpandCost } = require('../economy');
 const { territoryCollectBonus, territoryIncomeComparison } = require('../economy-features');
 const { bumpDailyCounter, getDailyCounter } = require('../anti-cheat/security-profile');
 const { questProgress } = require('../daily-quests');
+const { enqueueSaveFailureHandler } = require('../request-persist');
 
 // Единый дневной лимит сборов с шахт: одиночный /collect и /collect-all
 // инкрементят ОДИН счётчик 'territoryCollects' — раньше лимит 24 стоял только
@@ -189,6 +190,12 @@ function registerTerritoryRoutes(app, deps) {
 
     const sessionResult = await ac.consumePveBattleSession(user, battleId);
     if (!sessionResult.ok) return res.status(400).json(sessionResult);
+    // Как в боях подземелья и башни: сейв не лёг из-за конфликта версии —
+    // сессию назад, чтобы повтор сыграл тот же бой (см. armBattleSessionRelease).
+    if (typeof ac.releasePveBattleSession === 'function') {
+      enqueueSaveFailureHandler((err) => (err && err.code === 'STORAGE_CONFLICT'
+        ? ac.releasePveBattleSession(user, battleId) : null));
+    }
     if (sessionResult.session.type !== 'territory') {
       return res.status(400).json({ error: 'Неверный тип сессии боя', code: 'BATTLE_TYPE_MISMATCH' });
     }

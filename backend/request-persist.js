@@ -11,6 +11,7 @@ function persistMiddleware(req, res, next) {
 
   req._saveQueue = [];
   req._saveFinalizers = [];
+  req._saveFailureHandlers = [];
   requestStore.run({ req, userId: null }, () => {
     // Финализаторы (напр. снятие per-user блокировки) должны выполниться ровно
     // один раз — по пути res.json ИЛИ когда ответ завершился/оборвался, даже
@@ -32,7 +33,13 @@ function persistMiddleware(req, res, next) {
       let responseStatus = null;
 
       Promise.all(req._saveQueue)
-        .catch((error) => {
+        .catch(async (error) => {
+          // Откат побочных эффектов, которые живут ВНЕ сейва игрока (напр.
+          // погашенная сессия боя в KV): сейв не лёг — пусть повтор запроса
+          // сыграет то же самое. Выполняется до ответа и до снятия блокировки.
+          if (!READ_ONLY_METHODS.has(req.method) && req._saveFailureHandlers.length) {
+            await Promise.allSettled(req._saveFailureHandlers.map((fn) => fn(error)));
+          }
           // GET/HEAD: игрок ничего не менял — он просто смотрит. Сохранение тут
           // побочное (ролловер сезона, кеш баланса, отметка «прочитано»), и его
           // конфликт CAS не повод выбрасывать уже посчитанные данные. Раньше
@@ -92,4 +99,13 @@ function enqueueSaveFinalizer(finalize) {
   if (store?.req?._saveFinalizers && typeof finalize === 'function') store.req._saveFinalizers.push(finalize);
 }
 
-module.exports = { persistMiddleware, enqueueSave, enqueueSaveFinalizer, setRequestUserId, getRequestUserId };
+/**
+ * Колбэк на случай, если сейв этого запроса не удался (вызывается с ошибкой
+ * сейва до ответа). Для отката того, что уже записано мимо сейва игрока.
+ */
+function enqueueSaveFailureHandler(fn) {
+  const store = requestStore.getStore();
+  if (store?.req?._saveFailureHandlers && typeof fn === 'function') store.req._saveFailureHandlers.push(fn);
+}
+
+module.exports = { persistMiddleware, enqueueSave, enqueueSaveFinalizer, enqueueSaveFailureHandler, setRequestUserId, getRequestUserId };

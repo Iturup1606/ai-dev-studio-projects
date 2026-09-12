@@ -14,6 +14,7 @@ const { runAntiAbuseChecks, assertActionAllowed } = require('./anti-abuse');
 const {
   createPveBattleSession,
   consumePveBattleSession,
+  releasePveBattleSession,
   createPvpSession,
   consumePvpSession,
 } = require('./battle-sessions');
@@ -248,6 +249,7 @@ function registerAntiCheat(app, deps) {
     isSoftLocked,
     createPveBattleSession,
     consumePveBattleSession,
+    releasePveBattleSession,
     createPvpSession,
     consumePvpSession,
     canStartPvp,

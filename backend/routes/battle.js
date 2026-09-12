@@ -12,6 +12,20 @@ const critChanceOf = (h) => Math.max(0.05, Math.min(
   Math.min(ACC_CRIT_SOFT_CAP, (h.stats?.acc || 0) * ACC_CRIT_COEF) + (h.critChanceBonus || 0),
 ));
 const storage = require('../storage');
+const { enqueueSaveFailureHandler } = require('../request-persist');
+
+/**
+ * Сессия боя гасится ДО сохранения игрока. Если сейв не лёг из-за конфликта
+ * версии (STORAGE_CONFLICT — точно ничего не записано), возвращаем сессию:
+ * автоповтор клиента сыграет тот же бой (тот же seed) вместо «Этот бой уже
+ * завершён». Прочие ошибки сейва сессию не трогают: неизвестно, записалось
+ * ли что-то, а двойная награда хуже потерянного боя.
+ */
+function armBattleSessionRelease(ac, user, battleId) {
+  if (!ac || typeof ac.releasePveBattleSession !== 'function') return;
+  enqueueSaveFailureHandler((err) => (err && err.code === 'STORAGE_CONFLICT'
+    ? ac.releasePveBattleSession(user, battleId) : null));
+}
 const glory = require('../glory');
 const { battleSimOpts } = require('../battle-utils');
 const {
@@ -577,6 +591,8 @@ function registerBattleRoutes(app, deps) {
       return res.status(sessionResult.code === 'BATTLE_SESSION_STORE_UNAVAILABLE' ? 503 : 400).json(sessionResult);
     }
 
+    armBattleSessionRelease(ac, user, battleId);
+
     // Чужие типы сессий (башня, волны) этот роут не обслуживает — иначе бой
     // башни через /api/battle/pve обходил бы пул towerEnergy.
     if (sessionResult.session.type !== 'pve' && sessionResult.session.type !== 'map') {
@@ -1105,6 +1121,8 @@ function registerBattleRoutes(app, deps) {
     if (!sessionResult.ok) {
       return res.status(sessionResult.code === 'BATTLE_SESSION_STORE_UNAVAILABLE' ? 503 : 400).json(sessionResult);
     }
+
+    armBattleSessionRelease(ac, user, battleId);
 
     // Роут башни принимает только сессии типа 'tower' — иначе бой подземелья
     // через /api/tower/fight обходил бы пул dungeonEnergy.
