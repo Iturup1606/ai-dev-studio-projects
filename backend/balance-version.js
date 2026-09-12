@@ -31,6 +31,11 @@ const SOURCES = [
   // Сама формула мощи (estimateBattlerPower) живёт здесь: без этого файла
   // правка мощи (2.1.x: живучесть в мощи) не пересчитывала рейтинг.
   path.join(__dirname, 'combat-engine.js'),
+  // Разбиение движка (аудит боя): формула мощи переехала в combat/power.js, а
+  // множитель урона навыка по редкости, от которого она зависит, — в
+  // combat/skill-levels.js. Без них правка мощи снова не пересчитала бы рейтинг.
+  path.join(__dirname, 'combat', 'power.js'),
+  path.join(__dirname, 'combat', 'skill-levels.js'),
 ];
 
 let cached = null;

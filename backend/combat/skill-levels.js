@@ -148,7 +148,28 @@ function ccDurationTurns(baseTurns, skill) {
   return Math.max(1, Math.round(base * skillLevelScale(skill, CC_STEP_DURATION, CC_DURATION_CAP)));
 }
 
+// Урон НАВЫКОВ по редкости (решение владельца: «навыки по редкости тоже должны
+// быть увеличены»). damagePct в каталоге НЕ монотонен по редкости (коммон 140%
+// перебивал редких/эпиков, легендарные нюки — мификов), а редакция 216 описаний
+// в трёх локалях рассинхронила бы карточки. Поэтому редкость усиливает урон
+// навыка в РАНТАЙМЕ — тем же приёмом, что rarityStatBoost для статов. Кривая
+// монотонна и умеренна: сила высокой редкости — сумма (статы × навыки), а не
+// один рывок, чтобы не сжать длину боя.
+const RARITY_SKILL_MULT = {
+  common: 1.0,
+  uncommon: 1.05,
+  rare: 1.10,
+  epic: 1.18,
+  legendary: 1.28,
+  mythic: 1.40,
+};
+function skillRarityMult(rarity) {
+  return RARITY_SKILL_MULT[String(rarity || '').toLowerCase()] ?? 1;
+}
+
 module.exports = {
+  RARITY_SKILL_MULT,
+  skillRarityMult,
   SKILL_MAX_LEVEL,
   SKILL_DAMAGE_LEVELS,
   SKILL_DAMAGE_CAP_MULT,
