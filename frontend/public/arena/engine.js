@@ -155,6 +155,9 @@ function applyScene(key) {
 }
 let METEOR_ROT = 0;  // подстройка поворота VFX-метеора
 const cvs = document.getElementById('stage');
+// Встроенный режим (бой внутри AoB, ?embedded=1): свой город/экономика скрыты,
+// бой только по серверному реплею, локальный бой не строится.
+const EMBEDDED = (() => { try { return new URLSearchParams(location.search).has('embedded'); } catch (_) { return false; } })();
 const ctx = cvs.getContext('2d');
 cvs.width = W; cvs.height = H;
 
@@ -340,11 +343,21 @@ function assetUrl(src) {
   const v = ASSET_VER[src];
   return v ? `${src}${src.includes('?') ? '&' : '?'}v=${v}` : src;
 }
+// Потолок ожидания картинки: без него обрыв сети на загрузке держал бой на
+// заставке вечно. По таймауту — null (рисуем без листа); докачается позже —
+// кладём в IMG сами, следующий кадр подхватит.
+const IMG_TIMEOUT_MS = 10000;
 function loadImg(src) {
   return new Promise((res) => {
     const im = new Image();
-    im.onload = () => res(im);
-    im.onerror = () => res(null);
+    let settled = false;
+    const timer = setTimeout(() => { if (!settled) { settled = true; res(null); } }, IMG_TIMEOUT_MS);
+    im.onload = () => {
+      clearTimeout(timer);
+      if (settled) { IMG[src] = im; return; }
+      settled = true; res(im);
+    };
+    im.onerror = () => { clearTimeout(timer); if (!settled) { settled = true; res(null); } };
     im.src = assetUrl(src);
   });
 }
@@ -426,7 +439,8 @@ function vfxSrcsForBattle(ids, log) {
 /** Ждём только нужное этому бою. Остаток ядра — отдельно, ПОСЛЕ первого кадра. */
 async function preloadBattleCore(ids, log) {
   const must = [...new Set([...bgSrcsForNow(), ...vfxSrcsForBattle(ids, log)])];
-  await Promise.all(must.filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImg(s); }));
+  // !IMG[s], а не !(s in IMG): лист, не пришедший прошлый раз (null), пробуем снова.
+  await Promise.all(must.filter((s) => !IMG[s]).map(async (s) => { IMG[s] = await loadImg(s); }));
 }
 
 /**
@@ -492,10 +506,10 @@ async function preloadHeroes(ids) {
       if (s && !srcs.has(s.src)) deferred.add(s.src);
     }
   }
-  await Promise.all([...srcs].filter((s) => !(s in IMG)).map(async (s) => { IMG[s] = await loadImgShared(s); }));
+  await Promise.all([...srcs].filter((s) => !IMG[s]).map(async (s) => { IMG[s] = (await loadImgShared(s)) || IMG[s] || null; }));
   for (const id of ids || []) measureFootPad(HERO[id]);
   for (const s of deferred) {
-    if (s in IMG) continue;
+    if (IMG[s]) continue;
     loadImgShared(s).then((im) => { IMG[s] = im; }).catch(() => {});
   }
 }
@@ -855,6 +869,7 @@ function buildReplayTurns(log) {
 // (ba:battleStarted) — дубликаты одного и того же реплея не должны
 // перезапускать бой посреди показа.
 let activeReplayKey = null;
+let activeReplayNonce = null;   // эхом в ba:battleEnded — хост отличает свой бой от чужого
 let replayLoading = false;
 async function launchReplay(payload) {
   const { teamL, teamR, idsL = [], idsR = [], log = [], winner: w, speed: sp } = payload || {};
@@ -878,6 +893,7 @@ async function launchReplay(payload) {
     return true;
   }
   activeReplayKey = replayKey;
+  activeReplayNonce = nonce;
   replayLoading = true;
   // ack для ArenaBattleView — СРАЗУ, до тяжёлой прогрузки спрайтов: реплей
   // принят, переотправки прекращаются, watchdog фронта разоружается. Иначе на
@@ -899,6 +915,7 @@ async function launchReplay(payload) {
   // Пока грузились спрайты, пришёл следующий бой — этот устарел, не перебиваем.
   if (activeReplayKey !== replayKey) return true;
   audioOn(); showView('battle'); restart();     // строит юнитов, сбрасывает бой
+  resumeLoop();                                  // встроенный движок спал до реплея
   // Первый кадр готов — фронт снимает заставку загрузки (иначе он не отличает
   // «движок качает спрайты» от «движок сломался» и держит чёрный экран).
   try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleFirstFrame', nonce: (payload && payload.nonce) || null }, '*'); } catch (_) {}
@@ -3802,6 +3819,8 @@ function drawOutcome() {
 const STEP = 1 / 60;
 
 function stepSim(dt) {
+  // Встроенный движок играет только серверный реплей — своего боя не ведёт.
+  if (EMBEDDED && !REPLAY.on) return;
   // очередь: запускаем следующего только когда предыдущий отработал
   if (!over) {
     if (REPLAY.on) {
@@ -3848,7 +3867,7 @@ function stepSim(dt) {
             // Ничья с сервера — своё состояние, а не «кто жив».
             over = true; winner = REPLAY.winner === 'A' ? 'left' : (REPLAY.winner === 'B' ? 'right' : (REPLAY.winner === 'draw' ? 'draw' : (alive('left').length ? 'left' : 'right')));
             if (winner === 'left') SFX.win(); else if (winner === 'right') SFX.lose();
-            try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleEnded', winner, side: winner === 'left' ? 'A' : (winner === 'right' ? 'B' : 'draw'), round }, '*'); } catch (_) {}
+            try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleEnded', winner, side: winner === 'left' ? 'A' : (winner === 'right' ? 'B' : 'draw'), round, nonce: activeReplayNonce }, '*'); } catch (_) {}
           }
         }
       } else if (actor.st === 'idle' || actor.hp <= 0) { actor = null; turnGap = 0.35; }
@@ -3902,7 +3921,9 @@ function stepSim(dt) {
   // ничью) приходит с сервера и ставится выше, когда лог доигран; без этой
   // проверки последний удар завершал реплей раньше, «победителем» по живым,
   // и начислял золото/квесты арены в localStorage за чужой, серверный бой.
-  if (!over && !REPLAY.on && (!alive('left').length || !alive('right').length)) {
+  // Локальный итог (свой город арены). Во встроенном режиме итог — только из
+  // реплея: иначе пустой/фоновый бой слал хосту чужой ba:battleEnded.
+  if (!over && !REPLAY.on && !EMBEDDED && (!alive('left').length || !alive('right').length)) {
     over = true; winner = alive('left').length ? 'left' : 'right';
     if (winner === 'left') { SFX.win(); WINS++; questProgress('wins', 1); } else SFX.lose();
     questProgress('battles', 1);
@@ -3927,6 +3948,42 @@ function loop() {
     while (acc >= STEP) { stepSim(STEP); acc -= STEP; }
   } else { overT += dt; }
   draw();
+}
+
+// Цикл на requestAnimationFrame с паузой (аудит 2026-09). Раньше setInterval(loop,
+// 16) рисовал 60 кадров в секунду всю сессию: встроенный движок живёт скрытым
+// (opacity 0) и в городе, в одном потоке с React — город тормозил, телефон
+// грелся. rAF сам встаёт в свёрнутом Telegram, а хост шлёт ba:pause/ba:resume,
+// когда прячет и показывает бой. Встроенный движок спит до первого реплея.
+let loopPaused = EMBEDDED;
+let loopStarted = false;
+let rafId = 0;
+function frame() {
+  rafId = 0;
+  if (loopPaused) return;
+  loop();
+  rafId = requestAnimationFrame(frame);
+}
+function startLoop() {
+  loopStarted = true;
+  last = performance.now();
+  if (!loopPaused && !rafId) rafId = requestAnimationFrame(frame);
+}
+function resumeLoop() {
+  loopPaused = false;
+  try { if (actx && actx.state === 'suspended') actx.resume(); } catch (_) {}
+  if (loopStarted && !rafId) { last = performance.now(); rafId = requestAnimationFrame(frame); }
+}
+function pauseLoop() {
+  loopPaused = true;
+  if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  try { if (actx && actx.state === 'running') actx.suspend(); } catch (_) {}
+}
+// Хост сдался ждать первый кадр (сеть) и показал итог — этот реплей не играем.
+function abortReplay(nonce) {
+  if (nonce && activeReplayNonce && nonce !== activeReplayNonce) return;
+  activeReplayKey = null; activeReplayNonce = null; replayLoading = false;
+  pauseLoop();
 }
 
 // ---------- управление ----------
@@ -4655,6 +4712,10 @@ window.addEventListener('DOMContentLoaded', async () => {
     else if (d && d.type === 'ba:skip') skipBattle();             // кнопка «Пропустить» в AoB
     // Прогрев спрайтов состава ДО нажатия «В бой» (AoB шлёт с экрана этажа).
     else if (d && d.type === 'ba:warm') warmHeroes([...(d.teamL || []), ...(d.teamR || [])]);
+    // Хост прячет/показывает бой: скрытый движок не рисует и не звучит.
+    else if (d && d.type === 'ba:pause') pauseLoop();
+    else if (d && d.type === 'ba:resume') { if (!EMBEDDED || REPLAY.on || replayLoading) resumeLoop(); }
+    else if (d && d.type === 'ba:abort') abortReplay(d.nonce);
   });
   window.BA_startBattle = launchBattle;
   window.BA_replay = launchReplay;
@@ -4666,6 +4727,9 @@ window.addEventListener('DOMContentLoaded', async () => {
   } catch (_) {}
   // Рукопожатие с ArenaBattleView: слушатель зарегистрирован — движок готов.
   try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:ready' }, '*'); } catch (_) {}
+  // Встроенному движку цикл нужен сразу (он на паузе до реплея), а не после
+  // авторизации и загрузки всего ядра ниже.
+  if (EMBEDDED) startLoop();
 
   // Авторизация арены — в фоне: её ждёт только СВОЙ интерфейс игры (город,
   // ресурсы, ростер), который в embedded-режиме скрыт целиком.
@@ -4738,10 +4802,9 @@ window.addEventListener('DOMContentLoaded', async () => {
     muteBtn.classList.toggle('on', !muted);
     muteBtn.textContent = muted ? '🔇' : '🔊';
   };
-  await preload();
-  buildUnits();
-  last = performance.now();
-  setInterval(loop, 16); // фиксированный тик, работает и когда таб в фоне
+  // Встроенный: ни всё ядро (≈105 МБ в декоде, догрузится в простое), ни
+  // локальный бой — юнитов соберёт реплей.
+  if (!EMBEDDED) { await preload(); buildUnits(); startLoop(); }
 
   // debug: ?fx=meteor|ice|heal — непрерывно спавнит эффект для визуальной проверки
   const fxDbg = new URLSearchParams(location.search).get('fx');

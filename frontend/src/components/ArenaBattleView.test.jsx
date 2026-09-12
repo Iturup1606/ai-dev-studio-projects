@@ -159,3 +159,77 @@ describe('ArenaBattleView — рукопожатие движка (чёрный 
     expect(engineFrame()).not.toBe(before);
   });
 });
+
+describe('ArenaBattleView — скрытый движок, сеть и чужие сигналы (аудит 2026-09)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    __resetArenaEngineForTests();
+  });
+  afterEach(() => {
+    __resetArenaEngineForTests();
+    vi.useRealTimers();
+  });
+
+  // Готовность + ack; возвращает перехваченные сообщения и nonce реплея.
+  function startBattle() {
+    const view = renderView();
+    const posts = [];
+    engineFrame().contentWindow.postMessage = (msg) => posts.push(msg);
+    sendToWindow({ type: 'ba:ready' });
+    const nonce = posts.find((m) => m.type === 'ba:replay').nonce;
+    sendToWindow({ type: 'ba:battleStarted', replay: true, nonce });
+    return { view, posts, nonce };
+  }
+
+  it('скрыли бой → движку ba:pause, показали новый → ba:resume', () => {
+    // Раньше скрытый движок рисовал 60 кадров в секунду всю сессию под городом.
+    const { view, posts } = startBattle();
+    view.rerender(
+      <I18nProvider initialLocale="ru">
+        <ArenaBattleView battleResult={mkBattleResult()} outcomeContext={{ mode: 'dungeon', floor: 1 }} onDone={() => {}} />
+      </I18nProvider>,
+    );
+    const types = posts.map((m) => m.type);
+    expect(types.lastIndexOf('ba:pause')).toBeGreaterThan(-1);
+    expect(types.lastIndexOf('ba:resume')).toBeGreaterThan(types.lastIndexOf('ba:pause'));
+    posts.length = 0;
+    view.unmount();
+    expect(posts.map((m) => m.type)).toContain('ba:pause');
+  });
+
+  it('сеть не дала первый кадр за 15 с → итог боя вместо вечной заставки', () => {
+    const { posts, nonce } = startBattle();
+    act(() => { vi.advanceTimersByTime(14000); });
+    expect(screen.getByText('Загрузка боя…')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(1500); });
+    expect(screen.queryByText('Загрузка боя…')).toBeNull();
+    expect(screen.getByText('🏆 Победа!')).toBeTruthy();
+    expect(posts.find((m) => m.type === 'ba:abort')?.nonce).toBe(nonce);
+  });
+
+  it('первый кадр пришёл вовремя — сторож молчит', () => {
+    const { nonce } = startBattle();
+    sendToWindow({ type: 'ba:battleFirstFrame', nonce });
+    act(() => { vi.advanceTimersByTime(20000); });
+    expect(screen.queryByText('🏆 Победа!')).toBeNull();
+  });
+
+  it('«Пропустить» во время загрузки сразу показывает итог', () => {
+    const { posts, nonce } = startBattle();
+    act(() => { screen.getByText('Пропустить').click(); });
+    expect(screen.getByText('🏆 Победа!')).toBeTruthy();
+    expect(posts.find((m) => m.type === 'ba:abort')?.nonce).toBe(nonce);
+    expect(posts.find((m) => m.type === 'ba:skip')).toBeUndefined();
+  });
+
+  it('чужой ba:battleEnded не показывает итог, свой — показывает', () => {
+    const { nonce } = startBattle();
+    sendToWindow({ type: 'ba:battleFirstFrame', nonce });
+    sendToWindow({ type: 'ba:battleEnded', winner: 'left', nonce: 'прошлый-бой' });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(screen.queryByText('🏆 Победа!')).toBeNull();
+    sendToWindow({ type: 'ba:battleEnded', winner: 'left', nonce });
+    act(() => { vi.advanceTimersByTime(1300); });
+    expect(screen.getByText('🏆 Победа!')).toBeTruthy();
+  });
+});

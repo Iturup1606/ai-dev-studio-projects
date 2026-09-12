@@ -140,7 +140,13 @@ function showEngine(on) {
   engineHost.style.opacity = on ? '1' : '0';
   engineHost.style.zIndex = on ? '999' : '-1';
   engineHost.style.pointerEvents = 'none';   // клики всегда у React-оверлея
+  // Скрытый движок не рисует и не звучит: раньше он крутил 60 кадров в секунду
+  // всю сессию под городом (тот же поток, что и React) — тормоза и батарея.
+  postToEngine({ type: on ? 'ba:resume' : 'ba:pause' });
 }
+
+/** Сколько ждём первый кадр боя после ack движка, прежде чем показать итог без анимации. */
+export const FIRST_FRAME_TIMEOUT_MS = 15000;
 
 /**
  * Прогрев спрайтов состава ДО входа в бой — зовём с экрана выбора этажа, пока
@@ -234,6 +240,8 @@ export default function ArenaBattleView({
    * ba:battleFirstFrame.
    */
   const [firstFrame, setFirstFrame] = useState(false);
+  const firstFrameRef = useRef(false);
+  firstFrameRef.current = firstFrame;
   useEffect(() => { setEngineError(false); setFirstFrame(false); }, [battleResult]);
   const retryEngine = () => {
     setEngineError(false);
@@ -264,6 +272,13 @@ export default function ArenaBattleView({
   const skipBattle = () => {
     if (skipping || done) return;
     setSkipping(true);
+    // Бой ещё грузится (первого кадра нет) — докручивать нечего: итог с сервера
+    // уже есть, показываем его сразу, а загрузку в движке отменяем.
+    if (!firstFrameRef.current) {
+      postToArena({ type: 'ba:abort', nonce: replayNonceRef.current });
+      setDone(true);
+      return;
+    }
     postToArena({ type: 'ba:skip' });   // движок докрутит реплей и пришлёт ba:battleEnded
   };
 
@@ -332,6 +347,9 @@ export default function ArenaBattleView({
     };
   }, [battleResult]);
 
+  const replayNonceRef = useRef(null);
+  replayNonceRef.current = replay ? replay.nonce : null;
+
   // Нет серверного лога — показывать нечего. Раньше движок в этом случае
   // разыгрывал СВОЙ бой по составам (другой исход, чем у сервера) и ещё
   // начислял за него золото/квесты арены в localStorage. Теперь — сразу итог.
@@ -385,6 +403,8 @@ export default function ArenaBattleView({
     let pushTimer = 0;
     let watchdog1 = 0;
     let watchdog2 = 0;
+    let firstFrameTimer = 0;
+    let gotFirstFrame = false;
     const push = () => {
       if (stopped || acked) return;
       postToEngine({ ...replay, speed: speedRef.current });
@@ -398,9 +418,21 @@ export default function ArenaBattleView({
     frameLoadListeners.add(push);
     const offMsg = onEngineMessage((d) => {
       if (d && d.type === 'ba:battleFirstFrame' && (!d.nonce || d.nonce === replay.nonce)) {
+        gotFirstFrame = true;
+        clearTimeout(firstFrameTimer);
         setFirstFrame(true);   // сцена нарисована — снимаем заставку загрузки
       }
       if (d && d.type === 'ba:battleStarted' && (!d.nonce || d.nonce === replay.nonce)) {
+        if (!acked && !gotFirstFrame) {
+          // ack приходит ДО загрузки листов и снимает оба сторожа. Без своего
+          // сторожа первого кадра обрыв сети держал игрока на заставке вечно,
+          // хотя итог боя уже пришёл с сервера — показываем его.
+          firstFrameTimer = setTimeout(() => {
+            if (stopped || gotFirstFrame) return;
+            postToEngine({ type: 'ba:abort', nonce: replay.nonce });
+            setDone(true);
+          }, FIRST_FRAME_TIMEOUT_MS);
+        }
         acked = true;
         clearTimeout(pushTimer);
         clearTimeout(watchdog1);
@@ -420,6 +452,7 @@ export default function ArenaBattleView({
       clearTimeout(pushTimer);
       clearTimeout(watchdog1);
       clearTimeout(watchdog2);
+      clearTimeout(firstFrameTimer);
       frameLoadListeners.delete(push);
       offReady();
       offMsg();
@@ -435,6 +468,10 @@ export default function ArenaBattleView({
       dispatchEngineMessage(d);
       if (d && d.type === 'ba:battleFirstFrame') setFirstFrame(true);
       if (d && d.type === 'ba:battleEnded') {
+        // Только конец СВОЕГО боя: чужой (прошлый реплей, фоновый бой старого
+        // движка без nonce) раньше мог показать итог до начала этого боя.
+        const mine = d.nonce ? d.nonce === replayNonceRef.current : firstFrameRef.current;
+        if (!mine) return;
         // пауза, чтобы досмотреть добивание, затем — панель исхода
         setTimeout(() => setDone(true), 1200);
       }
@@ -492,6 +529,16 @@ export default function ArenaBattleView({
             {backLabel || t('battleScene.backArena')}
           </button>
         </div>
+      )}
+
+      {resultShown && !firstFrame && (
+        // Итог без анимации (пропуск во время загрузки, сеть не дала листы):
+        // закрываем движок, в котором ещё висит кадр прошлого боя.
+        <div
+          className="arena-battle-backdrop"
+          aria-hidden
+          style={{ position: 'absolute', inset: 0, background: 'radial-gradient(120% 90% at 50% 30%, #1a130c 0%, #0b0806 75%)' }}
+        />
       )}
 
       {resultShown && (
