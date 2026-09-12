@@ -4408,6 +4408,20 @@ const STATUS_DESC = {
   evasion: 'dodges some attacks', haste: 'acts more often', poison: 'loses HP each round',
   silence: 'cannot use skills', blind: 'misses some attacks', thorns: 'reflects part of damage',
 };
+// Какой бейдж статуса под точкой экрана (clientX/clientY окна движка) — для
+// клика по канвасу и для тапа, который присылает хост (ba:tap): во встроенном
+// бою сам движок касаний не получает (слой приложения лежит поверх).
+function statusHitAt(clientX, clientY) {
+  if (!statusHits.length) return null;
+  const r = cvs.getBoundingClientRect();
+  if (!(r.width > 0) || !(r.height > 0)) return null;
+  const canvasX = (clientX - r.left) * (CW / r.width) - offX;    // экран → окно в мировых единицах
+  const canvasY = (clientY - r.top) * (CH / r.height) - offY;
+  const wx = viewX + (canvasX - viewSX - W / 2) / viewZoom;
+  const wy = viewY + (canvasY - viewSY - H / 2) / viewZoom;
+  const pad = 10;
+  return statusHits.find((h) => wx >= h.x - pad && wx <= h.x + h.w + pad && wy >= h.y - pad && wy <= h.y + h.h + pad) || null;
+}
 function statusTipText(h) {
   const name = STATUS_NAME[h.type] || h.type;
   let desc = STATUS_DESC[h.type] || '';
@@ -4821,6 +4835,17 @@ window.addEventListener('DOMContentLoaded', async () => {
     else if (d && d.type === 'ba:pause') pauseLoop();
     else if (d && d.type === 'ba:resume') { if (!EMBEDDED || REPLAY.on || replayLoading) resumeLoop(); }
     else if (d && d.type === 'ba:abort') abortReplay(d.nonce);
+    // Тап по сцене из приложения: какой статус под пальцем. Подсказку рисует
+    // хост (со своими переводами), движок лишь отвечает, что там.
+    else if (d && d.type === 'ba:tap') {
+      const hit = statusHitAt(Number(d.x) || 0, Number(d.y) || 0);
+      try {
+        window.parent && window.parent !== window && window.parent.postMessage({
+          type: 'ba:statusTip', nonce: activeReplayNonce, x: d.x, y: d.y,
+          status: hit ? hit.type : null, n: hit ? (hit.n || 0) : 0,
+        }, '*');
+      } catch (_) {}
+    }
   });
   window.BA_startBattle = launchBattle;
   window.BA_replay = launchReplay;
@@ -4846,14 +4871,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-tip]')) hideTip(); });
   // тап по бейджу статуса в бою — показать что это и что делает
   cvs.addEventListener('click', (e) => {
-    if (!statusHits.length) return;
-    const r = cvs.getBoundingClientRect();
-    const canvasX = (e.clientX - r.left) * (CW / r.width) - offX;    // канвас → координаты сцены
-    const canvasY = (e.clientY - r.top) * (CH / r.height) - offY;
-    const wx = viewX + (canvasX - viewSX - W / 2) / viewZoom;
-    const wy = viewY + (canvasY - viewSY - H / 2) / viewZoom;
-    const pad = 6;
-    const hit = statusHits.find((h) => wx >= h.x - pad && wx <= h.x + h.w + pad && wy >= h.y - pad && wy <= h.y + h.h + pad);
+    const hit = statusHitAt(e.clientX, e.clientY);
     if (hit) { e.stopPropagation(); showTip(statusTipText(hit), e.clientX, e.clientY); }
   });
   // алтарь призыва — переключение кристальный/золотой

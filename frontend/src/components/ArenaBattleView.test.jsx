@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, act, screen } from '@testing-library/react';
+import { render, act, screen, fireEvent } from '@testing-library/react';
 import { I18nProvider } from '../i18n';
 import ArenaBattleView, { __resetArenaEngineForTests, isArenaEngineReady } from './ArenaBattleView';
 
@@ -263,6 +263,27 @@ describe('ArenaBattleView — скрытый движок, сеть и чужи�
     sendToWindow({ type: 'ba:ready', logVersion: 1 });
     sendToWindow({ type: 'ba:ready', logVersion: 1 });   // кэш отдал тот же старый движок
     expect(screen.getByText('🏆 Победа!')).toBeTruthy();
+  });
+
+  it('тап по сцене спрашивает движок, ответ со статусом — подсказка на языке игрока', () => {
+    // Раньше тап до бейджа статуса не доходил: слой приложения лежит над движком.
+    const { posts, nonce } = startBattle();
+    expect(document.querySelector('.arena-tap-layer')).toBeNull();   // до первого кадра слоя нет
+    sendToWindow({ type: 'ba:battleFirstFrame', nonce });
+    const layer = document.querySelector('.arena-tap-layer');
+    expect(layer).toBeTruthy();
+    act(() => { fireEvent.click(layer, { clientX: 120, clientY: 300 }); });
+    const tap = posts.find((m) => m.type === 'ba:tap');
+    expect(tap).toMatchObject({ x: 120, y: 300 });
+
+    sendToWindow({ type: 'ba:statusTip', nonce, status: 'bleed', n: 2, x: 120, y: 300 });
+    expect(screen.getByText('Кровотечение')).toBeTruthy();
+    expect(screen.getByText('Осталось ходов: 2')).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(3600); });
+    expect(screen.queryByText('Кровотечение')).toBeNull();   // сама прячется
+
+    sendToWindow({ type: 'ba:statusTip', nonce, status: 'неизвестный', x: 1, y: 1 });
+    expect(document.querySelector('.arena-status-tip')).toBeNull();
   });
 
   it('чужой ba:battleEnded не показывает итог, свой — показывает', () => {

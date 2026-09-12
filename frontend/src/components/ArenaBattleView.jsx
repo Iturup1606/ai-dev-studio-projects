@@ -161,6 +161,13 @@ function showEngine(on) {
   postToEngine({ type: on ? 'ba:resume' : 'ba:pause' });
 }
 
+/** Статусы, у которых есть подсказка (battleScene.statusTip.* в локалях). */
+const STATUS_TIP_KEYS = new Set([
+  'burn', 'bleed', 'curse', 'poison', 'wither', 'slow', 'frozen', 'stun', 'silence', 'blind',
+  'expose', 'rage', 'buff', 'regen', 'shield', 'fortify', 'taunt', 'vamp', 'immune', 'evasion',
+  'haste', 'thorns',
+]);
+
 /** Сколько ждём первый кадр боя после ack движка, прежде чем показать итог без анимации. */
 export const FIRST_FRAME_TIMEOUT_MS = 15000;
 
@@ -277,7 +284,16 @@ export default function ArenaBattleView({
   const [firstFrame, setFirstFrame] = useState(false);
   const firstFrameRef = useRef(false);
   firstFrameRef.current = firstFrame;
-  useEffect(() => { setEngineError(false); setFirstFrame(false); }, [battleResult]);
+  useEffect(() => { setEngineError(false); setFirstFrame(false); setStatusTip(null); }, [battleResult]);
+
+  // Подсказка по бейджу статуса (тап по сцене). Движок касаний не получает —
+  // слой приложения лежит поверх; тап уходит ему как ba:tap, ответ ba:statusTip.
+  const [statusTip, setStatusTip] = useState(null);
+  useEffect(() => {
+    if (!statusTip) return undefined;
+    const timer = setTimeout(() => setStatusTip(null), 3500);
+    return () => clearTimeout(timer);
+  }, [statusTip]);
   const retryEngine = () => {
     setEngineError(false);
     recreateEngineFrame();
@@ -539,6 +555,11 @@ export default function ArenaBattleView({
       if (d && d.type === 'ba:battleFirstFrame') setFirstFrame(true);
       // Удар «в руку»: движок присылает крит/ульту/гибель (он сам в iframe без SDK).
       if (d && d.type === 'ba:haptic' && (!d.nonce || d.nonce === replayNonceRef.current)) tgImpact(d.style);
+      if (d && d.type === 'ba:statusTip' && (!d.nonce || d.nonce === replayNonceRef.current)) {
+        setStatusTip(STATUS_TIP_KEYS.has(d.status)
+          ? { status: d.status, n: Math.max(0, Math.round(Number(d.n) || 0)), x: Number(d.x) || 0, y: Number(d.y) || 0 }
+          : null);
+      }
       if (d && d.type === 'ba:battleEnded') {
         // Только конец СВОЕГО боя: чужой (прошлый реплей, фоновый бой старого
         // движка без nonce) раньше мог показать итог до начала этого боя.
@@ -572,6 +593,48 @@ export default function ArenaBattleView({
             allow="autoplay"
           />
         )}
+
+      {useDetached && firstFrame && !engineError && !resultShown && (
+        // Прозрачный слой для тапа по бейджам статусов (под кнопками боя).
+        <div
+          className="arena-tap-layer"
+          aria-hidden
+          style={{ position: 'absolute', inset: 0, zIndex: 1 }}
+          onClick={(e) => {
+            if (statusTip) { setStatusTip(null); return; }
+            postToEngine({ type: 'ba:tap', x: e.clientX, y: e.clientY });
+          }}
+        />
+      )}
+
+      {statusTip && !resultShown && (
+        <div
+          className="arena-status-tip"
+          role="status"
+          style={{
+            position: 'absolute',
+            left: Math.max(8, Math.min(statusTip.x - 115, (typeof window !== 'undefined' ? window.innerWidth : 360) - 238)),
+            top: Math.max(8, statusTip.y - 92),
+            width: 230,
+            zIndex: 6,
+            pointerEvents: 'none',
+            background: 'rgba(11, 9, 6, 0.94)',
+            color: '#f0dcae',
+            border: '1px solid #c9a15a',
+            borderRadius: 10,
+            padding: '8px 10px',
+            fontSize: 13,
+            lineHeight: 1.35,
+            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.5)',
+          }}
+        >
+          <b style={{ display: 'block', color: '#ffe6a8', marginBottom: 2 }}>{t(`battleScene.statusTip.${statusTip.status}.name`)}</b>
+          {t(`battleScene.statusTip.${statusTip.status}.desc`)}
+          {statusTip.n > 0 && statusTip.status !== 'stun' && statusTip.status !== 'frozen' && (
+            <span style={{ display: 'block', opacity: 0.8, marginTop: 2 }}>{t('battleScene.statusTip.roundsLeft', { n: statusTip.n })}</span>
+          )}
+        </div>
+      )}
 
       {!firstFrame && !engineError && !resultShown && (
         <div
