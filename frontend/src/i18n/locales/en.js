@@ -2793,6 +2793,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       counter: 'COUNTER', weak: 'WEAKNESS', riposte: 'RIPOSTE',
       stun: 'STUNNED', frozen: 'FROZEN', delay: 'DELAYED', skip: 'SKIP',
       victory: 'VICTORY', defeat: 'DEFEAT', draw: 'DRAW',
+      round: 'ROUND', super: 'SUPER', dodge: 'DODGE', block: 'BLOCK',
+      immune: 'IMMUNE', dispel: 'DISPEL', shield: 'SHIELD',
     },
   },
   ui: {

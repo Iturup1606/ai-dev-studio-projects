@@ -129,6 +129,11 @@ describe('ArenaBattleView — рукопожатие движка (чёрный 
     expect(rp.strings.counter).toBe('КОНТРА');
     expect(rp.strings.weak).toBe('СЛАБОСТЬ');
     expect(rp.strings.draw).toBe('НИЧЬЯ');
+    // раньше зашиты на канвасе английским мимо перевода
+    expect(rp.strings.round).toBe('РАУНД');
+    expect(rp.strings.super).toBe('СУПЕР');
+    expect(rp.strings.dodge).toBe('УКЛОН');
+    expect(rp.strings.block).toBe('БЛОК');
     expect(rp.skillNames).toEqual({ 'monster.skill.goblin.1': 'Ржавый Выпад' }); // ключ без перевода — не шлём
   });
 

@@ -597,6 +597,9 @@ const TXT_DEFAULT = {
   counter: 'COUNTER', weak: 'WEAKNESS', riposte: 'RIPOSTE',
   stun: 'STUNNED', frozen: 'FROZEN', delay: 'DELAYED', skip: 'SKIP',
   victory: 'VICTORY', defeat: 'DEFEAT', draw: 'DRAW',
+  // раньше зашиты английским мимо перевода (аудит 2026-09)
+  round: 'ROUND', super: 'SUPER', dodge: 'DODGE', block: 'BLOCK',
+  immune: 'IMMUNE', dispel: 'DISPEL', shield: 'SHIELD',
 };
 let TXT = { ...TXT_DEFAULT };
 function setReplayStrings(s) {
@@ -3723,24 +3726,27 @@ function drawFloater(f) {
   // ~0.3×, поэтому старые 24–46px читались как ~8–14px. Подняты ~1.7×, чтобы
   // урон/хил/ожог/супер были видны; супер и крит — самые крупные.
   else if (f.skipWhy) { t = TXT[f.skipWhy] || TXT.skip; color = SKIP_COLOR[f.skipWhy] || '#ffffff'; size = 40; }
-  else if (f.dodge) { t = 'DODGE'; color = '#bfe3ff'; size = 42; }
-  else if (f.immune) { t = 'IMMUNE'; color = '#ffe9a8'; size = 38; }
-  else if (f.dispel) { t = 'DISPEL'; color = '#ff8ac0'; size = 38; }
-  else if (f.stun) { t = 'STUNNED'; color = '#ffe14a'; size = 40; }
-  else if (f.shield) { t = 'SHIELD ' + f.dmg; color = '#9fd8ff'; size = 40; }
-  else if (f.counter) { t = 'COUNTER!'; color = '#ffce6a'; size = 40; }
+  else if (f.dodge) { t = TXT.dodge; color = '#bfe3ff'; size = 42; }
+  else if (f.immune) { t = TXT.immune; color = '#ffe9a8'; size = 38; }
+  else if (f.dispel) { t = TXT.dispel; color = '#ff8ac0'; size = 38; }
+  else if (f.stun) { t = TXT.stun; color = '#ffe14a'; size = 40; }
+  else if (f.shield) { t = TXT.shield + ' ' + f.dmg; color = '#9fd8ff'; size = 40; }
+  else if (f.counter) { t = TXT.counter + '!'; color = '#ffce6a'; size = 40; }
   else if (f.dbl) { t = '×2'; color = '#7fe0ff'; size = 40; }
   else if (f.heal) { t = '+' + f.dmg; color = '#57e08a'; size = 50; }
   else if (f.dot) { t = '-' + f.dmg; color = f.fire ? '#ff7a3c' : f.blood ? '#ff5a72' : f.poison ? '#8fd94a' : '#c77bff'; size = 46; }
   else if (f.thorns) { t = '⟲ -' + f.dmg; color = '#8fe0a0'; size = 42; }
-  else if (f.block) { t = 'BLOCK -' + f.dmg; color = '#93c5ff'; size = 46; }
+  else if (f.block) { t = TXT.block + ' -' + f.dmg; color = '#93c5ff'; size = 46; }
   // weak/roleCtr — оттенок цифры под подпись «СЛАБОСТЬ»/«КОНТРА» (крит и
   // супер сохраняют свой цвет — они важнее).
-  else { t = (f.super ? 'SUPER ' : '') + '-' + f.dmg; color = f.super ? '#ff5bd0' : f.crit ? '#ffdb4a' : f.weak ? '#ff5a9a' : f.roleCtr ? '#ffb04a' : '#ff7a7a'; size = f.super ? 82 : f.crit ? 68 : 52; }
+  else { t = (f.super ? TXT.super + ' ' : '') + '-' + f.dmg; color = f.super ? '#ff5bd0' : f.crit ? '#ffdb4a' : f.weak ? '#ff5a9a' : f.roleCtr ? '#ffb04a' : '#ff7a7a'; size = f.super ? 82 : f.crit ? 68 : 52; }
   const age = 1 - f.life;                          // поп-масштаб при появлении
   const pop = age < 0.12 ? 1.5 - 0.5 * (age / 0.12) : 1;
   ctx.font = `900 ${size * pop}px Georgia, serif`;
-  ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(0,0,0,.8)';
+  // Обводка по кеглю (была 4 единицы ≈ 1.3 CSS px на телефоне): мелкий
+  // красный урон на песке и бежевые подписи на листве сливались с фоном.
+  ctx.lineWidth = Math.max(5, size * pop * 0.16); ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,.9)';
   ctx.fillStyle = color;
   ctx.strokeText(t, f.x, f.y); ctx.fillText(t, f.x, f.y);
   ctx.restore();
@@ -3765,7 +3771,7 @@ function drawHUD() {
   roundRect(CW / 2 - 70, 20, 140, 46, 10); ctx.fill();
   ctx.strokeStyle = '#c9a15a'; ctx.lineWidth = 2; ctx.stroke();
   ctx.fillStyle = '#f0d9a0'; ctx.font = '700 15px Georgia, serif';
-  ctx.fillText('ROUND', CW / 2, 38);
+  ctx.fillText(TXT.round, CW / 2, 38);
   ctx.font = '900 22px Georgia, serif'; ctx.fillText(String(round), CW / 2, 60);
   ctx.restore();
   drawTurnStrip();

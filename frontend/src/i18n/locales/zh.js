@@ -2791,6 +2791,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       counter: '克制', weak: '弱点', riposte: '反击',
       stun: '眩晕', frozen: '冰冻', delay: '延迟', skip: '跳过',
       victory: '胜利', defeat: '失败', draw: '平局',
+      round: '回合', super: '必杀', dodge: '闪避', block: '格挡',
+      immune: '免疫', dispel: '驱散', shield: '护盾',
     },
   },
   ui: {

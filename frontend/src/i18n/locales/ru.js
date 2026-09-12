@@ -2803,6 +2803,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
       counter: 'КОНТРА', weak: 'СЛАБОСТЬ', riposte: 'ОТВЕТ',
       stun: 'ОГЛУШЁН', frozen: 'ЗАМОРОЖЕН', delay: 'ЗАДЕРЖКА', skip: 'ПРОПУСК',
       victory: 'ПОБЕДА', defeat: 'ПОРАЖЕНИЕ', draw: 'НИЧЬЯ',
+      round: 'РАУНД', super: 'СУПЕР', dodge: 'УКЛОН', block: 'БЛОК',
+      immune: 'ИММУНИТЕТ', dispel: 'СНЯТО', shield: 'ЩИТ',
     },
   },
   ui: {

@@ -340,7 +340,7 @@ export default function ArenaBattleView({
     // Подписи канваса движка (контра/слабость/причина пропуска/итог) в локали
     // игрока: своего i18n у движка нет. Ключ без перевода — не шлём, движок
     // возьмёт свой английский по умолчанию.
-    const ENGINE_TXT = ['counter', 'weak', 'riposte', 'stun', 'frozen', 'delay', 'skip', 'victory', 'defeat', 'draw'];
+    const ENGINE_TXT = ['counter', 'weak', 'riposte', 'stun', 'frozen', 'delay', 'skip', 'victory', 'defeat', 'draw', 'round', 'super', 'dodge', 'block', 'immune', 'dispel', 'shield'];
     const strings = {};
     for (const k of ENGINE_TXT) {
       const key = `battleScene.engine.${k}`;
