@@ -1651,7 +1651,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // debuffs» не снимал ничего, «raises squad defence and strips curses» не
       // снимал и не поднимал. У чистых утилити-навыков (healPct = 0) те же флаги
       // работали — отсюда и разное поведение двух навыков одного лекаря.
-      const utilityApplied = applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
+      // Ударные навыки (гибрид урон + лечение) баффаются в своей power/hybrid-
+      // ветке — здесь только навыки без урона, иначе бафф ложился бы дважды.
+      const utilityApplied = skillHasDamage(skill) ? null : applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
       const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1) * pctHpEffectScale);
 
       if (behavior.teamHeal && liveAllies.length > 1) {
@@ -1675,10 +1677,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         || behavior.cleanse || behavior.selfCurse || behavior.taunt || behavior.reflect
         || behavior.slow || behavior.stun || behavior.freeze || behavior.silence
         || behavior.blind || behavior.mark || behavior.antiHeal || behavior.curse);
-      if (healUtility) {
-        const util = applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
-        logBuffAction(skill, util.applied);
-      }
+      // Баффы лечащего навыка уже наложены выше (utilityApplied) — второй вызов
+      // здесь накладывал щит дважды за каст (аудит 2026-09-12: Starfall Grace), а
+      // лог писался только из него и не видел невосприимчивость и крепость
+      // (Eternal Rewind, World-Tree Ascendant) — реплей не показывал их значки.
+      if (utilityApplied?.applied?.length) logBuffAction(skill, utilityApplied.applied);
       // taunt/reflect уже применены выше через applyUtilityBuffEffects
       if (behavior.taunt && !healUtility) {
         applyStatusToTarget(fighter, 'taunt', 2, round, 1);
