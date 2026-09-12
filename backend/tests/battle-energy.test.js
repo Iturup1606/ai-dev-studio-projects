@@ -344,6 +344,10 @@ test('/api/battle/pvp: пустая дневная энергия — 400, се�
     const session = await createPvpSession(user, {
       opponentId: null, opponentName: 'Бот', opponentRating: 1000, userRating: 1000, power: 100,
     });
+    // Seed сессии — из crypto, и исход доигранного боя был случайным: в ~10%
+    // прогонов сильный герой проигрывал боту, и тест флакал на winner === 'A'
+    // (проверка про энергию и сессию, а не про исход). Фиксируем seed.
+    user.security.pvpSessions[session.pvpSessionId].seed = 'battle-energy-pvp-fixed';
 
     const res = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
 
