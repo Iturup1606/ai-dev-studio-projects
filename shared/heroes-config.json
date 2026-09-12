@@ -7257,7 +7257,7 @@
           "damagePct": 257,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4,
+          "cooldown": 5,
           "behavior": {
             "aoe": true,
             "extraAttack": {
@@ -7402,7 +7402,7 @@
           "damagePct": 268,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 4,
+          "cooldown": 5,
           "behavior": {
             "aoe": true,
             "stun": true

@@ -774,7 +774,7 @@ export const ROSTER = [
     abilities: [
       { id: 'zep_bolt', icon: 'assets/skills/sto_jolt.webp', name: 'Thunderlance', cd: 2, anim: 'attack', target: 'lowest', mult: 2.51, vfx: 'proj', onHit: [{ st: 'expose', n: 2, amt: 0.15 }] },
       { id: 'zep_chain', icon: 'assets/skills/dawn_light.webp', name: "Heaven's Canopy", cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'zep_judgment', icon: 'assets/skills/dawn_judgment.webp', name: 'Heaven’s Verdict', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.57, vfx: 'storm', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'zep_judgment', icon: 'assets/skills/dawn_judgment.webp', name: 'Heaven’s Verdict', ult: true, cd: 5, anim: 'super', target: 'all', mult: 2.57, vfx: 'storm', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/tempestgod_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [123, 161, 160, 235], frameW: 400, frameH: 400 },
@@ -790,7 +790,7 @@ export const ROSTER = [
       // Ближник: подходит и бьёт (vfx melee/wave → meleeStrike в engine.js). Раньше стоял и кидал proj/shards.
       { id: 'xul_rend', icon: 'assets/skills/vr_cleave.webp', name: 'Entropy Rend', cd: 2, anim: 'attack', target: 'one', mult: 2.35, vfx: 'melee', onHit: [{ st: 'wither', n: 3 }] },
       { id: 'xul_collapse', icon: 'assets/skills/aeo_rewind.webp', name: 'Reality Mend', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'xul_unmake', icon: 'assets/skills/vr_annihil.webp', name: 'The Unmaking', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.68, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'xul_unmake', icon: 'assets/skills/vr_annihil.webp', name: 'The Unmaking', ult: true, cd: 5, anim: 'super', target: 'all', mult: 2.68, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/chaos_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [95, 164, 213, 230], frameW: 400, frameH: 400 },
