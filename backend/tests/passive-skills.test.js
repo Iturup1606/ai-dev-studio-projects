@@ -78,9 +78,13 @@ test('пассивный слот размечен и в навыке, и в beh
     assert.equal(p.behavior?.passive, true, `${id}: behavior.passive не выставлен — движок пройдёт мимо`);
     assert.equal(p.cooldown || 0, 0, `${id}: у пассивки не может быть КД`);
     assert.equal(p.damagePct || 0, 0, `${id}: пассивка не наносит урон напрямую`);
+    // 2026-09-12 (решение владельца): себе — ОДНА характеристика, отряду через
+    // командира — другая (behavior.leaderStat). Прежнее «хотя бы два бонуса
+    // себе» и было тем «и атака, и защита сразу», от которого ушли.
     const gains = ['passiveAtk', 'passiveDef', 'passiveHp', 'passiveSpd', 'passiveCrit']
       .filter((k) => Number(p.behavior[k]) > 0);
-    assert.ok(gains.length >= 2, `${id}: пассивка обязана давать хотя бы два бонуса, есть ${gains.length}`);
+    assert.equal(gains.length, 1, `${id}: пассивка даёт герою ровно одну характеристику, есть ${gains.length}`);
+    assert.ok(p.behavior.leaderStat && p.behavior.leaderStat !== gains[0], `${id}: отряду — другая характеристика`);
   }
 });
 

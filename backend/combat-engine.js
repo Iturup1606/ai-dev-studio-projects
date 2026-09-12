@@ -164,29 +164,39 @@ function catalogFx(fx, skill) {
 // 2.1.x: числа переехали в shared/passives.json (leadership.aura) — карточка
 // героя показывает эту строку в пассивке, и брать её ей больше неоткуда, кроме
 // как из таблицы, по которой считает бой.
-const COMMANDER_AURA = require('../shared/passives.json').leadership.aura;
-// Бонд опоры (заказ владельца: «у лекарей, саппортов, танков — увеличивает себе
-// и командиру атаку или защиту»). Интринзик, у КАЖДОГО танка/саппорта, поэтому в
-// системе командира участвуют все герои, а не только те 6, у кого есть бафф-навык.
-// Разные роли — разные способности: танк даёт защиту, саппорт — атаку.
-const BOND_BUFF = require('../shared/passives.json').leadership.bond;
-function applyBuffTo(f, buff) {
-  if (!f || !buff) return;
-  if (buff.atk) f.commanderDmgMult = (Number(f.commanderDmgMult) || 1) * (1 + buff.atk);
-  if (buff.def) f.passiveDefPct = (f.passiveDefPct || 0) + buff.def;
+//
+// 2026-09-12 (решение владельца по референсу: «если герой командир — даёт
+// дополнительно бонус всем, а не командирам — бонус командиру и себе в
+// пассивках»; «пассивка — одна характеристика, а не атака и защита сразу»).
+// Бонус больше не зависит от роли: его задаёт ПАССИВКА героя. Та же
+// характеристика, что пассивка даёт самому герою (атака, защита, здоровье или
+// крит), уходит отряду:
+//   — герой-командир: всем союзникам, доля commanderShare от его значения;
+//   — не командир: себе и командиру, доля followerShare (командира нет — себе).
+// Значение растёт с уровнем пассивки — тем же множителем, что и сама пассивка.
+const LEADERSHIP = require('../shared/passives.json').leadership;
+function applyStatBonus(f, stat, x) {
+  if (!f || !(x > 0)) return;
+  if (stat === 'passiveAtk') f.commanderDmgMult = (Number(f.commanderDmgMult) || 1) * (1 + x);
+  else if (stat === 'passiveDef') f.passiveDefPct = (f.passiveDefPct || 0) + x;
+  else if (stat === 'passiveCrit') f.critChanceBonus = (f.critChanceBonus || 0) + x;
+  else if (stat === 'passiveHp') {
+    const before = f.maxHp;
+    f.maxHp = Math.max(1, Math.round(f.maxHp * (1 + x)));
+    f.curHp = Math.max(1, Math.round(f.curHp * (f.maxHp / Math.max(1, before))));
+  }
 }
 function applyCommanderAura(team, commander) {
-  if (!commander) return;
-  // 1. Лидерская аура командира — на ВЕСЬ отряд.
-  const aura = COMMANDER_AURA[String(commander.role || '').toLowerCase()];
-  if (aura) for (const f of team || []) { if (f) { applyBuffTo(f, aura); f.commanderAura = true; } }
-  // 2. Танки и саппорты кормят командира: их бонд идёт на СЕБЯ и КОМАНДИРА.
   for (const f of team || []) {
-    if (!f || f === commander) continue;
-    const bond = BOND_BUFF[String(f.role || '').toLowerCase()];
-    if (!bond) continue;
-    applyBuffTo(f, bond);
-    applyBuffTo(commander, bond);
+    if (!f || !f.leaderStat || !(f.leaderValue > 0)) continue;
+    if (commander && f === commander) {
+      const x = f.leaderValue * LEADERSHIP.commanderShare;
+      for (const al of team) { if (al) { applyStatBonus(al, f.leaderStat, x); al.commanderAura = true; } }
+    } else {
+      const x = f.leaderValue * LEADERSHIP.followerShare;
+      applyStatBonus(f, f.leaderStat, x);
+      if (commander) applyStatBonus(commander, f.leaderStat, x);
+    }
   }
 }
 
@@ -422,6 +432,15 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (bh.passiveSpd) fighter.stats.agi = Math.round(fighter.stats.agi * (1 + gain(bh.passiveSpd)));
       if (bh.passiveCrit) fighter.critChanceBonus = (fighter.critChanceBonus || 0) + gain(bh.passiveCrit);
       if (bh.passiveHp) hpMult *= 1 + gain(bh.passiveHp);
+      // Отрядный бонус пассивки (2026-09-12, решение владельца: «командиру —
+      // другая характеристика»). Себе пассивка даёт свою характеристику, а через
+      // командира уходит ДРУГАЯ — behavior.leaderStat. Величина — от значения
+      // самой пассивки на её уровне (см. applyCommanderAura).
+      const selfStat = ['passiveAtk', 'passiveDef', 'passiveHp', 'passiveCrit', 'passiveSpd'].find((k) => bh[k]);
+      if (selfStat && bh.leaderStat) {
+        fighter.leaderStat = bh.leaderStat;
+        fighter.leaderValue = gain(bh[selfStat]);
+      }
     }
     if (hpMult !== 1) {
       // Живучесть поднимаем и у максимума, и у текущего HP: иначе боец начинал
@@ -2077,8 +2096,7 @@ module.exports = {
   skillLevelScale,
   skillDamageMultiplier,
   applyCommanderAura,
-  COMMANDER_AURA,
-  BOND_BUFF,
+  LEADERSHIP,
   skillCooldownRounds,
   SKILL_COOLDOWN_LEVEL,
   SKILL_SPLASH_LEVEL,
@@ -2088,8 +2106,7 @@ module.exports = {
   SKILL_SPLASH2_LEVEL,
   SKILL_DAMAGE_LEVELS,
   PASSIVE_DEFS,
-  COMMANDER_AURA,
-  BOND_BUFF,
+  LEADERSHIP,
   SKILL_DAMAGE_CAP_MULT,
   SKILL_DEEP_CAP_MULT,
   SKILL_MAX_LEVEL,

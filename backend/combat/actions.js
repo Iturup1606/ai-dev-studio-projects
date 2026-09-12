@@ -194,7 +194,11 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   const commander = liveAllies.find((f) => f.isCommander)
     || allies.find((f) => f.isCommander) || null;
   let targets;
-  if (caster.isCommander) {
+  // Явный флаг «на весь отряд» (teamHeal/teamBuff) сильнее ролевого правила
+  // «танк и поддержка — себе и командиру» (аудит 2026-09-12: Eternal Rewind
+  // лечил всех, а щит, реген и очищение доставались двоим — в 87% кастов).
+  const explicitTeam = !!(behavior.teamHeal || behavior.teamBuff);
+  if (caster.isCommander || explicitTeam) {
     targets = liveAllies.length ? liveAllies : [caster];
   } else if (isSupportRole(caster.role)) {
     targets = commander && commander !== caster && commander.curHp > 0
@@ -360,7 +364,26 @@ function tickCooldowns(fighter) {
   }
 }
 
+/**
+ * Кому достаются баффы, щит, реген и очищение навыка поддержки — то же правило,
+ * что в applyUtilityBuffEffects, в виде подписи для карточки. Сервер отдаёт её
+ * клиенту вместе с навыком: своей копии правила у интерфейса нет.
+ *   team          — всему отряду;
+ *   selfCommander — себе и командиру (танк, поддержка);
+ *   allyTwo       — двум самым раненым союзникам;
+ *   selfOrTeam    — себе, а если герой командир — всему отряду.
+ */
+function utilityTargetScope(skill, role) {
+  const behavior = resolveSkillBehavior(skill);
+  if (behavior.teamHeal || behavior.teamBuff) return 'team';
+  if (isSupportRole(role)) return 'selfCommander';
+  if (behavior.allyTwo) return 'allyTwo';
+  if (TEAM_ALLY_RE.test(`${skill?.name || ''} ${skill?.desc || ''}`)) return 'team';
+  return 'selfOrTeam';
+}
+
 module.exports = {
+  utilityTargetScope,
   RAGE_PER_ACTION,
   RAGE_PER_HIT_TAKEN,
   RAGE_PER_CRIT_TAKEN,

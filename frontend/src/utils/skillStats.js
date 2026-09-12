@@ -3,7 +3,6 @@
 import passivesTable from '../../../shared/passives.json';
 
 const PASSIVE_DEFS = passivesTable.passives;
-const LEADERSHIP = passivesTable.leadership;
 
 const TEAM_HEAL_RE = /аур|команд|всех|союзник|team|party|отряд/i;
 const MARK_RE = /метк|печат|mark|охот|слабост/i;
@@ -162,6 +161,8 @@ export function skillLevelScale(skill, perLevel = SKILL_STEP_HERO, cap = SKILL_D
 // Длительность-CC (stun/freeze/silence): round(base × шкала), шаг 10%/ур,
 // потолок ×1.5. Сила-CC (slow/blind/mark/curse/antiHeal) растёт через power
 // по кривой SKILL_STEP_HERO — проценты ниже повторяют боевые формулы.
+// Зеркало CC_SKIP_MAX_TURNS (backend/combat/statuses.js): потолок пропуска ходов.
+export const CC_SKIP_MAX_TURNS = 2;
 export const CC_STEP_DURATION = 0.10;
 export const CC_DURATION_CAP = 1.5;
 
@@ -299,8 +300,10 @@ export function skillCcChips(skill) {
   const lv = Math.max(0, Number(skill?.level) || 0);
   const powCur = skillLevelScale({ level: lv }, SKILL_STEP_HERO);
   const powMax = skillLevelScale({ level: SKILL_MAX_LEVEL }, SKILL_STEP_HERO);
+  // Потолок статуса — и на текущем уровне тоже: бой не даёт больше (иссушение
+  // обрезано на 90%), а карточка писала «−84% → 108%».
   const pct = (base, cap) => {
-    const cur = Math.round(base * powCur);
+    const cur = Math.min(cap, Math.round(base * powCur));
     const max = Math.min(cap, Math.round(base * powMax));
     return [cur, Math.max(cur, max)];
   };
@@ -332,8 +335,12 @@ export function skillCcChips(skill) {
   };
   const ruTurns = (name) => (a, b) => (b > a ? `${name} ${a} → ${b} х.` : `${name} ${a} х.`);
   const ruPct = (name, sign = '') => (a, b) => (b > a ? `${name} ${sign}${a}% → ${sign}${b}%` : `${name} ${sign}${a}%`);
-  if (b.stun) push('stun', '💫', 'skillChip.stunTurns', 'skillChip.stunTurnsMax', dur(Number(skill?.durationTurns) || 1), ruTurns('Стан'));
-  if (b.freeze) push('freeze', '🧊', 'skillChip.freezeTurns', 'skillChip.freezeTurnsMax', dur(freezeBase), ruTurns('Заморозка'));
+  // Оглушение и заморозка в бою не длиннее CC_SKIP_MAX_TURNS = 2 хода
+  // (backend/combat/statuses.js): формула уровня просит больше, но статус
+  // обрезается. Карточка показывала «3 → 5 х.», бой давал 2 (аудит 2026-09-12).
+  const skipCap = ([cur, max]) => [Math.min(CC_SKIP_MAX_TURNS, cur), Math.min(CC_SKIP_MAX_TURNS, max)];
+  if (b.stun) push('stun', '💫', 'skillChip.stunTurns', 'skillChip.stunTurnsMax', skipCap(dur(Number(skill?.durationTurns) || 1)), ruTurns('Стан'));
+  if (b.freeze) push('freeze', '🧊', 'skillChip.freezeTurns', 'skillChip.freezeTurnsMax', skipCap(dur(freezeBase)), ruTurns('Заморозка'));
   if (b.silence) push('silence', '🚫', 'skillChip.silenceTurns', 'skillChip.silenceTurnsMax', dur(Number(skill?.durationTurns) || 2), ruTurns('Молчание'));
   if (b.slow) push('slow', '❄️', 'skillChip.slowPct', 'skillChip.slowPctMax', pct(18, 99), ruPct('Замедление'));
   if (b.blind) push('blind', '🌑', 'skillChip.blindPct', 'skillChip.blindPctMax', pct(14, 99), ruPct('Ослепление'));
@@ -466,7 +473,9 @@ export function skillTaxonomy(skill, { role } = {}) {
   const b = inferSkillBehavior(skill);
   const st = skillCombatStats(skill);
   const dmg = st.damagePct > 0;
-  const heal = st.healPct > 0 || b.teamHeal || b.regen;
+  // teamHeal в каталоге — флаг ОХВАТА «на весь отряд», а не лечения: Battle Cry,
+  // Grave Ward и ещё три баффа без лечения получали бирку «Исцеление» (аудит).
+  const heal = st.healPct > 0 || b.regen;
   const control = !!(b.stun || b.freeze || b.silence || b.slow || b.blind || b.taunt);
   const support = !!(b.buffAtk || b.buffDef || b.buffCrit || b.buffEvasion || b.shield || b.cleanse || b.fortify);
   const magicRole = role === 'mage' || role === 'support';
@@ -508,7 +517,7 @@ export function skillTaxonomy(skill, { role } = {}) {
   let target;
   if (b.passive) target = 'self';
   else if (dmg) target = (b.aoe || b.splash) ? 'enemyGroup' : 'enemyOne';
-  else if (heal || support) target = (b.teamHeal || b.aoe) ? 'allyGroup' : 'allySquad';
+  else if (heal || support) target = (b.teamHeal || b.teamBuff || b.aoe) ? 'allyGroup' : 'allySquad';
   else target = (b.aoe || b.splash) ? 'enemyGroup' : 'enemyOne';
 
   return { type: b.passive ? 'passive' : 'active', school, target };
@@ -551,52 +560,6 @@ export function passiveMechanicChip(skill) {
   }
 }
 
-/**
- * ВТОРАЯ СТРОКА ПАССИВКИ: что герой даёт отряду по своей роли (2.1.x).
- *
- * Заказ владельца по референсу: у командиров — «ведущий такой-то роли:
- * дополнительно столько-то всему отряду», у остальных — «дополнительно себе и
- * командиру». В бою это работало с самого начала (combat-engine
- * applyCommanderAura), но на карточке не было ни строкой: игрок не знал, что
- * роль героя вообще меняет отряд.
- *
- * Числа — из shared/passives.json (leadership), оттуда же их берёт бой.
- */
-export function leadershipChip(skill, { role } = {}) {
-  const r = String(role || '').toLowerCase();
-  if (!r) return null;
-  const aura = LEADERSHIP.aura[r];
-  const bond = LEADERSHIP.bond[r];
-  const src = aura || bond;
-  if (!src) return null;
-  const pct = (v) => Math.round((Number(v) || 0) * 100);
-  if (!src.atk && !src.def) return null;
-  /**
-   * Подпись — по классу, КОТОРЫЙ ВИДИТ ИГРОК, а не по внутренней боевой роли.
-   *
-   * Замечание владельца: «у нас кавалерии нет, и лучника — атакеры и AoE».
-   * И правда: в карточке героя классов четыре — атакер, танк, маг, саппорт
-   * (heroes-config, поле class), а cavalry/assassin/archer живут только внутри
-   * движка и все показываются атакерами. Первая версия строки называла классы,
-   * которых в игре не существует.
-   *
-   * Число при этом остаётся СВОИМ у каждой боевой роли (кавалерия 12%, ассасин
-   * 10%, лучник 8%) — врать про величину нельзя, а называть внутреннюю кухню
-   * незачем.
-   */
-  // Подпись НЕ называет класс. Внутренних ролей игрок не видит (кавалерии и
-  // лучника в игре нет — есть атакер), а числа у них разные по решению
-  // владельца «разные роли — разные способности». Назови мы класс — 12% у
-  // одного атакера и 10% у другого читались бы как ошибка; «Ведущий отряда»
-  // делает число особенностью ГЕРОЯ, каковой оно и является.
-  const shown = aura ? (src.def ? 'leaderDef' : 'leader') : r;
-  return {
-    key: 'leadership',
-    icon: aura ? '🏳️' : '🤝',
-    labelKey: `leadership.${aura ? 'aura' : 'bond'}.${shown}`,
-    labelParams: { n: pct(src.atk || src.def), d: pct(src.def) },
-  };
-}
 
 /**
  * @param {object} opts
@@ -640,8 +603,6 @@ export function skillPassiveChips(skill, { role, perLevel = false } = {}) {
   push('passiveSpd', '💨', 'skillChip.passiveSpd', (n) => `Скорость +${n}%`, Number(b.passiveSpd) || 0);
   push('passiveCrit', '💥', 'skillChip.passiveCrit', (n) => `Крит +${n}%`, Number(b.passiveCrit) || 0);
   chips.push({ key: 'passive', icon: '♾️', label: 'Пассивно', labelKey: 'skillChip.passive', dim: true });
-  const lead = leadershipChip(skill, { role });
-  if (lead) chips.push(lead);
   return chips;
 }
 

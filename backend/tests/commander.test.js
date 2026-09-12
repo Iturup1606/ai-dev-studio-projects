@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const {
   designateCommander, isCommanderRole, isSupportRole, heroCanCommand,
 } = require('../commander');
-const { applyCommanderAura, COMMANDER_AURA, BOND_BUFF } = require('../combat-engine');
+const { applyCommanderAura, LEADERSHIP } = require('../combat-engine');
 
 describe('назначение командира', () => {
   it('командир — ближайший к первому слоту атакующий', () => {
@@ -42,58 +42,58 @@ describe('назначение командира', () => {
   });
 });
 
-describe('аура командира усиливает отряд', () => {
-  const mk = (name, role) => ({
-    uid: name, name, role, isCommander: false,
+// 2026-09-12: бонус отряду задаёт ПАССИВКА героя, а не роль. Командир отдаёт
+// характеристику своей пассивки всем, остальные — себе и командиру.
+describe('пассивка через командира усиливает отряд', () => {
+  const mk = (name, role, leaderStat, leaderValue) => ({
+    uid: name, name, role, isCommander: false, leaderStat, leaderValue, maxHp: 1000, curHp: 1000,
     stats: { str: 300, int: 200, sta: 200, agi: 120, acc: 90 },
   });
+  const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} ≠ ${b}`);
 
-  it('маг-командир даёт всему отряду множитель урона +10%', () => {
-    const team = [mk('Cmd', 'mage'), mk('A1', 'cavalry'), mk('A2', 'tank')];
+  it('командир отдаёт характеристику своей пассивки всему отряду', () => {
+    const team = [mk('Cmd', 'mage', 'passiveAtk', 0.125), mk('A1', 'cavalry'), mk('A2', 'tank')];
     const cmd = designateCommander(team);
     applyCommanderAura(team, cmd);
-    team.forEach((f) => assert.equal(f.commanderDmgMult, 1.10, `${f.name} +10% урона`));
     assert.equal(cmd.name, 'Cmd');
+    team.forEach((f) => close(f.commanderDmgMult, 1 + 0.125 * LEADERSHIP.commanderShare, `${f.name} урон`));
+  });
+
+  it('не командир даёт ту же характеристику себе и командиру', () => {
+    const team = [mk('Cmd', 'mage'), mk('Tank', 'tank', 'passiveDef', 0.14), mk('Other', 'cavalry')];
+    const cmd = designateCommander(team);
+    applyCommanderAura(team, cmd);
+    const x = 0.14 * LEADERSHIP.followerShare;
+    close(team[1].passiveDefPct, x, 'танк себе');
+    close(cmd.passiveDefPct, x, 'командиру');
+    assert.ok(!team[2].passiveDefPct, 'третьему — нет');
+  });
+
+  it('без командира бонус остаётся себе', () => {
+    const team = [mk('T', 'tank', 'passiveDef', 0.1), mk('H', 'support', 'passiveAtk', 0.1)];
+    applyCommanderAura(team, designateCommander(team));
+    close(team[0].passiveDefPct, 0.1 * LEADERSHIP.followerShare, 'танк');
+    close(team[1].commanderDmgMult, 1 + 0.1 * LEADERSHIP.followerShare, 'саппорт');
+  });
+
+  it('здоровье растёт вместе с текущим, крит — отдельным бонусом', () => {
+    const team = [mk('Cmd', 'mage', 'passiveHp', 0.2), mk('A', 'assassin', 'passiveCrit', 0.1)];
+    const cmd = designateCommander(team);
+    applyCommanderAura(team, cmd);
+    const hpMult = 1 + 0.2 * LEADERSHIP.commanderShare;
+    assert.equal(team[1].maxHp, Math.round(1000 * hpMult));
+    assert.equal(team[1].curHp, team[1].maxHp);
+    close(cmd.critChanceBonus, 0.1 * LEADERSHIP.followerShare, 'крит командиру');
   });
 
   it('аура НЕ мутирует статы (мощь остаётся согласованной)', () => {
-    const team = [mk('Cmd', 'mage'), mk('A1', 'cavalry')];
+    const team = [mk('Cmd', 'mage', 'passiveAtk', 0.1), mk('A1', 'cavalry', 'passiveCrit', 0.1)];
     const before = team.map((f) => ({ ...f.stats }));
     applyCommanderAura(team, designateCommander(team));
     team.forEach((f, i) => assert.deepEqual(f.stats, before[i], `${f.name} статы не тронуты`));
   });
 
-  it('лучник-командир даёт отряду и защиту (разные способности по ролям)', () => {
-    const team = [mk('Cmd', 'archer'), mk('A1', 'mage')];
-    applyCommanderAura(team, designateCommander(team));
-    assert.ok(team.every((f) => f.passiveDefPct === COMMANDER_AURA.archer.def), 'def-аура у всех');
-  });
-
-  it('без командира ауры нет', () => {
-    const team = [mk('T', 'tank'), mk('H', 'support')];
-    applyCommanderAura(team, designateCommander(team));
-    team.forEach((f) => assert.ok(!f.commanderDmgMult && !f.passiveDefPct));
-  });
-
-  it('роли различаются способностями (разные ауры)', () => {
-    const keys = Object.keys(COMMANDER_AURA);
-    assert.ok(['mage', 'cavalry', 'assassin', 'archer'].every((r) => keys.includes(r)));
-    assert.notDeepEqual(COMMANDER_AURA.archer, COMMANDER_AURA.mage);
-  });
-
-  it('танк/саппорт кормят командира: бонд на себя И командира', () => {
-    const team = [mk('Cmd', 'mage'), mk('Tank', 'tank'), mk('Sup', 'support')];
-    const cmd = designateCommander(team);
-    applyCommanderAura(team, cmd);
-    // Танк даёт защиту себе и командиру.
-    assert.equal(team[1].passiveDefPct, BOND_BUFF.tank.def, 'танк защитил себя');
-    assert.ok((cmd.passiveDefPct || 0) >= BOND_BUFF.tank.def, 'командир получил защиту от танка');
-    // Саппорт даёт атаку себе и командиру (поверх лидерской ауры мага у командира).
-    assert.ok(team[2].commanderDmgMult > 1, 'саппорт усилил себя');
-  });
-
-  it('бонд-баффы различаются по роли (танк — защита, саппорт — атака)', () => {
-    assert.ok(BOND_BUFF.tank.def && !BOND_BUFF.tank.atk);
-    assert.ok(BOND_BUFF.support.atk && !BOND_BUFF.support.def);
+  it('командир даёт отряду больше, чем не командир себе', () => {
+    assert.ok(LEADERSHIP.commanderShare > LEADERSHIP.followerShare);
   });
 });

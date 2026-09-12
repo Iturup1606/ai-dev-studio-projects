@@ -99,6 +99,7 @@ const {
 // (до ×1.4 у мифика) и надбавка за «мёртвые» перки. Без них карточка занижала
 // урон у 94 навыков, а подсказка улучшения расходилась с чипом урона.
 const { skillRarityMult, deadPerkDamageMult } = require('./combat/skill-levels');
+const { utilityTargetScope } = require('./combat/actions');
 const {
   inferRole, roleFamily, baseDodgeChance, simulateBattle, estimateBattlerPower, buildCombatReport,
   // 1.9.73: экран прокачки показывает проценты навыка по уровню — считаем их
@@ -706,6 +707,9 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
     // Множитель урона навыка по редкости героя — карточка умножает на него,
     // своей копии таблицы редкостей у клиента нет.
     rarityMult: skillRarityMult(h.rarity),
+    // Кому достаются баффы навыка — правило боя (utilityTargetScope), чтобы
+    // текст навыка на карточке говорил ровно то, что делает бой.
+    ...(s.passive ? {} : { scope: utilityTargetScope(s, h.combatRole || CLASS_COMBAT_ROLE[h.class]) }),
   })),
   // Пассивная способность донора на уровне героя (id механики + тексты).
   passive: h.passive || null,

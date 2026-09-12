@@ -119,8 +119,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "lifesteal",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.velvet_hellblade.4.name",
           "descKey": "heroSkill.velvet_hellblade.4.desc"
@@ -265,8 +265,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "static",
-            "passiveAtk": 0.1,
-            "passiveCrit": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveCrit"
           },
           "nameKey": "heroSkill.ba_stormherald.4.name",
           "descKey": "heroSkill.ba_stormherald.4.desc"
@@ -402,8 +402,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "execute",
-            "passiveAtk": 0.1,
-            "passiveCrit": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveCrit"
           },
           "nameKey": "heroSkill.ba_ocean.4.name",
           "descKey": "heroSkill.ba_ocean.4.desc"
@@ -548,7 +548,7 @@
             "passive": true,
             "passiveId": "chill",
             "passiveAtk": 0.08,
-            "passiveSpd": 0.05
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.frostmourne_empress.4.name",
           "descKey": "heroSkill.frostmourne_empress.4.desc"
@@ -693,8 +693,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "aegisward",
-            "passiveDef": 0.1,
-            "passiveHp": 0.08
+            "passiveDef": 0.14,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.grave_king_malachar.4.name",
           "descKey": "heroSkill.grave_king_malachar.4.desc"
@@ -838,8 +838,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "berserk",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.infernal_war_god.4.name",
           "descKey": "heroSkill.infernal_war_god.4.desc"
@@ -985,7 +985,7 @@
             "passive": true,
             "passiveId": "resonance",
             "passiveAtk": 0.12,
-            "passiveSpd": 0.12
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.chronarch_of_the_void.4.name",
           "descKey": "heroSkill.chronarch_of_the_void.4.desc"
@@ -1133,8 +1133,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "timeless",
-            "passiveSpd": 0.12,
-            "passiveDef": 0.05
+            "passiveDef": 0.1,
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_aeon.4.name",
           "descKey": "heroSkill.ba_aeon.4.desc"
@@ -1278,8 +1278,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "warbanner",
-            "passiveAtk": 0.08,
-            "passiveDef": 0.08
+            "passiveAtk": 0.12,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_warlord.4.name",
           "descKey": "heroSkill.ba_warlord.4.desc"
@@ -1423,7 +1423,7 @@
             "passive": true,
             "passiveId": "assassin",
             "passiveCrit": 0.12,
-            "passiveSpd": 0.05
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_reaper.4.name",
           "descKey": "heroSkill.ba_reaper.4.desc"
@@ -1569,8 +1569,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "bloodpact",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_sovereign.4.name",
           "descKey": "heroSkill.ba_sovereign.4.desc"
@@ -1718,8 +1718,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "soulward",
-            "passiveDef": 0.1,
-            "passiveHp": 0.05
+            "passiveDef": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_soulbinder.4.name",
           "descKey": "heroSkill.ba_soulbinder.4.desc"
@@ -1865,8 +1865,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "thorns",
-            "passiveDef": 0.1,
-            "passiveHp": 0.05
+            "passiveDef": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_crusher.4.name",
           "descKey": "heroSkill.ba_crusher.4.desc"
@@ -2011,8 +2011,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "dawnward",
-            "passiveDef": 0.08,
-            "passiveHp": 0.08
+            "passiveDef": 0.12,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_dawnguard.4.name",
           "descKey": "heroSkill.ba_dawnguard.4.desc"
@@ -2156,8 +2156,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "aegisgen",
-            "passiveDef": 0.1,
-            "passiveHp": 0.05
+            "passiveDef": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_ember.4.name",
           "descKey": "heroSkill.ba_ember.4.desc"
@@ -2302,7 +2302,7 @@
             "passive": true,
             "passiveId": "undertow",
             "passiveAtk": 0.1,
-            "passiveSpd": 0.05
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_naga.4.name",
           "descKey": "heroSkill.ba_naga.4.desc"
@@ -2446,8 +2446,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "stormreap",
-            "passiveCrit": 0.1,
-            "passiveAtk": 0.08
+            "passiveCrit": 0.14,
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_tempest.4.name",
           "descKey": "heroSkill.ba_tempest.4.desc"
@@ -2592,7 +2592,7 @@
             "passive": true,
             "passiveId": "assassin",
             "passiveCrit": 0.12,
-            "passiveSpd": 0.05
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_blade.4.name",
           "descKey": "heroSkill.ba_blade.4.desc"
@@ -2737,8 +2737,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "frostaura",
-            "passiveAtk": 0.1,
-            "passiveDef": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_glacia.4.name",
           "descKey": "heroSkill.ba_glacia.4.desc"
@@ -2881,8 +2881,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "lichlord",
-            "passiveAtk": 0.1,
-            "passiveDef": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_lich.4.name",
           "descKey": "heroSkill.ba_lich.4.desc"
@@ -3027,8 +3027,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "berserk",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_magma.4.name",
           "descKey": "heroSkill.ba_magma.4.desc"
@@ -3172,8 +3172,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "plaguemark",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_plague.4.name",
           "descKey": "heroSkill.ba_plague.4.desc"
@@ -3316,8 +3316,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "sandarmor",
-            "passiveDef": 0.1,
-            "passiveHp": 0.05
+            "passiveDef": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_pharaoh.4.name",
           "descKey": "heroSkill.ba_pharaoh.4.desc"
@@ -3462,8 +3462,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "naturebond",
-            "passiveHp": 0.12,
-            "passiveDef": 0.05
+            "passiveHp": 0.145,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_thornweaver.4.name",
           "descKey": "heroSkill.ba_thornweaver.4.desc"
@@ -3608,8 +3608,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "venomfang",
-            "passiveAtk": 0.1,
-            "passiveCrit": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveCrit"
           },
           "nameKey": "heroSkill.ba_arachnid.4.name",
           "descKey": "heroSkill.ba_arachnid.4.desc"
@@ -3753,8 +3753,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "frostguard",
-            "passiveDef": 0.1,
-            "passiveHp": 0.05
+            "passiveDef": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_frostclaw.4.name",
           "descKey": "heroSkill.ba_frostclaw.4.desc"
@@ -3902,8 +3902,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "demonwrath",
-            "passiveAtk": 0.12,
-            "passiveHp": 0.05
+            "passiveAtk": 0.145,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_inferno.4.name",
           "descKey": "heroSkill.ba_inferno.4.desc"
@@ -4046,8 +4046,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "temporal",
-            "passiveSpd": 0.1,
-            "passiveAtk": 0.05
+            "passiveAtk": 0.1,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_timewarden.4.name",
           "descKey": "heroSkill.ba_timewarden.4.desc"
@@ -4193,8 +4193,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "predator",
-            "passiveCrit": 0.12,
-            "passiveAtk": 0.05
+            "passiveCrit": 0.145,
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_shadowpaw.4.name",
           "descKey": "heroSkill.ba_shadowpaw.4.desc"
@@ -4339,8 +4339,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "moonborn",
-            "passiveAtk": 0.08,
-            "passiveDef": 0.08
+            "passiveAtk": 0.12,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_ironwolf.4.name",
           "descKey": "heroSkill.ba_ironwolf.4.desc"
@@ -4485,8 +4485,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "luminance",
-            "passiveAtk": 0.08,
-            "passiveHp": 0.08
+            "passiveAtk": 0.12,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_lunara.4.name",
           "descKey": "heroSkill.ba_lunara.4.desc"
@@ -4631,8 +4631,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "ironshell",
-            "passiveDef": 0.12,
-            "passiveHp": 0.05
+            "passiveDef": 0.145,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_stoneshell.4.name",
           "descKey": "heroSkill.ba_stoneshell.4.desc"
@@ -4777,8 +4777,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "soulreap",
-            "passiveCrit": 0.1,
-            "passiveAtk": 0.05
+            "passiveCrit": 0.125,
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_duskblade.4.name",
           "descKey": "heroSkill.ba_duskblade.4.desc"
@@ -4923,8 +4923,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "valor",
-            "passiveAtk": 0.1,
-            "passiveDef": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_lionheart.4.name",
           "descKey": "heroSkill.ba_lionheart.4.desc"
@@ -5069,8 +5069,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "deathmark",
-            "passiveCrit": 0.1,
-            "passiveAtk": 0.05
+            "passiveCrit": 0.125,
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_voidreaper.4.name",
           "descKey": "heroSkill.ba_voidreaper.4.desc"
@@ -5215,8 +5215,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "starblessing",
-            "passiveHp": 0.12,
-            "passiveDef": 0.05
+            "passiveHp": 0.145,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_starweaver.4.name",
           "descKey": "heroSkill.ba_starweaver.4.desc"
@@ -5362,8 +5362,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "warcry",
-            "passiveAtk": 0.1,
-            "passiveDef": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_grimhorn.4.name",
           "descKey": "heroSkill.ba_grimhorn.4.desc"
@@ -5507,8 +5507,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "starblessing",
-            "passiveHp": 0.12,
-            "passiveDef": 0.05
+            "passiveHp": 0.145,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_celestial.4.name",
           "descKey": "heroSkill.ba_celestial.4.desc"
@@ -5651,8 +5651,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "shadowstep",
-            "passiveSpd": 0.12,
-            "passiveCrit": 0.05
+            "passiveCrit": 0.1,
+            "leaderStat": "passiveAtk"
           },
           "nameKey": "heroSkill.ba_silverwind.4.name",
           "descKey": "heroSkill.ba_silverwind.4.desc"
@@ -5798,8 +5798,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "ironshell",
-            "passiveDef": 0.12,
-            "passiveHp": 0.05
+            "passiveDef": 0.145,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_reeftide.4.name",
           "descKey": "heroSkill.ba_reeftide.4.desc"
@@ -5942,8 +5942,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "berserk",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_cinderhorn.4.name",
           "descKey": "heroSkill.ba_cinderhorn.4.desc"
@@ -6088,8 +6088,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "valor",
-            "passiveAtk": 0.1,
-            "passiveDef": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_dawnacolyte.4.name",
           "descKey": "heroSkill.ba_dawnacolyte.4.desc"
@@ -6234,8 +6234,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "aegisward",
-            "passiveDef": 0.1,
-            "passiveHp": 0.08
+            "passiveDef": 0.14,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_brassram.4.name",
           "descKey": "heroSkill.ba_brassram.4.desc"
@@ -6377,8 +6377,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "miasma",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_duskthorn.4.name",
           "descKey": "heroSkill.ba_duskthorn.4.desc"
@@ -6523,7 +6523,7 @@
             "passive": true,
             "passiveId": "chill",
             "passiveAtk": 0.08,
-            "passiveSpd": 0.05
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_frostleopard.4.name",
           "descKey": "heroSkill.ba_frostleopard.4.desc"
@@ -6669,8 +6669,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "guardian",
-            "passiveDef": 0.12,
-            "passiveHp": 0.05
+            "passiveDef": 0.145,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_stonehoof.4.name",
           "descKey": "heroSkill.ba_stonehoof.4.desc"
@@ -6813,8 +6813,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "starblessing",
-            "passiveHp": 0.12,
-            "passiveDef": 0.05
+            "passiveHp": 0.145,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_dustcobra.4.name",
           "descKey": "heroSkill.ba_dustcobra.4.desc"
@@ -6957,8 +6957,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "thorns",
-            "passiveDef": 0.1,
-            "passiveHp": 0.05
+            "passiveDef": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_briarback.4.name",
           "descKey": "heroSkill.ba_briarback.4.desc"
@@ -7103,8 +7103,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "static",
-            "passiveAtk": 0.1,
-            "passiveCrit": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveCrit"
           },
           "nameKey": "heroSkill.ba_stormstone.4.name",
           "descKey": "heroSkill.ba_stormstone.4.desc"
@@ -7252,8 +7252,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "aegisward",
-            "passiveDef": 0.1,
-            "passiveHp": 0.08
+            "passiveDef": 0.14,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_dragonlord.4.name",
           "descKey": "heroSkill.ba_dragonlord.4.desc"
@@ -7400,8 +7400,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "warbanner",
-            "passiveAtk": 0.08,
-            "passiveDef": 0.08
+            "passiveAtk": 0.12,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_tempestgod.4.name",
           "descKey": "heroSkill.ba_tempestgod.4.desc"
@@ -7546,8 +7546,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "berserk",
-            "passiveAtk": 0.1,
-            "passiveHp": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_chaos.4.name",
           "descKey": "heroSkill.ba_chaos.4.desc"
@@ -7694,8 +7694,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "valor",
-            "passiveAtk": 0.1,
-            "passiveDef": 0.05
+            "passiveAtk": 0.125,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_phoenix.4.name",
           "descKey": "heroSkill.ba_phoenix.4.desc"
@@ -7843,8 +7843,8 @@
           "behavior": {
             "passive": true,
             "passiveId": "naturebond",
-            "passiveHp": 0.12,
-            "passiveDef": 0.05
+            "passiveHp": 0.145,
+            "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_gaia.4.name",
           "descKey": "heroSkill.ba_gaia.4.desc"

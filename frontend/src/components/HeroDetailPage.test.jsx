@@ -465,10 +465,15 @@ describe('HeroesTab · детальная страница (интеграция
     const skillsPage = document.querySelector('[data-testid="hero-page-skills"] .skills-list');
     expect(skillsPage).toBeTruthy();
     // Способности с именами и описаниями из heroes-config.
-    const names = [...skillsPage.querySelectorAll('.skill-name')].map((el) => el.textContent.trim());
+    // 2026-09-12: список — компактные строки, всё подробное — в окне навыка.
+    const names = [...skillsPage.querySelectorAll('.skill-row__name')].map((el) => el.textContent.trim());
     expect(names.length).toBeGreaterThan(0);
     names.forEach((n) => expect(n.length).toBeGreaterThan(1));
-    expect(skillsPage.querySelector('.skill-sub')?.textContent.trim().length).toBeGreaterThan(3);
+    expect(skillsPage.querySelector('.skill-row__line')?.textContent.trim().length).toBeGreaterThan(3);
+    fireEvent.click(skillsPage.querySelector('.skill-row'));
+    expect(document.querySelector('.skill-modal__desc p')?.textContent.trim().length).toBeGreaterThan(10);
+    fireEvent.click(document.querySelector('.skill-modal__close'));
+    expect(document.querySelector('.skill-modal')).toBeNull();
     fireEvent.click(screen.getByTestId('hero-nav-expertise'));
     expect(document.querySelector('[data-testid="hero-page-expertise"] .expertise-wrap')).toBeTruthy();
     fireEvent.click(screen.getByTestId('hero-nav-hero'));

@@ -5,7 +5,8 @@
 import { describe, it, expect } from 'vitest';
 import cfg from '../../../shared/heroes-config.json';
 import passivesTable from '../../../shared/passives.json';
-import { passiveMechanicChip, skillTaxonomy, leadershipChip } from './skillStats';
+import { passiveMechanicChip, skillTaxonomy } from './skillStats';
+import { describeSkill } from './skillDescribe';
 import ru from '../i18n/locales/ru.js';
 
 const passiveSkills = cfg.heroes
@@ -62,39 +63,36 @@ describe('паспорт навыка и механика пассивки', () 
     }
   });
 
-  it('в пассивке снизу есть строка про роль в отряде — у каждого героя своя', () => {
-    // Заказ владельца: у ведущих — «дополнительно всему отряду», у остальных —
-    // «дополнительно себе и ведущему». Механика в бою была всегда
-    // (combat-engine applyCommanderAura), но на карточке её не было ни строкой.
-    const seen = new Set();
+  // 2026-09-12 (решение владельца): пассивка даёт герою ОДНУ характеристику,
+  // а через командира — ДРУГУЮ: командир — всем союзникам, не командир —
+  // себе и командиру. Текст пассивки обязан говорить именно это.
+  it('текст пассивки: одна характеристика себе, другая — через командира', () => {
+    const t = (key, params = {}) => {
+      const tpl = key.split('.').reduce((a, k) => a?.[k], ru);
+      expect(typeof tpl, `нет текста для ${key}`).toBe('string');
+      return tpl.replace(/\{(\w+)\}/g, (_, k) => String(params[k] ?? ''));
+    };
+    const cmdRoles = new Set(['mage', 'cavalry', 'assassin', 'archer']);
     for (const { hero, skill } of passiveSkills) {
       const role = (hero.combatRole || '').toLowerCase();
-      const chip = leadershipChip(skill, { role });
-      expect(chip, `${hero.heroId} (${role}): нет строки про роль в отряде`).toBeTruthy();
-      const tpl = chip.labelKey.split('.').reduce((a, k) => a?.[k], ru);
-      expect(tpl, `нет текста для ${chip.labelKey}`).toBeTruthy();
-      seen.add(chip.labelKey);
+      const lines = describeSkill({ ...skill, level: 1 }, { t, locale: 'ru', role });
+      const ownStat = ru.skillText.stat[Object.keys(skill.behavior).find((k) => /^passive(Atk|Def|Hp|Crit|Spd)$/.test(k))];
+      const teamStat = ru.skillText.stat[skill.behavior.leaderStat];
+      expect(lines[0], `${hero.heroId}: первая строка — своя характеристика`).toContain(ownStat);
+      if (cmdRoles.has(role)) {
+        expect(lines[1], `${hero.heroId}: строка командира`).toMatch(/^Если герой — командир/);
+        expect(lines[1]).toContain(teamStat);
+        expect(lines[2], `${hero.heroId}: строка не командира`).toMatch(/^Если герой не командир/);
+      } else {
+        expect(lines[1], `${hero.heroId}: себе и командиру`).toContain('себе и командиру');
+        expect(lines[1]).toContain(teamStat);
+      }
     }
-    // Строк ровно столько, сколько классов видит игрок: атакер, маг (ведущие)
-    // и танк, саппорт (опора). Внутренние роли на карточку не выходят —
-    // «кавалерии» и «лучника» в игре нет (замечание владельца).
-    expect([...seen].sort()).toEqual([
-      'leadership.aura.leader', 'leadership.aura.leaderDef',
-      'leadership.bond.support', 'leadership.bond.tank',
-    ]);
   });
 
-  it('числа командирской строки — из таблицы, по которой считает бой', () => {
+  it('доли командирской строки — из таблицы, по которой считает бой', () => {
     const lead = passivesTable.leadership;
-    expect(leadershipChip({}, { role: 'cavalry' }).labelParams.n)
-      .toBe(Math.round(lead.aura.cavalry.atk * 100));
-    // Подпись не называет класс: числа у ролей разные по решению владельца,
-    // и «Ведущий отряда» делает процент особенностью героя, а не разнобоем
-    // внутри класса «атакер».
-    for (const r of ['cavalry', 'assassin', 'archer', 'mage']) {
-      expect(leadershipChip({}, { role: r }).labelKey).toMatch(/^leadership\.aura\.leader/);
-    }
-    expect(leadershipChip({}, { role: 'tank' }).labelParams.n)
-      .toBe(Math.round(lead.bond.tank.def * 100));
+    expect(lead.commanderShare).toBeGreaterThan(lead.followerShare);
+    expect(lead.followerShare).toBeGreaterThan(0);
   });
 });

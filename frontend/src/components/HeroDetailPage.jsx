@@ -378,14 +378,16 @@ export default function HeroDetailPage({
               </div>
             )}
 
-            {/* 3. Ряд навыков: 4 иконки с уровнями, «A» — ульта на первом */}
+            {/* 3. Ряд навыков: 4 иконки с уровнями, «A» — на суперударе. Супер —
+                слот 3 (бой открывает его с 4-го раунда, combat/actions.js
+                SUPER_SLOT); раньше значок висел на первом навыке (аудит). */}
             {skills.length > 0 && (
               <div className="hdp-skills" data-testid="hero-skills">
                 {skills.slice(0, 4).map((s, i) => (
                   <span key={s.slot || i} className="hdp-skill">
                     <SkillIcon skill={s} locked={hero.level < (s.unlockLevel || 1)}
                       size="md" showLevel={s.level ?? 0} />
-                    {i === 0 && <span className="hdp-skill__ult" aria-hidden>A</span>}
+                    {s.slot === 3 && <span className="hdp-skill__ult" aria-hidden>A</span>}
                   </span>
                 ))}
               </div>

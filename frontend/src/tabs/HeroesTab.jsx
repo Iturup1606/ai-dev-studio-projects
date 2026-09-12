@@ -37,10 +37,10 @@ import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
 import {
-  skillStatChips, formatSkillStatsLine, skillNextLevelHint, skillTaxonomy,
-  SKILL_MAX_LEVEL, SKILL_COOLDOWN_LEVEL, SKILL_SPLASH_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_SPLASH2_LEVEL,
-  skillDeadPerkCount, DEAD_PERK_DAMAGE_BONUS,
+  skillTaxonomy, SKILL_MAX_LEVEL,
 } from '../utils/skillStats';
+import { describeSkill } from '../utils/skillDescribe';
+import SkillInfoModal from '../components/SkillInfoModal';
 import { heroSkillText } from '../utils/heroSkillText';
 import { heroDisplayName } from '../utils/heroName';
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
@@ -257,17 +257,11 @@ export function CodexDetail({ hero, onClose, owned = true }) {
                   {heroSkillText(s, 'name', t)}
                   {s.unlockLevel>1 && <span className="cdx-unlock"> {t('heroes.unlockLevelShort', { n: s.unlockLevel })}</span>}
                 </p>
-                <p className="cdx-sdesc-text">{heroSkillText(s, 'desc', t)}</p>
-                <div className="skill-stat-chips" aria-label={t('heroes.skillParams')}>
-                  {skillStatChips(s).map((chip) => (
-                    <span
-                      key={chip.key}
-                      className={`skill-stat-chip skill-stat-chip--${chip.key}${chip.dim ? ' skill-stat-chip--dim' : ''}`}
-                    >
-                      <span aria-hidden>{chip.icon}</span> {chip.labelKey ? t(chip.labelKey, chip.labelParams) : chip.label}
-                    </span>
-                  ))}
-                </div>
+                <SkillDescLines
+                  skill={{ ...s, level: Math.max(1, Number(s.level) || 0) }}
+                  role={String(hero.combatRole || hero.role || '').toLowerCase()}
+                  className="cdx-sdesc-text"
+                />
               </div>
             </div>
           ))}
@@ -524,213 +518,71 @@ export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpack
   );
 }
 
+/**
+ * Строка описания навыка из его механики (utils/skillDescribe.js) — для
+ * кодекса и списка. Отдельный компонент, чтобы взять locale из i18n.
+ */
+function SkillDescLines({ skill, role, className }) {
+  const { t, locale } = useI18n();
+  return describeSkill(skill, { t, locale, role }).map((line, i) => (
+    <p key={i} className={className}>{line}</p>
+  ));
+}
+
+/**
+ * Навыки героя (2026-09-12, по референсу владельца «Повышение навыков»).
+ * Список — компактные строки: иконка, имя, три бирки, первая фраза того, что
+ * навык делает, и уровень. Всё остальное — в окне навыка (SkillInfoModal):
+ * текст с числами «сейчас → после улучшения», КД, цена и кнопка улучшения.
+ * Прежние шесть чипов и таблица из десяти уровней на каждой карточке —
+ * то самое «слишком много написано и непонятно».
+ */
 export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroReset }) {
-  const { t } = useI18n();
-  const [expandedSlot, setExpandedSlot] = useState(null);
+  const { t, locale } = useI18n();
+  const [openSlot, setOpenSlot] = useState(null);
+  const [busy, setBusy] = useState(false);
   const skillCosts = hero.progression?.skillCosts || {};
+  const heroRole = String(hero.combatRole || hero.role || '').toLowerCase();
+  const open = skills.find((s) => s.slot === openSlot) || null;
+  // Потолок — SKILL_MAX_LEVEL, а не число: сервер качает навыки до 10.
+  const costOf = (s) => {
+    const opt = skillCosts[s.slot] || {};
+    const maxed = !!opt.maxed || (s.level ?? 0) >= SKILL_MAX_LEVEL;
+    const cost = opt.crystals ?? null;
+    const canAfford = cost == null || (resources?.crystals ?? 0) >= cost;
+    return { maxed, cost, canAfford };
+  };
 
   return (
     <div className="skills-list">
       {skills.map((s) => {
         const locked = hero.level < s.unlockLevel;
-        const expanded = expandedSlot === s.slot;
-        const heroRole = String(hero.combatRole || hero.role || '').toLowerCase();
-        const chips = skillStatChips(s, { role: heroRole });
-        // Текст навыка — через i18n (nameKey/descKey из конфига), иконка и
-        // поведение по-прежнему считаются от английских s.name/s.desc.
-        const descText = heroSkillText(s, 'desc', t);
-        const preview = locked
-          ? t('heroes.skillUnlockAt', { n: s.unlockLevel })
-          : descText.length > 72 && !expanded
-            ? `${descText.slice(0, 72)}…`
-            : descText;
-
+        const tax = skillTaxonomy(s, { role: heroRole });
+        const shown = locked && !(Number(s.level) > 0) ? { ...s, level: 1 } : s;
+        const first = describeSkill(shown, { t, locale, role: heroRole })[0] || '';
+        const { maxed } = costOf(s);
         return (
-          <div
+          <button
             key={s.slot}
-            className={`skill-card ${locked ? 'skill-card-locked' : ''} ${expanded ? 'skill-card--expanded' : ''}`}
+            type="button"
+            className={`skill-row${locked ? ' skill-row--locked' : ''}`}
+            onClick={() => setOpenSlot(s.slot)}
+            aria-label={`${heroSkillText(s, 'name', t)} — ${t('skillModal.open')}`}
           >
-            <button
-              type="button"
-              className="skill-card__main"
-              onClick={() => setExpandedSlot((prev) => (prev === s.slot ? null : s.slot))}
-              aria-expanded={expanded}
-            >
-              <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
-              <div className="skill-card-info">
-                <p className="skill-name">{heroSkillText(s, 'name', t)}</p>
-                {/* Паспорт навыка: тип · школа · цель. Без него умения читались
-                    одинаково — «Наносит N% урона», и только число разное
-                    (жалоба «все навыки как будто одинаковые»). */}
-                {(() => {
-                  const tax = skillTaxonomy(s, { role: heroRole });
-                  return (
-                    <div className="skill-tax" aria-label={t('heroes.skillPassport')}>
-                      <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillTax.type.${tax.type}`)}</span>
-                      <span className={`skill-tax__badge skill-tax__badge--school skill-tax__badge--${tax.school}`}>{t(`skillTax.school.${tax.school}`)}</span>
-                      <span className="skill-tax__badge skill-tax__badge--target">{t(`skillTax.target.${tax.target}`)}</span>
-                    </div>
-                  );
-                })()}
-                <p className={`skill-sub ${expanded ? 'skill-sub--full' : ''}`}>
-                  {expanded && !locked ? descText : preview}
-                </p>
-                {!locked && (
-                  <div className="skill-stat-chips skill-stat-chips--compact" aria-label={t('heroes.skillParams')}>
-                    {chips.map((chip) => (
-                      <span
-                        key={chip.key}
-                        className={`skill-stat-chip skill-stat-chip--${chip.key}${chip.dim ? ' skill-stat-chip--dim' : ''}`}
-                      >
-                        <span aria-hidden>{chip.icon}</span> {chip.labelKey ? t(chip.labelKey, chip.labelParams) : chip.label}
-                      </span>
-                    ))}
-                  </div>
-                )}
-                {expanded && !locked && (() => {
-                  // Превью роста навыка: что даст каждый уровень 1–5 ДО апгрейда.
-                  // Числа считает skillStatChips с подменённым level — формулы
-                  // здесь не дублируются. Перки 3 (КД −1) и 5 (вторая цель) —
-                  // константы из skillStats.js, зеркала боевого движка.
-                  const curLevel = Math.max(0, Number(s.level) || 0);
-                  const maxed = curLevel >= SKILL_MAX_LEVEL;
-                  return (
-                    <div className="skill-levels" aria-label={t('heroes.skillLevelsTitle')}>
-                      <p className="skill-levels__title">{t('heroes.skillLevelsTitle')}</p>
-                      {Array.from({ length: SKILL_MAX_LEVEL }, (_, i) => i + 1).map((lv) => {
-                        const lvChips = skillStatChips({ ...s, level: lv }, { role: heroRole, perLevel: true });
-                        const isCurrent = curLevel === lv;
-                        const isNext = !maxed && lv === curLevel + 1;
-                        // Перк этого уровня не может сработать на навыке (КД уже 2 или
-                        // навык и так бьёт всех) — уровень платит +10% урона (2.1.x).
-                        const deadHere = skillDeadPerkCount({ ...s, level: lv }) > skillDeadPerkCount({ ...s, level: lv - 1 });
-                        return (
-                          <div
-                            key={lv}
-                            className={`skill-levels__row${isCurrent ? ' skill-levels__row--current' : ''}${isNext ? ' skill-levels__row--next' : ''}`}
-                          >
-                            <div className="skill-levels__head">
-                              <span className="skill-levels__lvl">{t('heroes.skillLevelRow', { n: lv })}</span>
-                              {deadHere && (
-                                <span className="skill-levels__badge skill-levels__badge--perk">
-                                  {t('heroes.skillPerkDmgBonus', { n: Math.round(DEAD_PERK_DAMAGE_BONUS * 100) })}
-                                </span>
-                              )}
-                              {!deadHere && lv === SKILL_COOLDOWN_LEVEL && (() => {
-                                // Бейдж согласован с чипом КД: показываем базовый КД → КД после
-                                // перка (−1 ход в боевом движке), а не голую дельту.
-                                const baseCd = Math.max(0, Math.round(Number(s.cooldown) || 0));
-                                return (
-                                  <span className="skill-levels__badge skill-levels__badge--perk">
-                                    {t('heroes.skillPerkCooldown', { from: baseCd, to: Math.max(0, baseCd - 1) })}
-                                  </span>
-                                );
-                              })()}
-                              {!deadHere && lv === SKILL_SPLASH_LEVEL && (
-                                <span className="skill-levels__badge skill-levels__badge--perk">{t('heroes.skillPerkSplash')}</span>
-                              )}
-                              {!deadHere && lv === SKILL_COOLDOWN2_LEVEL && (() => {
-                                // Второе укорочение КД: движок режет ещё ход, но не ниже 2 раундов.
-                                const baseCd = Math.max(0, Math.round(Number(s.cooldown) || 0));
-                                return (
-                                  <span className="skill-levels__badge skill-levels__badge--perk">
-                                    {t('heroes.skillPerkCooldown', { from: Math.max(2, baseCd - 1), to: Math.max(2, baseCd - 2) })}
-                                  </span>
-                                );
-                              })()}
-                              {!deadHere && lv === SKILL_SPLASH2_LEVEL && (
-                                <span className="skill-levels__badge skill-levels__badge--perk">{t('heroes.skillPerkThirdTarget')}</span>
-                              )}
-                              {isCurrent && (
-                                <span className="skill-levels__badge skill-levels__badge--current">{t('heroes.skillLevelCurrent')}</span>
-                              )}
-                              {isNext && (
-                                <span className="skill-levels__badge skill-levels__badge--next">{t('heroes.skillLevelNext')}</span>
-                              )}
-                            </div>
-                            <div className="skill-stat-chips skill-stat-chips--compact skill-levels__chips">
-                              {lvChips.map((chip) => (
-                                <span
-                                  key={chip.key}
-                                  className={`skill-stat-chip skill-stat-chip--${chip.key}${chip.dim ? ' skill-stat-chip--dim' : ''}`}
-                                >
-                                  <span aria-hidden>{chip.icon}</span> {chip.labelKey ? t(chip.labelKey, chip.labelParams) : chip.label}
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        );
-                      })}
-                      {maxed && (
-                        <p className="skill-levels__maxed">{t('heroes.skillLevelsMaxed')}</p>
-                      )}
-                    </div>
-                  );
-                })()}
-                {!locked && descText.length > 72 && (
-                  <span className="skill-card__hint">{expanded ? t('heroes.collapse') : t('heroes.expandHint')}</span>
-                )}
-              </div>
-            </button>
-            {!locked && (() => {
-              const opt = skillCosts[s.slot] || {};
-              // Потолок берём из SKILL_MAX_LEVEL, а не числом (2.1.x, жалоба
-              // владельца «навыки прокачиваются только до 5 уровня»): здесь
-              // стояла пятёрка, оставшаяся от старой шкалы. Сервер и шкала
-              // урона давно считают до десяти (economy MAX_SKILL_LEVEL = 10,
-              // ступени 6/8/10 добавлены вместе с подъёмом потолка), а кнопка
-              // гасла на пятом — купленные ступени были недостижимы.
-              const maxed = opt.maxed || (s.level ?? 0) >= SKILL_MAX_LEVEL;
-              const cost = opt.crystals ?? null;
-              const canAfford = cost == null || (resources?.crystals ?? 0) >= cost;
-              return (
-                <button
-                  type="button"
-                  className={`btn btn-small skill-card__upgrade${maxed ? ' skill-card__upgrade--max' : (!canAfford ? ' skill-card__upgrade--poor' : '')}`}
-                  onClick={(e) => { e.stopPropagation(); if (!maxed && canAfford) onSkillUp(hero.uid, s.slot); }}
-                  disabled={maxed || !canAfford}
-                >
-                  <span className="skill-card__upgrade-lvl">
-                    {maxed ? `${t('common.max')} · ${s.level ?? SKILL_MAX_LEVEL}` : t('heroes.skillLevelArrow', { n: s.level ?? 0 })}
-                  </span>
-                  {/* Что именно даст следующий уровень — иначе игрок платит
-                      алмазы вслепую и не видит, за что. Для чистого контроля
-                      длительности (стан/молчание) — прирост в ходах, а не
-                      процент силы, которого у такого навыка нет (1.9.60). */}
-                  {!maxed && (() => {
-                    // 1.9.73 (жалоба игрока: «прокачал навыки за 60К, разницы
-                    // не видно»): сначала показываем КОНКРЕТНЫЕ числа урона
-                    // или лечения — их считает сервер (effDamagePct /
-                    // nextDamagePct). Абстрактное «+8%» остаётся фолбэком для
-                    // навыков без урона и хила — контроля.
-                    const from = Number(s.effDamagePct) || Number(s.effHealPct) || 0;
-                    const to = Number(s.nextDamagePct) || Number(s.nextHealPct) || 0;
-                    if (from > 0 && to > from) {
-                      return (
-                        <span className="skill-card__upgrade-gain">
-                          {t('heroes.skillGainValue', { from, to })}
-                        </span>
-                      );
-                    }
-                    const hint = skillNextLevelHint(s);
-                    if (!hint) return null;
-                    return (
-                      <span className="skill-card__upgrade-gain">
-                        {hint.kind === 'turns'
-                          ? t('heroes.skillGainTurns', { n: hint.n })
-                          : t('heroes.skillGain', { n: hint.n })}
-                      </span>
-                    );
-                  })()}
-                  {!maxed && cost != null && (
-                    <span className="skill-card__upgrade-cost">
-                      <img src={RES_ICON_PATHS.crystals} alt="" className="hero-cost-icon" /> {fmt(cost)}
-                    </span>
-                  )}
-                </button>
-              );
-            })()}
-          </div>
+            <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
+            <span className="skill-row__info">
+              <span className="skill-row__name">{heroSkillText(s, 'name', t)}</span>
+              <span className="skill-tax">
+                <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillTax.type.${tax.type}`)}</span>
+                <span className={`skill-tax__badge skill-tax__badge--school skill-tax__badge--${tax.school}`}>{t(`skillTax.school.${tax.school}`)}</span>
+                <span className="skill-tax__badge skill-tax__badge--target">{t(`skillTax.target.${tax.target}`)}</span>
+              </span>
+              <span className="skill-row__line">{locked ? t('skillModal.locked', { n: s.unlockLevel }) : first}</span>
+            </span>
+            <span className={`skill-row__lvl${maxed && !locked ? ' skill-row__lvl--max' : ''}`}>
+              {locked ? '🔒' : (maxed ? t('skillModal.max') : t('skillModal.level', { n: s.level ?? 0 }))}
+            </span>
+          </button>
         );
       })}
       {onHeroReset && (
@@ -742,6 +594,27 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
           onReset={(what) => onHeroReset(hero.uid, what)}
         />
       )}
+      {open && (() => {
+        const c = costOf(open);
+        return (
+          <SkillInfoModal
+            skill={open}
+            role={heroRole}
+            heroLevel={hero.level}
+            cost={c.cost != null ? fmt(c.cost) : null}
+            costIcon={RES_ICON_PATHS.crystals}
+            canAfford={c.canAfford}
+            maxed={c.maxed}
+            busy={busy}
+            onUpgrade={async () => {
+              if (c.maxed || !c.canAfford || busy) return;
+              setBusy(true);
+              try { await onSkillUp(hero.uid, open.slot); } finally { setBusy(false); }
+            }}
+            onClose={() => setOpenSlot(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
