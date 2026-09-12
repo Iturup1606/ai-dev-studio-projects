@@ -142,8 +142,11 @@ const SKILL_OVERRIDES = {
   "King's Miasma": { groundFx: 'poison', status: 'poison', duration: 3 },
 };
 
-const ICE_RE = /лед|мороз|замороз|мерзлот|вьюг|снеж|холод|ice|frost|frozen|glaci|tundra|winter|hail|chill|shatter|pale\s+storm/i;
-const FIRE_RE = /огн|плам|изверж|дыхан|горнил|раскал|пыла|fire|ember|cinder|infernal|molten|pyre|scorch|blaze|burn|hell|ash\b|anvil/i;
+// Английские корни — со словесной границей: «ice» ловил «twice» (все ульты
+// «бьёт дважды» рисовались льдом), «ash» — «Slash/Bash/Smash» (огонь на
+// ударах щитом и кровотечениях), «hell» — «shell», «shatter» — Earthshatter.
+const ICE_RE = /лед|мороз|замороз|мерзлот|вьюг|снеж|холод|\bic(?:e|y)\b|frost|frozen|glaci|tundra|winter|\bhail|chill|arctic|\bsnow|blizzard|pale\s+storm/i;
+const FIRE_RE = /огн|плам|изверж|дыхан|горнил|раскал|пыла|fire|ember|cinder|infernal|molten|pyre|scorch|blaze|burn|\bhell|\bash(?:en)?\b|anvil/i;
 const POISON_RE = /(?<![а-яёa-z])яд|отрав|зелье смерти|poison|venom|plague|toxic|miasma|rotten|rot\s+cloud|brood/i;
 const LIGHTNING_RE = /молн|гром|торнадо|гроз|элект|thunder|lightning|volt|spark|chain\s+lightning|(?<!pale\s)\bstorm\b/i;
 const HEAL_RE = /исцел|живая вода|лечит|восстан|благослов|heal|blessing|benediction|litany|prayer|restor|purif/i;
@@ -154,7 +157,7 @@ const SILENCE_RE = /молчан|немот|запрет.*маг|блок.*ск�
 const DARK_RE = /тьм|проклят|бездн|сглаз|ночь|тенев|поглощ|void|abyss|crypt|widow|hellblade|grave.?mist|dark/i;
 const BUFF_RE = /клич|ярость|прилив|усил|бафф|\+.*%|focus|tempo|fury|surge|march|banner|frenzy|pact|aim/i;
 const WIND_RE = /ветер|ураган|вихр|порыв|wind|gale|gust|volley|veil|silk|web|snare/i;
-const EARTH_RE = /камен|земл|скал|обвал|quake|stone|titan|crush|rupture|bone/i;
+const EARTH_RE = /камен|земл|скал|обвал|quake|stone|titan|crush|rupture|bone|earth|seismic|growth|bramble|thorn|root/i;
 const ARCANE_RE = /аркан|магич|чар|звёзд|звезд|arcane|rune|oracle|chrono|time|glass|hourglass/i;
 const PHYSICAL_RE = /удар|клинок|меч|рассеч|кровав|молот|копь|strike|slash|cleaver|blade|thrust|charge|duel|execution|swing|shot|bolt|barrage/i;
 const SLOW_RE = /slow|bind|chill|freeze|snare|web|glacial|winter|domain/i;
@@ -189,8 +192,12 @@ function inferFromName(skillName, skill = null) {
   if (!skillName && !skill) return null;
   const n = `${skillName || ''} ${skill?.desc || ''}`;
   const dmg = Number(skill?.damagePct || 0);
-  // Heal / blessing before elemental keywords (Ember Blessing, etc.)
-  if (HEAL_RE.test(n) && !/burn|poison|frost damage|fire damage/i.test(n)) {
+  const healPct = Number(skill?.healPct || 0);
+  // Heal / blessing before elemental keywords (Ember Blessing, etc.). Чисто
+  // атакующий навык каталога лечением не рисуем: «Blessing of Light» бьёт всех
+  // клинками, а на поле был зелёный круг лечения.
+  const pureDamage = skill && dmg > 0 && healPct <= 0;
+  if (!pureDamage && HEAL_RE.test(n) && !/burn|poison|frost damage|fire damage/i.test(n)) {
     return { groundFx: 'heal', status: 'regen', duration: 2 };
   }
   if (dmg <= 0 && /taunt|threat|провокац/i.test(n)) {
@@ -253,6 +260,21 @@ function inferFromName(skillName, skill = null) {
     };
   }
   if (BUFF_RE.test(n)) return { groundFx: 'buff', status: 'buff', duration: 2 };
+  return null;
+}
+
+/**
+ * Стихия удара из МЕХАНИКИ навыка каталога — раньше имени. Что навык делает,
+ * то и видно: поджигает — огонь, замораживает — лёд, иссушает — яд. Статусы
+ * здесь только для визуала: у навыков с behavior реальные эффекты вешает бой,
+ * а fx-статус снимает catalogFx.
+ */
+function fxFromBehavior(skill, kind) {
+  const b = skill && typeof skill === 'object' ? skill.behavior : null;
+  if (!b || Number(skill.damagePct || 0) <= 0 || kind === 'heal') return null;
+  if (b.burn) return { groundFx: 'fire', status: 'burn', duration: 2 };
+  if (b.freeze) return { groundFx: 'ice', status: 'freeze', duration: 1 };
+  if (b.wither || b.poison) return { groundFx: 'poison', status: 'poison', duration: 3 };
   return null;
 }
 
@@ -326,7 +348,7 @@ function resolveSkillFx(skillName, kind, actionType, skill = null) {
       statusDuration: o.duration || (o.status ? STATUS_DURATIONS[o.status] : 0) || 0,
     };
   } else {
-    const inferred = inferFromName(skillName, skill);
+    const inferred = fxFromBehavior(skill, kind) || inferFromName(skillName, skill);
     if (inferred) {
       const dur = inferred.duration || (inferred.status ? STATUS_DURATIONS[inferred.status] : 0);
       raw = {

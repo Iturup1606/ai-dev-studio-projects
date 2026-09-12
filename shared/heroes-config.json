@@ -7230,8 +7230,7 @@
               "chance": 1
             },
             "burn": true,
-            "stun": true,
-            "fortify": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_dragonlord.3.name",
           "descKey": "heroSkill.ba_dragonlord.3.desc"
