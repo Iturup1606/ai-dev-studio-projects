@@ -31,7 +31,7 @@ const S = {
   frost: (lv = 5) => ({ slot: 3, name: 'Golden Frost', damagePct: 160, cooldown: 4, durationTurns: 2, level: lv, behavior: { aoe: true, freeze: true, slow: true } }),
   bolt: (lv = 4) => ({ slot: 1, name: 'Golden Bolt', damagePct: 210, cooldown: 2, durationTurns: 2, level: lv, behavior: { burn: true, expose: true } }),
   mend: (lv = 4) => ({ slot: 2, name: 'Golden Mend', damagePct: 0, healPct: 30, cooldown: 3, durationTurns: 2, level: lv, behavior: { teamHeal: true, regen: true } }),
-  rally: (lv = 3) => ({ slot: 2, name: 'Golden Rally', damagePct: 0, cooldown: 4, durationTurns: 2, level: lv, behavior: { buffAtk: true, cleanse: true } }),
+  rally: (lv = 3) => ({ slot: 2, name: 'Golden Rally', damagePct: 0, cooldown: 4, durationTurns: 2, level: lv, behavior: { buffAtk: true, cleanse: true, teamBuff: true } }),
   blight: (lv = 5) => ({ slot: 3, name: 'Golden Blight', damagePct: 150, cooldown: 4, durationTurns: 3, level: lv, behavior: { aoe: true, poison: true, curse: true, wither: true } }),
   passive: (id) => ({ slot: 4, name: `Golden ${id}`, passive: true, damagePct: 0, cooldown: 0, level: 3, behavior: { passive: true, passiveId: id, passiveAtk: 0.1, passiveDef: 0.05 } }),
 };

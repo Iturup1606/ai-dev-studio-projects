@@ -166,7 +166,9 @@ const NEGATIVE_STATUSES = new Set([
   'dot', 'anti_heal', 'stun', 'freeze', 'silence', 'blind', 'curse', 'mark',
   'burn', 'poison', 'slow', 'bleed', 'wither', 'expose',
 ]);
-const TEAM_ALLY_RE = /ally|allies|союз|отряд|team|party|всех/i;
+// Словесные границы: «ally» ловил «Rally» (Ember Rally баффал весь отряд из-за
+// буквосочетания в имени). Такой охват теперь задаёт явный флаг teamBuff.
+const TEAM_ALLY_RE = /\ball(?:y|ies|ied)\b|союз|отряд|\bteam|\bparty\b|всех/i;
 
 function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   const behavior = resolveSkillBehavior(skill);
@@ -183,7 +185,7 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
   }
   const liveAllies = allies.filter((f) => f.curHp > 0);
   const text = `${skill?.name || ''} ${skill?.desc || ''}`;
-  const teamWide = behavior.teamHeal || TEAM_ALLY_RE.test(text);
+  const teamWide = behavior.teamHeal || behavior.teamBuff || TEAM_ALLY_RE.test(text);
 
   // КОМАНДИР (2.1.x): его баффы уходят на ВЕСЬ отряд. Танки и саппорты вместо
   // этого баффают себя И командира — «кормят» лидера. Прочие атакующие (не

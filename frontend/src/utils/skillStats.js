@@ -190,12 +190,30 @@ export function skillNextLevelGainPct(skill) {
   return Math.max(0, Math.round((next - skillLevelScale(skill)) * 100));
 }
 
+/**
+ * Перезарядка, которую навык реально имеет в бою на своём уровне — зеркало
+ * skillCooldownRounds (backend/combat/actions.js): −1 ход с 3 уровня, ещё −1
+ * с 7-го, не меньше двух. Раньше чип всегда показывал базу из каталога, и
+ * «КД 5» на 7 уровне было враньём — в бою 3.
+ */
+export function skillCooldownAtLevel(skill) {
+  if (!skill || skill.passive) return 0;
+  const base = Math.max(0, Math.round(Number(skill.cooldown) || 0));
+  const lv = Math.max(0, Number(skill.level) || 0);
+  const cut = (lv >= SKILL_COOLDOWN_LEVEL ? 1 : 0) + (lv >= SKILL_COOLDOWN2_LEVEL ? 1 : 0);
+  return Math.max(MIN_SKILL_COOLDOWN, base - cut);
+}
+
 export function skillCombatStats(skill) {
   if (!skill) {
     return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0, damageCapped: false };
   }
+  // Редкость героя усиливает урон навыка в бою (RARITY_SKILL_MULT, до ×1.4 у
+  // мифика). Множитель присылает сервер вместе с навыком — своей копии таблицы
+  // у клиента нет, иначе карточка и бой разошлись бы снова.
+  const rarityMult = Number(skill.rarityMult) > 0 ? Number(skill.rarityMult) : 1;
   // Надбавка за «мёртвые» перки — как в бою (deadPerkDamageMult).
-  const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO) * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkCount(skill));
+  const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO) * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkCount(skill)) * rarityMult;
   const healScale = skillLevelScale(skill, SKILL_STEP_SOFT);
   const rawDamage = Math.max(0, Number(skill.damagePct) || 0);
   return {
@@ -204,8 +222,21 @@ export function skillCombatStats(skill) {
     damageCapped: rawDamage > SKILL_DAMAGE_CAP_PCT,
     healPct: Math.max(0, Math.round((Number(skill.healPct) || 0) * healScale)),
     durationTurns: Math.max(0, Math.round(Number(skill.durationTurns) || 0)),
-    cooldown: Math.max(0, Math.round(Number(skill.cooldown) || 0)),
+    cooldown: skill.passive ? 0 : skillCooldownAtLevel(skill),
   };
+}
+
+// Эффекты, которые живут ходами. У навыка без них (мгновенное очищение, чистый
+// удар) поле durationTurns в каталоге ничего не значит, и чип «⏱ 2 хода» на
+// карточке обещал несуществующую длительность.
+const TIMED_EFFECT_FLAGS = [
+  'stun', 'freeze', 'slow', 'silence', 'blind', 'mark', 'curse', 'curseOnHit', 'antiHeal',
+  'bleed', 'burn', 'wither', 'expose', 'poison', 'dot', 'taunt', 'shield', 'buffDef',
+  'buffAtk', 'buffCrit', 'buffEvasion', 'regen', 'haste', 'fortify', 'immune', 'vamp', 'reflect',
+];
+export function skillHasTimedEffect(skill) {
+  const b = inferSkillBehavior(skill);
+  return TIMED_EFFECT_FLAGS.some((k) => b[k]);
 }
 
 export function skillBehaviorChips(skill) {
@@ -246,8 +277,13 @@ export function effectiveSkillDamage(skill, context) {
   const raw = Math.max(0, Number(skill?.damagePct) || 0);
   const atk = resolveAtk(context);
   if (raw <= 0 || atk <= 0) return 0;
+  // Те же множители, что в skillCombatStats и в бою: надбавка за «мёртвые»
+  // перки и редкость героя (её присылает сервер вместе с навыком).
+  const rarityMult = Number(skill?.rarityMult) > 0 ? Number(skill.rarityMult) : 1;
   const mult = Math.min(SKILL_DAMAGE_CAP_PCT / 100, Math.max(0.1, raw / 100))
-    * skillLevelScale(skill, SKILL_STEP_HERO);
+    * skillLevelScale(skill, SKILL_STEP_HERO)
+    * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkCount(skill))
+    * rarityMult;
   return Math.round(atk * mult);
 }
 
@@ -664,7 +700,7 @@ export function skillStatChips(skill, context) {
   }
   // mark/antiHeal уже показаны числовыми CC-чипами — не дублируем их плашками.
   skillBehaviorChips(skill).filter((chip) => !ccKeys.has(chip.key)).forEach((chip) => chips.push(chip));
-  if (s.durationTurns > 0) {
+  if (s.durationTurns > 0 && skillHasTimedEffect(skill)) {
     chips.push({
       key: 'dur',
       icon: '⏱️',

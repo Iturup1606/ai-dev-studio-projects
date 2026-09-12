@@ -95,6 +95,10 @@ const {
   fusionCandidates,
   SACRIFICE_REASONS,
 } = require('./hero-fusion');
+// Урон навыка на карточке — теми же множителями, что в бою: редкость героя
+// (до ×1.4 у мифика) и надбавка за «мёртвые» перки. Без них карточка занижала
+// урон у 94 навыков, а подсказка улучшения расходилась с чипом урона.
+const { skillRarityMult, deadPerkDamageMult } = require('./combat/skill-levels');
 const {
   inferRole, roleFamily, baseDodgeChance, simulateBattle, estimateBattlerPower, buildCombatReport,
   // 1.9.73: экран прокачки показывает проценты навыка по уровню — считаем их
@@ -699,6 +703,9 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
     nameKey: s.nameKey,
     descKey: s.descKey,
     ...(s.behavior ? { behavior: s.behavior } : {}),
+    // Множитель урона навыка по редкости героя — карточка умножает на него,
+    // своей копии таблицы редкостей у клиента нет.
+    rarityMult: skillRarityMult(h.rarity),
   })),
   // Пассивная способность донора на уровне героя (id механики + тексты).
   passive: h.passive || null,
@@ -745,9 +752,12 @@ function syncHeroSkillCombatStats(hero) {
       // уровень превращается — сколько навык бьёт сейчас и сколько будет после
       // следующего улучшения. Клиент эти проценты не выводит сам: шаг роста
       // живёт в движке боя (skillLevelScale) и уже менялся дважды.
-      effDamagePct: Math.round(damagePct * skillLevelScale({ level }, SKILL_STEP_HERO)),
+      rarityMult: cat.rarityMult ?? skillRarityMult(hero.rarity),
+      effDamagePct: Math.round(damagePct * skillLevelScale({ level }, SKILL_STEP_HERO)
+        * deadPerkDamageMult(hero, { ...cat, level }) * (cat.rarityMult ?? skillRarityMult(hero.rarity))),
       effHealPct: Math.round(healPct * skillLevelScale({ level }, SKILL_STEP_SOFT)),
-      nextDamagePct: Math.round(damagePct * skillLevelScale({ level: level + 1 }, SKILL_STEP_HERO)),
+      nextDamagePct: Math.round(damagePct * skillLevelScale({ level: level + 1 }, SKILL_STEP_HERO)
+        * deadPerkDamageMult(hero, { ...cat, level: level + 1 }) * (cat.rarityMult ?? skillRarityMult(hero.rarity))),
       nextHealPct: Math.round(healPct * skillLevelScale({ level: level + 1 }, SKILL_STEP_SOFT)),
       durationTurns: cat.durationTurns ?? s.durationTurns ?? 0,
       cooldown: cat.cooldown ?? s.cooldown ?? 0,

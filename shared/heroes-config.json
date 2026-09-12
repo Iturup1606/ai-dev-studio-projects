@@ -2119,7 +2119,8 @@
           "cooldown": 5,
           "behavior": {
             "buffAtk": true,
-            "cleanse": true
+            "cleanse": true,
+            "teamBuff": true
           },
           "nameKey": "heroSkill.ba_ember.2.name",
           "descKey": "heroSkill.ba_ember.2.desc"
