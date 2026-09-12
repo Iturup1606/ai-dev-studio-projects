@@ -218,8 +218,11 @@ function initMotes() {
 // ---------- звук (продвинутый синтез WebAudio, без файлов) ----------
 // Реалистичные боевые SFX: металлический звон клинка = инхармонические обертона +
 // шумовой транзиент («шинг»); удары = свист замаха + звон + низкий панч; всё с реверберацией.
-let actx = null, master = null, verbIn = null, muted = false;
+// Во встроенном бою (AoB) звука нет вовсе — решение владельца (2026-09):
+// AudioContext не создаётся, все SFX молчат на проверке !actx || muted.
+let actx = null, master = null, verbIn = null, muted = EMBEDDED;
 function audioOn() {
+  if (EMBEDDED) return;
   if (!actx) {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -747,6 +750,7 @@ function applyReplayEvent(u, tgt, ev) {
       // Крит в реплее должен ощущаться, как в своей симуляции: микро-стоп
       // кадра 50 мс и тряска сильнее обычного удара.
       shake = Math.max(shake, isSuper ? 14 : (isCrit ? 7 : 3));
+      if (isSuper || isCrit) haptic(isSuper ? 'heavy' : 'medium');
       if (isCrit) hitStop = Math.max(hitStop, 0.05);
       const away = (tgt.x >= u.x ? 1 : -1); tgt.ox = (tgt.ox || 0) + away * (isSuper ? 26 : (isCrit ? 17 : 9));
       if (u.role === 'melee') SFX.hit(isSuper);
@@ -1438,6 +1442,7 @@ function drawSlashes() {
 // ---------- гибель героя (вспышка + всплывающие души/пепел) ----------
 const deaths = [];
 function spawnDeath(u) {
+  haptic('rigid');
   const dsc = depthScale(u.hy), parts = [];
   for (let i = 0; i < 26; i++) {
     const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, sp = (55 + Math.random() * 150) * dsc;
@@ -3995,6 +4000,23 @@ function pauseLoop() {
   if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
   try { if (actx && actx.state === 'running') actx.suspend(); } catch (_) {}
 }
+// Вибрация на крит/ульту/гибель. Во встроенном бою SDK Telegram у родителя —
+// шлём ему ba:haptic; на отдельной странице арены — напрямую. Не чаще раза в
+// 90 мс и не во время пропуска (докрутка боя в один кадр).
+let inSkip = false;
+let lastHapticAt = 0;
+function haptic(style) {
+  if (inSkip) return;
+  const now = performance.now();
+  if (now - lastHapticAt < 90) return;
+  lastHapticAt = now;
+  if (EMBEDDED) {
+    try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:haptic', style, nonce: activeReplayNonce }, '*'); } catch (_) {}
+  } else {
+    try { TG && TG.HapticFeedback && TG.HapticFeedback.impactOccurred(style); } catch (_) {}
+  }
+}
+
 // Хост сдался ждать первый кадр (сеть) и показал итог — этот реплей не играем.
 function abortReplay(nonce) {
   if (nonce && activeReplayNonce && nonce !== activeReplayNonce) return;
@@ -4009,9 +4031,11 @@ function setSpeed(s) { speed = Math.max(1, Math.min(3, +s || 1)); }
 // stepSim как обычно. Звук итога проигрываем уже после прокрутки.
 function skipBattle() {
   if (over) return;
-  const wasMuted = muted; muted = true;
+  const wasMuted = muted; muted = true; inSkip = true;
   cineDur = 0; timeScale = 1; hitStop = 0;
-  for (let i = 0; i < 60 * 900 && !over; i++) stepSim(STEP);   // потолок — 15 минут боя
+  try {
+    for (let i = 0; i < 60 * 900 && !over; i++) stepSim(STEP);   // потолок — 15 минут боя
+  } finally { inSkip = false; }
   muted = wasMuted; acc = 0; hitStop = 0; cineDur = 0; timeScale = 1;
   cam.x = camTarget.x = W / 2; cam.y = camTarget.y = H / 2; cam.zoom = camTarget.zoom = 1;
   if (over && !muted) { if (winner === 'left') SFX.win(); else if (winner === 'right') SFX.lose(); }
@@ -4749,8 +4773,9 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   // Авторизация арены — в фоне: её ждёт только СВОЙ интерфейс игры (город,
   // ресурсы, ростер), который в embedded-режиме скрыт целиком.
-  const apiInitP = apiInit();
-  await apiInitP;
+  // Встроенному бою авторизация арены не нужна вовсе: раньше каждый старт
+  // iframe слал /api/init приложения и брал блокировку игрока (USER_BUSY).
+  if (!EMBEDDED) await apiInit();
   document.addEventListener('click', (e) => { if (!e.target.closest('[data-tip]')) hideTip(); });
   // тап по бейджу статуса в бою — показать что это и что делает
   cvs.addEventListener('click', (e) => {

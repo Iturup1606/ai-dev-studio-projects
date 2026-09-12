@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import WebApp from '@twa-dev/sdk';
 import arenaIdMap from '../data/arenaIdMap.json';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 import BattleOutcomePanel from './BattleOutcomePanel';
@@ -148,6 +149,25 @@ function showEngine(on) {
 /** Сколько ждём первый кадр боя после ack движка, прежде чем показать итог без анимации. */
 export const FIRST_FRAME_TIMEOUT_MS = 15000;
 
+// ── Telegram: кнопка «Назад» и вибрация (Bot API 6.1+) ─────────────────────
+// Только внутри Telegram (есть initData) — в браузере и в тестах без мока ничего.
+function tgWebApp() {
+  try {
+    return WebApp && WebApp.initData && typeof WebApp.isVersionAtLeast === 'function' && WebApp.isVersionAtLeast('6.1')
+      ? WebApp : null;
+  } catch (_) { return null; }
+}
+const HAPTIC_IMPACTS = new Set(['light', 'medium', 'heavy', 'rigid', 'soft']);
+function tgImpact(style) {
+  const tg = tgWebApp();
+  if (!tg || !HAPTIC_IMPACTS.has(style)) return;
+  try { tg.HapticFeedback.impactOccurred(style); } catch (_) {}
+}
+function tgNotify(type) {
+  const tg = tgWebApp();
+  if (!tg) return;
+  try { tg.HapticFeedback.notificationOccurred(type); } catch (_) {}
+}
 /**
  * Прогрев спрайтов состава ДО входа в бой — зовём с экрана выбора этажа, пока
  * игрок читает список врагов. К моменту «В бой» картинки уже декодированы.
@@ -355,6 +375,20 @@ export default function ArenaBattleView({
   // начислял за него золото/квесты арены в localStorage. Теперь — сразу итог.
   const resultShown = done || !replay;
 
+  // Системная «Назад» Telegram (Android, шапка): раньше посреди боя она
+  // закрывала Mini App целиком. В бою — пропуск к итогу, на итоге — выход.
+  const backRef = useRef(null);
+  backRef.current = resultShown ? (onBackToArena || onDone) : skipBattle;
+  useEffect(() => {
+    const tg = tgWebApp();
+    if (!tg || !tg.BackButton) return undefined;
+    const handler = () => { try { if (backRef.current) backRef.current(); } catch (_) {} };
+    try { tg.BackButton.onClick(handler); tg.BackButton.show(); } catch (_) { return undefined; }
+    return () => { try { tg.BackButton.offClick(handler); tg.BackButton.hide(); } catch (_) {} };
+  }, []);
+  const winnerRef = useRef(null);
+  winnerRef.current = battleResult?.winner;
+
   const src = useMemo(() => {
     // v= — cache-buster движка арены. До фикса vercel.json rewrite отдавал по
     // /arena/index.html саму SPA (город) — и браузеры успели закешировать её под
@@ -467,11 +501,15 @@ export default function ArenaBattleView({
       // ba:battleStarted → ack цикла доставки).
       dispatchEngineMessage(d);
       if (d && d.type === 'ba:battleFirstFrame') setFirstFrame(true);
+      // Удар «в руку»: движок присылает крит/ульту/гибель (он сам в iframe без SDK).
+      if (d && d.type === 'ba:haptic' && (!d.nonce || d.nonce === replayNonceRef.current)) tgImpact(d.style);
       if (d && d.type === 'ba:battleEnded') {
         // Только конец СВОЕГО боя: чужой (прошлый реплей, фоновый бой старого
         // движка без nonce) раньше мог показать итог до начала этого боя.
         const mine = d.nonce ? d.nonce === replayNonceRef.current : firstFrameRef.current;
         if (!mine) return;
+        const w = winnerRef.current;
+        tgNotify(w === 'A' ? 'success' : w === 'draw' ? 'warning' : 'error');
         // пауза, чтобы досмотреть добивание, затем — панель исхода
         setTimeout(() => setDone(true), 1200);
       }
