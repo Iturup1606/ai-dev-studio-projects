@@ -469,6 +469,10 @@ async function preloadBattleCore(ids, log) {
  * равно окажется в кэше — торопиться некуда.
  */
 function preloadCoreRestIdle() {
+  // Встроенный бой (AoB): остаток ядра не нужен — каждый бой ждёт ровно свой
+  // фон и эффекты из лога, а лишние ~105 МБ декода в живущем iframe — риск,
+  // что iOS выгрузит WebView (аудит 2026-09).
+  if (EMBEDDED) return;
   const go = () => { preloadCore().catch(() => {}); };
   if (typeof requestIdleCallback === 'function') requestIdleCallback(go, { timeout: 8000 });
   else setTimeout(go, 2000);
@@ -540,8 +544,11 @@ function coreImgSrcs() {
   for (const v of Object.values(VFX)) if (v && v.src) s.add(v.src);
   return s;
 }
-function evictImgExcept(ids) {
-  const keep = coreImgSrcs();
+function evictImgExcept(ids, log) {
+  // Встроенный бой: из эффектов держим только нужные ЭТОМУ бою (по логу) —
+  // остальные чистим, как спрайты прошлых соперников. Повторно они придут из
+  // HTTP-кэша (годовой immutable по хэшу) за миллисекунды декода.
+  const keep = EMBEDDED ? new Set([...Object.values(BACKGROUNDS), ...vfxSrcsForBattle(ids, log)]) : coreImgSrcs();
   for (const id of ids || []) {
     const h = HERO[id]; if (!h) continue;
     if (h.portrait) keep.add(h.portrait);
@@ -562,7 +569,9 @@ function evictImgExcept(ids) {
  * мгновенно. Ошибки глушим: прогрев не должен ломать вход в бой.
  */
 function warmHeroes(ids) {
-  preloadCore().catch(() => {});
+  // Встроенный бой не тянет всё ядро (23 эффекта + 4 фона ≈ 105 МБ в декоде):
+  // свой фон и эффекты из лога бой дождётся сам (preloadBattleCore).
+  if (!EMBEDDED) preloadCore().catch(() => {});
   preloadHeroes(ids).catch(() => {});
 }
 
@@ -929,7 +938,7 @@ async function launchReplay(payload) {
   // прогрузки этого — иначе декодированные спрайты всех прежних противников
   // (~215 МБ RAW за бой) копятся в персистентном iframe навсегда и через 2-3 боя
   // вкладка встаёт. Ядро (фоны/VFX) и спрайты участников этого боя сохраняются.
-  evictImgExcept([...L, ...R]);
+  evictImgExcept([...L, ...R], log);
   // Ждём ровно то, что нарисует ЭТОТ бой: фон текущей ориентации, эффекты из
   // его лога и спрайты шести участников. Остальное ядро едет фоном.
   await Promise.all([preloadBattleCore([...L, ...R], log), preloadHeroes([...L, ...R])]);
