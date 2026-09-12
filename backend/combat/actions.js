@@ -1,0 +1,379 @@
+/**
+ * Действия бойца: ярость, выбор действия (ульта, навык, атака), перезарядки, множители урона и лечения навыка, эффекты навыков-баффов.
+ * Вынесено из combat-engine.js (аудит боя, разбиение монолита) без изменения
+ * поведения — сторожит tests/combat-golden.test.js.
+ */
+const { isSupportRole } = require('../commander');
+const { classifySkillAction, resolveSkillBehavior } = require('../skill-behavior');
+const { hasSkillPerk, SKILL_COOLDOWN_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_STEP_HERO, skillLevelScale, ccDurationTurns, MIN_SKILL_COOLDOWN, skillRarityMult } = require('./skill-levels');
+const { applyStatusToTarget } = require('./statuses');
+
+const RAGE_PER_ACTION = 16;
+const RAGE_PER_HIT_TAKEN = 12;
+const RAGE_PER_CRIT_TAKEN = 20;
+const RAGE_MAX = 100;
+/**
+ * Первый раунд — только обычные удары (1.9.61, решение владельца).
+ *
+ * Раньше бой мог начаться с ультимейта или связки навыков, и исход решался
+ * до того, как игрок вообще что-то увидел. Со второго раунда навыки доступны
+ * как обычно. Правило общее для всех — и для героев, и для монстров.
+ */
+const SKILLS_FROM_ROUND = 2;
+
+/**
+ * СУПЕР-НАВЫК (слот 3) — не раньше четвёртого раунда (решение владельца).
+ *
+ * Замер до правки: супер срабатывал в РАУНДЕ 2 в 100% боёв — то есть при
+ * первой же возможности, сразу после снятия запрета на навыки. Бой начинался
+ * с самого сильного удара, и первые раунды не значили ничего.
+ *
+ * Почему гейт именно на слоте 3: ярость-ульта в chooseAction висит на слоте 4,
+ * но активного слота 4 нет НИ У ОДНОГО из 54 героев нового ростера — там
+ * пассивка, а она из выбора действия отфильтрована. Значит фактический «супер»
+ * у всех — слот 3 (открывается на 5 уровне, самый большой процент урона,
+ * перезарядка 4). Правило общее для героев и для боссов: chooseAction один
+ * на всех.
+ */
+const SUPER_SLOT = 3;
+const SUPER_FROM_ROUND = 4;
+
+function chooseAction(attacker, options = {}, rng = Math.random) {
+  const { skillsBlocked = false, round = SKILLS_FROM_ROUND } = options;
+  if (skillsBlocked || round < SKILLS_FROM_ROUND) return { type: 'attack', skill: null };
+
+  // Пассивные навыки в выбор действия НЕ попадают: они работают весь бой
+  // множителем статов (см. applyPassives), и тратить на них ход нельзя —
+  // иначе боец «использовал бы» пассивку вместо удара (2.0.10).
+  const skills = (attacker.skills || []).filter((s) => !s?.passive);
+  const lvl = attacker.level || 1;
+  const s4 = skills.find(s => s.slot === 4);
+  const s3 = skills.find(s => s.slot === 3);
+  const s2 = skills.find(s => s.slot === 2);
+  const s1 = skills.find(s => s.slot === 1);
+
+  if (s4 && lvl >= (s4.unlockLevel || 40) && (attacker.rage || 0) >= RAGE_MAX) {
+    attacker.rage = 0;
+    const s4Type = classifySkillAction(s4, 'ultimate');
+    // Slot-4 is the rage ultimate: keep buff/support/hybrid paths, force offensive (incl. AoE) to ultimate.
+    if (s4Type === 'buff') return { type: 'buff', skill: s4 };
+    if (s4Type === 'support') return { type: 'support', skill: s4 };
+    if (s4Type === 'hybrid') return { type: 'hybrid', skill: s4 };
+    return { type: 'ultimate', skill: s4 };
+  }
+  if (!s4 && (attacker.rage || 0) >= RAGE_MAX) {
+    attacker.rage = 0;
+    return { type: 'rage_power', skill: null };
+  }
+  // 2.0.19 (решение владельца: «навыки должны срабатывать каждый раз после
+  // перезарядки»). Раньше готовый навык брался с шансом 30–40% за ход, и
+  // перезарядка почти ничего не значила: замер показал 0.98 срабатывания за
+  // бой при перезарядке в четыре хода — навык молчал целыми боями, а игрок не
+  // мог понять, почему. Теперь готов — значит применяется.
+  //
+  // ОЧЕРЁДНОСТЬ. Прежний жёсткий порядок «слот 3 → 2 → 1» на живом герое
+  // оставлял первый навык мёртвым: замер на Velvet Hellblade за 30 раундов —
+  // слот 3 сработал 13 раз, слот 2 двадцать, а слот 1 не сработал НИ РАЗУ,
+  // потому что старшие слоты перехватывали каждый ход. Прокачка первого навыка
+  // была выброшенными ресурсами. Теперь среди готовых выбирается тот, что
+  // дольше всех не применялся: очередь доходит до каждого, а порядок остаётся
+  // предсказуемым (при равенстве — старший слот).
+  //
+  // rng остаётся в сигнатуре: он нужен вызывающему коду и другим веткам, а
+  // выкидывать параметр — ломать совместимость ради экономии строки.
+  const ready = [
+    { slot: 3, skill: s3, unlock: 30, fallbackCd: 5, kind: 'power' },
+    { slot: 2, skill: s2, unlock: 20, fallbackCd: 4, kind: 'aoe' },
+    { slot: 1, skill: s1, unlock: 10, fallbackCd: 3, kind: 'power' },
+  ].filter((e) => e.skill && lvl >= (e.skill.unlockLevel || e.unlock) && (attacker.cds[e.slot] || 0) === 0
+    && !(e.slot === SUPER_SLOT && round < SUPER_FROM_ROUND));
+
+  if (ready.length) {
+    if (!attacker.skillLastUsed) attacker.skillLastUsed = {};
+    // При РАВЕНСТВЕ очереди вперёд идёт бьющий навык, и только потом
+    // поддержка (2.1.x). С переносом утилити во второй слот (лечение, щит,
+    // снятие дебаффов у каждого героя) прежний тай-брейк «старший слот»
+    // открывал бой поддержкой: в первом же ходу все навыки «ни разу не
+    // применялись», и выбор падал на утилити. В коротких боях герой так и
+    // умирал, не ударив ни разу ни одним навыком — замер на кастере DoT
+    // против мирового босса: 10 боёв, 10 применений поддержки, ноль ударных.
+    const dealsDamage = (e) => Number(e.skill?.damagePct || 0) > 0;
+    const pick = ready.reduce((best, e) => {
+      const a = attacker.skillLastUsed[e.slot] ?? -Infinity;   // ни разу — вперёд очереди
+      const b = attacker.skillLastUsed[best.slot] ?? -Infinity;
+      if (a !== b) return a < b ? e : best;
+      if (dealsDamage(e) !== dealsDamage(best)) return dealsDamage(e) ? e : best;
+      return e.slot > best.slot ? e : best;
+    }, ready[0]);
+    attacker.cds[pick.slot] = skillCooldownRounds(pick.skill, pick.fallbackCd, attacker);
+    attacker.skillLastUsed[pick.slot] = round;
+    return { type: classifySkillAction(pick.skill, pick.kind), skill: pick.skill };
+  }
+  return { type: 'attack', skill: null };
+}
+
+/**
+ * Перезарядка навыка — НЕ МЕНЬШЕ ДВУХ раундов (1.9.61, решение владельца).
+ *
+ * Навык, срабатывающий каждый раунд, перестаёт быть навыком: замер показал, что
+ * весь разрыв между легендарными танками (51% против 5% побед) держался именно
+ * на перезарядке защитного набора, а не на характеристиках. Нижняя граница
+ * убирает этот перекос в принципе, а не у отдельных героев.
+ */
+
+function skillCooldownRounds(skill, fallback = 0, caster = null) {
+  // Третий уровень укорачивает перезарядку на ход (2.0.19). При базе 4 хода это
+  // +33% к тому, как часто навык вообще случается, — прибавка, которую нельзя
+  // купить снаряжением. Нижняя граница в два раунда остаётся неприкосновенной.
+  // Седьмой уровень — ещё один ход (2.1.x): всего −2, пол в два раунда тот же.
+  const cut = (hasSkillPerk(caster, skill, SKILL_COOLDOWN_LEVEL) ? 1 : 0)
+    + (hasSkillPerk(caster, skill, SKILL_COOLDOWN2_LEVEL) ? 1 : 0);
+  const raw = Number(skill?.cooldown);
+  if (!Number.isFinite(raw) || raw < 0) return Math.max(MIN_SKILL_COOLDOWN, fallback - cut);
+  return Math.max(MIN_SKILL_COOLDOWN, Math.round(raw) - cut);
+}
+
+/**
+ * Множитель урона навыка: 300% в каталоге = ×3 к обычному удару.
+ *
+ * 2.0.19 (решение владельца: «потолка быть не должно»). Раньше значение
+ * зажималось на ×4.5, и навык с 600% в описании бил как 450% — карточка
+ * обещала одно, бой считал другое. Нижняя граница 0.1 осталась: она страхует
+ * от опечатки вроде damagePct: 0.5, из-за которой навык не наносил бы урона.
+ */
+function skillDamageMultiplier(skill, fallback, attacker = null) {
+  const rm = attacker ? skillRarityMult(attacker.rarity) : 1;
+  const rawPct = Number(skill?.damagePct);
+  if (!Number.isFinite(rawPct) || rawPct <= 0) return fallback * rm;
+  return Math.max(0.1, rawPct / 100) * rm;
+}
+
+function skillHealMultiplier(skill, fallback) {
+  const rawPct = Number(skill?.healPct);
+  if (!Number.isFinite(rawPct) || rawPct <= 0) return fallback;
+  return Math.max(0.02, Math.min(0.7, rawPct / 100));
+}
+
+function skillHasDamage(skill) {
+  return Number(skill?.damagePct || 0) > 0;
+}
+
+function skillHasHeal(skill) {
+  return Number(skill?.healPct || 0) > 0;
+}
+
+const NEGATIVE_STATUSES = new Set([
+  'dot', 'anti_heal', 'stun', 'freeze', 'silence', 'blind', 'curse', 'mark',
+  'burn', 'poison', 'slow', 'bleed', 'wither', 'expose',
+]);
+const TEAM_ALLY_RE = /ally|allies|союз|отряд|team|party|всех/i;
+
+function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
+  const behavior = resolveSkillBehavior(skill);
+  let power = skillLevelScale(skill, SKILL_STEP_HERO);
+  const duration = Math.max(1, Number(skill?.durationTurns) || 2);
+  // Усиленная защита на низком HP (Unbreakable Core): «последний рубеж» —
+  // щиты/баффы кастера сильнее, когда он уже при смерти.
+  const guardBelow = behavior.guardBelow;
+  if (guardBelow && caster.maxHp > 0) {
+    const thr = Math.max(0, Math.min(0.9, Number(guardBelow.threshold) || 0));
+    if (caster.curHp / caster.maxHp <= thr) {
+      power = Math.min(2.5, power * Math.min(2, Number(guardBelow.powerMult) || 1));
+    }
+  }
+  const liveAllies = allies.filter((f) => f.curHp > 0);
+  const text = `${skill?.name || ''} ${skill?.desc || ''}`;
+  const teamWide = behavior.teamHeal || TEAM_ALLY_RE.test(text);
+
+  // КОМАНДИР (2.1.x): его баффы уходят на ВЕСЬ отряд. Танки и саппорты вместо
+  // этого баффают себя И командира — «кормят» лидера. Прочие атакующие (не
+  // командир) баффают по обычному правилу навыка. Хил у саппортов идёт другим
+  // путём (applySupportHeal) и остаётся командным — здесь только атака/защита.
+  const commander = liveAllies.find((f) => f.isCommander)
+    || allies.find((f) => f.isCommander) || null;
+  let targets;
+  if (caster.isCommander) {
+    targets = liveAllies.length ? liveAllies : [caster];
+  } else if (isSupportRole(caster.role)) {
+    targets = commander && commander !== caster && commander.curHp > 0
+      ? [caster, commander]
+      : [caster];
+  } else if (behavior.allyTwo) {
+    // battle-arena allyTwo: два союзника с минимальным HP (щит/хил по двоим).
+    targets = [...liveAllies].sort((a, b) => (a.curHp / a.maxHp) - (b.curHp / b.maxHp)).slice(0, 2);
+  } else {
+    targets = teamWide && liveAllies.length ? liveAllies : [caster];
+  }
+
+  const applied = [];
+  // applied несёт combatantId цели: фронт вешает/снимает иконки статусов по id,
+  // а не по имени (PvP-зеркалки и одноимённые юниты).
+  const track = (entry, fighter) => {
+    applied.push({ ...entry, targetId: fighter.combatantId, targetSide: fighter.side });
+  };
+  for (const t of targets) {
+    if (behavior.buffDef || behavior.shield) {
+      applyStatusToTarget(t, 'shield', duration, round, power);
+      track({ type: 'shield', target: t.name, duration }, t);
+    }
+    if (behavior.buffAtk) {
+      applyStatusToTarget(t, 'buff', duration, round, power);
+      track({ type: 'buff', target: t.name, duration }, t);
+    }
+    if (behavior.buffCrit) {
+      applyStatusToTarget(t, 'buff_crit', duration, round, power);
+      applyStatusToTarget(t, 'buff', duration, round, Math.max(0.8, power * 0.85));
+      track({ type: 'buff_crit', target: t.name, duration }, t);
+    }
+    if (behavior.buffEvasion) {
+      applyStatusToTarget(t, 'evasion', duration, round, power);
+      track({ type: 'evasion', target: t.name, duration }, t);
+    }
+    // Ускорение (2.0.5): навыки вида «raises own SPD» / «grants SPD to allies»
+    // раньше не делали НИЧЕГО — статуса скорости в движке не было.
+    if (behavior.haste) {
+      applyStatusToTarget(t, 'haste', duration, round, power);
+      track({ type: 'haste', target: t.name, duration }, t);
+    }
+    if (behavior.regen) {
+      applyStatusToTarget(t, 'regen', duration, round, power);
+      track({ type: 'regen', target: t.name, duration }, t);
+    }
+    // battle-arena: союзные статусы — крепость (меньше входящего урона),
+    // иммунитет к контролю, вампиризм (хил от наносимого урона).
+    if (behavior.fortify) {
+      applyStatusToTarget(t, 'fortify', duration, round, power);
+      track({ type: 'fortify', target: t.name, duration }, t);
+    }
+    if (behavior.immune) {
+      applyStatusToTarget(t, 'immune', duration, round, power);
+      track({ type: 'immune', target: t.name, duration }, t);
+    }
+    if (behavior.vamp) {
+      applyStatusToTarget(t, 'vamp', duration, round, power);
+      track({ type: 'vamp', target: t.name, duration }, t);
+    }
+    if (behavior.reflect) {
+      // Шипы — бафф (НЕ негативный статус): отражение считается в pushHit
+      const refDur = Math.max(1, Math.round(Number(behavior.reflect.duration) || duration));
+      const refPow = Math.max(0.5, Math.min(2.5, Number(behavior.reflect.power) || 1));
+      applyStatusToTarget(t, 'thorns', refDur, round, refPow);
+      track({ type: 'thorns', target: t.name, duration: refDur }, t);
+    }
+    if (behavior.cleanse) {
+      t.statuses = (t.statuses || []).filter((s) => !NEGATIVE_STATUSES.has(s.type));
+      track({ type: 'cleanse', target: t.name, duration: 0 }, t);
+    }
+  }
+  if (behavior.taunt) {
+    applyStatusToTarget(caster, 'taunt', duration, round, 1);
+    track({ type: 'taunt', target: caster.name, duration }, caster);
+  }
+  // Добровольный self-debuff (Infernal Pact: ATK up ценой DEF down) — curse на
+  // кастера, а не на врага: «DEF down» в описании относится к себе.
+  if (behavior.selfCurse) {
+    applyStatusToTarget(caster, 'curse', duration, round, 1);
+    track({ type: 'curse', target: caster.name, duration }, caster);
+  }
+
+  // Debuffs from utility skills target enemies, not allies
+  const liveEnemies = (enemies || []).filter((e) => e.curHp > 0);
+  const aoeDebuff = /all\s+enem|delays?\s+all\s+enem/i.test(text) && (behavior.stun || behavior.slow || behavior.freeze);
+  if (liveEnemies.length && (behavior.slow || behavior.silence || behavior.mark || behavior.antiHeal || behavior.curse || behavior.blind || behavior.stun || behavior.freeze || behavior.bleed || behavior.wither || behavior.expose || behavior.dispel)) {
+    const foes = aoeDebuff
+      ? liveEnemies
+      : [liveEnemies.reduce((best, e) =>
+        ((e.curHp / e.maxHp) < (best.curHp / best.maxHp) ? e : best), liveEnemies[0])];
+    for (const foe of foes) {
+      if (behavior.slow) {
+        applyStatusToTarget(foe, 'slow', duration, round, power);
+        track({ type: 'slow', target: foe.name, duration }, foe);
+      }
+      if (behavior.stun) {
+        const stunDur = ccDurationTurns(Number(skill?.durationTurns) || 1, skill);
+        applyStatusToTarget(foe, 'stun', stunDur, round, 1);
+        track({ type: 'stun', target: foe.name, duration: stunDur }, foe);
+      }
+      if (behavior.freeze) {
+        // Action-gauge freeze is brief; paired slow may use the full durationTurns.
+        const freezeDur = behavior.slow
+          ? ccDurationTurns(1, skill)
+          : ccDurationTurns(Math.min(2, duration), skill);
+        applyStatusToTarget(foe, 'freeze', freezeDur, round, 1);
+        track({ type: 'freeze', target: foe.name, duration: freezeDur }, foe);
+      }
+      if (behavior.silence) {
+        const silenceDur = ccDurationTurns(duration, skill);
+        applyStatusToTarget(foe, 'silence', silenceDur, round, power);
+        track({ type: 'silence', target: foe.name, duration: silenceDur }, foe);
+      }
+      if (behavior.blind) {
+        applyStatusToTarget(foe, 'blind', Math.max(1, duration), round, power);
+        track({ type: 'blind', target: foe.name, duration: Math.max(1, duration) }, foe);
+      }
+      if (behavior.mark) {
+        applyStatusToTarget(foe, 'mark', Math.max(2, duration), round, power);
+        track({ type: 'mark', target: foe.name, duration: Math.max(2, duration) }, foe);
+      }
+      if (behavior.antiHeal) {
+        applyStatusToTarget(foe, 'anti_heal', Math.max(2, duration), round, power);
+        track({ type: 'anti_heal', target: foe.name, duration: Math.max(2, duration) }, foe);
+      }
+      if (behavior.curse) {
+        applyStatusToTarget(foe, 'curse', duration, round, power);
+        track({ type: 'curse', target: foe.name, duration }, foe);
+      }
+      // battle-arena: кровотечение, иссушение, уязвимость — утилитарные дебаффы.
+      if (behavior.bleed) {
+        applyStatusToTarget(foe, 'bleed', duration, round, power);
+        track({ type: 'bleed', target: foe.name, duration }, foe);
+      }
+      if (behavior.wither) {
+        applyStatusToTarget(foe, 'wither', Math.max(2, duration), round, power);
+        track({ type: 'wither', target: foe.name, duration: Math.max(2, duration) }, foe);
+      }
+      if (behavior.expose) {
+        applyStatusToTarget(foe, 'expose', duration, round, power);
+        track({ type: 'expose', target: foe.name, duration }, foe);
+      }
+      // battle-arena dispel: снятие ПОЛОЖИТЕЛЬНЫХ статусов с врагов (зеркало
+      // cleanse для союзников — тот оставляет только негативные).
+      if (behavior.dispel) {
+        foe.statuses = (foe.statuses || []).filter((s) => NEGATIVE_STATUSES.has(s.type));
+        track({ type: 'dispel', target: foe.name, duration: 0 }, foe);
+      }
+    }
+  }
+
+  if (!applied.length) {
+    applyStatusToTarget(caster, 'buff', duration, round, power);
+    applied.push({ type: 'buff', target: caster.name, duration });
+  }
+  return { targets, duration, power, applied };
+}
+
+function tickCooldowns(fighter) {
+  for (const k of [1, 2, 3, 4]) {
+    if (fighter.cds[k] > 0) fighter.cds[k] -= 1;
+  }
+}
+
+module.exports = {
+  RAGE_PER_ACTION,
+  RAGE_PER_HIT_TAKEN,
+  RAGE_PER_CRIT_TAKEN,
+  RAGE_MAX,
+  SKILLS_FROM_ROUND,
+  SUPER_SLOT,
+  SUPER_FROM_ROUND,
+  chooseAction,
+  skillCooldownRounds,
+  skillDamageMultiplier,
+  skillHealMultiplier,
+  skillHasDamage,
+  skillHasHeal,
+  NEGATIVE_STATUSES,
+  TEAM_ALLY_RE,
+  applyUtilityBuffEffects,
+  tickCooldowns,
+};
