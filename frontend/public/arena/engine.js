@@ -3845,7 +3845,7 @@ function stepSim(dt) {
             if (turn.beat) {
               // Пропуск/тик — короткий такт без замаха на своём юните.
               playReplayBeat(turn);
-              turnGap = turn.beat === 'skip' ? 0.6 : 0.45;
+              turnGap = turn.beat === 'skip' ? 0.45 : 0.3;
             } else {
               const isSuper = turn.actionType === 'ultimate' || (turn.events || []).some((e) => e.actionType === 'ultimate');
               // skillName берём и с самого хода, и с его событий: у составных
@@ -3870,7 +3870,7 @@ function stepSim(dt) {
             try { window.parent && window.parent !== window && window.parent.postMessage({ type: 'ba:battleEnded', winner, side: winner === 'left' ? 'A' : (winner === 'right' ? 'B' : 'draw'), round, nonce: activeReplayNonce }, '*'); } catch (_) {}
           }
         }
-      } else if (actor.st === 'idle' || actor.hp <= 0) { actor = null; turnGap = 0.35; }
+      } else if (actor.hp <= 0 || replayTurnDone(actor)) { actor = null; turnGap = 0.18; }
     } else if (!actor) {
       if (turnGap > 0) turnGap -= dt;
       else {
@@ -3935,6 +3935,22 @@ function stepSim(dt) {
 
 let last = performance.now();
 let acc = 0;
+// Темп реплея (аудит 2026-09): на ×1 раунд 3×3 шёл ~7.8 с, бой PvP (медиана
+// 17 раундов) — 1.5–2 минуты, а сессия в Telegram — пара минут. Реплей идёт
+// быстрее базово и разгоняется, когда бой затягивается. Исход не меняется —
+// всё решает лог, это только скорость показа. Свой бой арены — как был.
+function replayTempo() {
+  if (!REPLAY.on) return 1;
+  return round >= 10 ? 2.0 : round >= 6 ? 1.75 : 1.5;
+}
+// Ход в реплее окончен, когда удар отыгран (а не когда герой вернулся на
+// место) и его снаряды с событиями лога долетели: следующий начинает, пока этот
+// отходит. Раньше ждали полного возврата — +0.28 с и пауза 0.35 с на каждом
+// ходу. Снаряды ждём, чтобы HP из лога ложился по порядку, без откатов полоски.
+function replayTurnDone(u) {
+  if (u.st === 'approach' || u.st === 'attack' || u._rEvents) return false;
+  return !projectiles.some((p) => p.attacker === u && p.replayEvents);
+}
 function loop() {
   const now = performance.now();
   let dt = (now - last) / 1000; last = now;
@@ -3943,7 +3959,7 @@ function loop() {
   updateMotes(dt);
   if (hitStop > 0) { hitStop -= dt; draw(); return; }   // микро-стоп кадра
   if (!over) {
-    acc += dt * speed * timeScale;
+    acc += dt * speed * timeScale * replayTempo();
     if (acc > STEP * 6) acc = STEP * 6;   // не копим больше 6 шагов за тик — без лагов
     while (acc >= STEP) { stepSim(STEP); acc -= STEP; }
   } else { overT += dt; }
