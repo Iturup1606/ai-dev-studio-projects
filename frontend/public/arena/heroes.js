@@ -444,7 +444,7 @@ export const ROSTER = [
     abilities: [
       { id: 'sp_fang', icon: 'assets/skills/sp_fang.webp', name: 'Twin Fang', cd: 2, anim: 'attack', target: 'lowest', mult: 2.34, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'sp_pounce', icon: 'assets/skills/soulward.webp', name: 'Beast Instinct', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }, { st: 'evasion', n: 2 }] },
-      { id: 'sp_rend', icon: 'assets/skills/sp_rend.webp', name: 'Ember Rend', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.03, vfx: 'wave', onHit: [{ st: 'burn', n: 3 }, { st: 'bleed', n: 3 }] },
+      { id: 'sp_rend', icon: 'assets/skills/sp_rend.webp', name: 'Ember Rend', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.03, vfx: 'firewhirl', onHit: [{ st: 'burn', n: 3 }, { st: 'bleed', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/shadowpaw_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [79, 185, 235, 212], frameW: 400, frameH: 400 },
@@ -667,7 +667,7 @@ export const ROSTER = [
     hp: 14000, atk: 470, spd: 0.95, portrait: 'assets/card/duskthorn.webp', card: 'assets/card/duskthorn.webp',
     passive: { id: 'miasma', icon: 'assets/skills/lich_bolt.webp', name: 'Miasma', desc: '+6% extra damage to cursed enemies' },
     abilities: [
-      { id: 'dus_bolt', icon: 'assets/skills/pla_bolt.webp', name: 'Hex Bolt', cd: 2, anim: 'attack', target: 'one', mult: 2.04, vfx: 'proj' },
+      { id: 'dus_bolt', icon: 'assets/skills/pla_bolt.webp', name: 'Hex Bolt', cd: 2, anim: 'attack', target: 'one', mult: 2.04, vfx: 'proj', onHit: [{ st: 'curse', n: 2 }] },
       { id: 'dus_curse', icon: 'assets/skills/dus_blight.webp', name: 'Hexbrew', cd: 5, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
       { id: 'dus_blight', icon: 'assets/skills/lich_nova.webp', name: 'Blight Cloud', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.04, vfx: 'shards', onHit: [{ st: 'curse', n: 3 }] },
     ],

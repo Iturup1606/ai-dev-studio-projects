@@ -3614,7 +3614,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Brass Aegis", desc: "The brass shroud dulls the blows against allies." },
     },
     ba_duskthorn: {
-      1: { name: "Hex Bolt", desc: "The witch's bolt strikes short and sure." },
+      1: { name: "Hex Bolt", desc: "The witch's bolt strikes short and sure and leaves a curse." },
       2: { name: "Hexbrew", desc: "The cauldron works for the witch: hexes fall away — off the whole squad when leading." },
       3: { name: "Blight Cloud", desc: "The plague cloud curses every enemy in the line." },
       4: { name: "Miasma", desc: "Miasma strengthens blows against the poisoned and the cursed." },

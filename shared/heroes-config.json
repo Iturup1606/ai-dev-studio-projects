@@ -501,7 +501,7 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/aegisward.webp",
+          "icon": "/images/battle-arena/skills/fro_grip.webp",
           "name": "Frost Aegis",
           "desc": "Rime strips the debuffs from the empress — from the whole squad when leading.",
           "unlockLevel": 1,
@@ -5461,7 +5461,7 @@
         },
         {
           "slot": 2,
-          "icon": "/images/battle-arena/skills/starblessing.webp",
+          "icon": "/images/battle-arena/skills/cel_nova.webp",
           "name": "Astral Canopy",
           "desc": "A vault of stars washes the debuffs off the arbiter — off the whole squad when leading.",
           "unlockLevel": 1,
@@ -6318,13 +6318,15 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/dus_bolt.webp",
           "name": "Hex Bolt",
-          "desc": "The witch's bolt strikes short and sure.",
+          "desc": "The witch's bolt strikes short and sure and leaves a curse.",
           "unlockLevel": 1,
           "damagePct": 204,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
-          "behavior": {},
+          "behavior": {
+            "curseOnHit": true
+          },
           "nameKey": "heroSkill.ba_duskthorn.1.name",
           "descKey": "heroSkill.ba_duskthorn.1.desc"
         },
@@ -6346,7 +6348,7 @@
         },
         {
           "slot": 3,
-          "icon": "/images/battle-arena/skills/dus_blight.webp",
+          "icon": "/images/battle-arena/skills/dus_curse.webp",
           "name": "Blight Cloud",
           "desc": "The plague cloud curses every enemy in the line.",
           "unlockLevel": 5,
