@@ -359,7 +359,10 @@ test('/api/battle/pvp: пустая дневная энергия — 400, се�
     pvpEnergy.refill(user);
     const retry = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
     assert.equal(retry.statusCode, 200);
-    assert.equal(retry.body.result.winner, 'A');
+    // Тест про энергию и сессию, а не про исход: бой доигран до победителя.
+    // Проверка «победил A» по закреплённому seed ломалась от каждой правки
+    // баланса (2026-09-13: ульта от ярости перевернула этот бой).
+    assert.ok(['A', 'B'].includes(retry.body.result.winner), `бой доигран: ${retry.body.result.winner}`);
     assert.equal(pvpEnergy.get(user), pvpEnergy.max - 1, 'списана одна попытка');
   }, Date.UTC(2026, 5, 15, 12, 0, 0)); // полдень UTC — далеко от границы суток
 });

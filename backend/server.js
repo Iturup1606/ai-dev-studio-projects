@@ -706,6 +706,8 @@ const HERO_TEMPLATES = heroesConfig.heroes.map((h) => ({
     ...(s.behavior ? { behavior: s.behavior } : {}),
     // Стихия удара — явным полем каталога, а не из имени (battle-effects explicitFx).
     ...(s.fx ? { fx: s.fx } : {}),
+    // Цена ульты в ярости (слот 3 заряжается яростью, а не перезарядкой).
+    ...(s.rageCost ? { rageCost: s.rageCost } : {}),
     // Множитель урона навыка по редкости героя — карточка умножает на него,
     // своей копии таблицы редкостей у клиента нет.
     rarityMult: skillRarityMult(h.rarity),
@@ -774,6 +776,7 @@ function syncHeroSkillCombatStats(hero) {
       // Имя навыка — из профиля (может быть старым), поэтому стихию удара несём
       // из каталога явно: иначе визуал выводился бы из устаревшего имени.
       ...(cat.fx ? { fx: cat.fx } : {}),
+      ...(cat.rageCost ? { rageCost: cat.rageCost } : {}),
     };
   });
 }

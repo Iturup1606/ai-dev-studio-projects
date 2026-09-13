@@ -205,6 +205,19 @@ export function skillCooldownAtLevel(skill) {
   return Math.max(MIN_SKILL_COOLDOWN, base - cut);
 }
 
+// Зеркало backend/combat/skill-levels.js ultRageCost (2026-09-13): ульта героя
+// (слот 3) заряжается яростью, а не перезарядкой; перки 3 и 7 уровня снимают
+// по 10 ярости с её цены.
+export const ULT_RAGE_BASE = 100;
+export const ULT_RAGE_PERK_STEP = 10;
+export const ULT_RAGE_MIN = 60;
+export function ultRageCost(skill) {
+  const base = Math.max(ULT_RAGE_MIN, Math.round(Number(skill?.rageCost) || ULT_RAGE_BASE));
+  const lv = Math.max(0, Number(skill?.level) || 0);
+  const cut = (lv >= SKILL_COOLDOWN_LEVEL ? 1 : 0) + (lv >= SKILL_COOLDOWN2_LEVEL ? 1 : 0);
+  return Math.max(ULT_RAGE_MIN, base - ULT_RAGE_PERK_STEP * cut);
+}
+
 export function skillCombatStats(skill) {
   if (!skill) {
     return { damagePct: 0, healPct: 0, durationTurns: 0, cooldown: 0, damageCapped: false };

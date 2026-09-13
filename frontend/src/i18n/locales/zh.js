@@ -298,6 +298,7 @@ export default {
     skillLevelsTitle: '技能等级成长',
     skillLevelRow: '{n} 级',
     skillPerkCooldown: '冷却 {from} → {to}',
+    skillPerkRage: '终结技怒气 {from} → {to}',
     skillPerkSplash: '+第二目标，效果穿透',
     skillPerkThirdTarget: '+第三目标',
     skillPerkDmgBonus: '伤害 +{n}%（该技能无法触发此特效）',
@@ -2584,6 +2585,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     level: '等级 {n}',
     max: '满级',
     cd: '冷却：{turns}',
+    rage: '充能：{n} 怒气',
     upgrade: '升级',
     maxed: '技能已满级',
     locked: '英雄 {n} 级解锁',
@@ -2591,6 +2593,8 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
     close: '关闭',
     open: '技能详情',
   },
+  // Подписи слотов навыка (2026-09-13): Атака / Навык / Ульта / Талант.
+  skillSlot: { 1: '普攻', 2: '战技', 3: '终结技', 4: '天赋' },
   skillTax: {
     type: { active: '主动', passive: '被动' },
     school: {

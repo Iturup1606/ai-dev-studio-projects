@@ -74,7 +74,7 @@ export default function SkillInfoModal({
             {cd && <p className="skill-modal__cd">{cd}</p>}
             <ul className="skill-modal__tags">
               <li className={`skill-modal__tag skill-modal__tag--${tax.type}`}>
-                <span aria-hidden>{tax.type === 'passive' ? '♾' : '⚡'}</span>{t(`skillTax.type.${tax.type}`)}
+                <span aria-hidden>{tax.type === 'passive' ? '♾' : '⚡'}</span>{t(`skillSlot.${skill.passive ? 4 : skill.slot}`)}
               </li>
               <li className={`skill-modal__tag skill-modal__tag--${tax.school}`}>
                 <span aria-hidden>{SCHOOL_ICON[tax.school] || '•'}</span>{t(`skillTax.school.${tax.school}`)}

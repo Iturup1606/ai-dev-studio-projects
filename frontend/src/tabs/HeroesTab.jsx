@@ -254,6 +254,7 @@ export function CodexDetail({ hero, onClose, owned = true }) {
               <SkillIcon skill={s} locked={s.unlockLevel > 1} size="md" className="cdx-sdesc-icon-wrap" />
               <div>
                 <p className="cdx-sdesc-name">
+                  <span className="cdx-sdesc-slot">{t(`skillSlot.${s.passive ? 4 : s.slot}`)}</span>
                   {heroSkillText(s, 'name', t)}
                   {s.unlockLevel>1 && <span className="cdx-unlock"> {t('heroes.unlockLevelShort', { n: s.unlockLevel })}</span>}
                   {!s.passive && (
@@ -584,7 +585,7 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
                 {cd && <span className="skill-row__cd">{cd}</span>}
               </span>
               <span className="skill-tax">
-                <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillTax.type.${tax.type}`)}</span>
+                <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillSlot.${s.passive ? 4 : s.slot}`)}</span>
                 <span className={`skill-tax__badge skill-tax__badge--school skill-tax__badge--${tax.school}`}>{t(`skillTax.school.${tax.school}`)}</span>
                 <span className="skill-tax__badge skill-tax__badge--target">{t(`skillTax.target.${tax.target}`)}</span>
               </span>

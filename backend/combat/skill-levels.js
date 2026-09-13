@@ -99,6 +99,23 @@ function deadPerkCount(skill) {
   if (lv >= SKILL_SPLASH2_LEVEL && area) n += 1;
   return n;
 }
+/**
+ * УЛЬТА ОТ ЯРОСТИ (2026-09-13, структура «Атака / Навык / Ульта / Талант» по
+ * заказу владельца, как в Honkai: Star Rail, AFK и Hero Wars). Ульта героя
+ * (слот 3) больше не ждёт перезарядку — она срабатывает, когда ярость дошла до
+ * её цены. Цена — поле rageCost каталога (по умолчанию 100; сильнейшие массовые
+ * ульты дороже); перки 3 и 7 уровня вместо «КД −1» снимают по 10 ярости.
+ * Зеркало на клиенте: frontend/src/utils/skillStats.js ultRageCost.
+ */
+const ULT_RAGE_BASE = 100;
+const ULT_RAGE_PERK_STEP = 10;
+const ULT_RAGE_MIN = 60;
+function ultRageCost(skill) {
+  const base = Math.max(ULT_RAGE_MIN, Math.round(Number(skill?.rageCost) || ULT_RAGE_BASE));
+  const lv = Number(skill?.level) || 0;
+  const cut = (lv >= SKILL_COOLDOWN_LEVEL ? 1 : 0) + (lv >= SKILL_COOLDOWN2_LEVEL ? 1 : 0);
+  return Math.max(ULT_RAGE_MIN, base - ULT_RAGE_PERK_STEP * cut);
+}
 function deadPerkDamageMult(fighter, skill) {
   if (String(fighter?.unitType || '') === 'monster' || fighter?.isBoss) return 1;
   return 1 + DEAD_PERK_DAMAGE_BONUS * deadPerkCount(skill);
@@ -198,4 +215,8 @@ module.exports = {
   CC_DURATION_CAP,
   ccDurationTurns,
   MIN_SKILL_COOLDOWN,
+  ULT_RAGE_BASE,
+  ULT_RAGE_PERK_STEP,
+  ULT_RAGE_MIN,
+  ultRageCost,
 };

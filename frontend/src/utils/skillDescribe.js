@@ -21,6 +21,7 @@ import {
   skillCcChips,
   skillBuffChips,
   skillCooldownAtLevel,
+  ultRageCost,
   skillLevelScale,
   skillDeadPerkCount,
   SKILL_MAX_LEVEL,
@@ -199,6 +200,8 @@ export function describeSkill(skill, { t, locale = 'ru', role } = {}) {
 /** Перезарядка для шапки окна: «КД: 4 хода». Пассивка — null. */
 export function describeCooldown(skill, { t, locale = 'ru' } = {}) {
   if (!skill || skill.passive) return null;
+  // Ульта (слот 3) заряжается яростью — вместо КД её цена в ярости.
+  if (Number(skill.slot) === 3) return t('skillModal.rage', { n: ultRageCost(skill) });
   return t('skillModal.cd', { turns: turns(t, locale, skillCooldownAtLevel(skill)) });
 }
 
@@ -214,6 +217,11 @@ export function describeNextPerk(skill, { t } = {}) {
   const at = (l) => ({ ...skill, level: l });
   if (skillDeadPerkCount(at(next)) > skillDeadPerkCount(at(lv))) {
     return t('heroes.skillPerkDmgBonus', { n: Math.round(DEAD_PERK_DAMAGE_BONUS * 100) });
+  }
+  if ((next === SKILL_COOLDOWN_LEVEL || next === SKILL_COOLDOWN2_LEVEL) && Number(skill.slot) === 3) {
+    const from = ultRageCost(at(lv));
+    const to = ultRageCost(at(next));
+    return to < from ? t('heroes.skillPerkRage', { from, to }) : null;
   }
   if (next === SKILL_COOLDOWN_LEVEL || next === SKILL_COOLDOWN2_LEVEL) {
     const from = skillCooldownAtLevel(at(lv));

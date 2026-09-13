@@ -302,6 +302,7 @@ export default {
     skillLevelsTitle: 'Рост навыка по уровням',
     skillLevelRow: 'Ур. {n}',
     skillPerkCooldown: 'КД {from} → {to}',
+    skillPerkRage: 'Ярость на ульту {from} → {to}',
     skillPerkSplash: '+вторая цель, пробитие эффектов',
     skillPerkThirdTarget: '+третья цель',
     skillPerkDmgBonus: '+{n}% урона (перку некуда сработать)',
@@ -2597,6 +2598,7 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     level: 'Ур. {n}',
     max: 'МАКС',
     cd: 'КД: {turns}',
+    rage: 'Заряд: {n} ярости',
     upgrade: 'Улучшить',
     maxed: 'Навык прокачан до максимума',
     locked: 'Откроется на {n} уровне героя',
@@ -2604,6 +2606,8 @@ toggle: 'Режим правки', copy: 'Скопировать координ�
     close: 'Закрыть',
     open: 'Подробнее о навыке',
   },
+  // Подписи слотов навыка (2026-09-13): Атака / Навык / Ульта / Талант.
+  skillSlot: { 1: 'Атака', 2: 'Навык', 3: 'Ульта', 4: 'Талант' },
   skillTax: {
     type: { active: 'Активный', passive: 'Пассивный' },
     school: {

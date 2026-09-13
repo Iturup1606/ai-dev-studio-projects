@@ -109,7 +109,8 @@
           "descKey": "heroSkill.velvet_hellblade.3.desc",
           "fx": {
             "groundFx": "physical"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -230,7 +231,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -263,7 +264,8 @@
             "groundFx": "arcane",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 140
         },
         {
           "slot": 4,
@@ -378,7 +380,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true
@@ -411,7 +413,8 @@
             "groundFx": "arcane",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -535,7 +538,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -567,7 +570,8 @@
             "groundFx": "ice",
             "status": "slow",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -724,7 +728,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -849,7 +854,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true
@@ -880,7 +885,8 @@
           "descKey": "heroSkill.infernal_war_god.3.desc",
           "fx": {
             "groundFx": "fire"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -1003,7 +1009,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -1034,7 +1040,8 @@
           "descKey": "heroSkill.chronarch_of_the_void.3.desc",
           "fx": {
             "groundFx": "lightning"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -1191,7 +1198,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -1312,7 +1320,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 3,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "cleanse": true
@@ -1345,7 +1353,8 @@
             "groundFx": "earth",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -1449,7 +1458,7 @@
           "damagePct": 212,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "preferLowHp": true,
             "stun": true
@@ -1469,7 +1478,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true
@@ -1499,7 +1508,8 @@
           "descKey": "heroSkill.ba_reaper.3.desc",
           "fx": {
             "groundFx": "wind"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -1620,7 +1630,7 @@
           "damagePct": 0,
           "healPct": 9,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "teamHeal": true,
             "regen": true
@@ -1651,7 +1661,8 @@
           "descKey": "heroSkill.ba_sovereign.3.desc",
           "fx": {
             "groundFx": "arcane"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -1805,7 +1816,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 120
         },
         {
           "slot": 4,
@@ -1926,7 +1938,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -1957,7 +1969,8 @@
           "descKey": "heroSkill.ba_crusher.3.desc",
           "fx": {
             "groundFx": "earth"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2078,7 +2091,7 @@
           "damagePct": 0,
           "healPct": 22,
           "durationTurns": 3,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "teamHeal": true,
             "regen": true
@@ -2111,7 +2124,8 @@
             "groundFx": "holy",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2234,7 +2248,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true,
@@ -2268,7 +2282,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2392,7 +2407,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true
@@ -2420,7 +2435,8 @@
             "groundFx": "arcane",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2524,7 +2540,7 @@
           "damagePct": 212,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -2545,7 +2561,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true
@@ -2576,7 +2592,8 @@
             "groundFx": "lightning",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2699,7 +2716,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true
@@ -2730,7 +2747,8 @@
           "descKey": "heroSkill.ba_blade.3.desc",
           "fx": {
             "groundFx": "lightning"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2851,7 +2869,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -2884,7 +2902,8 @@
             "groundFx": "ice",
             "status": "freeze",
             "duration": 1
-          }
+          },
+          "rageCost": 140
         },
         {
           "slot": 4,
@@ -3008,7 +3027,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -3033,7 +3052,8 @@
             "curseOnHit": true
           },
           "nameKey": "heroSkill.ba_lich.3.name",
-          "descKey": "heroSkill.ba_lich.3.desc"
+          "descKey": "heroSkill.ba_lich.3.desc",
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -3158,7 +3178,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -3191,7 +3211,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -3317,7 +3338,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -3344,7 +3365,8 @@
             "wither": true
           },
           "nameKey": "heroSkill.ba_plague.3.name",
-          "descKey": "heroSkill.ba_plague.3.desc"
+          "descKey": "heroSkill.ba_plague.3.desc",
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -3468,7 +3490,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true
@@ -3496,7 +3518,8 @@
             "groundFx": "arcane",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -3648,7 +3671,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -3772,7 +3796,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true
@@ -3800,7 +3824,8 @@
             "wither": true
           },
           "nameKey": "heroSkill.ba_arachnid.3.name",
-          "descKey": "heroSkill.ba_arachnid.3.desc"
+          "descKey": "heroSkill.ba_arachnid.3.desc",
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -3924,7 +3949,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -3955,7 +3980,8 @@
           "descKey": "heroSkill.ba_frostclaw.3.desc",
           "fx": {
             "groundFx": "ice"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -4059,7 +4085,7 @@
           "damagePct": 179,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -4080,7 +4106,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -4116,7 +4142,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -4220,7 +4247,7 @@
           "damagePct": 173,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "silence": true
           },
@@ -4239,7 +4266,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -4269,7 +4296,8 @@
             "groundFx": "arcane",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -4390,7 +4418,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true
@@ -4423,7 +4451,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -4527,7 +4556,7 @@
           "damagePct": 110,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -4546,7 +4575,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -4579,7 +4608,8 @@
             "groundFx": "holy",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -4702,7 +4732,7 @@
           "damagePct": 0,
           "healPct": 16,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "teamHeal": true,
             "regen": true
@@ -4733,7 +4763,8 @@
           "descKey": "heroSkill.ba_lunara.3.desc",
           "fx": {
             "groundFx": "fire"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -4837,7 +4868,7 @@
           "damagePct": 120,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -4856,7 +4887,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -4889,7 +4920,8 @@
             "groundFx": "earth",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5012,7 +5044,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true
@@ -5045,7 +5077,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5149,7 +5182,7 @@
           "damagePct": 120,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -5170,7 +5203,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -5198,7 +5231,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5321,7 +5355,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "buffEvasion": true
@@ -5352,7 +5386,8 @@
           "descKey": "heroSkill.ba_voidreaper.3.desc",
           "fx": {
             "groundFx": "arcane"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5456,7 +5491,7 @@
           "damagePct": 130,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -5503,7 +5538,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5627,7 +5663,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -5655,7 +5691,8 @@
             "bleed": true
           },
           "nameKey": "heroSkill.ba_grimhorn.3.name",
-          "descKey": "heroSkill.ba_grimhorn.3.desc"
+          "descKey": "heroSkill.ba_grimhorn.3.desc",
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5780,7 +5817,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -5807,7 +5844,8 @@
             "groundFx": "holy",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5930,7 +5968,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffCrit": true,
             "cleanse": true
@@ -5961,7 +5999,8 @@
           "descKey": "heroSkill.ba_silverwind.3.desc",
           "fx": {
             "groundFx": "wind"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -6065,7 +6104,7 @@
           "damagePct": 110,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -6118,7 +6157,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -6243,7 +6283,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "regen": true,
             "cleanse": true
@@ -6274,7 +6314,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -6378,7 +6419,7 @@
           "damagePct": 140,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "preferLowHp": true,
             "stun": true
@@ -6429,7 +6470,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -6533,7 +6575,7 @@
           "damagePct": 115,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -6554,7 +6596,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -6587,7 +6629,8 @@
             "groundFx": "arcane",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -6710,7 +6753,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -6742,7 +6785,8 @@
             "groundFx": "poison",
             "status": "poison",
             "duration": 3
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -6846,7 +6890,7 @@
           "damagePct": 203,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -6865,7 +6909,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true
@@ -6898,7 +6942,8 @@
             "groundFx": "ice",
             "status": "freeze",
             "duration": 1
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -7022,7 +7067,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -7051,7 +7096,8 @@
           "descKey": "heroSkill.ba_stonehoof.3.desc",
           "fx": {
             "groundFx": "earth"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -7176,7 +7222,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -7206,7 +7252,8 @@
           "descKey": "heroSkill.ba_dustcobra.3.desc",
           "fx": {
             "groundFx": "arcane"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -7329,7 +7376,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true
@@ -7358,7 +7405,8 @@
           "descKey": "heroSkill.ba_briarback.3.desc",
           "fx": {
             "groundFx": "earth"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -7462,7 +7510,7 @@
           "damagePct": 115,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 2,
+          "cooldown": 3,
           "behavior": {
             "stun": true
           },
@@ -7483,7 +7531,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "shield": true,
             "taunt": true
@@ -7516,7 +7564,8 @@
             "groundFx": "earth",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -7636,7 +7685,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 4,
           "behavior": {
             "buffAtk": true,
             "cleanse": true
@@ -7672,7 +7721,8 @@
             "groundFx": "fire",
             "status": "burn",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -7796,7 +7846,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -7829,7 +7879,8 @@
             "groundFx": "arcane",
             "status": "stun",
             "duration": 2
-          }
+          },
+          "rageCost": 120
         },
         {
           "slot": 4,
@@ -7952,7 +8003,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 5,
+          "cooldown": 3,
           "behavior": {
             "cleanse": true
           },
@@ -7977,7 +8028,8 @@
           "descKey": "heroSkill.ba_chaos.3.desc",
           "fx": {
             "groundFx": "physical"
-          }
+          },
+          "rageCost": 120
         },
         {
           "slot": 4,
@@ -8135,7 +8187,8 @@
             "groundFx": "heal",
             "status": "regen",
             "duration": 2
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -8290,7 +8343,8 @@
           "descKey": "heroSkill.ba_gaia.3.desc",
           "fx": {
             "groundFx": "heal"
-          }
+          },
+          "rageCost": 100
         },
         {
           "slot": 4,

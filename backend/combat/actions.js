@@ -5,13 +5,54 @@
  */
 const { isSupportRole } = require('../commander');
 const { classifySkillAction, resolveSkillBehavior, hasCatalogBehavior } = require('../skill-behavior');
-const { hasSkillPerk, SKILL_COOLDOWN_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_STEP_HERO, skillLevelScale, ccDurationTurns, MIN_SKILL_COOLDOWN, skillRarityMult } = require('./skill-levels');
+const { hasSkillPerk, SKILL_COOLDOWN_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_STEP_HERO, skillLevelScale, ccDurationTurns, MIN_SKILL_COOLDOWN, skillRarityMult, ultRageCost } = require('./skill-levels');
 const { applyStatusToTarget, isSkipControlled } = require('./statuses');
 
 const RAGE_PER_ACTION = 16;
 const RAGE_PER_HIT_TAKEN = 12;
 const RAGE_PER_CRIT_TAKEN = 20;
 const RAGE_MAX = 100;
+/**
+ * Ярость ГЕРОЯ (2026-09-13, ульта от ярости). Плоские «+12 за удар» заряжали
+ * ульту танка под ударами за два раунда, а мага в тылу — за шесть. Поэтому у
+ * героев ярость идёт от своего хода, от ПОТЕРЯННОГО здоровья (1 ярость за 1%,
+ * от 1 до 15 за удар) и за добивание. Монстры и боссы копят по-старому: на это
+ * откалиброваны мировой и ежедневный боссы.
+ */
+const RAGE_PER_ACTION_HERO = 20;
+const RAGE_PER_KILL_HERO = 10;
+const RAGE_HIT_PCT_MAX = 15;
+
+function isHeroUnit(f) {
+  return !!f && String(f.unitType || '') !== 'monster' && !f.isBoss;
+}
+
+/** Ульта героя, которая заряжается яростью (слот 3, открыта уровнем), иначе null. */
+function heroUltSkill(f) {
+  if (!isHeroUnit(f)) return null;
+  const skills = (f.skills || []).filter((s) => !s?.passive);
+  if (skills.some((s) => s.slot === 4)) return null; // активный слот 4 — своя ярость-ульта
+  const s3 = skills.find((s) => s.slot === 3);
+  return s3 && (f.level || 1) >= (s3.unlockLevel || 30) ? s3 : null;
+}
+
+/** Потолок ярости: у героя — не ниже цены его ульты. */
+function rageCapOf(f) {
+  const ult = heroUltSkill(f);
+  return ult ? Math.max(RAGE_MAX, ultRageCost(ult)) : RAGE_MAX;
+}
+
+/** Ярость за полученный удар: героям — по доле потерянного здоровья. */
+function rageFromHit(target, dmg, isCrit) {
+  if (!isHeroUnit(target)) return isCrit ? RAGE_PER_CRIT_TAKEN : RAGE_PER_HIT_TAKEN;
+  const pct = target.maxHp > 0 ? (Math.max(0, Number(dmg) || 0) / target.maxHp) * 100 : 0;
+  return Math.max(1, Math.min(RAGE_HIT_PCT_MAX, Math.round(pct)));
+}
+
+/** Ярость за свой ход. */
+function rageForAction(f) {
+  return isHeroUnit(f) ? RAGE_PER_ACTION_HERO : RAGE_PER_ACTION;
+}
 /**
  * Первый раунд — только обычные удары (1.9.61, решение владельца).
  *
@@ -66,8 +107,21 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
   // вытесняя готовый навык (в 58% — ульту), хотя сам удар вдвое слабее навыка.
   // Ярость при этом не сгорает — ждёт хода без готовых навыков. У монстров и
   // боссов порядок прежний: на него откалиброваны мировой и ежедневный боссы.
-  const rageReady = !s4 && (attacker.rage || 0) >= RAGE_MAX;
   const rageFirst = String(attacker.unitType || '') === 'monster' || !!attacker.isBoss;
+  // УЛЬТА ОТ ЯРОСТИ (2026-09-13): у героя слот 3 срабатывает, когда ярость дошла
+  // до его цены, — первой в ходу, но не раньше SUPER_FROM_ROUND. Ульта-поддержка,
+  // от которой сейчас нет пользы, ждёт: ярость не сгорает. Тип действия — тот же,
+  // что давала очередь навыков (удар по всем, двойной удар и перки работают как
+  // прежде); в логе удары помечаются как ульта (rageUlt → pushHit).
+  const ult = heroUltSkill(attacker);
+  if (ult && round >= SUPER_FROM_ROUND && (attacker.rage || 0) >= ultRageCost(ult)
+    && (typeof options.isUseful !== 'function' || options.isUseful(ult))) {
+    attacker.rage = 0;
+    if (!attacker.skillLastUsed) attacker.skillLastUsed = {};
+    attacker.skillLastUsed[3] = round;
+    return { type: classifySkillAction(ult, 'power'), skill: ult, rageUlt: true };
+  }
+  const rageReady = !s4 && !ult && (attacker.rage || 0) >= RAGE_MAX;
   if (rageReady && rageFirst) {
     attacker.rage = 0;
     return { type: 'rage_power', skill: null };
@@ -94,6 +148,8 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
     { slot: 1, skill: s1, unlock: 10, fallbackCd: 3, kind: 'power' },
   ].filter((e) => e.skill && lvl >= (e.skill.unlockLevel || e.unlock) && (attacker.cds[e.slot] || 0) === 0
     && !(e.slot === SUPER_SLOT && round < SUPER_FROM_ROUND)
+    // Ульта героя живёт на ярости, а не в очереди перезарядок.
+    && !(ult && e.skill === ult)
     // Пункт 2 плана: бесполезный сейчас навык поддержки пропускаем, не тратя
     // перезарядку (skillWouldHelp). Только у героев — у монстров и боссов как было.
     && (rageFirst || typeof options.isUseful !== 'function' || options.isUseful(e.skill)));
@@ -477,6 +533,14 @@ function utilityDebuffIsAoe(skill, behavior = resolveSkillBehavior(skill)) {
 module.exports = {
   utilityTargetScope,
   utilityDebuffIsAoe,
+  isHeroUnit,
+  heroUltSkill,
+  rageCapOf,
+  rageFromHit,
+  rageForAction,
+  RAGE_PER_ACTION_HERO,
+  RAGE_PER_KILL_HERO,
+  RAGE_HIT_PCT_MAX,
   utilityTargets,
   skillWouldHelp,
   RAGE_PER_ACTION,

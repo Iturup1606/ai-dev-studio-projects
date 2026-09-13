@@ -1930,7 +1930,9 @@ describe('combat v2 mechanics', () => {
       desc: 'Heavy melee that cleaves a second foe.',
       damagePct: 148,
       healPct: 0,
-      slot: 3,
+      // Слот 1: с 2026-09-13 слот 3 у героя — ульта от ярости, а не навык на
+      // перезарядке; тест проверяет рикошет, а не ульту.
+      slot: 1,
       unlockLevel: 1,
       cooldown: 1,
       behavior: { splash: true },

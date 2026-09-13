@@ -298,6 +298,7 @@ export default {
     skillLevelsTitle: 'Skill growth by level',
     skillLevelRow: 'Lv. {n}',
     skillPerkCooldown: 'CD {from} → {to}',
+    skillPerkRage: 'Ultimate rage {from} → {to}',
     skillPerkSplash: '+second target, effect pierce',
     skillPerkThirdTarget: '+third target',
     skillPerkDmgBonus: '+{n}% damage (perk has no effect here)',
@@ -2586,6 +2587,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     level: 'Lv. {n}',
     max: 'MAX',
     cd: 'CD: {turns}',
+    rage: 'Charge: {n} rage',
     upgrade: 'Upgrade',
     maxed: 'Skill is at max level',
     locked: 'Unlocks at hero level {n}',
@@ -2593,6 +2595,8 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     close: 'Close',
     open: 'Skill details',
   },
+  // Подписи слотов навыка (2026-09-13): Атака / Навык / Ульта / Талант.
+  skillSlot: { 1: 'Attack', 2: 'Skill', 3: 'Ultimate', 4: 'Talent' },
   skillTax: {
     type: { active: 'Active', passive: 'Passive' },
     school: {

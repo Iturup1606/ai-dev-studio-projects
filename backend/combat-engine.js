@@ -140,6 +140,11 @@ const {
   applyUtilityBuffEffects,
   skillWouldHelp,
   tickCooldowns,
+  isHeroUnit,
+  rageCapOf,
+  rageFromHit,
+  rageForAction,
+  RAGE_PER_KILL_HERO,
 } = require('./combat/actions');
 
 /**
@@ -839,8 +844,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     tryAbyssalDominion(target);
     // Пассивка soulward: гибель цели лечит живую команду ЕЁ стороны.
     if (target.curHp <= 0) noteFighterDeath(target);
+    // Добивание заряжает ульту героя (ульта от ярости, 2026-09-13).
+    if (target.curHp <= 0 && isHeroUnit(attacker)) {
+      attacker.rage = Math.min(rageCapOf(attacker), (attacker.rage || 0) + RAGE_PER_KILL_HERO);
+    }
 
-    target.rage = Math.min(RAGE_MAX, (target.rage || 0) + (isCrit ? RAGE_PER_CRIT_TAKEN : RAGE_PER_HIT_TAKEN));
+    target.rage = Math.min(rageCapOf(target), (target.rage || 0) + rageFromHit(target, dmg, isCrit));
 
     const lifestealPct = (attacker.lifestealPct || 0)
       + (attacker.equipSpecials?.lifesteal || 0) // вампиризм с роллов экипировки
@@ -1047,8 +1056,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       damage: dmg, targetHpLeft: target.curHp,
       kind: isCrit ? 'crit' : kind, skillName: skillName || null,
       skillNameKey: skill?.nameKey || null,
-      actionType: actionType || kind,
-      isUltimate: kind === 'ultimate' || undefined, // крит ульты не должен терять кинематику
+      actionType: (attacker.ultSkillName && skillName === attacker.ultSkillName) ? 'ultimate' : (actionType || kind),
+      // крит ульты не должен терять кинематику; ульта от ярости — тоже ульта
+      isUltimate: kind === 'ultimate' || (attacker.ultSkillName && skillName === attacker.ultSkillName) || undefined,
       isCounter: counterMult > 1,
       // Ответ на уклонение (counterOnDodge). Без этого поля контратаки шли, но
       // в логе были неотличимы от обычных ударов.
@@ -1535,7 +1545,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // нет пользы (нечего очищать, все здоровы, щит ещё висит), ИИ не тратит.
     const isUseful = (skill) => skillWouldHelp(fighter, allies, skill, round);
     const action = chooseAction(fighter, { skillsBlocked, round, isUseful }, rng);
-    fighter.rage = Math.min(RAGE_MAX, (fighter.rage || 0) + RAGE_PER_ACTION);
+    fighter.rage = Math.min(rageCapOf(fighter), (fighter.rage || 0) + rageForAction(fighter));
+    // Удары ульты, сработавшей от ярости, помечаются в логе как ульта (баннер реплея).
+    fighter.ultSkillName = action.rageUlt ? (action.skill?.name || null) : null;
     const base = baseDamage(fighter);
 
     /**
