@@ -274,6 +274,10 @@ const PVP_SHIELD_POOL_MULT = 1.5;
 // Доля 50% и потолок 20% HP — как у пассивки aegisgen.
 const OVERHEAL_SHIELD_SHARE = 0.5;
 const OVERHEAL_SHIELD_CAP = 0.20;
+// Шанс «Доп. удара» = скорость атаки × 2 (решение владельца 13.09): даже с
+// полным ударом вложение «+10% скорости» оставалось в шуме (+0.6±0.9 п.п.).
+// Шанс сверх 100% не сгорает — усиливает сам доп. удар (как крит сверх 100%).
+const ATTACK_SPEED_CHANCE_MULT = 2;
 // Раунд, с которого начинается sudden death. Та же точка, что была при
 // пределе 24 (maxRounds − 4 = 20): темп обычных боёв не меняется.
 // Точка добивания сдвинута вместе с пределом (та же дистанция в 10 раундов до
@@ -2068,11 +2072,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // при половине «+10% скорости» давали ~+1% урона, замер −0.1±0.5 п.п.).
     function maybeAttackSpeedHit() {
       const atkSpdSkill = fighter.equipSpecials?.attackSpeed || 0;
-      if (!(atkSpdSkill > 0) || fighter.curHp <= 0 || rng() >= atkSpdSkill) return;
+      const pSkill = ATTACK_SPEED_CHANCE_MULT * atkSpdSkill;
+      if (!(atkSpdSkill > 0) || fighter.curHp <= 0 || rng() >= Math.min(1, pSkill)) return;
       const live3 = enemies.filter((e) => e.curHp > 0);
       if (!live3.length) return;
       const tgt3 = pickTarget(fighter, live3, focus, rng, round);
-      const extra3 = resolveHit(fighter, base, rng, round);
+      const extra3 = resolveHit(fighter, base * Math.max(1, pSkill), rng, round);
       pushHit(fighter, tgt3, extra3.damage, extra3.isCrit, 'attack', 'Доп. удар', 'attack', null);
     }
 
@@ -2246,12 +2251,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const atkSpd = fighter.equipSpecials?.attackSpeed || 0;
     // fighter.curHp: шипы могли убить самого бойца его же ударом — мёртвый
     // «Доп. удар» не наносит. Проверка после rng(), чтобы поток сида не сдвигать.
-    if (atkSpd > 0 && rng() < atkSpd && tgt.curHp > 0 && fighter.curHp > 0) {
+    const pAtk = ATTACK_SPEED_CHANCE_MULT * atkSpd;
+    if (atkSpd > 0 && rng() < Math.min(1, pAtk) && tgt.curHp > 0 && fighter.curHp > 0) {
       const live2 = enemies.filter(e => e.curHp > 0);
       if (live2.length) {
         const tgt2 = pickTarget(fighter, live2, focus, rng, round);
         // Полный базовый удар, как после навыка (13.09).
-        const extra = resolveHit(fighter, base, rng, round);
+        const extra = resolveHit(fighter, base * Math.max(1, pAtk), rng, round);
         pushHit(fighter, tgt2, extra.damage, extra.isCrit, 'attack', 'Доп. удар', 'attack', null);
       }
     }

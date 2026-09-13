@@ -28,6 +28,31 @@ describe('«Доп. удар» от скорости атаки — полный
   });
 });
 
+describe('«Доп. удар»: шанс = скорость атаки × 2, избыток — в силу удара', () => {
+  const run = (attackSpeed) => {
+    const a = [{ name: 'Fast', playerHero: true, role: 'cavalry', level: 20,
+      stats: { str: 300, int: 10, sta: 200, agi: 90, acc: 60 }, maxHp: 50000, skills: [], equipSpecials: { attackSpeed } }];
+    const b = [{ name: 'Dummy', role: 'tank', level: 20, stats: { str: 1, int: 1, sta: 500, agi: 1, acc: 1 }, maxHp: 5e7, skills: [] }];
+    const extra = []; const plain = [];
+    for (let i = 0; i < 30; i += 1) {
+      const r = simulateBattle(a, b, null, { seed: `as2-${i}`, maxRounds: 10 });
+      for (const e of r.log) if (e.attacker === 'Fast' && e.damage > 0) (e.skillName === 'Доп. удар' ? extra : plain).push(e.damage);
+    }
+    const avg = (x) => x.reduce((s, v) => s + v, 0) / Math.max(1, x.length);
+    return { rate: extra.length / Math.max(1, plain.length), ratio: avg(extra) / avg(plain) };
+  };
+  it('скорость 0.2 → доп. удар примерно в 40% атак', () => {
+    const { rate } = run(0.2);
+    assert.ok(rate > 0.3 && rate < 0.5, `доля доп. ударов ${rate.toFixed(2)}`);
+  });
+  it('скорость 0.75 → шанс 150%: удар каждый раз и в полтора раза сильнее', () => {
+    const { rate, ratio } = run(0.75);
+    // Не 100%: среди «обычных» ударов есть и «Прорыв ярости» без доп. удара.
+    assert.ok(rate > 0.85, `доля доп. ударов ${rate.toFixed(2)}`);
+    assert.ok(ratio > 1.3, `доп. удар ×${ratio.toFixed(2)} от атаки`);
+  });
+});
+
 describe('перелечение героя игрока уходит в щит', () => {
   it('лекарь с запасом лечения даёт щит (shieldGain в логе), и щит потом гасит удар', () => {
     const tpl = heroesConfig.heroes.find((h) => h.heroId === 'ba_aeon');

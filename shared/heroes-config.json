@@ -4227,7 +4227,7 @@
           "damagePct": 173,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 4,
           "behavior": {
             "silence": true
           },
@@ -4277,7 +4277,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 80
+          "rageCost": 90
         },
         {
           "slot": 4,
@@ -6103,7 +6103,7 @@
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 3,
+          "cooldown": 4,
           "behavior": {
             "teamHeal": true,
             "shield": true,
@@ -6124,7 +6124,7 @@
           "desc": "The sanctuary heals the whole squad and leaves it regenerating.",
           "unlockLevel": 5,
           "damagePct": 0,
-          "healPct": 12,
+          "healPct": 8,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
