@@ -97,7 +97,11 @@ function registerDailyBossRoutes(app, deps) {
     // Детерминированный seed (requestId) — бой воспроизводим при retry и
     // аудируем по хэшу лога (как fort/boss/war).
     const seed = `daily_boss_${st.date}_${userId}_${requestId || now}`;
-    const result = simulateBattle(built.team, bossTeam, null, { seed, maxRounds: BOSS_BATTLE_ROUNDS });
+    // Сила и запас HP босса — по пробному бою ЭТОГО отряда (решение владельца
+    // 13.09, DAILY_BOSS_PACE): босс от сырых статов не видел вещей, крита и
+    // защиты, и средний/тяжёлый тир побеждал в 96–100% боёв за 2–3 раунда.
+    const fightTeam = dailyBoss.calibrateDailyBossTeam(built.team, bossTeam, { seed, simulate: simulateBattle });
+    const result = simulateBattle(built.team, fightTeam, null, { seed, maxRounds: BOSS_BATTLE_ROUNDS });
     const won = result.winner === 'A';
     const battleLogHash = hashBattleLog(result);
     applyBattleDmg(user, built.heroUids, 0.5, { won });

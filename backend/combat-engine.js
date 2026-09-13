@@ -265,6 +265,15 @@ const ELIMINATION_MAX_ROUNDS = 44;
 // лечение затухает до нуля, кап удара растёт; редкий бой, доживший до 50-го,
 // решается долей HP → нанесённым уроном → жребием по сиду (итог боя ниже).
 const PVP_MAX_ROUNDS = 50;
+// Щит-запас героя на арене (решение владельца 13.09 после аудита): в единицах
+// урона арены щит стал честным, как лечение, но щитовые герои потеряли 4–5 п.п.,
+// танки 3–4. Множитель возвращает щиту долю в арене, не ломая единиц.
+const PVP_SHIELD_POOL_MULT = 1.5;
+// Перелечение героя игрока уходит в щит-запас (решение владельца 13.09): лечение
+// теряло 25–98% в перелечении, и множитель лечения был мёртвым вложением.
+// Доля 50% и потолок 20% HP — как у пассивки aegisgen.
+const OVERHEAL_SHIELD_SHARE = 0.5;
+const OVERHEAL_SHIELD_CAP = 0.20;
 // Раунд, с которого начинается sudden death. Та же точка, что была при
 // пределе 24 (maxRounds − 4 = 20): темп обычных боёв не меняется.
 // Точка добивания сдвинута вместе с пределом (та же дистанция в 10 раундов до
@@ -365,6 +374,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   // DoT» к тому же, что в PvE (там оба масштаба = 1 и множитель = 1).
   // Вампиризм и шипы считаются от уже уменьшенного урона — их не трогаем.
   const pctHpEffectBase = (Number(options.damageScale) > 0 ? Number(options.damageScale) : DAMAGE_SCALE) / hpScale;
+  // Перевод щит-запаса («сырые» единицы HP носителя) в единицы урона боя: как
+  // лечение и DoT (pctHpEffectScale), на арене — с множителем щита.
+  const shieldUnitScale = () => (pctHpEffectScale > 0 ? pctHpEffectScale : 1) * (options.pvp ? PVP_SHIELD_POOL_MULT : 1);
   // Разгон урона (PvP, см. PVP_DAMAGE_RAMP в combat-scale): первые раунды бьют
   // слабее и доходят до полного к fullAt. Масштаб один на ВСЁ, что снимает или
   // возвращает здоровье, — прямой урон (pushHit), DoT, лечение и реген навыков.
@@ -876,7 +888,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // (sdHitCapPct), иначе кап 42% + кап митигации 80% могли бы удержать
     // «вечную» раскладку против сильного лечения. В бюджетном режиме — как было.
     const maxHitPct = sdHitCapPct(HIT_CAP_PCT[kind] ?? HIT_CAP_PCT.default);
-    const maxHit = Math.max(1, Math.round(target.maxHp * maxHitPct));
+    // hitCapOnBaseHp (бой башни, TOWER_HP_SCALE): запас HP растягивает бой, а
+    // потолок удара считается от исходного HP — иначе он рос вместе с запасом,
+    // и силовой босс бил втрое больнее (замер 13.09: F10 85% → 0%).
+    const maxHit = Math.max(1, Math.round(target.maxHp * maxHitPct / (options.hitCapOnBaseHp ? hpScale : 1)));
     // Удар героя игрока (2026-09-13): вместо обрезки — «колено». До потолка удар
     // идёт целиком, сверх — на 35%: крит, уровень навыка и урон по боссу работают
     // и выше порога (замер до правки: в башне навыки теряли на потолке до 84%
@@ -900,7 +915,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const idx = (target.statuses || []).findIndex((s) => s.type === 'shield' && s.expiresRound > round && s.absorbHp > 0);
       if (idx >= 0) {
         const sh = target.statuses[idx];
-        const scale = pctHpEffectScale > 0 ? pctHpEffectScale : 1;
+        const scale = shieldUnitScale();
         absorbedByShield = Math.min(Math.round(sh.absorbHp * scale), dmg);
         sh.absorbHp = Math.max(0, sh.absorbHp - absorbedByShield / scale);
         dmg -= absorbedByShield;
@@ -1020,7 +1035,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (applyStatusToTarget(attacker, 'shield', 2, round, sp)) {
         if (attacker.playerHero) {
           const sh = (attacker.statuses || []).find((s) => s.type === 'shield');
-          const scale = pctHpEffectScale > 0 ? pctHpEffectScale : 1;
+          const scale = shieldUnitScale();
           if (sh) sh.absorbHp = Math.min(Math.round(0.20 * attacker.maxHp), prevPool + Math.round((0.10 * dmg) / scale));
         }
         log.push({
@@ -1787,6 +1802,28 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       });
     }
 
+    /**
+     * Перелечение (over — в единицах урона боя) → щит-запас героя игрока:
+     * OVERHEAL_SHIELD_SHARE от излишка, запас не выше OVERHEAL_SHIELD_CAP HP.
+     * Щит сильнее потолка (от навыка) не трогаем. Возвращает прибавку в
+     * единицах боя — для лога.
+     */
+    function overhealToShield(target, over) {
+      if (!(over > 0) || target.curHp <= 0) return 0;
+      const cap = Math.round(OVERHEAL_SHIELD_CAP * target.maxHp);
+      const existing = (target.statuses || []).find((s) => s.type === 'shield' && s.expiresRound > round);
+      const prev = existing?.absorbHp || 0;
+      if (prev >= cap) return 0;
+      const scale = shieldUnitScale();
+      const add = Math.min(cap - prev, Math.round((over * OVERHEAL_SHIELD_SHARE) / scale));
+      if (!(add > 0)) return 0;
+      if (!existing && !applyStatusToTarget(target, 'shield', 2, round, 0.5)) return 0;
+      const sh = existing || (target.statuses || []).find((s) => s.type === 'shield' && s.expiresRound > round);
+      if (!sh) return 0;
+      sh.absorbHp = prev + add;
+      return Math.round(add * scale);
+    }
+
     function applyHealToTarget(target, skill, healAmount) {
       if (healAmount <= 0) return;
       const antiHealMult = antiHealFactor(target, round);
@@ -1794,7 +1831,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // death (до нуля) — гарантия, что бой кончится добиванием, а не пределом.
       const effectiveHeal = Math.round(healAmount * antiHealMult * sdHealScale());
       if (effectiveHeal <= 0) return;
+      const hpBefore = target.curHp;
       target.curHp = Math.min(target.maxHp, target.curHp + effectiveHeal);
+      // Перелечение героя игрока — в щит-запас (см. OVERHEAL_SHIELD_SHARE).
+      const shieldGain = target.playerHero ? overhealToShield(target, effectiveHeal - (target.curHp - hpBefore)) : 0;
       const fx = catalogFx(resolveSkillFx(skill.name, 'heal', 'support', skill), skill);
       log.push({
         round, attacker: fighter.name, target: target.name,
@@ -1802,6 +1842,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         attackerSide: fighter.side, targetSide: target.side,
         damage: -effectiveHeal, targetHpLeft: target.curHp, kind: 'heal', skillName: skill.name,
         skillNameKey: skill.nameKey || null,
+        shieldGain: shieldGain > 0 ? shieldGain : undefined,
         actionType: 'support',
         attackerRage: fighter.rage, targetRage: target.rage,
         fxType: fx.groundFx, statusApply: fx.statusApply, statusDuration: fx.statusDuration,
@@ -2023,14 +2064,15 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // Скорость атаки (2.1.x, аудит боя): шанс дополнительного удара после
     // АТАКУЮЩЕГО навыка, а не только после обычной атаки. Навыки выходят каждый
     // раз, как готовы, и обычных атак почти нет — стат был пустышкой (+10 п. →
-    // 50.8% побед в зеркале). Удар после навыка — половина базового урона.
+    // 50.8% побед в зеркале). Удар — полный базовый (решение владельца 13.09:
+    // при половине «+10% скорости» давали ~+1% урона, замер −0.1±0.5 п.п.).
     function maybeAttackSpeedHit() {
       const atkSpdSkill = fighter.equipSpecials?.attackSpeed || 0;
       if (!(atkSpdSkill > 0) || fighter.curHp <= 0 || rng() >= atkSpdSkill) return;
       const live3 = enemies.filter((e) => e.curHp > 0);
       if (!live3.length) return;
       const tgt3 = pickTarget(fighter, live3, focus, rng, round);
-      const extra3 = resolveHit(fighter, base * 0.5, rng, round);
+      const extra3 = resolveHit(fighter, base, rng, round);
       pushHit(fighter, tgt3, extra3.damage, extra3.isCrit, 'attack', 'Доп. удар', 'attack', null);
     }
 
@@ -2208,7 +2250,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const live2 = enemies.filter(e => e.curHp > 0);
       if (live2.length) {
         const tgt2 = pickTarget(fighter, live2, focus, rng, round);
-        const extra = resolveHit(fighter, base * 0.75, rng, round);
+        // Полный базовый удар, как после навыка (13.09).
+        const extra = resolveHit(fighter, base, rng, round);
         pushHit(fighter, tgt2, extra.damage, extra.isCrit, 'attack', 'Доп. удар', 'attack', null);
       }
     }

@@ -334,7 +334,12 @@ const TOWER_BAND_TARGET_PLAIN = { 1: 569, 2: 500, 3: 500 };
 // F10 1549 → 87.5% (в коридоре), F20 1035 → 79.8%, F30 830 → 67.3% — легче.
 // Скан тем же вызовом, что тест: F20 1080→63.8, 1120→46.3, 1160→27.3;
 // F30 880→45.8, 930→19.5, 980→8.3 — берём 1080 и 880.
-const TOWER_BAND_TARGET_BOSS = { 1: 1549, 2: 1080, 3: 880 };
+// 2026-09-13 (решения после аудита: роль врага башни — из каталога, темп
+// башни pve-pace.js — исход по обычному бою): роли облегчили F20 до 74.3% и
+// F30 до 55.8%. Скан тем же вызовом, что тест: F20 1090→73, 1100→72,
+// 1110→66.8, 1120→62.8; F30 885→55.8, 890→50.2, 895→46.8, 900→39.8 — берём
+// 1110 и 890. F10 1549 → 87%.
+const TOWER_BAND_TARGET_BOSS = { 1: 1549, 2: 1110, 3: 890 };
 // Глубокие полосы (4+) растут от ЯКОРЯ 448, а не от table[3]: полосы 1–3
 // перекалиброваны под бой 2.1.x (замеры выше), а глубокая кривая «до сотни
 // легко, потом растёт» (решение владельца) сохранена бит-в-бит — замер
@@ -531,7 +536,7 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
           str: Math.round(raw.str * k), int: Math.round(raw.int * k),
           sta: Math.round(raw.sta * k), agi: Math.round(raw.agi * k), acc: Math.round(raw.acc * k),
         });
-        const measured = deps.estimateBattlerPower({ stats: probeStats, skills: active, role: inferRole(probeStats) }) || 0;
+        const measured = deps.estimateBattlerPower({ stats: probeStats, skills: active, role: tpl.role || inferRole(probeStats) }) || 0;
         if (!(measured > 0)) break;
         const step = Math.max(0.05, Math.min(3, target / measured));
         k *= step;
@@ -556,7 +561,12 @@ function buildTowerHeroTeam(ctx = {}, deps = {}) {
       stats,
       maxHp: Math.round((stats.sta * require('./combat-scale').MONSTER_HP_PER_STA + 600 * heroStatScale)
         * require('./combat-scale').BATTLE_HP_MULT),
-      role: inferRole(stats),
+      // Роль — из каталога, как у героев игрока (server.js HERO_ROLE_BY_ID).
+      // Раньше роль выводилась из статов, и нормализация профиля делала
+      // «ассасином» почти каждого врага: кольцо контр и «слабость», которые
+      // видит игрок, в башне не работали (аудит 13.09). Без роли в каталоге —
+      // по статам, как прежде.
+      role: tpl.role || inferRole(stats),
       // Роль из каталога (support/tank/...) — для правила «один лекарь в
       // отряде» при сборке боссового этажа двумя вызовами.
       combatRole: tpl.role || tpl.combatRole || null,

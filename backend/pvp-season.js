@@ -25,8 +25,12 @@ const MIN_RATING = 800;
  */
 const MAX_RATING = Infinity;
 const MATCH_RATING_WINDOW = 250;
-const MATCH_POWER_RATIO_MIN = 0.55;
-const MATCH_POWER_RATIO_MAX = 1.85;
+// Вилка силы автоподбора (решение владельца 13.09 после аудита): при 0.55–1.85×
+// исход был предрешён — ×1.24 мощи давало 88.5% побед, ×1.4–1.6 — 98–99%.
+// Теперь 0.8–1.25×; нет никого в вилке — тренировочный манекен (рейтинг не
+// двигает). Ручной выбор из списка арены вилкой не ограничен (opponentBlockReason).
+const MATCH_POWER_RATIO_MIN = 0.8;
+const MATCH_POWER_RATIO_MAX = 1.25;
 
 /**
  * Награды за сезон арены.
@@ -359,15 +363,16 @@ function pickPvpOpponent(userId, users, heroPowerFn, { squadHeroesFn } = {}) {
 
   const inRatingWindow = candidates.filter((c) => c.dist <= MATCH_RATING_WINDOW);
   const ratingPool = inRatingWindow.length ? inRatingWindow : candidates;
-  const inPowerBracket = ratingPool.filter(
-    (c) => c.powerRatio >= MATCH_POWER_RATIO_MIN && c.powerRatio <= MATCH_POWER_RATIO_MAX,
-  );
-  const pool = (inPowerBracket.length ? inPowerBracket : ratingPool).slice(0, 6);
+  const inBracket = (c) => c.powerRatio >= MATCH_POWER_RATIO_MIN && c.powerRatio <= MATCH_POWER_RATIO_MAX;
+  // Сила важнее рейтинга: вне вилки исход предрешён. Нет равного по силе в окне
+  // рейтинга — ищем по всем (ближайшие по рейтингу), нет и там — манекен ниже.
+  const inPowerBracket = ratingPool.filter(inBracket);
+  const pool = (inPowerBracket.length ? inPowerBracket : candidates.filter(inBracket)).slice(0, 6);
 
   if (pool.length > 0) {
     const pick = pool[Math.floor(Math.random() * pool.length)];
     const opp = pick.user;
-    const matchQuality = inRatingWindow.length
+    const matchQuality = pick.dist <= MATCH_RATING_WINDOW
       ? (pick.dist <= 80 ? 'fair' : 'good')
       : 'wide';
     return {

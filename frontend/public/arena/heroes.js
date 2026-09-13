@@ -170,9 +170,9 @@ export const ROSTER = [
     hp: 21000, atk: 700, spd: 1.0, portrait: 'assets/cut/sovereign.webp', card: 'assets/card/sovereign.webp',
     passive: { id: 'bloodpact', icon: 'assets/skills/bloodpact.webp', name: 'Blood Pact', desc: '+12.5% attack; as commander, +8% health to all allies' },
     abilities: [
-      { id: 'sov_wither', icon: 'assets/skills/sov_wither.webp', name: 'Blight', cd: 2, anim: 'attack', target: 'lowest', mult: 1.8, vfx: 'proj', onHit: [{ st: 'bleed', n: 3 }] },
-      { id: 'sov_offer', icon: 'assets/skills/sov_offer.webp', name: 'Dark Offering', cd: 4, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'heal', heal: 0.09, onHit: [{ st: 'regen', n: 2 }] },
-      { id: 'sov_reap', icon: 'assets/skills/sov_reap.webp', name: 'Soul Harvest', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.4, vfx: 'wave', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'sov_wither', icon: 'assets/skills/sov_wither.webp', name: 'Blight', cd: 2, anim: 'attack', target: 'lowest', mult: 2.25, vfx: 'proj', onHit: [{ st: 'bleed', n: 3 }] },
+      { id: 'sov_offer', icon: 'assets/skills/sov_offer.webp', name: 'Dark Offering', cd: 4, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'heal', heal: 0.12, onHit: [{ st: 'regen', n: 2 }] },
+      { id: 'sov_reap', icon: 'assets/skills/sov_reap.webp', name: 'Soul Harvest', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.79, vfx: 'wave', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/sovereign_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [103, 184, 194, 209], frameW: 400, frameH: 400 },
@@ -307,7 +307,7 @@ export const ROSTER = [
     abilities: [
       { id: 'lich_bolt', icon: 'assets/skills/lich_bolt.webp', name: 'Soul Volley', cd: 2, anim: 'attack', target: 'lowest', mult: 2.18, vfx: 'proj', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'lich_wither', icon: 'assets/skills/soulward.webp', name: 'Unlife Seal', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'lich_nova', icon: 'assets/skills/lich_nova.webp', name: 'Soul Nova', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.62, vfx: 'shards', onHit: [{ st: 'curse', n: 2 }] },
+      { id: 'lich_nova', icon: 'assets/skills/lich_nova.webp', name: 'Soul Nova', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.45, vfx: 'shards', onHit: [{ st: 'curse', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/lich_idle.webp',   cols: 1, rows: 1, frames: 1, fps: 1, crop: [140, 185, 122, 208], frameW: 400, frameH: 400 },

@@ -167,6 +167,7 @@ function summarizeResult(result) {
 // источников: HERO_TEMPLATES ← heroes-config, scaleHeroStats ← combat-scale,
 // inferRole/estimateBattlerPower ← combat-engine.
 const { buildTowerFloorTeam } = require('./pve-tower');
+const { simulateTowerBattle } = require('./pve-pace');
 const { inferRole, estimateBattlerPower } = require('./combat-engine');
 
 const TOWER_TEMPLATES = HEROES_CFG.heroes.map((h) => ({
@@ -234,7 +235,11 @@ function runTowerWinRateSim(opts = {}) {
       // opts.seed делает монте-карло детерминированным (один seed на прогон) —
       // иначе коридорные тесты флакают от дисперсии Math.random.
       const battleOpts = opts.seed ? { seed: `${opts.seed}-f${floor}-r${i}` } : {};
-      const result = simulateBattle(team, enemies, null, battleOpts);
+      // Бой — как в живой башне, с темпом (pve-pace.js, routes/battle.js).
+      // opts.towerPace === false — без темпа (замеры «до/после»).
+      const result = opts.towerPace === false
+        ? simulateBattle(team, enemies, null, battleOpts)
+        : simulateTowerBattle(team, enemies, null, battleOpts);
       const s = summarizeResult(result);
       roundSum += s.rounds;
       enemyHpPctSum += s.enemyHpPctLeft;

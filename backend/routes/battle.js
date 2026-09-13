@@ -43,6 +43,7 @@ function armBattleSessionRelease(ac, user, battleId) {
 }
 const glory = require('../glory');
 const { battleSimOpts } = require('../battle-utils');
+const { simulateTowerBattle } = require('../pve-pace');
 const {
   strictInteger, validateMapSelection, markMapStageCompletedToday,
   resolveBattleContextFromSession, mapStageCrystals,
@@ -1175,7 +1176,9 @@ function registerBattleRoutes(app, deps) {
     const avg = team.reduce((s, h) => s + h.level, 0) / team.length;
     const enemies = buildPveEnemies(user, { ...ctx, difficulty }, avg);
 
-    const result = simulateBattle(team, enemies, focusTargetName || null, battleSimOpts(sessionResult.session));
+    // Темп башни: короткий бой пересчитывается с запасом HP (pve-pace.js).
+    const result = simulateTowerBattle(team, enemies, focusTargetName || null,
+      battleSimOpts(sessionResult.session), simulateBattle);
     // Бой в башне — такой же бой (2.0.27). Счётчик дневного задания «Проведи N
     // боёв» вызывался только в /api/battle/pve и /api/battle/pvp, а башню
     // пропускал: игрок делал 12 боёв, засчитывалось 9. Жалоба владельца.

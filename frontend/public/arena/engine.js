@@ -743,6 +743,13 @@ function applyReplayEvent(u, tgt, ev) {
   if (raw < 0) {
     const healed = -raw;
     floaters.push({ x: tgt.x + (Math.random() * 2 - 1) * 12, y: topY, vy: -58, life: 1, dmg: healed, heal: true });
+    // Перелечение героя ушло в щит-запас (сервер 13.09, shieldGain): щит на
+    // 2 хода и цифра щита рядом с цифрой лечения.
+    const shieldGain = Number(ev.shieldGain) || 0;
+    if (shieldGain > 0 && tgt.hp > 0) {
+      addShield(tgt, shieldGain, 2);
+      floaters.push({ x: tgt.x + 22, y: topY - 20, vy: -48, life: 1, shield: true, dmg: shieldGain });
+    }
     spawnHealFx(tgt);
     SFX.heal();
   }

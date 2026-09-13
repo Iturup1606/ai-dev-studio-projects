@@ -35,6 +35,7 @@
  */
 const { SUPER_MONSTER_TEMPLATES } = require('./pve-bosses');
 const { bossStanceImage } = require('./pve-monsters');
+const { battleRounds } = require('./pvp-pace');
 
 // Порядок ротации = ключи этажей SUPER_MONSTER_TEMPLATES по возрастанию:
 // boss_gravemaw_colossus → boss_bloodroot_matriarch → boss_abyssal_chain_tyrant
@@ -188,6 +189,82 @@ function buildDailyBossTeam(templateId, playerTeam, { mult = DAILY_BOSS_POWER_MU
   }];
 }
 
+/**
+ * Сила и запас HP босса — по ПРОБНОМУ БОЮ этого отряда (решение владельца
+ * 13.09 после аудита).
+ *
+ * buildDailyBossTeam берёт сумму сырых статов отряда и не видит вещей, крита,
+ * урона, защиты и навыков: замер — средний и тяжёлый тир побеждали в 96–100%
+ * боёв за 2–3 раунда, свежий в 72–99%. Здесь, как у темпа арены, босс меряется
+ * боем: пробный бой (probeRounds) даёт урон отряда по боссу за раунд и потерю
+ * HP отряда за раунд (за вычетом лечения). Запас HP босса ставится так, чтобы
+ * отряд снимал его за killRounds, атака (str/int) — так, чтобы отряд жил в
+ * surviveRatio раз дольше. surviveRatio откалиброван замером на 70–80% побед.
+ * Архетип босса (соотношение статов, навыки) сохраняется. Проба детерминирована
+ * сидом боя.
+ */
+const DAILY_BOSS_PACE = {
+  probeRounds: 6,
+  killRounds: 12,
+  // Замер 13.09 (24 отряда × 5 боссов × 3 сида на тир): 1.3 → 46–76% побед,
+  // 1.6 → 61–79%, 2.0 → 67–85% (среднее ~76%), бой 10–12 раундов у всех тиров.
+  surviveRatio: 2.0,
+  hpMult: [0.3, 80],
+  offense: [0.25, 10],
+};
+
+/** Урон и лечение, пришедшие стороне side за бой (по логу). */
+function sideFlow(log, side) {
+  let dmg = 0;
+  let heal = 0;
+  for (const e of log || []) {
+    if (e.targetSide !== side) continue;
+    const d = Number(e.damage) || 0;
+    if (d > 0) dmg += d; else heal -= d;
+  }
+  return { dmg, heal };
+}
+
+const clampTo = (v, [lo, hi]) => Math.max(lo, Math.min(hi, v));
+
+function calibrateDailyBossTeam(playerTeam, bossTeam, { seed = 'daily-boss', simulate } = {}) {
+  const boss = bossTeam?.[0];
+  const team = (playerTeam || []).filter(Boolean);
+  if (typeof simulate !== 'function' || !boss || !team.length || !(boss.maxHp > 0)) return bossTeam;
+  const P = DAILY_BOSS_PACE;
+  const teamHp = team.reduce((s, h) => s + (Number(h.maxHp) || 0), 0);
+  const probeOf = (hpMult, tag) => {
+    const probe = simulate(team, [{ ...boss, maxHp: Math.max(1, Math.round(boss.maxHp * hpMult)) }], null,
+      { seed: `${seed}-probe${tag}`, maxRounds: P.probeRounds });
+    const rounds = Math.max(1, battleRounds(probe));
+    const toBoss = sideFlow(probe.log, 'B');
+    const toTeam = sideFlow(probe.log, 'A');
+    return {
+      killed: toBoss.dmg >= boss.maxHp * hpMult * 0.99,
+      dps: Math.max(1, (toBoss.dmg - toBoss.heal) / rounds),
+      loss: Math.max(teamHp * 0.002, (toTeam.dmg - toTeam.heal) / rounds),
+    };
+  };
+  let m = probeOf(1, '');
+  let hpMult = clampTo((m.dps * P.killRounds) / boss.maxHp, P.hpMult);
+  // Босс пал в пробе — урон отряда занижен (перебор последнего удара, пустые
+  // раунды): следующая проба на уже поднятом запасе меряет честнее (замер:
+  // тяжёлый отряд после одной пробы снимал босса за 8–9 раундов вместо 12).
+  for (let pass = 2; m.killed && pass <= 3; pass += 1) {
+    m = probeOf(hpMult, String(pass));
+    hpMult = clampTo((m.dps * P.killRounds) / boss.maxHp, P.hpMult);
+  }
+  const offense = clampTo((teamHp / m.loss) / (P.killRounds * P.surviveRatio), P.offense);
+  const stats = { ...boss.stats };
+  for (const k of ['str', 'int']) stats[k] = Math.max(1, Math.round((Number(stats[k]) || 0) * offense));
+  return [{
+    ...boss,
+    stats,
+    maxHp: Math.max(1, Math.round(boss.maxHp * hpMult)),
+    pace: { hpMult: Math.round(hpMult * 100) / 100, offense: Math.round(offense * 100) / 100 },
+  }, ...bossTeam.slice(1)];
+}
+
 // ── Детерминированные броски дропа (по seed = requestId боя) ──
 // FNV-хэш как у pickTwoMapResources: replay/CAS-retry даёт тот же дроп.
 function rollDailyBossDrops(seedStr) {
@@ -208,6 +285,8 @@ function rollDailyBossDrops(seedStr) {
 }
 
 module.exports = {
+  DAILY_BOSS_PACE,
+  calibrateDailyBossTeam,
   DAILY_BOSS_FLOORS,
   DAILY_BOSS_MAX_BATTLES,
   DAILY_BOSS_REGEN_MS,
