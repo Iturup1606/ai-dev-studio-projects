@@ -534,25 +534,30 @@ function backpackExpandCost(currentSlots) {
 }
 
 // ── Hero star-up (dust) ──────────────────────────────────────
-// 1.4.2: звёзды стали дешевле (500 → 200) — трек legendary 1→5 занимал 11–22
-// сезона при доходе пыли 30–60/день (мёртвая ветка), теперь ~4–8 сезонов.
-const STAR_UP_BASE = 200;
+// 2026-09-13 (решение владельца: «поднятие звезды у всех героев — за пыль
+// героя, стоимость сам распредели»). Звезда любой редкости стоит только пыль:
+// без карт и без героев на слияние. Цена следующей звезды = ставка редкости ×
+// текущие звёзды. Ставка привязана к пыли за карту (heroes-config dustPerCard:
+// 5/15/50/150/400): дубликат героя по-прежнему приближает звезду, но пыль общая
+// — копится с любых дубликатов, сезонного пропуска и наград.
+//   обычный 1→5:   30·(1+2+3+4)   = 300
+//   редкий 1→5:    60·10          = 600
+//   эпик 1→10:     150·45         = 6 750
+//   легенда 1→10:  300·45         = 13 500
+//   мифик 1→10:    600·45         = 27 000
+// Прежняя цена (200 × звёзды × редкость) была «запасным путём» обычных и
+// редких и стоила в 5–7 раз дороже, а эпик+ качались только слиянием.
+const STAR_DUST_PER_STAR = Object.freeze({
+  common: 30, uncommon: 45, rare: 60, epic: 150, legendary: 300, mythic: 600,
+});
 
 function starUpCost(hero) {
-  const rarity = String(hero?.rarity || '').toLowerCase();
-  const tier = hero?.tier || 2;
-  let rarityMult = 1.0;
-  if (rarity === 'rare') rarityMult = 1.35;
-  else if (rarity === 'epic') rarityMult = 1.9;
-  else if (rarity === 'legendary') rarityMult = 2.6;
-  else if (rarity === 'mythic') rarityMult = 3.4;
-  else if (!rarity) {
-    if (tier >= 6) rarityMult = 3.4;
-    else if (tier >= 5) rarityMult = 2.6;
-    else if (tier >= 4) rarityMult = 1.9;
-    else if (tier >= 3) rarityMult = 1.35;
+  let rarity = String(hero?.rarity || '').toLowerCase();
+  if (!STAR_DUST_PER_STAR[rarity]) {
+    const tier = hero?.tier || 2;
+    rarity = tier >= 6 ? 'mythic' : tier >= 5 ? 'legendary' : tier >= 4 ? 'epic' : tier >= 3 ? 'rare' : 'common';
   }
-  return Math.round(STAR_UP_BASE * Math.max(1, hero.stars) * rarityMult);
+  return STAR_DUST_PER_STAR[rarity] * Math.max(1, Number(hero?.stars) || 1);
 }
 
 // Пыль за слияние эпик+ героев (карты + пыль). Чем выше звезда — тем больше

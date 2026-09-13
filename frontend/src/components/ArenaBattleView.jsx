@@ -4,6 +4,7 @@ import WebApp from '@twa-dev/sdk';
 import arenaIdMap from '../data/arenaIdMap.json';
 import { HEROES_CATALOG } from '../data/heroesCatalog';
 import BattleOutcomePanel from './BattleOutcomePanel';
+import { arenaCardAssets } from './ArenaHeroCard';
 import { outcomeModeLabel } from '../utils/battleOutcome';
 import { useI18n } from '../i18n';
 import './BattleScene.css';
@@ -289,6 +290,7 @@ export default function ArenaBattleView({
   // Подсказка по бейджу статуса (тап по сцене). Движок касаний не получает —
   // слой приложения лежит поверх; тап уходит ему как ba:tap, ответ ba:statusTip.
   const [statusTip, setStatusTip] = useState(null);
+  const tapWRef = useRef(0);   // ширина сцены при последнем тапе — граница подсказки
   useEffect(() => {
     if (!statusTip) return undefined;
     const timer = setTimeout(() => setStatusTip(null), 3500);
@@ -391,6 +393,19 @@ export default function ArenaBattleView({
           maxHp: Number(u.maxHp),
           hp: Number.isFinite(Number(u.startHp)) ? Number(u.startHp) : Number(u.maxHp),
         }])),
+      // Цена ульты в ярости (serializeSide → rageCost): движок подсвечивает
+      // карточку героя, когда ярость из лога (attackerRage/targetRage) дошла до неё.
+      rageById: Object.fromEntries([...A, ...B]
+        .filter((u) => u.combatantId && Number(u.rageCost) > 0)
+        .map((u) => [u.combatantId, { cost: Number(u.rageCost) }])),
+      // Карточки героев в HUD — те же, что в сборнике (ArenaHeroCard): арт
+      // card.webp, маска и рамка по редкости. Монстрам карточки нет — портрет.
+      cardById: Object.fromEntries([...A, ...B]
+        .filter((u) => u.combatantId && u.templateId && !u.monsterId && u.unitType !== 'monster')
+        .map((u) => {
+          const rarity = HEROES_CATALOG.find((c) => c.templateId === u.templateId)?.rarity;
+          return [u.combatantId, { card: `/images/battle-arena/heroes/${u.templateId}/card.webp`, ...arenaCardAssets(rarity) }];
+        })),
       log,
       winner: battleResult?.winner,
       logVersion: Number(battleResult?.logVersion) || 0,
@@ -602,7 +617,11 @@ export default function ArenaBattleView({
           style={{ position: 'absolute', inset: 0, zIndex: 1 }}
           onClick={(e) => {
             if (statusTip) { setStatusTip(null); return; }
-            postToEngine({ type: 'ba:tap', x: e.clientX, y: e.clientY });
+            // Координаты — относительно сцены: на ПК она колонкой по центру
+            // экрана, а не во весь экран (см. BattleScene.css, hover/pointer).
+            const r = e.currentTarget.getBoundingClientRect();
+            tapWRef.current = r.width;
+            postToEngine({ type: 'ba:tap', x: e.clientX - r.left, y: e.clientY - r.top });
           }}
         />
       )}
@@ -613,7 +632,7 @@ export default function ArenaBattleView({
           role="status"
           style={{
             position: 'absolute',
-            left: Math.max(8, Math.min(statusTip.x - 115, (typeof window !== 'undefined' ? window.innerWidth : 360) - 238)),
+            left: Math.max(8, Math.min(statusTip.x - 115, (tapWRef.current || (typeof window !== 'undefined' ? window.innerWidth : 360)) - 238)),
             top: Math.max(8, statusTip.y - 92),
             width: 230,
             zIndex: 6,

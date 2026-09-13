@@ -9178,6 +9178,18 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
 .star-up-icon { font-size: 22px; }
 .star-up-title { margin: 0 0 2px; font-size: 12px; font-weight: 700; color: var(--text-main); }
 .star-up-sub { margin: 0; font-size: 10px; color: var(--text-dim); }
+/* 2026-09-13: звезда за пыль героя — цена, кнопка и разбор карт этого героя. */
+.star-up-icon--dust { width: 28px; height: 28px; object-fit: contain; }
+.star-up-sub--poor { color: #ff8a7a; }
+.star-up-btn { width: 100%; min-height: 42px; font-weight: 800; }
+.star-up-btn:disabled { opacity: 0.55; filter: grayscale(0.35); cursor: default; }
+.star-up-cards {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 8px 10px; border-radius: 10px; font-size: 11px; color: var(--text-main);
+  background: rgba(10, 14, 26, 0.6); border: 1px solid rgba(120, 160, 220, 0.25);
+}
+.star-up-cards__btn { flex-shrink: 0; font-size: 11px; padding: 6px 10px; }
+.star-up-hint { margin: 0; font-size: 10px; line-height: 1.4; color: var(--text-dim); }
 
 /* Тряска экрана при появлении эпик/легендарного героя в призыве */
 @keyframes rewards-shake {

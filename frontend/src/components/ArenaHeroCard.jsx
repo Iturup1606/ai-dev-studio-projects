@@ -2,6 +2,20 @@ import React from 'react';
 import './ArenaHeroCard.css';
 
 const FRAME = { mythic: 'frame_mythic', legendary: 'frame_red', epic: 'frame_gold', rare: 'frame_blue', uncommon: 'frame_blue', common: 'frame_gray' };
+// Маска арта по редкости — та же, что в ArenaHeroCard.css (.ba-card--* .pic).
+const MASK = { mythic: 'mask_mythic', legendary: 'mask_red', epic: 'mask_gold' };
+
+/**
+ * Рамка и маска карточки сборника по редкости — для движка боя, который
+ * рисует те же карточки в HUD (карточки героев под полосой здоровья).
+ */
+export function arenaCardAssets(rarity) {
+  const r = String(rarity || 'common').toLowerCase();
+  return {
+    frame: `/images/battle-arena/ui/${FRAME[r] || 'frame_blue'}.png`,
+    mask: `/images/battle-arena/ui/${MASK[r] || 'mask_blue'}.png`,
+  };
+}
 const STAR = 'M12 2l2.9 6.26L21.5 9l-4.75 4.5L18 20.5 12 17l-6 3.5 1.25-7L2.5 9l6.6-.74z';
 
 /**

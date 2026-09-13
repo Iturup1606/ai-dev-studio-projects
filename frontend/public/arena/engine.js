@@ -685,6 +685,11 @@ const STATUS_AURA = {
   evasion: ['fx_wind', null], haste: ['fx_wind', null], thorns: ['fx_nature', null],
 };
 function applyReplayEvent(u, tgt, ev) {
+  // Ярость после события — прямо из серверного лога (attackerRage/targetRage),
+  // по id бойца: карточки HUD показывают заряд ульты без своей копии правил.
+  const ra = REPLAY.idMap[ev.attackerId], rt = REPLAY.idMap[ev.targetId];
+  if (ra && ev.attackerRage != null && Number.isFinite(Number(ev.attackerRage))) ra.ragePts = Number(ev.attackerRage);
+  if (rt && ev.targetRage != null && Number.isFinite(Number(ev.targetRage))) rt.ragePts = Number(ev.targetRage);
   if (!tgt) return;
   const topY = tgt.y - BODY_ON * 0.95;
   const raw = Math.round(ev.damage || 0);
@@ -978,6 +983,19 @@ async function launchReplay(payload) {
       u.hpShown = u.hp;
       u._srvHp = true;
     }
+  }
+  // Цена ульты в ярости (serializeSide → rageCost): карточка героя в HUD горит,
+  // когда ярость из лога дошла до неё. Нет данных (старый сервер) — без полоски.
+  const rageById = (payload && payload.rageById) || null;
+  // Карточка сборника (арт, маска и рамка по редкости) — пути только свои, с '/'.
+  const cardById = (payload && payload.cardById) || null;
+  const okSrc = (s) => typeof s === 'string' && /^\/images\/[\w./-]+$/.test(s);
+  for (const cid in REPLAY.idMap) {
+    const u = REPLAY.idMap[cid], r = rageById && rageById[cid], c = cardById && cardById[cid];
+    u.ragePts = 0;
+    u.rageCost = r && Number(r.cost) > 0 ? Number(r.cost) : 0;
+    u.cardSrc = c && okSrc(c.card) ? { card: c.card, frame: okSrc(c.frame) ? c.frame : null, mask: okSrc(c.mask) ? c.mask : null } : null;
+    u.cardCanvas = null; u._cardLoading = false;
   }
   // Подписи и переводы имён навыков — от хоста; мусор отсекаем по типу/длине.
   setReplayStrings(payload && payload.strings);
@@ -1968,6 +1986,7 @@ function makeUnit(h, side, pos, slot = 0) {
     anim: null, frame: 0, hitDone: false, isSuper: false,
     ability: null, targets: [], cd: {},
     status: [], target: null, flash: 0, hurt: 0, alpha: 1,
+    ragePts: 0, rageCost: 0,   // ярость из серверного лога и цена ульты (карточки HUD)
   };
 }
 function buildUnits() {
@@ -3779,7 +3798,112 @@ function drawHUD() {
   ctx.fillText(TXT.round, CW / 2, 38);
   ctx.font = '900 22px Georgia, serif'; ctx.fillText(String(round), CW / 2, 60);
   ctx.restore();
+  drawTeamCards('left', 40);
+  drawTeamCards('right', CW - 40);
   drawTurnStrip();
+}
+
+// Карточки героев под полосой здоровья команды (2026-09-13, заказ владельца):
+// те же карточки, что в сборнике алтаря (арт card.webp под маской редкости и
+// рамка), HP — по нижней линии карточки, под ним — заряд ульты. Ярость дошла
+// до цены ульты — карточка выделяется золотом и мягко горит: видно, у кого
+// ульта уже готова. Монстрам (и пока арт грузится) — портрет в рамке.
+function drawTeamCards(side, x) {
+  const list = units.filter((u) => u.side === side).sort((a, b) => a.slot - b.slot);
+  if (!list.length) return;
+  const cw = 86, gap = 21, ch = cw * 5 / 3, top = 54;   // 3:5 — пропорция карточки сборника
+  const pulse = 0.5 + 0.5 * Math.sin(performance.now() / 1000 * 5);
+  list.forEach((u, i) => {
+    const cx = side === 'left' ? x + i * (cw + gap) : x - cw - i * (cw + gap);
+    const alive = u.hp > 0;
+    const ready = alive && u.rageCost > 0 && u.ragePts >= u.rageCost;
+    if (u.cardSrc && !u.cardCanvas) prepCard(u);
+    ctx.save();
+    ctx.globalAlpha = alive ? 1 : 0.38;
+    if (ready) { ctx.shadowColor = 'rgba(255,196,64,0.95)'; ctx.shadowBlur = 14 + 12 * pulse; }
+    if (u.cardCanvas) {
+      ctx.drawImage(u.cardCanvas, cx, top, cw, ch);
+      ctx.shadowBlur = 0;
+      if (ready) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.12 + 0.16 * pulse;
+        ctx.drawImage(u.cardCanvas, cx, top, cw, ch);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    } else {
+      ctx.fillStyle = 'rgba(12,10,8,0.92)';
+      roundRect(cx, top, cw, ch, 8); ctx.fill();
+      ctx.shadowBlur = 0;
+      const p = IMG[u.def.portrait];
+      if (p) {
+        ctx.save();
+        roundRect(cx + 2, top + 2, cw - 4, ch - 4, 6); ctx.clip();
+        const s = Math.max((cw - 4) / p.width, (ch - 4) / p.height);
+        const pw = p.width * s, ph = p.height * s;
+        ctx.drawImage(p, cx + cw / 2 - pw / 2, top + 2, pw, ph);   // верх — лицо
+        ctx.restore();
+      }
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = side === 'left' ? 'rgba(91,208,127,0.85)' : 'rgba(229,112,110,0.85)';
+      roundRect(cx, top, cw, ch, 8); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    if (ready) {
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = `rgba(255,214,90,${0.7 + 0.3 * pulse})`;
+      roundRect(cx - 2, top - 2, cw + 4, ch + 4, 9); ctx.stroke();
+    }
+    // HP — по нижней линии карточки, под ним — заряд ульты
+    const bh = 8, bx = cx + 3, bw = cw - 6, hpY = top + ch - bh / 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.8)';
+    ctx.fillRect(bx - 1, hpY - 1, bw + 2, bh + 2);
+    ctx.fillStyle = side === 'left' ? '#39d353' : '#e5484d';
+    ctx.fillRect(bx, hpY, bw * Math.max(0, Math.min(1, u.hp / (u.maxhp || 1))), bh);
+    if (u.rageCost > 0) {
+      const rgY = hpY + bh + 2, rh = 5;
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.fillRect(bx - 1, rgY - 1, bw + 2, rh + 2);
+      ctx.fillStyle = ready ? '#ffd24a' : '#e08c2a';
+      ctx.fillRect(bx, rgY, bw * Math.max(0, Math.min(1, u.ragePts / u.rageCost)), rh);
+    }
+    ctx.restore();
+  });
+}
+
+// Карточка сборника собирается один раз в свой канвас: арт «cover» со сдвигом
+// 20% сверху (как .pic в ArenaHeroCard.css), маска редкости, рамка поверх.
+// Грузится фоном и бой не держит: пока нет арта — рисуем портрет.
+const CARD_W = 180, CARD_H = 300;
+function loadCardImg(src) {
+  return new Promise((res) => {
+    if (!src) { res(null); return; }
+    const im = new Image();
+    im.decoding = 'async';
+    im.onload = () => res(im);
+    im.onerror = () => res(null);
+    im.src = src;
+  });
+}
+function prepCard(u) {
+  if (u._cardLoading || !u.cardSrc) return;
+  u._cardLoading = true;
+  const c = u.cardSrc;
+  Promise.all([loadCardImg(c.card), loadCardImg(c.frame), loadCardImg(c.mask)]).then(([art, frame, mask]) => {
+    if (!art || u.cardSrc !== c) return;
+    const cv = document.createElement('canvas');
+    cv.width = CARD_W; cv.height = CARD_H;
+    const g = cv.getContext('2d');
+    const s = Math.max(CARD_W / art.width, CARD_H / art.height);
+    const dw = art.width * s, dh = art.height * s;
+    g.drawImage(art, (CARD_W - dw) / 2, (CARD_H - dh) * 0.2, dw, dh);
+    if (mask) {
+      g.globalCompositeOperation = 'destination-in';
+      g.drawImage(mask, 0, 0, CARD_W, CARD_H);
+      g.globalCompositeOperation = 'source-over';
+    }
+    if (frame) g.drawImage(frame, 0, 0, CARD_W, CARD_H);
+    u.cardCanvas = cv;
+  });
 }
 
 // лента очереди хода: текущий + ближайшие ходящие

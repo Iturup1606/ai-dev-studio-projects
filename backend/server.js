@@ -8074,16 +8074,19 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
       const hero = user.heroes.find(h => h.uid === heroUid);
       if (!hero) return { status: 404, body: { error: 'hero not found' } };
       if (hero.stars >= hero.maxStars) return { status: 400, body: { error: 'max stars' } };
-      // Пыль работает только для обычных/редких (maxStars=5). Эпические и легендарные качаются только слиянием реальных дублей.
-      if (hero.maxStars > 5) return { status: 400, body: { error: 'Эпических и легендарных героев можно улучшать только слиянием карт из рюкзака' } };
-
+      // 2026-09-13: звезда любой редкости — за пыль героя (economy.js starUpCost).
+      // Прежде эпик+ поднимались только слиянием карт и героев.
       const cost = starUpCost(hero);
+      const ownedDust = Number(user.heroDust || 0);
+      if (ownedDust < cost) {
+        return { status: 400, body: { error: `Нужно ${cost} пыли героев (есть ${ownedDust})`, code: 'NEED_DUST', need: cost, have: ownedDust } };
+      }
       const charge = ac.chargeResources(user, { heroDust: cost }, {
         actionType: 'hero_star_up',
         requestId: req.securityContext?.requestId,
-        meta: { heroUid },
+        meta: { heroUid, stars: hero.stars + 1, dust: cost },
       });
-      if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев' } };
+      if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев', code: 'NEED_DUST' } };
       // Повтор requestId при вытесненном replay-кэше: пыль не списана —
       // бесплатную звезду не выдаём.
       if (charge.idempotentReplay) {
@@ -8929,7 +8932,9 @@ app.post('/api/hero/fuse', guardAsync(async (req, res) => {
   }
 }));
 
-// Разрушение дублей на пыль — только для обычных/редких (у эпиков/легендарок ценность выше, только слияние)
+// Разрушение дублей на пыль. 2026-09-13: для любой редкости — звёзды теперь
+// стоят только пыль, и карта эпика/легенды без разбора стала бы мёртвым грузом.
+// Пыль за карту — heroes-config dustPerCard (эпик 50, легенда 150, мифик 400).
 app.post('/api/backpack/destroy', guardAsync(async (req, res) => {
   try {
     const { status, body } = await withIdempotentResult(req.body.userId, req.securityContext?.requestId, async (user, markResult) => {
@@ -8938,7 +8943,6 @@ app.post('/api/backpack/destroy', guardAsync(async (req, res) => {
 
       const template = HERO_TEMPLATES.find(t => t.id === templateId);
       if (!template) return { status: 400, body: { error: 'unknown hero' } };
-      if (template.maxStars > 5) return { status: 400, body: { error: 'Эпических и легендарных нельзя разрушать — только сливать' } };
 
       const have = backpackCount(user, 'card', templateId);
       const n = amount == null ? 1 : parseBoundedInt(amount, { min: 1, max: 10000 });

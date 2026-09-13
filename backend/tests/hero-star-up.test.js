@@ -9,15 +9,26 @@ describe('hero star-up cost consistency', () => {
   const rareHero = { rarity: 'rare', stars: 3, maxStars: 5, tier: 4 };
 
   it('backend starUpCost is the single source of truth', () => {
-    // 1.4.2: STAR_UP_BASE 500 → 200 (трек звёзд был недостижим: 11–22 сезона).
-    assert.equal(starUpCost(commonHero), 200);
-    assert.equal(starUpCost(uncommonHero), 400);
-    assert.equal(starUpCost(rareHero), 810);
+    // 2026-09-13: звезда любой редкости — за пыль, ставка редкости × звёзды.
+    assert.equal(starUpCost(commonHero), 30);
+    assert.equal(starUpCost(uncommonHero), 90);
+    assert.equal(starUpCost(rareHero), 180);
+  });
+
+  it('звезда эпика, легенды и мифика тоже стоит пыль и дорожает со звёздами', () => {
+    assert.equal(starUpCost({ rarity: 'epic', stars: 1, maxStars: 10 }), 150);
+    assert.equal(starUpCost({ rarity: 'legendary', stars: 2, maxStars: 10 }), 600);
+    assert.equal(starUpCost({ rarity: 'mythic', stars: 9, maxStars: 10 }), 5400);
+    // без редкости — по тиру (старые сейвы)
+    assert.equal(starUpCost({ tier: 5, stars: 1 }), 300);
+    const track = (rarity) => Array.from({ length: 9 }, (_, i) => starUpCost({ rarity, stars: i + 1 })).reduce((a, b) => a + b, 0);
+    assert.equal(track('legendary'), 13500);
+    assert.ok(track('mythic') > track('legendary') && track('legendary') > track('epic'));
   });
 
   it('heroProgressionCosts exposes starUpCost to the client', () => {
     const costs = heroProgressionCosts(commonHero, { buildings: {} });
-    assert.equal(costs.starUpCost, 200);
+    assert.equal(costs.starUpCost, 30);
   });
 
   it('heroProgressionCosts returns null crystals for maxed skills', () => {

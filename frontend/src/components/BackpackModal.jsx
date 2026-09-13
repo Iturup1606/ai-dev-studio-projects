@@ -1,7 +1,7 @@
 import React from 'react';
 import GameButton, { useBodyScrollLock } from './GameButton';
 import { InfoTip } from './InfoTooltip';
-import { HEROES_CATALOG, HERO_LOCAL, normalizeHeroRarity } from '../data/heroesCatalog';
+import { HEROES_CATALOG, HERO_LOCAL } from '../data/heroesCatalog';
 import { useI18n } from '../i18n';
 import { heroDisplayName } from '../utils/heroName';
 
@@ -29,7 +29,9 @@ export default function BackpackModal({ backpack, onClose, onDestroy }) {
           {entries.map(([tid, count]) => {
             const catalogHero = HEROES_CATALOG.find((c) => c.templateId === tid);
             const local = HERO_LOCAL[tid] || {};
-            const canDestroy = catalogHero && !['epic', 'legendary', 'mythic', 'gold'].includes(normalizeHeroRarity(catalogHero.rarity));
+            // 2026-09-13: звёзды любой редкости стоят только пыль — разбирать в
+            // пыль можно карты любой редкости (сервер: /api/backpack/destroy).
+            const canDestroy = !!catalogHero;
             // Значение из общего конфига — ровно то, что начислит сервер.
             const dust = Number(catalogHero?.dustPerCard) || 0;
             return (

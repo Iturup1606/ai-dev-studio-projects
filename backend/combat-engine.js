@@ -142,6 +142,7 @@ const {
   tickCooldowns,
   isHeroUnit,
   rageCapOf,
+  ultRageThreshold,
   rageFromHit,
   rageForAction,
   RAGE_PER_KILL_HERO,
@@ -2117,6 +2118,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // нужна та же шкала, что у targetHpLeft в логе: иначе полоска HP считалась
     // от своих статов арены, а текущее значение — от серверного абсолюта.
     startHp: Number.isFinite(h.startHp) ? h.startHp : h.maxHp,
+    // Цена ульты в ярости и потолок ярости (2026-09-13): реплей подсвечивает
+    // карточку героя, когда attackerRage/targetRage из лога дошли до цены.
+    rageCost: ultRageThreshold(h),
+    rageCap: rageCapOf(h),
     role: h.role,
     element: h.element || null,
     isBoss: !!h.isBoss,

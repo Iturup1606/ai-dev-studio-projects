@@ -3,7 +3,6 @@ import { heroStarCount } from '../utils/heroStars';
 import { createPortal } from 'react-dom';
 import ElementIcon, { ElementBadge } from '../components/ElementIcon';
 import { useI18n } from '../i18n';
-import HeroFusionSheet from '../components/HeroFusionSheet';
 import { api } from '../utils/api.js';
 import { sceneBackgroundStyle } from '../constants/sceneBackgrounds';
 import { assetUrl, uiAsset, buildingAsset, materialAsset, amuletAsset } from '../utils/imageAssets';
@@ -40,7 +39,7 @@ import {
   skillTaxonomy, SKILL_MAX_LEVEL,
 } from '../utils/skillStats';
 import { describeSkill, describeCooldown } from '../utils/skillDescribe';
-import SkillInfoModal from '../components/SkillInfoModal';
+import HeroSkillModal from '../components/HeroSkillModal';
 import { heroSkillText } from '../utils/heroSkillText';
 import { heroDisplayName } from '../utils/heroName';
 import { gearCombatBonusForHero, combatBonusToStatDelta } from '../utils/gearBonus';
@@ -483,44 +482,56 @@ export function StatBar({ label, value, max, color, statKey, showHelp = true, di
  * живых героев, а выбирать жертв в узкой полоске слотов невозможно. Кнопка
  * открывает полноценное окно (HeroFusionSheet), где видно и то, и другое.
  */
-export function StarUpSection({ hero, heroDust, crystals = 0, onStarUp, backpackCount, userId, onUserUpdate }) {
+export function StarUpSection({ hero, heroDust = 0, onStarUp, backpackCount = 0, onDestroy }) {
   const { t } = useI18n();
-
-  // Хуков ниже нет — ранний return на максимуме звёзд безопасен. Раньше тут
-  // жили мёртвые fusionOpen/confirm: состояние нигде не рендерилось, а его
-  // useEffect стоял ПОСЛЕ этого return и ронял вкладку с «Rendered fewer
-  // hooks than expected» при достижении maxStars.
+  // Хук — до раннего return (иначе «Rendered fewer hooks» на максимуме звёзд).
+  const [busy, setBusy] = useState(false);
   if (hero.stars >= hero.maxStars) {
     return <p className="empty-text" style={{margin:'0 0 14px'}}>{t('heroes.maxStars')}</p>;
   }
-  const isCommonOrRare = hero.maxStars <= 5;
-  // Карты нужны и в новой системе — их число показывает строка над кнопкой.
-  // Сколько именно и кого ещё отдать, считает и проверяет сервер: в окне
-  // слияния эти правила живут в одном месте, а не дублируются здесь.
-  const needCards = hero.stars;
-  const haveCards = backpackCount || 0;
-  const canFuse = haveCards >= needCards;
+  // 2026-09-13 (решение владельца): звезда любой редкости — только за пыль
+  // героя. Цену считает сервер (economy.js starUpCost → hero.progression),
+  // здесь её не повторяем. Карты этого героя — дубликаты: их можно тут же
+  // разобрать в пыль; сколько даёт карта — dustPerCard общего каталога.
+  const cost = Number(hero.progression?.starUpCost) || 0;
+  const have = Number(heroDust) || 0;
+  const enough = cost > 0 && have >= cost;
+  const cat = HEROES_CATALOG.find((c) => c.templateId === hero.templateId);
+  const perCard = Number(cat?.dustPerCard) || 0;
+  const cards = Number(backpackCount) || 0;
+  const run = async (fn) => {
+    if (busy) return;
+    setBusy(true);
+    try { await fn(); } finally { setBusy(false); }
+  };
 
   return (
     <div className="star-up-wrap">
-      {/* 2.0.21: содержимое слияния показывается СРАЗУ — игрок открыл вкладку
-          «Звёзды» именно за этим, и лишнее нажатие «Слияние» его только
-          задерживало. Строка над окном оставлена как краткая сводка. */}
       <div className="star-up-card">
         <div className="star-up-left">
-          <span className="star-up-icon">🧩</span>
+          <img className="star-up-icon star-up-icon--dust" src={RES_ICON_PATHS.heroDust} alt="" />
           <div>
-            <p className="star-up-title">{t('heroes.fusionTitle', { have: haveCards, need: needCards })}</p>
-            <p className="star-up-sub">{t('heroes.fusionNext', { from: hero.stars, to: hero.stars + 1 })}</p>
+            <p className="star-up-title">{t('heroes.starDust.title', { from: hero.stars, to: hero.stars + 1 })}</p>
+            <p className={`star-up-sub${enough ? '' : ' star-up-sub--poor'}`}>
+              {t('heroes.starDust.need', { need: fmt(cost), have: fmt(have) })}
+            </p>
           </div>
         </div>
       </div>
-      <HeroFusionSheet
-        inline
-        userId={userId}
-        hero={hero}
-        onUserUpdate={onUserUpdate}
-      />
+      <button type="button" className="btn btn-gold star-up-btn" disabled={!enough || busy}
+        onClick={() => run(() => onStarUp?.(hero.uid))}>
+        {t('heroes.starDust.button', { to: hero.stars + 1, cost: fmt(cost) })}
+      </button>
+      {cards > 0 && perCard > 0 && onDestroy && (
+        <div className="star-up-cards">
+          <span>{t('heroes.starDust.cards', { n: cards, dust: fmt(cards * perCard) })}</span>
+          <button type="button" className="btn btn-ghost star-up-cards__btn" disabled={busy}
+            onClick={() => run(() => onDestroy(hero.templateId, cards))}>
+            {t('heroes.starDust.melt')}
+          </button>
+        </div>
+      )}
+      <p className="star-up-hint">{t('heroes.starDust.hint')}</p>
     </div>
   );
 }
@@ -547,7 +558,6 @@ function SkillDescLines({ skill, role, className }) {
 export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroReset }) {
   const { t, locale } = useI18n();
   const [openSlot, setOpenSlot] = useState(null);
-  const [busy, setBusy] = useState(false);
   const skillCosts = hero.progression?.skillCosts || {};
   const heroRole = String(hero.combatRole || hero.role || '').toLowerCase();
   const open = skills.find((s) => s.slot === openSlot) || null;
@@ -607,27 +617,10 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
           onReset={(what) => onHeroReset(hero.uid, what)}
         />
       )}
-      {open && (() => {
-        const c = costOf(open);
-        return (
-          <SkillInfoModal
-            skill={open}
-            role={heroRole}
-            heroLevel={hero.level}
-            cost={c.cost != null ? fmt(c.cost) : null}
-            costIcon={RES_ICON_PATHS.crystals}
-            canAfford={c.canAfford}
-            maxed={c.maxed}
-            busy={busy}
-            onUpgrade={async () => {
-              if (c.maxed || !c.canAfford || busy) return;
-              setBusy(true);
-              try { await onSkillUp(hero.uid, open.slot); } finally { setBusy(false); }
-            }}
-            onClose={() => setOpenSlot(null)}
-          />
-        );
-      })()}
+      {open && (
+        <HeroSkillModal hero={hero} skill={open} onSkillUp={onSkillUp} resources={resources}
+          onClose={() => setOpenSlot(null)} />
+      )}
     </div>
   );
 }
@@ -1182,6 +1175,8 @@ export default function HeroesTab({
                 gearBusy={gearBusy}
                 onGearSlot={handleGearSlotClick}
                 skills={skills}
+                onSkillUp={onSkillUp}
+                resources={resources}
                 levelUp={{
                   cost: levelCost,
                   woodCost,
@@ -1205,8 +1200,8 @@ export default function HeroesTab({
                 onNext={nextHero ? () => switchHero(nextHero) : null}
                 pages={{
                   stars: (
-                    <StarUpSection hero={hero} heroDust={heroDust} crystals={resources?.crystals || 0} onStarUp={onStarUp}
-                      backpackCount={dupCards} userId={userId} onUserUpdate={onUserUpdate} />
+                    <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
+                      backpackCount={dupCards} onDestroy={onDestroy} />
                   ),
                   skills: (
                     <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources}

@@ -42,6 +42,16 @@ function rageCapOf(f) {
   return ult ? Math.max(RAGE_MAX, ultRageCost(ult)) : RAGE_MAX;
 }
 
+/**
+ * Сколько ярости нужно, чтобы боец выпустил ульту (или «Прорыв ярости» у
+ * монстра/героя без открытой ульты). Реплей клиента подсвечивает по нему
+ * карточку героя «ульта готова» — то же число, что проверяет chooseAction.
+ */
+function ultRageThreshold(f) {
+  const ult = heroUltSkill(f);
+  return ult ? ultRageCost(ult) : RAGE_MAX;
+}
+
 /** Ярость за полученный удар: героям — по доле потерянного здоровья. */
 function rageFromHit(target, dmg, isCrit) {
   if (!isHeroUnit(target)) return isCrit ? RAGE_PER_CRIT_TAKEN : RAGE_PER_HIT_TAKEN;
@@ -537,6 +547,7 @@ module.exports = {
   isHeroUnit,
   heroUltSkill,
   rageCapOf,
+  ultRageThreshold,
   rageFromHit,
   rageForAction,
   RAGE_PER_ACTION_HERO,

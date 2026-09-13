@@ -4,6 +4,7 @@ import { heroDisplayName } from '../utils/heroName';
 import StarRow from './StarRow';
 import EquipSprite from './EquipSprite';
 import SkillIcon from './SkillIcon';
+import HeroSkillModal from './HeroSkillModal';
 import {
   HEROES_CATALOG,
   heroBattleSpriteUrl,
@@ -112,10 +113,12 @@ export default function HeroDetailPage({
   hero, local = {}, rarity = 'common', portrait,
   gear = {}, gearHints = {}, gearBusy = null, onGearSlot,
   skills = [], levelUp = null, unequipAll = null, gearStats = null, heroReset = null,
+  onSkillUp = null, resources = null,
   pages = null,
   onBack, onCodex, onPrev, onNext,
 }) {
   const { t } = useI18n();
+  const [openSkillSlot, setOpenSkillSlot] = useState(null);
   // gearAdd объявлен ниже — считаем мощь после него (см. ниже по функции).
   const rarityStyle = RARITY_STYLES[rarity] || RARITY_STYLES.common;
   const catalogEntry = HEROES_CATALOG.find((c) => c.templateId === hero.templateId);
@@ -384,13 +387,25 @@ export default function HeroDetailPage({
             {skills.length > 0 && (
               <div className="hdp-skills" data-testid="hero-skills">
                 {skills.slice(0, 4).map((s, i) => (
-                  <span key={s.slot || i} className="hdp-skill">
+                  // Нажатие открывает сам навык (заказ владельца 2026-09-13) —
+                  // то же окно, что в разделе «Навыки».
+                  <button key={s.slot || i} type="button" className="hdp-skill"
+                    onClick={() => setOpenSkillSlot(s.slot)} aria-label={t('skillModal.open')}>
                     <SkillIcon skill={s} locked={hero.level < (s.unlockLevel || 1)}
                       size="md" showLevel={s.level ?? 0} />
                     {s.slot === 3 && <span className="hdp-skill__ult" aria-hidden>A</span>}
-                  </span>
+                  </button>
                 ))}
               </div>
+            )}
+            {openSkillSlot != null && (
+              <HeroSkillModal
+                hero={hero}
+                skill={skills.find((s) => s.slot === openSkillSlot)}
+                onSkillUp={onSkillUp}
+                resources={resources}
+                onClose={() => setOpenSkillSlot(null)}
+              />
             )}
 
             {/* 4. Цена апгрейда: текущее/нужно, красным при нехватке */}
