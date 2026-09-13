@@ -295,7 +295,9 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
   const playerSrc = caster ? !!caster.playerHero : (!!target.playerHero && SELF_BUFF_TYPES.has(statusType));
   if (playerSrc) s.playerSrc = true;
   if (statusType === 'shield' && target.playerHero) {
-    const pool = Math.round(SHIELD_POOL_PER_POWER * (s.power || 1) * (Number(target.maxHp) || 0));
+    // Запас — от силы ЭТОГО наложения, а не от s.power (там максимум за бой):
+    // иначе слабое повторное наложение доливало запас до самого сильного.
+    const pool = Math.round(SHIELD_POOL_PER_POWER * Math.max(0.5, Number(power) || 1) * (Number(target.maxHp) || 0));
     s.absorbHp = Math.max(s.absorbHp || 0, pool);
   }
   if (DOT_STACK_TYPES.has(statusType) && caster?.playerHero) {

@@ -257,7 +257,10 @@ function pvpResilienceMult(avgFighterPower) {
 // упирались в ×6 и шли 13 / 21 / 28 раундов (p10 / p50 / p90) — подбору темпа
 // нечем было растянуть бой. Равные бои от этого не меняются: им хватало ×6.
 const PVP_PACE = Object.freeze({
-  minRounds: 25, maxRounds: 30, target: 27, maxPasses: 6, alpha: 0.8, minMult: 0.25, maxMult: 20,
+  // minMult 0.25 → 0.05 (аудит 13.09 на сейве, 266 отрядов): пробный бой шёл
+  // 45–50 раундов, и в 94% боёв подбор упирался в ×0.25 — бой решал sudden
+  // death (92% боёв после 34-го раунда), а не навыки.
+  minRounds: 25, maxRounds: 30, target: 27, maxPasses: 6, alpha: 0.8, minMult: 0.05, maxMult: 20,
   // Все прогоны одного боя вместе — не больше стольких раундов расчёта
   // (детерминированная страховка времени, аудит боя 13.09).
   maxTotalRounds: 220,

@@ -770,10 +770,12 @@ function syncHeroSkillCombatStats(hero) {
       rarityMult: cat.rarityMult ?? skillRarityMult(hero.rarity),
       effDamagePct: Math.round(damagePct * skillLevelScale({ level }, SKILL_STEP_HERO)
         * deadPerkDamageMult(hero, { ...cat, level }) * (cat.rarityMult ?? skillRarityMult(hero.rarity))),
-      effHealPct: Math.round(healPct * skillLevelScale({ level }, SKILL_STEP_SOFT)),
+      // Лечение героя игрока растёт тем же шагом, что урон (бой — combat-engine
+      // applySupportHeal, 13.09); мягкий шаг здесь отдавал API неверные числа.
+      effHealPct: Math.round(healPct * skillLevelScale({ level }, SKILL_STEP_HERO)),
       nextDamagePct: Math.round(damagePct * skillLevelScale({ level: level + 1 }, SKILL_STEP_HERO)
         * deadPerkDamageMult(hero, { ...cat, level: level + 1 }) * (cat.rarityMult ?? skillRarityMult(hero.rarity))),
-      nextHealPct: Math.round(healPct * skillLevelScale({ level: level + 1 }, SKILL_STEP_SOFT)),
+      nextHealPct: Math.round(healPct * skillLevelScale({ level: level + 1 }, SKILL_STEP_HERO)),
       durationTurns: cat.durationTurns ?? s.durationTurns ?? 0,
       cooldown: cat.cooldown ?? s.cooldown ?? 0,
       icon: s.icon || cat.icon,
@@ -3574,7 +3576,30 @@ function avgBattleTeamLevel(user) {
  * Живут здесь, а не в отдельной копии на клиенте: расхождение витрины и боя уже
  * дважды приводило к жалобам «купленные проценты ничего не дают».
  */
-function heroCritChancePct(hero, stats) {
+/**
+ * Боевой боец героя для карточки (13.09, аудит интерфейса): точность со
+ * снаряжения, купленный крит и таланты — ровно то, что складывает бой
+ * (heroToBattler → applyEquipmentToTeam → resolveHit). Тем же путём карточка
+ * уже считает точность и уклонение (heroExtraCombatStats). Без user — null,
+ * и расчёт идёт по голым статам (витрины без игрока).
+ */
+function heroCritFighter(hero, user) {
+  if (!user) return null;
+  try {
+    const kaz = user.buildings?.kazarma?.level || 1;
+    return applyEquipmentToTeam([heroToBattler(hero, kaz, user)], user)[0];
+  } catch {
+    return null;
+  }
+}
+
+/** Сырой шанс крита бойца — как resolveHit до кривой playerCritChance. */
+function fighterCritRaw(f) {
+  return Math.min(ACC_CRIT_SOFT_CAP, (f.stats?.acc || 0) * ACC_CRIT_COEF) + (f.critChanceBonus || 0);
+}
+
+function heroCritChancePct(hero, stats, fighter = null) {
+  if (fighter) return Math.round(playerCritChance(fighterCritRaw(fighter)).chance * 100);
   const extras = battleExtrasFromStatLevels(hero.statLevels || {});
   const fromAcc = Math.min(ACC_CRIT_SOFT_CAP, (stats.acc || 0) * ACC_CRIT_COEF);
   const bought = extras?.critChanceBonus || 0;
@@ -3590,7 +3615,13 @@ function heroCritChancePct(hero, stats) {
  * пропустить здесь снаряжение значило бы снова показать игроку меньше, чем он
  * купил, — с этим и пришла жалоба «при улучшении не добавляет».
  */
-function heroCritMultiplier(hero, stats) {
+function heroCritMultiplier(hero, stats, fighter = null) {
+  if (fighter) {
+    const acc = fighter.stats?.acc || 0;
+    const mult = baseCritMultiplier(fighter.rarity || hero.rarity) + (fighter.equipSpecials?.critDamage || 0)
+      + accCritDamageBonus(acc, true) + playerCritChance(fighterCritRaw(fighter)).overflow;
+    return Math.round(mult * 100) / 100;
+  }
   const extras = battleExtrasFromStatLevels(hero.statLevels || {});
   const bought = extras?.equipSpecials?.critDamage || 0;
   const fromGear = hero.equipSpecials?.critDamage || 0;
@@ -3612,7 +3643,13 @@ function heroCritMultiplier(hero, stats) {
  * прокачка защиты, амулет выносливости, косметика, поглощение со снаряжения и
  * постоянная защита от пассивного навыка героя.
  */
-function heroMitigationPct(hero, user) {
+function heroMitigationPct(hero, user, fighter = null) {
+  if (fighter) {
+    // Боец уже сложил прокачку, таланты, амулет, косметику и снаряжение —
+    // раньше поглощение со снаряжения карточка брала с записи героя, где его нет.
+    const sum = (fighter.statBonuses?.defensePct || 0) + (fighter.equipSpecials?.damageAbsorb || 0) + heroPassiveDefPct(hero);
+    return Math.round(softBudget(sum) * 100);
+  }
   const extras = battleExtrasFromStatLevels(hero.statLevels || {});
   const talents = user ? accountTalentBattleExtras(user.expertise) : null;
   const cosmetics = new Set(user?.ownedCosmetics || []);
@@ -3710,6 +3747,8 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
   const maxHp = heroMaxHp(h, user.buildings.kazarma?.level || 1, user);
   const hp = resolveHeroCurrentHp(h, maxHp);
   const role = String(h.role || inferRole(computedStats) || '').toLowerCase();
+  // Крит и защита карточки — с настоящего бойца (как heroExtraCombatStats).
+  const fighter = lite ? null : heroCritFighter(h, user);
   const magePrimary = role === 'mage' || role === 'support'
     || (computedStats.int || 0) > (computedStats.str || 0) * 1.05;
   const combatProfile = {
@@ -3728,16 +3767,16 @@ function mapHeroForPublic(h, user, { lite = false } = {}) {
     def: Math.round(computedStats.sta || 0),
     // Реальное снижение урона в бою от вложений героя в защиту (стат «Защита»),
     // с тем же капом 0.80, что и в combat-engine — чтобы число не вводило в заблуждение.
-    mitigationPct: heroMitigationPct(h, user),
+    mitigationPct: heroMitigationPct(h, user, fighter),
     spd: computedStats.agi || 0,
     // Крит — ровно боевая формула (2.0.11). До этого карточка врала дважды:
     // резала шанс по 50% при боевом потолке 65% и не учитывала купленный
     // крит-шанс — игрок покупал проценты, а число не двигалось.
-    crit: heroCritChancePct(h, computedStats),
+    crit: heroCritChancePct(h, computedStats, fighter),
     // Сила крита: базовые ×1.8 плюс купленный крит-урон и прибавка за точность
     // сверх порога насыщения шанса — то, во что теперь превращается «лишняя»
     // точность вместо того, чтобы пропадать.
-    critDmg: heroCritMultiplier(h, computedStats),
+    critDmg: heroCritMultiplier(h, computedStats, fighter),
     // База для процентов снаряжения — чтобы предпросмотр в интерфейсе считал
     // прибавку от того же числа, что и сервер, а не от полных статов.
     gearBase: gearPercentBase(h),

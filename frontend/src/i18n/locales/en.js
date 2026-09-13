@@ -2570,7 +2570,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       allyTwo: 'Grants the two most wounded allies: {list} for {turns}',
       self: 'Grants the hero: {list} for {turns}',
     },
-    shield: 'a shield ({v} damage taken)',
+    shield: 'a shield of {v} HP',
     buffAtk: 'attack up ({v})',
     buffCrit: 'crit chance ({v}) and attack',
     buffEvasion: 'evasion ({v})',

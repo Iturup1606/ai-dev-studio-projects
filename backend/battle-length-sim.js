@@ -94,6 +94,9 @@ function buildStarterTeam() {
     return {
       templateId: id,
       name: tpl.name || id,
+      // Отряд игрока — бой считает вложения без стен, как у настоящих героев
+      // (server.js heroToBattler, 13.09); без флага замер мерил старые правила.
+      playerHero: true,
       element: tpl.backendElement || tpl.element || 'neutral',
       rarity: tpl.rarity,
       level: 1,

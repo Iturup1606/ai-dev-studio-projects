@@ -2568,7 +2568,7 @@ toggle: '布局编辑', copy: '复制坐标', copied: '已复制', reset: '重�
       allyTwo: '为两名伤势最重的队友提供：{list}，持续 {turns}',
       self: '为自身提供：{list}，持续 {turns}',
     },
-    shield: '护盾（受到伤害 {v}）',
+    shield: '护盾（{v} 生命值）',
     buffAtk: '攻击提升（{v}）',
     buffCrit: '暴击率（{v}）和攻击',
     buffEvasion: '闪避（{v}）',

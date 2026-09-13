@@ -99,6 +99,7 @@ const {
   expireStatuses,
   supportHealFactor,
   antiHealFactor,
+  DOT_MAX_STACKS,
 } = require('./combat/statuses');
 // Пассивки battle-arena и кап урона со временем: таблица пассивок, триггеры, ауры, кап тика DoT по кастеру. — отдельный модуль.
 const {
@@ -330,6 +331,14 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     ? Math.round(Number(options.maxRounds))
     : null;
   const budgetMode = explicitMaxRounds != null;
+  // PvE-добавки героям игрока (стартовая ярость, ульта со 2-го раунда) — только
+  // в боях с монстрами на уничтожение: башня, подземелье, карта (ревью 13.09).
+  // Не в бою с лимитом раундов (мировой, ежедневный, альянсовый босс: урон по
+  // ним — рейтинг и награды, запас боссов прогнозировался по старым правилам —
+  // добавки подняли урон ×1.66) и не там, где с обеих сторон отряды игроков
+  // (война альянсов, форт): это PvP по сути.
+  const sideHasPlayer = (list) => (list || []).some((h) => h && h.playerHero);
+  const pveSkillBoost = !options.pvp && !budgetMode && !(sideHasPlayer(teamA) && sideHasPlayer(teamB));
   const maxRounds = budgetMode
     ? Math.max(1, Math.min(MAX_ROUNDS_HARD_CAP, explicitMaxRounds))
     : (options.pvp ? PVP_MAX_ROUNDS : ELIMINATION_MAX_ROUNDS);
@@ -392,7 +401,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     cds: { 1: 0, 2: 0, 3: 0, 4: 0 },
     // Стартовая ярость героя игрока в PvE — половина цены ульты (2026-09-13):
     // вместе с ультой со 2-го раунда она успевает и в коротком бою.
-    rage: (!options.pvp && h.playerHero) ? Math.round(PVE_START_RAGE_SHARE * ultRageThreshold(h)) : 0,
+    rage: (pveSkillBoost && h.playerHero) ? Math.round(PVE_START_RAGE_SHARE * ultRageThreshold(h)) : 0,
     statuses: Array.isArray(h.statuses)
       ? h.statuses
         .filter((s) => s && s.type)
@@ -402,7 +411,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           // Сила уже ограничена при наложении (applyStatusToTarget: монстрам —
           // 2.5, героям игрока — без среза, 2026-09-13). Второй срез здесь резал
           // стак DoT (до 3 наложений) до одного при пересборке снапшота.
-          power: Math.max(0.5, s.power || 1),
+          // Снапшот — входные данные: битое/раздутое значение не должно давать
+          // бесконечный статус (ревью 13.09). 25 — далеко за пределом, до
+          // которого доходит честное наложение героя игрока.
+          power: Number.isFinite(s.power) ? Math.min(25, Math.max(0.5, s.power)) : 1,
           // Остаток пропусков контроля переживает пересборку (useCurrentHp-
           // снапшоты): иначе оглушённый в снапшоте боец «оттаивал» мгновенно.
           remainingSkips: Number.isFinite(s.remainingSkips) ? s.remainingSkips : undefined,
@@ -412,10 +424,12 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           // запас щита, основа DoT от удара кастера, пометка «наложил герой
           // игрока». И число стаков DoT — без него три стака становились одним,
           // и стакать можно было сверх DOT_MAX_STACKS.
-          absorbHp: Number.isFinite(s.absorbHp) ? s.absorbHp : undefined,
-          dotBase: Number.isFinite(s.dotBase) ? s.dotBase : undefined,
+          // Запас щита — не больше максимума HP носителя, стаки — не больше
+          // DOT_MAX_STACKS, основа DoT — неотрицательная.
+          absorbHp: Number.isFinite(s.absorbHp) ? Math.max(0, Math.min(Number(h.maxHp) || 0, s.absorbHp)) : undefined,
+          dotBase: Number.isFinite(s.dotBase) ? Math.max(0, s.dotBase) : undefined,
           playerSrc: s.playerSrc ? true : undefined,
-          stacks: Number.isFinite(s.stacks) ? s.stacks : undefined,
+          stacks: Number.isFinite(s.stacks) ? Math.max(1, Math.min(DOT_MAX_STACKS, Math.round(s.stacks))) : undefined,
         }))
       : [],
     cheatDeathUsed: false,
@@ -806,7 +820,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         // перед вычитанием урона), а не процент в бюджете.
         const sum = absorb + defPct + passiveDef + statDefRaw
           + softCap(0.10 * fortifyPow, 0.30);
-        const mitigation = softBudget(sum) * sdHealScale();
+        // Затухание защиты — только на арене (ревью 13.09): в PvE монстры
+        // защиту не теряют, и гасить её одной стороне — сдвиг сложности.
+        const mitigation = softBudget(sum) * (options.pvp ? sdHealScale() : 1);
         dmg = Math.max(1, Math.round(dmg * (1 - mitigation) * (1 + 0.14 * exposePow)));
       }
     } else {
@@ -872,13 +888,23 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // SHIELD_POOL_PER_POWER): поглощает урон целиком, пока не кончится;
     // исчерпанный щит снимается. Процентного щита у героя игрока больше нет —
     // он тонул в бюджете защиты и не рос с 3-го по 10-й уровень.
+    // Масштаб запаса — как у лечения и DoT (pctHpEffectScale = делитель урона
+    // арены / запас HP боя × разгон): запас считается от maxHp, который подбор
+    // темпа раздувает, а удар арены умножен на ×0.25 и разгон. Без масштаба
+    // щит на арене гасил в 7–8 раз больше полученного урона (ревью 13.09). В PvE
+    // масштаб 1. Исчерпанный щит снимается со статусов целиком — иначе его сила
+    // оставалась, и слабое повторное наложение доливало запас до сильного.
+    let absorbedByShield = 0;
+    let shieldBroken = false;
     if (target.playerHero && dmg > 0) {
-      const sh = (target.statuses || []).find((s) => s.type === 'shield' && s.expiresRound > round && s.absorbHp > 0);
-      if (sh) {
-        const absorbed = Math.min(sh.absorbHp, dmg);
-        sh.absorbHp -= absorbed;
-        dmg -= absorbed;
-        if (sh.absorbHp <= 0) sh.expiresRound = round;
+      const idx = (target.statuses || []).findIndex((s) => s.type === 'shield' && s.expiresRound > round && s.absorbHp > 0);
+      if (idx >= 0) {
+        const sh = target.statuses[idx];
+        const scale = pctHpEffectScale > 0 ? pctHpEffectScale : 1;
+        absorbedByShield = Math.min(Math.round(sh.absorbHp * scale), dmg);
+        sh.absorbHp = Math.max(0, sh.absorbHp - absorbedByShield / scale);
+        dmg -= absorbedByShield;
+        if (sh.absorbHp < 1) { target.statuses.splice(idx, 1); shieldBroken = true; }
       }
     }
 
@@ -982,9 +1008,21 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // (0.15 за единицу силы, кап 0.35), поэтому сила привязана к доле удара
       // от maxHp атакующего: удар в 12.5% maxHp → сила 1.
       const sp = Math.max(0.5, Math.min(2, (dmg / Math.max(1, attacker.maxHp)) * 8));
+      // У героя игрока щит — запас HP (13.09). Как у донора: запас = 10% урона,
+      // копится до 20% maxHp. Силу щита (sp) для запаса не берём — иначе запас
+      // 5–20% maxHp обновлялся на КАЖДОМ ударе и резал входящий урон вчетверо
+      // (ревью 13.09). Запас хранится в «сырых» единицах, как у прочих щитов.
+      const prevPool = attacker.playerHero
+        ? ((attacker.statuses || []).find((s) => s.type === 'shield' && s.expiresRound > round)?.absorbHp || 0)
+        : 0;
       // Щит виден в логе событием (как прочие щиты) — иначе иконка на бойце
       // появлялась без объяснения, а фронт реплеит бой именно по логу.
       if (applyStatusToTarget(attacker, 'shield', 2, round, sp)) {
+        if (attacker.playerHero) {
+          const sh = (attacker.statuses || []).find((s) => s.type === 'shield');
+          const scale = pctHpEffectScale > 0 ? pctHpEffectScale : 1;
+          if (sh) sh.absorbHp = Math.min(Math.round(0.20 * attacker.maxHp), prevPool + Math.round((0.10 * dmg) / scale));
+        }
         log.push({
           round,
           attacker: attacker.name,
@@ -1161,6 +1199,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       attackerId: attacker.combatantId, targetId: target.combatantId,
       attackerSide: attacker.side, targetSide: target.side,
       damage: dmg, targetHpLeft: target.curHp,
+      // Щит-запас героя игрока (13.09): сколько удара он поглотил и разбился ли.
+      // Без этих полей реплей не видел ударов, целиком съеденных щитом (33–51%
+      // ударов по героям), а пузырь щита висел до конца срока.
+      absorbed: absorbedByShield > 0 ? absorbedByShield : undefined,
+      shieldBroken: shieldBroken || undefined,
       kind: isCrit ? 'crit' : kind, skillName: skillName || null,
       skillNameKey: skill?.nameKey || null,
       actionType: (attacker.ultSkillName && skillName === attacker.ultSkillName) ? 'ultimate' : (actionType || kind),
@@ -1502,8 +1545,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         // именно %HP-тиком, и чистый «от удара» ронял F10 с 85% до 1%, — а
         // сверх него растёт с вложениями без стены.
         const base = dotBaseFor(type);
-        const dmgTick = base > 0 ? Math.max(1, Math.round(base * DOT_DMG_COEF[type] * pow * dmgTickScale)) : 0;
-        if (dmgTick > pctTick) {
+        // Тик от удара тоже под пер-кастерным капом мирового босса, а сравнивается
+        // с %HP-тиком уже ПОСЛЕ общего потолка (ревью 13.09): иначе выбирался
+        // %HP-тик, который потом резался ниже тика от удара.
+        const dmgTick = base > 0 ? Math.min(cap, Math.max(1, Math.round(base * DOT_DMG_COEF[type] * pow * dmgTickScale))) : 0;
+        const aggCap = Math.max(6, Math.round(f.maxHp * DOT_TICK_CAP_PCT * pctHpEffectScale));
+        const pctEff = (!options.pvp || f.isBoss || f.capDotTicks) ? Math.min(pctTick, aggCap) : softCap(pctTick, aggCap);
+        if (dmgTick > pctEff) {
           dmgDelta -= dmgTick;
           if (dmgTick > dotTop) { dotTop = dmgTick; dotType = type; }
           return;
@@ -1693,7 +1741,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const isUseful = (skill) => skillWouldHelp(fighter, allies, skill, round);
     // Ульта героя игрока в PvE — со 2-го раунда (2026-09-13): бой идёт 1–6
     // раундов, и с 4-го она почти не выходила. Арена и монстры — прежний 4-й.
-    const ultFromRound = (!options.pvp && fighter.playerHero) ? SKILLS_FROM_ROUND_PVE_ULT : undefined;
+    const ultFromRound = (pveSkillBoost && fighter.playerHero) ? SKILLS_FROM_ROUND_PVE_ULT : undefined;
     const action = chooseAction(fighter, { skillsBlocked, round, isUseful, ultFromRound }, rng);
     fighter.rage = Math.min(rageCapOf(fighter), (fighter.rage || 0) + rageForAction(fighter));
     // Удары ульты, сработавшей от ярости, помечаются в логе как ульта (баннер реплея).
@@ -1848,7 +1896,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // ветке — здесь только навыки без урона, иначе бафф ложился бы дважды.
       const utilityApplied = skillHasDamage(skill) ? null
         : applyUtilityBuffEffects(fighter, allies, skill, round, enemies, { noSelfFallback: true });
-      const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1) * pctHpEffectScale);
+      // Герою игрока — «колено» на 55%, а не потолок: уровни лечения видны и выше.
+      const healCap = fighter.playerHero ? softCap(healMult, 0.55) : Math.min(0.55, healMult);
+      const healEach = Math.round((fighter.maxHp || 600) * healCap * (behavior.teamHeal ? 0.72 : 1) * pctHpEffectScale);
 
       if (behavior.teamHeal && liveAllies.length > 1) {
         liveAllies.forEach((ally) => applyHealToTarget(ally, skill, healEach));

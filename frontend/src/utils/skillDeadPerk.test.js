@@ -5,10 +5,11 @@
 // расхождение копий формулы — главный источник жалоб «интерфейс врёт».
 import { describe, it, expect } from 'vitest';
 import { createRequire } from 'node:module';
-import { skillDeadPerkCount, DEAD_PERK_DAMAGE_BONUS, SKILL_MAX_LEVEL } from './skillStats';
+import { skillDeadPerkCount, skillDeadPerkEffectCount, DEAD_PERK_DAMAGE_BONUS, SKILL_MAX_LEVEL } from './skillStats';
 
 const require = createRequire(import.meta.url);
 const engine = require('../../../backend/combat-engine.js');
+const skillLevels = require('../../../backend/combat/skill-levels.js');
 const { heroes } = require('../../../shared/heroes-config.json');
 
 describe('мёртвые перки навыка', () => {
@@ -22,6 +23,19 @@ describe('мёртвые перки навыка', () => {
         for (let lv = 0; lv <= SKILL_MAX_LEVEL; lv += 1) {
           const s = { ...skill, level: lv };
           expect(skillDeadPerkCount(s), `${hero.heroId}/${skill.slot} ур.${lv}`).toBe(engine.deadPerkCount(s));
+        }
+      }
+    }
+  });
+
+  // 13.09: навыки БЕЗ урона платят за пустые перки силой эффекта (щит, бафф,
+  // контроль, лечение) — чипы карточки обязаны считать их как бой.
+  it('пустые перки навыков без урона — карточка как бой', () => {
+    for (const hero of heroes) {
+      for (const skill of hero.skills || []) {
+        for (let lv = 0; lv <= SKILL_MAX_LEVEL; lv += 1) {
+          const s = { ...skill, level: lv };
+          expect(skillDeadPerkEffectCount(s), `${hero.heroId}/${skill.slot} ур.${lv}`).toBe(skillLevels.deadPerkEffectCount(s));
         }
       }
     }

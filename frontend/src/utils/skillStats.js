@@ -147,6 +147,36 @@ export function skillDeadPerkCount(skill) {
   if (lv >= SKILL_SPLASH2_LEVEL && area) n += 1;
   return n;
 }
+// Зеркало backend deadPerkEffectCount (13.09): у навыка БЕЗ урона пустые перки
+// («−1 ход» в полу перезарядки, «+цель» у навыка без удара) платят +10% силы
+// эффекта — щита, баффа, контроля, лечения. 5-й уровень у контроля живой
+// (пробитие сопротивления). В бою множитель только у героя игрока — карточка
+// и есть карточка героя игрока.
+export function skillDeadPerkEffectCount(skill) {
+  const lv = Number(skill?.level) || 0;
+  if (lv < SKILL_COOLDOWN_LEVEL || lv > SKILL_MAX_LEVEL) return 0;
+  if (Number(skill?.damagePct) > 0) return 0;
+  let n = 0;
+  if (Number(skill?.slot) === 3) {
+    const base = Math.max(ULT_RAGE_MIN, Math.round(Number(skill?.rageCost) || ULT_RAGE_BASE));
+    if (base - ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && base - 2 * ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+  } else {
+    const cd = Math.round(Number(skill?.cooldown) || 0);
+    if (cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
+  }
+  const b = inferSkillBehavior(skill);
+  const cc = !!(b.stun || b.freeze || b.sleep || b.silence);
+  if (lv >= SKILL_SPLASH_LEVEL && !cc) n += 1;
+  if (lv >= SKILL_SPLASH2_LEVEL) n += 1;
+  return n;
+}
+/** Сила эффекта навыка на уровне level — шкала уровня × надбавка за пустые перки. */
+function effectPow(skill, level) {
+  return skillLevelScale({ level }, SKILL_STEP_HERO)
+    * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkEffectCount({ ...skill, level }));
+}
 // Зеркало backend/combat/skill-levels.js: нечётные уровни 3/5/7/9 — пол-ступени
 // урона (решение владельца 2026-09-12: «каждый уровень должен повышаться»).
 export const SKILL_HALF_STEP_LEVELS = [3, 5, 7, 9];
@@ -240,13 +270,20 @@ export function skillCombatStats(skill) {
   const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO) * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkCount(skill)) * rarityMult;
   // 2026-09-13: лечение героя растёт тем же шагом, что урон (бой —
   // combat-engine applySupportHeal, «навык защищает по полной»).
-  const healScale = skillLevelScale(skill, SKILL_STEP_HERO);
+  // Лечение — как в бою: шкала уровня × надбавка за пустые перки (deadPerkEffectMult).
+  const healScale = skillLevelScale(skill, SKILL_STEP_HERO) * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkEffectCount(skill));
   const rawDamage = Math.max(0, Number(skill.damagePct) || 0);
   return {
     // Потолка нет (2.0.19): 1030% на 5 уровне — это 2318%, ровно как в бою.
     damagePct: Math.max(0, Math.round(Math.min(SKILL_DAMAGE_CAP_PCT, rawDamage) * dmgScale)),
     damageCapped: rawDamage > SKILL_DAMAGE_CAP_PCT,
-    healPct: Math.max(0, Math.round((Number(skill.healPct) || 0) * healScale)),
+    // Лечение за каст — не больше 55% HP лекаря, выше «колено» 35% (бой:
+    // combat-engine applySupportHeal, 13.09). Раньше чип обещал 48–75%, а бой
+    // упирался в 55% жёстко.
+    healPct: (() => {
+      const v = (Number(skill.healPct) || 0) * healScale;
+      return Math.max(0, Math.round(v <= 55 ? v : 55 + (v - 55) * 0.35));
+    })(),
     durationTurns: Math.max(0, Math.round(Number(skill.durationTurns) || 0)),
     cooldown: skill.passive ? 0 : skillCooldownAtLevel(skill),
   };
@@ -323,8 +360,8 @@ export function effectiveSkillDamage(skill, context) {
 export function skillCcChips(skill) {
   const b = inferSkillBehavior(skill);
   const lv = Math.max(0, Number(skill?.level) || 0);
-  const powCur = skillLevelScale({ level: lv }, SKILL_STEP_HERO);
-  const powMax = skillLevelScale({ level: SKILL_MAX_LEVEL }, SKILL_STEP_HERO);
+  const powCur = effectPow(skill, lv);
+  const powMax = effectPow(skill, SKILL_MAX_LEVEL);
   // Потолок статуса — и на текущем уровне тоже: бой не даёт больше (иссушение
   // обрезано на 90%), а карточка писала «−84% → 108%».
   const pct = (base, cap) => {
@@ -393,7 +430,15 @@ export function skillCcChips(skill) {
   // Проклятие (2026-09-13): проклятый наносит меньше урона — −14%×сила; после
   // −35% рост плавно замедляется, но не упирается.
   if (b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', cursePct(), ruPct('Проклятие', '−'));
-  if (b.antiHeal) push('antiHeal', '🚫', 'skillChip.antiHealPct', 'skillChip.antiHealPctMax', pct(55, 85), ruPct('Анти-хил', '−'));
+  // Анти-хил и иссушение героя игрока — плавный пол (бой: combat/statuses.js
+  // healCutOf, 13.09): ниже прежних 15% / 10% лечение стремится к нулю, но не
+  // упирается. Прежний чип держал жёсткие −85% / −90%.
+  const cutPct = (per, floor) => {
+    const at = (pow) => Math.round((1 - softFloorMult(1 - per * pow, floor)) * 100);
+    const cur = at(powCur);
+    return [cur, Math.max(cur, at(powMax))];
+  };
+  if (b.antiHeal) push('antiHeal', '🚫', 'skillChip.antiHealPct', 'skillChip.antiHealPctMax', cutPct(0.55, 0.15), ruPct('Анти-хил', '−'));
   // Проклятие с удара (curseOnHit) — тот же статус «цель получает больше урона».
   if (b.curseOnHit && !b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', cursePct(), ruPct('Проклятие', '−'));
   // Урон по времени (2.1.x, просьба игроков). Тик — процент от МАКСИМУМА HP цели
@@ -410,7 +455,7 @@ export function skillCcChips(skill) {
   if (b.bleed) push('bleed', '🩸', 'skillChip.bleedPct', 'skillChip.bleedPctMax', pct1(2.5), ruDot('Кровотечение'));
   if (b.poison) push('poison', '☠️', 'skillChip.poisonPct', 'skillChip.poisonPctMax', pct1(3), ruDot('Яд'));
   // Иссушение: цель получает меньше лечения (−60%×сила, лечение не ниже 10%).
-  if (b.wither) push('wither', '🥀', 'skillChip.witherPct', 'skillChip.witherPctMax', pct(60, 90), ruPct('Иссушение: лечение', '−'));
+  if (b.wither) push('wither', '🥀', 'skillChip.witherPct', 'skillChip.witherPctMax', cutPct(0.6, 0.1), ruPct('Иссушение: лечение', '−'));
   // Уязвимость: у цели срезается защита — −10 п.п.×сила (до 30), удар проходит сильнее.
   if (b.expose) push('expose', '💢', 'skillChip.exposePct', 'skillChip.exposePctMax', pct(14, 999), ruPct('Уязвимость: урон', '+'));
   return chips;
@@ -433,8 +478,8 @@ export function skillCcChips(skill) {
 export function skillBuffChips(skill) {
   const b = inferSkillBehavior(skill);
   const lv = Math.max(0, Number(skill?.level) || 0);
-  const powCur = skillLevelScale({ level: lv }, SKILL_STEP_HERO);
-  const powMax = skillLevelScale({ level: SKILL_MAX_LEVEL }, SKILL_STEP_HERO);
+  const powCur = effectPow(skill, lv);
+  const powMax = effectPow(skill, SKILL_MAX_LEVEL);
   const pct = (base, cap = 999) => {
     const cur = Math.min(cap, Math.round(base * powCur));
     const max = Math.min(cap, Math.round(base * powMax));

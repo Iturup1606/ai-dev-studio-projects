@@ -47,7 +47,8 @@ const fmtPct = (v) => `${Number((Number(v) || 0).toFixed(1))}%`;
 // Знак эффекта: «−» — эффект отнимает (скорость, лечение, входящий урон),
 // «+» — прибавляет (получаемый урон, атака, крит, уклонение).
 const SIGN = {
-  slow: '−', wither: '−', antiHeal: '−', shield: '−', fortify: '−', curse: '−',
+  // Щит без знака (13.09): теперь это запас здоровья — «щит на 14% здоровья».
+  slow: '−', wither: '−', antiHeal: '−', fortify: '−', curse: '−',
   expose: '+', mark: '+', blind: '+',
   buffAtk: '+', buffCrit: '+', buffEvasion: '+', haste: '+',
 };

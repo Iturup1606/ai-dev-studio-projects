@@ -6,11 +6,26 @@ const {
   estimateBattlerPower, ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, CRIT_CHANCE_CAP, CRIT_MULT_CAP,
 } = require('../combat-engine');
 
-/** Шанс крита ровно по боевой формуле (resolveHit) — профиль не должен врать. */
-const critChanceOf = (h) => Math.max(0.05, Math.min(
-  CRIT_CHANCE_CAP,
-  Math.min(ACC_CRIT_SOFT_CAP, (h.stats?.acc || 0) * ACC_CRIT_COEF) + (h.critChanceBonus || 0),
-));
+const { playerCritChance, softBudget, baseCritMultiplier, accCritDamageBonus } = require('../combat/crit-defense');
+
+/**
+ * Крит и защита ровно по боевым формулам (resolveHit, ветка героя игрока в
+ * combat-engine) — профиль не должен врать. 13.09: у героя игрока шанс без
+ * потолка 0.65 (до 100%, избыток — в силу крита), сила крита — от редкости и
+ * без потолка ×4.0, защита — плавный бюджет вместо обрезки 0.80. Прежняя копия
+ * формул здесь занижала шанс и силу крита и резала защиту на 0.80 (аудит 13.09).
+ */
+const critRawOf = (h) => Math.min(ACC_CRIT_SOFT_CAP, (h.stats?.acc || 0) * ACC_CRIT_COEF) + (h.critChanceBonus || 0);
+const critChanceOf = (h) => (h.playerHero
+  ? playerCritChance(critRawOf(h)).chance
+  : Math.max(0.05, Math.min(CRIT_CHANCE_CAP, critRawOf(h))));
+const critMultOf = (h) => (h.playerHero
+  ? baseCritMultiplier(h.rarity) + (h.equipSpecials?.critDamage || 0)
+    + accCritDamageBonus(h.stats?.acc || 0, true) + playerCritChance(critRawOf(h)).overflow
+  : Math.min(CRIT_MULT_CAP, baseCritMultiplier(h.rarity) + (h.equipSpecials?.critDamage || 0) + accCritDamageBonus(h.stats?.acc || 0)));
+const defenseOf = (h) => (h.playerHero
+  ? softBudget((h.statBonuses?.defensePct || 0) + (h.passiveDefPct || 0) + (h.equipSpecials?.damageAbsorb || 0))
+  : Math.min(0.8, h.statBonuses?.defensePct || 0));
 const storage = require('../storage');
 const { enqueueSaveFailureHandler } = require('../request-persist');
 
@@ -362,9 +377,9 @@ function registerBattleRoutes(app, deps) {
       intellect: Math.round(sum((h) => h.stats?.int)),
       maxHp: Math.round(sum((h) => h.maxHp)),
       // Средние по отряду — проценты складывать бессмысленно.
-      defensePct: pct(avg((h) => Math.min(0.8, h.statBonuses?.defensePct || 0))),
+      defensePct: pct(avg((h) => defenseOf(h))),
       critChancePct: pct(avg((h) => critChanceOf(h))),
-      critDamagePct: pct(avg((h) => Math.min(CRIT_MULT_CAP, 1.8 + (h.equipSpecials?.critDamage || 0)) - 1)),
+      critDamagePct: pct(avg((h) => critMultOf(h) - 1)),
       attackSpeedPct: pct(avg((h) => h.equipSpecials?.attackSpeed || 0)),
       speed: Math.round(avg((h) => h.stats?.agi)),
       accuracy: Math.round(avg((h) => h.stats?.acc)),
@@ -381,9 +396,9 @@ function registerBattleRoutes(app, deps) {
         attack: Math.round(battleAtk(h)),
         intellect: Math.round(h.stats?.int || 0),
         maxHp: Math.round(h.maxHp || 0),
-        defensePct: pct(Math.min(0.8, h.statBonuses?.defensePct || 0)),
+        defensePct: pct(defenseOf(h)),
         critChancePct: pct(critChanceOf(h)),
-        critDamagePct: pct(Math.min(CRIT_MULT_CAP, 1.8 + (h.equipSpecials?.critDamage || 0)) - 1),
+        critDamagePct: pct(critMultOf(h) - 1),
         attackSpeedPct: pct(h.equipSpecials?.attackSpeed || 0),
         speed: Math.round(h.stats?.agi || 0),
         accuracy: Math.round(h.stats?.acc || 0),
@@ -413,7 +428,12 @@ function registerBattleRoutes(app, deps) {
     }));
     // battleSimOpts ждёт объект сессии ({ seed }), а не строку — иначе seed молча терялся.
     // pvp: !!isPvp — отчёт для PvP должен учитывать ролевой буст стат-защиты (2.0.27).
-    const result = simulateBattle(built.team, enemyTeam, null, battleSimOpts({ seed: seed || `combat-report-${userId}` }, { pvp: !!isPvp }));
+    const simOpts = battleSimOpts({ seed: seed || `combat-report-${userId}` }, { pvp: !!isPvp });
+    // Отчёт для арены — тем же путём, что сама арена (подбор темпа, делитель
+    // урона, разгон): иначе числа отчёта расходились с боем (ревью 13.09).
+    const result = isPvp
+      ? simulatePvpBattle(built.team, enemyTeam, null, simOpts)
+      : simulateBattle(built.team, enemyTeam, null, simOpts);
     res.json({
       snapshot: buildBattleTeamSnapshot(user, { isPvp: !!isPvp }),
       combatReport: buildCombatReport(result),
@@ -913,6 +933,9 @@ function registerBattleRoutes(app, deps) {
         stats: { str: h.stats.str * 0.9, int: h.stats.int * 0.9, sta: h.stats.sta, agi: h.stats.agi * 0.9, acc: h.stats.acc * 0.9 },
         maxHp: h.maxHp,
         role: 'melee',
+        // Клон героя игрока — и правила героя игрока (крит, защита без стен),
+        // иначе манекен бьёт по «монстровым» потолкам (ревью 13.09).
+        playerHero: true,
       }));
     }
 

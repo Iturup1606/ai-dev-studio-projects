@@ -47,10 +47,12 @@ describe('карточка навыка: контроль с числами (1.9
   it('у замедления виден процент, который растёт с уровнем', () => {
     expect(chipKeys(webSkill(0))).toContain('slow');
     expect(chip(webSkill(0), 'slow').value).toBe(18); // −18% скорости на 0 ур
-    // b — потолок 10-го уровня: 18 × 3.4 = 61 (2.1.x, урон растёт и за пятым).
-    expect(chip(webSkill(0), 'slow').labelParams).toEqual({ a: 18, b: 61 });
+    // b — 10-й уровень: 18 × 3.4 × 1.3 = 80. Навык без урона, у пустых перков
+    // (7-й в полу перезарядки 3, «+цель» 5-го и 9-го) +10% силы каждый —
+    // как в бою (deadPerkEffectMult, 13.09).
+    expect(chip(webSkill(0), 'slow').labelParams).toEqual({ a: 18, b: 80 });
     expect(chip(webSkill(0), 'slow').labelKey).toBe('skillChip.slowPct');
-    expect(chip(webSkill(5), 'slow').value).toBe(43); // 18 × 2.4 на 5 ур (пол-ступени, 2026-09-12)
+    expect(chip(webSkill(5), 'slow').value).toBe(48); // 18 × 2.4 × 1.1 на 5 ур (пустая «+цель»)
     // Пятый больше не потолок — «Max»-подпись теперь у десятого.
     expect(chip(webSkill(10), 'slow').labelKey).toBe('skillChip.slowPctMax');
   });
@@ -88,8 +90,11 @@ describe('карточка навыка: контроль с числами (1.9
     expect(chip(silenceSkill(0), 'silence').labelParams).toEqual({ a: 2, b: 3 });
   });
 
-  it('анти-хил растёт в силе: −55% → −85% лечения', () => {
-    expect(chip(antiHealSkill(0), 'antiHeal').labelParams).toEqual({ a: 55, b: 85 });
+  // 13.09: у героя игрока плавный пол вместо жёстких −85% (combat/statuses.js
+  // healCutOf) — на максимуме лечение режется сильнее, но не до нуля.
+  it('анти-хил растёт в силе: −55% → −99% лечения', () => {
+    // Сила 10-го уровня 3.4 × 1.3 (три пустых перка) → лечение ×0.013.
+    expect(chip(antiHealSkill(0), 'antiHeal').labelParams).toEqual({ a: 55, b: 99 });
   });
 
   it('плашка mark/antiHeal не дублируется поверх числового чипа', () => {
@@ -177,19 +182,26 @@ describe('чипы баффов — числа как в бою', () => {
     // 2026-09-13: бафф атаки поднят до жанра (+18%×сила, было +8%).
     const c0 = chip({ name: 'Blood Frenzy', level: 0 }, 'buffAtk');
     expect(c0.value).toBe(18);           // 18 × pow(1.0)
+    // Навыки ниже — без урона и без перезарядки: перки 3/7 («−1 ход») и 5/9
+    // («+цель») пустые и платят +10% силы каждый (deadPerkEffectMult, 13.09).
     const c5 = chip({ name: 'Blood Frenzy', level: 5 }, 'buffAtk');
-    expect(c5.value).toBe(43);           // 18 × pow(2.4) = 43.2 → 43
-    expect(c0.valueMax).toBe(61);        // потолок 10-го уровня: 18 × 3.4 = 61.2 → 61
+    expect(c5.value).toBe(52);           // 18 × 2.4 × 1.2 = 51.8 → 52
+    expect(c0.valueMax).toBe(86);        // 10-й уровень: 18 × 3.4 × 1.4 = 85.7 → 86
   });
 
-  it('крит: +10% → +24%', () => {
+  it('крит: +10% → +29%', () => {
     expect(chip({ name: 'Ash Brand', level: 0 }, 'buffCrit').value).toBe(10);
-    expect(chip({ name: 'Ash Brand', level: 5 }, 'buffCrit').value).toBe(24);
+    expect(chip({ name: 'Ash Brand', level: 5 }, 'buffCrit').value).toBe(29);
   });
 
-  it('уклонение: +8% → +19%', () => {
+  it('уклонение: +8% → +23%', () => {
     expect(chip({ name: 'Veil Riposte', level: 0 }, 'buffEvasion').value).toBe(8);
-    expect(chip({ name: 'Veil Riposte', level: 5 }, 'buffEvasion').value).toBe(19);
+    expect(chip({ name: 'Veil Riposte', level: 5 }, 'buffEvasion').value).toBe(23);
+  });
+
+  it('навык с реальной перезарядкой 3: на 5-м пуст только «+цель»', () => {
+    const c = chip({ name: 'Blood Frenzy', level: 5, cooldown: 3 }, 'buffAtk');
+    expect(c.value).toBe(48);            // 18 × 2.4 × 1.1 = 47.5 → 48
   });
 
   // 2026-09-13 («вложения без стен»): щит героя игрока — запас HP носителя,
@@ -197,8 +209,8 @@ describe('чипы баффов — числа как в бою', () => {
   // а не процент в бюджете защиты: растёт с уровнем полностью.
   it('щит — запас HP, растёт с уровнем без потолка', () => {
     const c = chip({ name: 'Iron Vein', level: 5 }, 'shield');
-    expect(c.value).toBe(24);            // 10 × 2.4 = 24% HP
-    expect(c.valueMax).toBe(34);         // 10 × 3.4 = 34% HP
+    expect(c.value).toBe(29);            // 10 × 2.4 × 1.2 = 28.8% HP (два пустых перка)
+    expect(c.valueMax).toBe(48);         // 10 × 3.4 × 1.4 = 47.6% HP (четыре)
   });
 
   it('щит и «защита» дают ОДИН чип — в бою это один статус shield', () => {

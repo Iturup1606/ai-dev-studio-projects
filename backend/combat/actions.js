@@ -351,7 +351,10 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = [], opt
   if (guardBelow && caster.maxHp > 0) {
     const thr = Math.max(0, Math.min(0.9, Number(guardBelow.threshold) || 0));
     if (caster.curHp / caster.maxHp <= thr) {
-      power = Math.min(2.5, power * Math.min(2, Number(guardBelow.powerMult) || 1));
+      // Героям игрока — без среза 2.5 (13.09, «вложения без стен»): иначе на
+      // высоких уровнях «последний рубеж» ничего не добавлял.
+      const boosted = power * Math.min(2, Number(guardBelow.powerMult) || 1);
+      power = caster.playerHero ? boosted : Math.min(2.5, boosted);
     }
   }
   const text = `${skill?.name || ''} ${skill?.desc || ''}`;
@@ -445,15 +448,21 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = [], opt
       ? liveEnemies
       : [pool.reduce((best, e) =>
         ((e.curHp / e.maxHp) < (best.curHp / best.maxHp) ? e : best), pool[0])];
+    // Дебаффы героя игрока — с кастером (ревью 13.09): без него сила статуса
+    // резалась на 2.5, не было пометки «от игрока» (плавный пол анти-хила) и
+    // основы DoT от удара, а перк 5-го уровня (пробитие сопротивления) молчал.
+    // Монстрам — прежний путь без кастера: их PvE-калибровка не сдвигается.
+    const dbCaster = caster?.playerHero ? caster : null;
+    const dbSkill = dbCaster ? skill : null;
     for (const foe of foes) {
       if (behavior.slow) {
-        applyStatusToTarget(foe, 'slow', duration, round, power);
+        applyStatusToTarget(foe, 'slow', duration, round, power, null, dbCaster, dbSkill);
         track({ type: 'slow', target: foe.name, duration }, foe);
       }
       if (behavior.stun) {
         // Массовый стан — 1 ход (как у ударов по всем), одиночный — до 2.
         const stunDur = aoeDebuff ? 1 : ccDurationTurns(Number(skill?.durationTurns) || 1, skill);
-        const stunApplied = applyStatusToTarget(foe, 'stun', stunDur, round, 1);
+        const stunApplied = applyStatusToTarget(foe, 'stun', stunDur, round, 1, null, dbCaster, dbSkill);
         if (stunApplied) track({ type: 'stun', target: foe.name, duration: stunApplied }, foe);
       }
       if (behavior.freeze) {
@@ -461,41 +470,41 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = [], opt
         const freezeDur = aoeDebuff ? 1 : (behavior.slow
           ? ccDurationTurns(1, skill)
           : ccDurationTurns(Math.min(2, duration), skill));
-        const freezeApplied = applyStatusToTarget(foe, 'freeze', freezeDur, round, 1);
+        const freezeApplied = applyStatusToTarget(foe, 'freeze', freezeDur, round, 1, null, dbCaster, dbSkill);
         if (freezeApplied) track({ type: 'freeze', target: foe.name, duration: freezeApplied }, foe);
       }
       if (behavior.silence) {
         const silenceDur = ccDurationTurns(duration, skill);
-        applyStatusToTarget(foe, 'silence', silenceDur, round, power);
+        applyStatusToTarget(foe, 'silence', silenceDur, round, power, null, dbCaster, dbSkill);
         track({ type: 'silence', target: foe.name, duration: silenceDur }, foe);
       }
       if (behavior.blind) {
-        applyStatusToTarget(foe, 'blind', Math.max(1, duration), round, power);
+        applyStatusToTarget(foe, 'blind', Math.max(1, duration), round, power, null, dbCaster, dbSkill);
         track({ type: 'blind', target: foe.name, duration: Math.max(1, duration) }, foe);
       }
       if (behavior.mark) {
-        applyStatusToTarget(foe, 'mark', Math.max(2, duration), round, power);
+        applyStatusToTarget(foe, 'mark', Math.max(2, duration), round, power, null, dbCaster, dbSkill);
         track({ type: 'mark', target: foe.name, duration: Math.max(2, duration) }, foe);
       }
       if (behavior.antiHeal) {
-        applyStatusToTarget(foe, 'anti_heal', Math.max(2, duration), round, power);
+        applyStatusToTarget(foe, 'anti_heal', Math.max(2, duration), round, power, null, dbCaster, dbSkill);
         track({ type: 'anti_heal', target: foe.name, duration: Math.max(2, duration) }, foe);
       }
       if (behavior.curse) {
-        applyStatusToTarget(foe, 'curse', duration, round, power);
+        applyStatusToTarget(foe, 'curse', duration, round, power, null, dbCaster, dbSkill);
         track({ type: 'curse', target: foe.name, duration }, foe);
       }
       // battle-arena: кровотечение, иссушение, уязвимость — утилитарные дебаффы.
       if (behavior.bleed) {
-        applyStatusToTarget(foe, 'bleed', duration, round, power);
+        applyStatusToTarget(foe, 'bleed', duration, round, power, null, dbCaster, dbSkill);
         track({ type: 'bleed', target: foe.name, duration }, foe);
       }
       if (behavior.wither) {
-        applyStatusToTarget(foe, 'wither', Math.max(2, duration), round, power);
+        applyStatusToTarget(foe, 'wither', Math.max(2, duration), round, power, null, dbCaster, dbSkill);
         track({ type: 'wither', target: foe.name, duration: Math.max(2, duration) }, foe);
       }
       if (behavior.expose) {
-        applyStatusToTarget(foe, 'expose', duration, round, power);
+        applyStatusToTarget(foe, 'expose', duration, round, power, null, dbCaster, dbSkill);
         track({ type: 'expose', target: foe.name, duration }, foe);
       }
       // battle-arena dispel: снятие ПОЛОЖИТЕЛЬНЫХ статусов с врагов (зеркало

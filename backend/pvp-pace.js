@@ -8,7 +8,7 @@
  * множителя HP по его длине, повтор. Множитель один на обе стороны, как у
  * стойкости: кто сильнее, не меняется, меняется только длина.
  */
-const { simulateBattle, estimateBattlerPower } = require('./combat-engine');
+const { simulateBattle, estimateBattlerPower, PVP_MAX_ROUNDS } = require('./combat-engine');
 const {
   PVP_DAMAGE_SCALE, PVP_HP_SCALE, PVP_DAMAGE_RAMP, PVP_PACE, pvpResilienceMult,
 } = require('./combat-scale');
@@ -54,8 +54,14 @@ function simulatePvpBattle(teamA, teamB, focusTargetName = null, options = {}, s
     // Длина растёт с запасом HP примерно как HP^alpha. После второго боя
     // показатель берём из двух замеров этого же боя — он точнее общего.
     let alpha = PVP_PACE.alpha;
-    if (prev && prev.rounds !== rounds && prev.hpScale !== hpScale) {
+    if (prev && prev.hpScale !== hpScale) {
       const a = Math.log(rounds / prev.rounds) / Math.log(hpScale / prev.hpScale);
+      // Длина почти не отвечает на запас HP: бой держат лечение и реген (они в
+      // единицах урона, а не HP), и кончает его sudden death. Новые проходы
+      // только жгут время — замер 13.09 на копии сейва: 88% боёв тратили весь
+      // бюджет раундов, 5 проходов, 34 мс. Упёршийся в предел движка бой свою
+      // длину не показал — его подбираем дальше.
+      if (a <= 0.2 && rounds < PVP_MAX_ROUNDS) break;
       if (a > 0.2 && a < 3) alpha = a;
     }
     const next = Math.min(hi, Math.max(lo, hpScale * (PVP_PACE.target / Math.max(1, rounds)) ** (1 / alpha)));

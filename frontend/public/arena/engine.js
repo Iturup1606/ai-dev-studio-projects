@@ -749,6 +749,15 @@ function applyReplayEvent(u, tgt, ev) {
   // Стихия эффекта с сервера — поверх всего остального.
   const fxSheet = FXTYPE_SHEET[ev.fxType];
   if (fxSheet && tgt.hp > 0) spawnAura(tgt, fxSheet[0], isSuper ? 0.95 : 0.75, fxSheet[1]);
+  // Щит-запас героя (сервер 13.09): часть удара или весь удар съел щит. Без
+  // этого удар, целиком ушедший в щит, не показывал ничего — ни цифры, ни щита.
+  const absorbedByShield = Number(ev.absorbed) || 0;
+  if (absorbedByShield > 0) {
+    floaters.push({ x: tgt.x + 22, y: topY - 20, vy: -48, life: 1, shield: true, dmg: absorbedByShield });
+  }
+  if (ev.shieldBroken && Array.isArray(tgt.status)) {
+    tgt.status = tgt.status.filter((s) => s.type !== 'shield');
+  }
   if (dmg > 0) {
     // Крит и тик ожога/яда сервер помечает отдельным kind, а рисовались они
     // одинаковыми красными цифрами: крит не отличался от обычного удара, а

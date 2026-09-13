@@ -189,9 +189,11 @@ function checkDodge(attacker, defender, rng = Math.random, currentRound = 1) {
   // вдвое более меткий соперник срезает это до одного из двадцати.
   const speedEdge = baseDodgeChance(defender.stats.agi, attacker.stats.acc);
   const raw = speedEdge + evadeBonus - slowPenalty + blindMiss;
-  // Вложение героя игрока (скорость, уклонение, ослепление) — «колено» на 45%
-  // вместо стены (2026-09-13); 0.95 — вероятность, а не баланс.
-  const chance = (defender.playerHero || attacker.playerHero)
+  // Уклонение героя игрока (его скорость и уклонение) — «колено» на 45% вместо
+  // стены (2026-09-13); 0.95 — вероятность, а не баланс. Только у ЗАЩИТНИКА-
+  // героя: у атакующего героя выше 0.45 поднимали бы чужие эффекты — уклонение
+  // монстра и ослепление, повешенное монстром на героя (ревью 13.09).
+  const chance = defender.playerHero
     ? Math.max(0, Math.min(0.95, softCap(raw, 0.45)))
     : Math.max(0, Math.min(0.45, raw));
   return rng() < chance;
