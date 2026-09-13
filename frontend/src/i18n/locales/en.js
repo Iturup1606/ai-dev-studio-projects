@@ -246,10 +246,9 @@ export default {
     starDust: {
       title: 'Star {from}★ → {to}★',
       need: 'Hero dust: need {need} (have {have})',
-      button: 'Raise to {to}★ · {cost} dust',
-      cards: 'Cards of this hero: {n} — that is +{dust} dust',
-      melt: 'Melt into dust',
-      hint: 'A star of any rarity costs only hero dust. Dust comes from duplicates (melting cards), rewards and the season pass.',
+      cardsNeed: 'Hero cards: need {need} (have {have})',
+      button: 'Raise to {to}★ · {cards} cards + {cost} dust',
+      hint: 'A star costs cards of this hero plus hero dust. Cards are hero duplicates; dust comes from melting spare cards, rewards and the season pass.',
     },
     pickerTitle: 'Pick a hero — Squad {n}',
     emptySlot: 'empty',

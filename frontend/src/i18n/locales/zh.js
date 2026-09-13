@@ -246,10 +246,9 @@ export default {
     starDust: {
       title: '星级 {from}★ → {to}★',
       need: '英雄之尘：需要 {need}（拥有 {have}）',
-      button: '升至 {to}★ · {cost} 尘',
-      cards: '该英雄卡牌：{n} 张——可得 +{dust} 尘',
-      melt: '分解为尘',
-      hint: '任何稀有度升星只需英雄之尘。尘来自重复英雄（分解卡牌）、奖励和赛季通行证。',
+      cardsNeed: '英雄卡牌：需要 {need}（拥有 {have}）',
+      button: '升至 {to}★ · {cards} 张卡 + {cost} 尘',
+      hint: '升星需要该英雄的卡牌和英雄之尘。卡牌来自重复英雄；尘来自分解多余卡牌、奖励和赛季通行证。',
     },
     pickerTitle: '选择英雄 — 队伍 {n}',
     emptySlot: '空位',

@@ -2,29 +2,33 @@
 // До перевода на withIdempotentResult повтор запроса с тем же requestId давал
 // списание no-op (chargeResources дедупит по requestId) + ПОВТОРНУЮ звезду.
 // op повторяет форму роута из server.js: валидация → charge → stars += 1 →
-// markResult → await save.
+// markResult → await save. С 2026-09-13 звезда берёт ещё и карты героя
+// (economy.starUpCards) — повтор не должен списать их второй раз.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createConflictRetry } = require('../save-retry');
 const { createRequestReplay } = require('../request-replay');
 const { StorageConflictError } = require('../storage');
+const { itemKey, backpackCount, backpackRemoveItem } = require('../backpack');
+const { starUpCards } = require('../economy');
 
 const USER_ID = 'u1';
-const STAR_UP_COST = 200; // как starUpCost для 1★ (hero-star-up логика в server.js)
+const STAR_UP_COST = 200; // пыль за звезду в этой обвязке (в server.js — economy.starUpCost)
 
-function freshUser() {
+function freshUser(cards = 3) {
   return {
     id: USER_ID,
     heroDust: 1000,
-    heroes: [{ uid: 'h1', stars: 1, maxStars: 5 }],
+    backpackItems: cards ? { [itemKey('card', 't1')]: cards } : {},
+    heroes: [{ uid: 'h1', templateId: 't1', stars: 1, maxStars: 5 }],
   };
 }
 
-function makeStarUpHarness() {
-  const users = { [USER_ID]: freshUser() };
+function makeStarUpHarness({ cards = 3 } = {}) {
+  const users = { [USER_ID]: freshUser(cards) };
   let saves = 0;
   let opCalls = 0;
-  const storage = { async loadUser() { return freshUser(); } };
+  const storage = { async loadUser() { return freshUser(cards); } };
   const withConflictRetry = createConflictRetry({ users, storage, migratePlayerProfile: () => {} });
   const publicState = (u) => ({ id: u.id, heroDust: u.heroDust, stars: u.heroes[0].stars });
   const withIdempotentResult = createRequestReplay({ withConflictRetry, publicState });
@@ -51,8 +55,13 @@ function makeStarUpHarness() {
     const hero = user.heroes.find((h) => h.uid === 'h1');
     if (!hero) return { status: 404, body: { error: 'hero not found' } };
     if (hero.stars >= hero.maxStars) return { status: 400, body: { error: 'max stars' } };
+    const needCards = starUpCards(hero);
+    if (backpackCount(user, 'card', hero.templateId) < needCards) {
+      return { status: 400, body: { error: 'Нужно больше карт', code: 'NEED_CARDS' } };
+    }
     const charge = ac.chargeResources(user, { heroDust: STAR_UP_COST });
     if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев' } };
+    backpackRemoveItem(user, 'card', hero.templateId, needCards);
     hero.stars += 1;
     const result = { status: 200, body: { user: publicState(user) } };
     markResult(result);
@@ -76,6 +85,7 @@ test('star-up replay: повтор requestId НЕ даёт вторую звез
   assert.equal(replay.status, 200);
   assert.equal(h.users[USER_ID].heroes[0].stars, 2, 'второй звезды нет');
   assert.equal(h.users[USER_ID].heroDust, 800, 'повторного списания нет');
+  assert.equal(backpackCount(h.users[USER_ID], 'card', 't1'), 2, 'карта списана один раз');
   assert.equal(h.opCalls(), 1, 'op не исполнялся повторно');
   assert.equal(h.saves(), 1, 'повтор не сохранялся');
   // user в ответе — актуальный publicState.
@@ -89,5 +99,16 @@ test('star-up: новый requestId — новая звезда (кэш не м�
   assert.equal(second.status, 200);
   assert.equal(h.users[USER_ID].heroes[0].stars, 3);
   assert.equal(h.users[USER_ID].heroDust, 600);
+  // 1★→2★ — 1 карта, 2★→3★ — 2 карты: из трёх не осталось ни одной.
+  assert.equal(backpackCount(h.users[USER_ID], 'card', 't1'), 0);
   assert.equal(h.opCalls(), 2);
+});
+
+test('star-up без карт героя — отказ, пыль не списана', async () => {
+  const h = makeStarUpHarness({ cards: 0 });
+  const res = await h.withIdempotentResult(USER_ID, 'req-star-1', h.op);
+  assert.equal(res.status, 400);
+  assert.equal(res.body.code, 'NEED_CARDS');
+  assert.equal(h.users[USER_ID].heroes[0].stars, 1);
+  assert.equal(h.users[USER_ID].heroDust, 1000);
 });

@@ -147,6 +147,7 @@ const {
   amuletUpgradeCost,
   backpackExpandCost,
   starUpCost,
+  starUpCards,
   fusionDustCost,
   fusionDustTopUpCrystals,
   speedupCost,
@@ -656,6 +657,7 @@ function countStarRemediation(u) {
   }
   return { heroes, cards: trimEpicLegendaryCards(u, false) };
 }
+const { planStarUpBugRollback, applyStarUpBugRollbackOnce, ROLLBACK_FLAG: STAR_UP_BUG_FLAG } = require('./star-up-bug-rollback');
 function applyStarRemediationOnce(u) {
   if ((u.starCapVersion || 0) >= STAR_CAP_VERSION) return { heroes: 0, cards: 0, applied: false };
   const heroes = setEpicLegendaryOneStar(u, RARITY_BY_TEMPLATE);
@@ -1144,6 +1146,12 @@ function migratePlayerProfile(u) {
   const starFix = applyStarRemediationOnce(u);
   if (starFix.heroes || starFix.cards) {
     console.log(`⭐ Игрок ${u.id}: 1 звезда у epic/legendary — героев ${starFix.heroes}, карт убрано ${starFix.cards}`);
+  }
+  // 2026-09-13: звёзды, поднятые на баге «только пыль, без карт», снимаются,
+  // пыль за них возвращается. Одноразово (флаг starUpBugRollbackV1).
+  const starBug = applyStarUpBugRollbackOnce(u);
+  if (starBug.stars) {
+    console.log('[star-up-bug-rollback]', JSON.stringify({ userId: u.id, heroes: starBug.heroes, stars: starBug.stars, dust: starBug.dust }));
   }
 
   // Перераспределение базовых статов по роли (танк→sta, маг→int, атакер→str),
@@ -2934,6 +2942,65 @@ app.post('/api/admin/star-cap-legendaries', adminAuth, requireRole(ROLES.OWNER),
     catch (e) { saveFailed += changedIds.length; console.error('[star-cap] saveDataToDisk', e.message); }
   }
   res.json({ ok: saveFailed === 0, dryRun, totalPlayers, alreadyDone, playersAffected, heroesCapped, cardsRemoved, saveFailed, dataQuality: dataQuality(src) });
+}));
+
+// 2026-09-13: откат звёзд, поднятых на баге «звезда только за пыль, без карт»
+// (star-up-bug-rollback.js). У вошедших в игру игроков откат делает
+// migratePlayerProfile сам; эта кнопка — немедленный проход по всей базе, чтобы
+// баговые звёзды не стояли в защите арены у тех, кто не заходит.
+// dryRun:true — только посчитать. Всегда отдаёт список игроков, у которых журнал
+// мог обрезаться (200 записей) — их проверить вручную.
+app.post('/api/admin/star-up-bug-rollback', adminAuth, requireRole(ROLES.OWNER), guardAsync(async (req, res) => {
+  const dryRun = !!(req.body && req.body.dryRun);
+  const src = await loadAdminUsers(storage, users, 'star-up-bug-rollback', { fresh: true });
+  if (!src.complete) {
+    return res.status(503).json({
+      error: 'База игроков прочиталась не полностью — откат отменён, иначе часть игроков не попала бы под него',
+      code: 'USERS_SOURCE_INCOMPLETE',
+      dataQuality: dataQuality(src),
+    });
+  }
+  const map = src.map || {};
+  const kv = !!(storage.useKv && storage.saveUser);
+  let totalPlayers = 0, alreadyDone = 0, playersAffected = 0, starsRemoved = 0, dustRefunded = 0, saveFailed = 0;
+  const changedIds = [];
+  const affected = [];
+  const checkManually = [];
+  for (const [id, u] of Object.entries(map)) {
+    if (!u || !u.id) continue;
+    totalPlayers += 1;
+    if (u[STAR_UP_BUG_FLAG]) { alreadyDone += 1; continue; }
+    const plan = planStarUpBugRollback(u);
+    if (plan.logMayBeTruncated) checkManually.push(id);
+    if (!plan.stars) {
+      if (!dryRun) {
+        applyStarUpBugRollbackOnce(u); // только флаг
+        if (kv) { try { await storage.saveUser(id, u); } catch (e) { saveFailed += 1; console.error('[star-up-bug-rollback] saveUser', id, e.message); } }
+        else changedIds.push(id);
+      }
+      continue;
+    }
+    playersAffected += 1;
+    starsRemoved += plan.stars;
+    dustRefunded += plan.dust;
+    affected.push({ id, name: u.lordName || u.firstName || null, heroes: plan.heroes.map((p) => ({ templateId: p.templateId, from: p.from, to: p.from - p.stars, dust: p.dust })) });
+    if (dryRun) continue;
+    applyStarUpBugRollbackOnce(u);
+    if (kv) {
+      try {
+        await storage.saveUser(id, u);
+        if (users[id] && users[id] !== u) applyStarUpBugRollbackOnce(users[id]); // прогретую копию тоже
+      } catch (e) { saveFailed += 1; console.error('[star-up-bug-rollback] saveUser', id, e.message); }
+    } else {
+      changedIds.push(id);
+    }
+  }
+  if (!dryRun && !kv && changedIds.length) {
+    try { await saveDataToDisk(...changedIds); }
+    catch (e) { saveFailed += changedIds.length; console.error('[star-up-bug-rollback] saveDataToDisk', e.message); }
+  }
+  console.log('[star-up-bug-rollback][admin]', JSON.stringify({ dryRun, totalPlayers, playersAffected, starsRemoved, dustRefunded, saveFailed }));
+  res.json({ ok: saveFailed === 0, dryRun, totalPlayers, alreadyDone, playersAffected, starsRemoved, dustRefunded, saveFailed, affected: affected.slice(0, 200), checkManually: checkManually.slice(0, 200), dataQuality: dataQuality(src) });
 }));
 
 // Обращения игроков: список для панели и пометка «отвечено».
@@ -8074,8 +8141,14 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
       const hero = user.heroes.find(h => h.uid === heroUid);
       if (!hero) return { status: 404, body: { error: 'hero not found' } };
       if (hero.stars >= hero.maxStars) return { status: 400, body: { error: 'max stars' } };
-      // 2026-09-13: звезда любой редкости — за пыль героя (economy.js starUpCost).
-      // Прежде эпик+ поднимались только слиянием карт и героев.
+      // 2026-09-13: звезда любой редкости — карты этого героя + пыль
+      // (economy.js starUpCards / starUpCost). Прежде эпик+ поднимались только
+      // слиянием карт и героев.
+      const needCards = starUpCards(hero);
+      const haveCards = backpackCount(user, 'card', hero.templateId);
+      if (haveCards < needCards) {
+        return { status: 400, body: { error: `Нужно ${needCards} карт «${hero.name}» (есть ${haveCards})`, code: 'NEED_CARDS', need: needCards, have: haveCards } };
+      }
       const cost = starUpCost(hero);
       const ownedDust = Number(user.heroDust || 0);
       if (ownedDust < cost) {
@@ -8084,7 +8157,7 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
       const charge = ac.chargeResources(user, { heroDust: cost }, {
         actionType: 'hero_star_up',
         requestId: req.securityContext?.requestId,
-        meta: { heroUid, stars: hero.stars + 1, dust: cost },
+        meta: { heroUid, stars: hero.stars + 1, dust: cost, cards: needCards },
       });
       if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев', code: 'NEED_DUST' } };
       // Повтор requestId при вытесненном replay-кэше: пыль не списана —
@@ -8093,6 +8166,7 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
         return { status: 200, body: { user: publicState(user), idempotentReplay: true } };
       }
 
+      backpackRemoveItem(user, 'card', hero.templateId, needCards);
       hero.stars += 1;
       const result = { status: 200, body: { user: publicState(user) } };
       markResult(result);

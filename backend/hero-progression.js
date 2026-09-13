@@ -6,6 +6,7 @@ const {
   heroLevelUpCost,
   skillUpgradeCostOptions,
   starUpCost,
+  starUpCards,
   fusionDustCost,
   fusionDustTopUpCrystals,
 } = require('./economy');
@@ -77,6 +78,7 @@ function heroProgressionCosts(h, user) {
     levelUpWoodCost,
     skillCosts,
     starUpCost: starUpCost(h),
+    starUpCards: starUpCards(h),
     fusionDustCost: fuseDust,
     fusionDustTopUpCrystals: fusionDustTopUpCrystals(fuseDustShort),
     labDiscountPct: Math.round(labDiscount * 100),

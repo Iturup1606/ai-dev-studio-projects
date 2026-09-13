@@ -216,6 +216,8 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
   const [summonStats, setSummonStats] = useState(null);
   const [starCap, setStarCap] = useState(null);
   const [starCapBusy, setStarCapBusy] = useState(false);
+  const [starBug, setStarBug] = useState(null);
+  const [starBugBusy, setStarBugBusy] = useState(false);
   const [tickets, setTickets] = useState(null);
   const [auditFilter, setAuditFilter] = useState('');
   const [banForm, setBanForm] = useState({ hours: '', reason: '' });
@@ -393,6 +395,17 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
     try { setStarCap(await adminRequest('/api/admin/star-cap-legendaries', { dryRun: !!dryRun })); }
     catch (e) { fail(e); }
     setStarCapBusy(false);
+  }
+
+  async function runStarBug(dryRun) {
+    if (!dryRun && !window.confirm(
+      'Снять у ВСЕХ игроков звёзды, поднятые 13.09 после 12:50 МСК на баге «звезда только за пыль, без карт», и вернуть пыль за них?\n\n'
+      + 'Совет: сначала нажми «Проверить (dry-run)» — увидишь, кого и сколько затронет.'
+    )) return;
+    setStarBugBusy(true); setError('');
+    try { setStarBug(await adminRequest('/api/admin/star-up-bug-rollback', { dryRun: !!dryRun })); }
+    catch (e) { fail(e); }
+    setStarBugBusy(false);
   }
 
   async function loadTickets() {
@@ -1276,6 +1289,49 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
               {starCap.alreadyDone ? ` · уже обработано ранее ${fmt(starCap.alreadyDone)}` : ''}
               {starCap.saveFailed ? ` · ⚠ ошибок записи ${fmt(starCap.saveFailed)}` : ''}
             </p>
+          )}
+        </div>
+
+        {/* 2026-09-13: откат звёзд, поднятых на баге «только пыль, без карт». */}
+        <div className="admin-summon__starcap" style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
+          <h3>Откат звёзд с бага «только пыль» (13.09)</h3>
+          <p>
+            13.09 с 12:53 МСК звезду можно было поднять за одну пыль, без карт героя. Кнопка снимает у всех игроков
+            именно эти звёзды (по журналу списаний, не ниже 1★) и <b>возвращает пыль</b>, заплаченную за них.
+            Честные звёзды — до бага и после исправления — не трогаются. Вошедшим в игру откат делается сам;
+            кнопка нужна для тех, кто не заходит.
+          </p>
+          <div className="admin-economy__row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" disabled={starBugBusy} onClick={() => runStarBug(true)}>Проверить (dry-run)</button>
+            <button type="button" disabled={starBugBusy} onClick={() => runStarBug(false)} style={{ background: '#7a1f16', color: '#fff' }}>
+              Откатить у всех
+            </button>
+          </div>
+          {starBug && (
+            <>
+              <p className="admin-summon__meta">
+                {starBug.dryRun ? 'Предпросмотр (без записи)' : 'Готово'}: просканировано игроков {fmt(starBug.totalPlayers)}
+                {' · '}затронуто {fmt(starBug.playersAffected)}
+                {' · '}звёзд снято {fmt(starBug.starsRemoved)}
+                {' · '}пыли возвращено {fmt(starBug.dustRefunded)}
+                {starBug.alreadyDone ? ` · уже обработано ранее ${fmt(starBug.alreadyDone)}` : ''}
+                {starBug.saveFailed ? ` · ⚠ ошибок записи ${fmt(starBug.saveFailed)}` : ''}
+              </p>
+              {(starBug.affected || []).length > 0 && (
+                <ul className="admin-summon__meta" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
+                  {starBug.affected.map((a) => (
+                    <li key={a.id}>
+                      {a.name || a.id}: {a.heroes.map((h) => `${h.templateId} ${h.from}★→${h.to}★ (+${fmt(h.dust)} пыли)`).join(', ')}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {(starBug.checkManually || []).length > 0 && (
+                <p className="admin-summon__meta">
+                  ⚠ Журнал мог обрезаться (200 записей) — проверить вручную: {starBug.checkManually.join(', ')}
+                </p>
+              )}
+            </>
           )}
         </div>
       </section>

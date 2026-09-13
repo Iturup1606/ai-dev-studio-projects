@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { starUpCost } = require('../economy');
+const { starUpCost, starUpCards } = require('../economy');
 const { heroProgressionCosts } = require('../hero-progression');
 
 describe('hero star-up cost consistency', () => {
@@ -26,9 +26,17 @@ describe('hero star-up cost consistency', () => {
     assert.ok(track('mythic') > track('legendary') && track('legendary') > track('epic'));
   });
 
-  it('heroProgressionCosts exposes starUpCost to the client', () => {
+  it('звезда берёт и карты героя: столько, сколько звёзд сейчас', () => {
+    assert.equal(starUpCards(commonHero), 1);
+    assert.equal(starUpCards(rareHero), 3);
+    assert.equal(starUpCards({ rarity: 'legendary', stars: 9, maxStars: 10 }), 9);
+    assert.equal(starUpCards({}), 1);
+  });
+
+  it('heroProgressionCosts exposes starUpCost and starUpCards to the client', () => {
     const costs = heroProgressionCosts(commonHero, { buildings: {} });
     assert.equal(costs.starUpCost, 30);
+    assert.equal(costs.starUpCards, 1);
   });
 
   it('heroProgressionCosts returns null crystals for maxed skills', () => {

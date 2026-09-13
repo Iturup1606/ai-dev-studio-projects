@@ -482,23 +482,23 @@ export function StatBar({ label, value, max, color, statKey, showHelp = true, di
  * живых героев, а выбирать жертв в узкой полоске слотов невозможно. Кнопка
  * открывает полноценное окно (HeroFusionSheet), где видно и то, и другое.
  */
-export function StarUpSection({ hero, heroDust = 0, onStarUp, backpackCount = 0, onDestroy }) {
+export function StarUpSection({ hero, heroDust = 0, onStarUp, backpackCount = 0 }) {
   const { t } = useI18n();
   // Хук — до раннего return (иначе «Rendered fewer hooks» на максимуме звёзд).
   const [busy, setBusy] = useState(false);
   if (hero.stars >= hero.maxStars) {
     return <p className="empty-text" style={{margin:'0 0 14px'}}>{t('heroes.maxStars')}</p>;
   }
-  // 2026-09-13 (решение владельца): звезда любой редкости — только за пыль
-  // героя. Цену считает сервер (economy.js starUpCost → hero.progression),
-  // здесь её не повторяем. Карты этого героя — дубликаты: их можно тут же
-  // разобрать в пыль; сколько даёт карта — dustPerCard общего каталога.
+  // 2026-09-13 (решение владельца): звезда любой редкости — карты этого героя
+  // плюс пыль героя. Обе цены считает сервер (economy.js starUpCards /
+  // starUpCost → hero.progression), здесь их не повторяем. Кнопки «разобрать
+  // в пыль» тут нет: она сжигала бы те самые карты, что нужны на звезду.
   const cost = Number(hero.progression?.starUpCost) || 0;
   const have = Number(heroDust) || 0;
-  const enough = cost > 0 && have >= cost;
-  const cat = HEROES_CATALOG.find((c) => c.templateId === hero.templateId);
-  const perCard = Number(cat?.dustPerCard) || 0;
+  const needCards = Number(hero.progression?.starUpCards) || 0;
   const cards = Number(backpackCount) || 0;
+  const enoughDust = cost > 0 && have >= cost;
+  const enoughCards = needCards > 0 && cards >= needCards;
   const run = async (fn) => {
     if (busy) return;
     setBusy(true);
@@ -512,25 +512,19 @@ export function StarUpSection({ hero, heroDust = 0, onStarUp, backpackCount = 0,
           <img className="star-up-icon star-up-icon--dust" src={RES_ICON_PATHS.heroDust} alt="" />
           <div>
             <p className="star-up-title">{t('heroes.starDust.title', { from: hero.stars, to: hero.stars + 1 })}</p>
-            <p className={`star-up-sub${enough ? '' : ' star-up-sub--poor'}`}>
+            <p className={`star-up-sub${enoughCards ? '' : ' star-up-sub--poor'}`}>
+              {t('heroes.starDust.cardsNeed', { need: needCards, have: cards })}
+            </p>
+            <p className={`star-up-sub${enoughDust ? '' : ' star-up-sub--poor'}`}>
               {t('heroes.starDust.need', { need: fmt(cost), have: fmt(have) })}
             </p>
           </div>
         </div>
       </div>
-      <button type="button" className="btn btn-gold star-up-btn" disabled={!enough || busy}
+      <button type="button" className="btn btn-gold star-up-btn" disabled={!enoughDust || !enoughCards || busy}
         onClick={() => run(() => onStarUp?.(hero.uid))}>
-        {t('heroes.starDust.button', { to: hero.stars + 1, cost: fmt(cost) })}
+        {t('heroes.starDust.button', { to: hero.stars + 1, cards: needCards, cost: fmt(cost) })}
       </button>
-      {cards > 0 && perCard > 0 && onDestroy && (
-        <div className="star-up-cards">
-          <span>{t('heroes.starDust.cards', { n: cards, dust: fmt(cards * perCard) })}</span>
-          <button type="button" className="btn btn-ghost star-up-cards__btn" disabled={busy}
-            onClick={() => run(() => onDestroy(hero.templateId, cards))}>
-            {t('heroes.starDust.melt')}
-          </button>
-        </div>
-      )}
       <p className="star-up-hint">{t('heroes.starDust.hint')}</p>
     </div>
   );
@@ -1201,7 +1195,7 @@ export default function HeroesTab({
                 pages={{
                   stars: (
                     <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
-                      backpackCount={dupCards} onDestroy={onDestroy} />
+                      backpackCount={dupCards} />
                   ),
                   skills: (
                     <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources}
