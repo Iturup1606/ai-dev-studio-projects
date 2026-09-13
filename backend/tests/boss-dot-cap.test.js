@@ -79,13 +79,14 @@ function buildWorldBoss({ capDotTicks = true } = {}) {
   };
 }
 
-// DoT-носитель нового ростера: у ba_ember burn на двух навыках (Flame Edge,
-// Fire Whirlwind). Важно: его пассивка (aegisgen) даёт только DEF/HP и НЕ
-// мутирует str/int/acc — поэтому кап, посчитанный по «сырому» прототипу,
-// совпадает с капом в бою. Герои с passiveAtk/passiveCrit (infernal_war_god
-// с berserk и др.) здесь не подходят: applyPassives поднимает статы при
-// входе в бой, и боевой кап честно вырастает вместе с ожидаемым ударом.
-const CASTER = 'ba_ember';
+// DoT-носитель: у ba_celestial burn на первом навыке (Moonfire) — он
+// срабатывает с первых раундов и на 26 уровне. Раньше носителем был ba_ember,
+// но с 2026-09-13 его Flame Edge накладывает уязвимость, а не горение.
+// Важно: пассивка носителя даёт только HP/DEF и НЕ мутирует str/int/acc —
+// поэтому кап, посчитанный по «сырому» прототипу, совпадает с капом в бою.
+// Герои с passiveAtk/passiveCrit здесь не подходят: applyPassives поднимает
+// статы при входе в бой, и боевой кап честно вырастает вместе с ударом.
+const CASTER = 'ba_celestial';
 const SEEDS = 60;
 
 function collectTicks(result) {

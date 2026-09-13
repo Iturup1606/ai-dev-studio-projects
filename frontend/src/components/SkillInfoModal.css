@@ -192,7 +192,9 @@
 .skill-row:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 .skill-row--locked { opacity: 0.55; filter: grayscale(0.5); }
 .skill-row__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.skill-row__head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .skill-row__name { font-size: 13px; font-weight: 700; color: var(--text-main); }
+.skill-row__cd { font-size: 11px; font-weight: 700; color: var(--gold); white-space: nowrap; }
 .skill-row__line {
   font-size: 11.5px;
   line-height: 1.35;

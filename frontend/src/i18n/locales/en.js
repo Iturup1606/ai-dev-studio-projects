@@ -3387,12 +3387,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     velvet_hellblade: {
       1: { name: "Bloody Slash", desc: "A slanting cut strikes one enemy and leaves them bleeding." },
       2: { name: "Battle Cry", desc: "The cry lifts the whole squad: for a few turns every blow lands heavier." },
-      3: { name: "Blessing of Light", desc: "A blessing of light rains blades on every enemy and leaves them bleeding." },
+      3: { name: "Blessing of Light", desc: "A blessing of light rains blades on every enemy and stuns them." },
       4: { name: "Vampiric Blood", desc: "Blood feeds the blade: the hero gains attack; as squad commander, the whole squad gains max HP." },
       passive: { name: "Vampiric Blood", desc: "Blood feeds the blade: the hero gains attack; as squad commander, the whole squad gains max HP." },
     },
     ba_stormherald: {
-      1: { name: "Glaive Discharge", desc: "The glaive strikes one enemy with a discharge and slows them." },
+      1: { name: "Glaive Discharge", desc: "The glaive strikes one enemy with a discharge." },
       2: { name: "Storm Ward", desc: "A lightning dome: the hero taunts and draws attacks; the hero and the squad commander gain a shield." },
       3: { name: "Wrath of Heavens", desc: "The sky comes down on every enemy and stuns them." },
       4: { name: "Static Charge", desc: "Charge builds in the glaive: the whole squad gains attack; the hero and squad commander crit more." },
@@ -3406,7 +3406,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Ocean Surge", desc: "The surf smells weakness: hero attack rises; as squad commander, the whole squad gains crit chance." },
     },
     frostmourne_empress: {
-      1: { name: "Ice Arrow", desc: "The ice needle seeks the enemy with the lowest HP and slows them." },
+      1: { name: "Ice Arrow", desc: "The ice needle finds the enemy with the lowest HP and leaves them exposed." },
       2: { name: "Frost Aegis", desc: "Rime removes the empress's debuffs — the whole squad's if she is squad commander." },
       3: { name: "Ice Execution", desc: "Frost takes the field: every enemy is frozen." },
       4: { name: "Permafrost", desc: "The air stills around her: her attack rises; as squad commander, the whole squad gains defense." },
@@ -3415,21 +3415,21 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     grave_king_malachar: {
       1: { name: "Grave Strike", desc: "The grave fist leaves a smoldering curse on the enemy." },
       2: { name: "Grave Ward", desc: "A barrow rises around the king: he taunts the enemy, and the whole squad gains a shield." },
-      3: { name: "Dark Healing", desc: "Darkness heals the whole squad and wraps it in a shield." },
+      3: { name: "Dark Healing", desc: "Darkness heals the whole squad and leaves it regenerating." },
       4: { name: "Burial Aegis", desc: "The burial shroud covers allies: squad defense rises; the king and the squad commander gain max HP." },
       passive: { name: "Burial Aegis", desc: "The burial shroud covers allies: squad defense rises; the king and the squad commander gain max HP." },
     },
     infernal_war_god: {
       1: { name: "Fire Cleave", desc: "The cleave leaves open fire in the wound." },
       2: { name: "Battle Frenzy", desc: "Frenzy burns off debuffs and makes blows heavier — for the whole squad if he is squad commander." },
-      3: { name: "Infernal Fury", desc: "The inferno rises and sets every enemy ablaze." },
+      3: { name: "Infernal Fury", desc: "The inferno rises over every enemy and stuns them." },
       4: { name: "Flame of Wrath", desc: "Wrath fuels every blow: the hero gains attack; as squad commander, the whole squad gains max HP." },
       passive: { name: "Flame of Wrath", desc: "Wrath fuels every blow: the hero gains attack; as squad commander, the whole squad gains max HP." },
     },
     chronarch_of_the_void: {
       1: { name: "Void Volley", desc: "The void volley picks the one closest to death." },
       2: { name: "Void Fold", desc: "The void folds in and erases his debuffs — the whole squad's if he is squad commander." },
-      3: { name: "Meteor Storm", desc: "Stones from the void fall on every enemy twice and slow them." },
+      3: { name: "Meteor Storm", desc: "Stones from the void fall twice on every enemy and set them on fire." },
       4: { name: "Void Resonance", desc: "The void resonates in him: his attack rises; as squad commander, the whole squad gains defense." },
       passive: { name: "Void Resonance", desc: "The void resonates in him: his attack rises; as squad commander, the whole squad gains defense." },
     },
@@ -3448,7 +3448,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "War Banner", desc: "The banner above him raises the whole squad's attack; he and the squad commander gain defense." },
     },
     ba_reaper: {
-      1: { name: "Swift Stroke", desc: "The swing finds the enemy with the lowest HP left." },
+      1: { name: "Swift Stroke", desc: "The swing finds the enemy with the lowest HP left and stuns them." },
       2: { name: "Moonshade Veil", desc: "Shadow hides the reaper: attack and evasion rise — the whole squad's if the hero is squad commander." },
       3: { name: "Execution", desc: "Execution — one blow on the most wounded enemy, no windup, no mercy." },
       4: { name: "Killer", desc: "She strikes the unguarded: her crit chance rises; as squad commander, the whole squad gains attack." },
@@ -3457,7 +3457,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_sovereign: {
       1: { name: "Blight", desc: "Blight seeks the most wounded enemy and opens their veins, leaving them bleeding." },
       2: { name: "Dark Offering", desc: "An offering of stolen blood heals the whole squad and grants it regen." },
-      3: { name: "Soul Harvest", desc: "The harvest tears the whole line, leaving bleeding wounds." },
+      3: { name: "Soul Harvest", desc: "The harvest tears the whole line and stuns it." },
       4: { name: "Blood Pact", desc: "The blood pact binds allies: her attack rises; as squad commander, all allies gain max HP." },
       passive: { name: "Blood Pact", desc: "The blood pact binds allies: her attack rises; as squad commander, all allies gain max HP." },
     },
@@ -3483,14 +3483,14 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Dawn Protector", desc: "The dawn above him shields allies: squad defense rises; he and the squad commander gain max HP." },
     },
     ba_ember: {
-      1: { name: "Flame Edge", desc: "The red-hot edge leaves a burn." },
+      1: { name: "Flame Edge", desc: "The flaming edge cuts one enemy and leaves them exposed." },
       2: { name: "Ember Rally", desc: "Embers flare across the whole squad: debuffs burn away and blows land heavier." },
       3: { name: "Fire Whirlwind", desc: "A ring of fire spreads from the duelist, setting every enemy alight." },
       4: { name: "Blade and Shield", desc: "Blade and shield as one: the hero gains defense; as squad commander, the whole squad gains max HP." },
       passive: { name: "Blade and Shield", desc: "Blade and shield as one: the hero gains defense; as squad commander, the whole squad gains max HP." },
     },
     ba_naga: {
-      1: { name: "Tidal Trident", desc: "The trident strikes with a pull and slows the enemy." },
+      1: { name: "Tidal Trident", desc: "The trident strikes two enemies and leaves them bleeding." },
       2: { name: "Rising Tide", desc: "Water washes the debuffs off and raises attack — for the whole squad if the hero is squad commander." },
       3: { name: "Great Maelstrom", desc: "The whirlpool sucks in the enemy line and stuns every enemy." },
       4: { name: "Undertow", desc: "An undertow underfoot: the hero gains attack; as squad commander, the whole squad gains defense." },
@@ -3511,14 +3511,14 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Dancing Death", desc: "The dance never falters: the hero crits more; as squad commander, the whole squad gains attack." },
     },
     ba_glacia: {
-      1: { name: "Ice Lance", desc: "A spear of ice strikes one enemy and slows them." },
+      1: { name: "Ice Lance", desc: "A spear of ice strikes one enemy." },
       2: { name: "Glacial Bastion", desc: "Ice walls up and draws enemy attacks to the sentinel; he and the squad commander gain a shield." },
       3: { name: "Ice Storm", desc: "The storm covers every enemy and the ice freezes them." },
       4: { name: "Frost Aura", desc: "The sentinel's frost sharpens the whole squad's attack; he and the squad commander gain defense." },
       passive: { name: "Frost Aura", desc: "The sentinel's frost sharpens the whole squad's attack; he and the squad commander gain defense." },
     },
     ba_lich: {
-      1: { name: "Soul Volley", desc: "The soul volley picks the weakest enemy and brands them with a curse." },
+      1: { name: "Soul Volley", desc: "The soul volley finds the enemy with the lowest HP and leaves them exposed." },
       2: { name: "Unlife Seal", desc: "The dark seal removes debuffs from the lich; if he is the squad commander, from the whole squad." },
       3: { name: "Soul Nova", desc: "The nova rolls across every enemy and leaves a curse on each." },
       4: { name: "Lich Dominion", desc: "The lich's dominion sharpens his attack; as squad commander, he raises the whole squad's defense." },
@@ -3539,14 +3539,14 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Plague Mark", desc: "The plague brand sharpens his attack; as squad commander, he gives the whole squad more health." },
     },
     ba_pharaoh: {
-      1: { name: "Desert Slash", desc: "The swing raises sand that bogs the enemy down and slows them." },
+      1: { name: "Desert Slash", desc: "The slash whips up sand and cuts two enemies, leaving them bleeding." },
       2: { name: "Grace of Sands", desc: "Sands remove the pharaoh's debuffs and raise attack — for the whole squad if he is squad commander." },
       3: { name: "Pharaoh's Wrath", desc: "The pharaoh's wrath dumps sand on every enemy and stuns them." },
       4: { name: "Sand Armor", desc: "Sand armor hardens the pharaoh's defense; as squad commander, he gives the whole squad more health." },
       passive: { name: "Sand Armor", desc: "Sand armor hardens the pharaoh's defense; as squad commander, he gives the whole squad more health." },
     },
     ba_thornweaver: {
-      1: { name: "Root Mend", desc: "Roots heal the whole squad and leave it regenerating." },
+      1: { name: "Root Mend", desc: "Roots heal the whole squad and draw out its debuffs." },
       2: { name: "Bark Shield", desc: "Bark grows into a shield over the whole squad." },
       3: { name: "Overgrowth", desc: "Growth rises in a wave, heals the whole squad and leaves it regenerating." },
       4: { name: "Nature Bond", desc: "The grove bond gives the whole squad more health; the druid and the squad commander gain defense." },
@@ -3560,9 +3560,9 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Venom Fangs", desc: "Venom on her fangs sharpens her attack; as squad commander, the whole squad lands more crits." },
     },
     ba_frostclaw: {
-      1: { name: "Frost Cleave", desc: "A cleave across the ice hits one enemy and slows them." },
+      1: { name: "Frost Cleave", desc: "The icy cleave catches two enemies and leaves them bleeding." },
       2: { name: "Snowveil Guard", desc: "The blizzard draws enemy attacks to the berserker and shields him and the squad commander." },
-      3: { name: "Arctic Annihilation", desc: "The arctic surge passes over every enemy and slows them." },
+      3: { name: "Arctic Annihilation", desc: "The arctic wave rolls over every enemy and freezes them." },
       4: { name: "Frostguard", desc: "The cold hardens the whole squad's defense; the berserker and the squad commander gain health." },
       passive: { name: "Frostguard", desc: "The cold hardens the whole squad's defense; the berserker and the squad commander gain health." },
     },
@@ -3574,7 +3574,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Demon's Wrath", desc: "The demon's wrath spreads: the whole squad hits harder; he and the squad commander gain health." },
     },
     ba_timewarden: {
-      1: { name: "Time Bolt", desc: "A discharge of time drags one enemy back and slows them." },
+      1: { name: "Time Bolt", desc: "The time bolt locks one enemy's skills." },
       2: { name: "Clock Rewind", desc: "The hands step back and take his debuffs with them — the whole squad's if he is squad commander." },
       3: { name: "Temporal Collapse", desc: "The collapse hits every enemy and stuns them for a heartbeat." },
       4: { name: "Temporal Mastery", desc: "Mastery of time sharpens his attack; as squad commander, he raises the whole squad's defense." },
@@ -3595,7 +3595,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Moonborn", desc: "The moon lends strength: the whole squad hits harder; he and the squad commander gain defense." },
     },
     ba_lunara: {
-      1: { name: "Moonbeam", desc: "The moonbeam clings to one enemy and slows them." },
+      1: { name: "Moonbeam", desc: "The moonbeam scorches one enemy and sets them on fire." },
       2: { name: "Moondew", desc: "Moon dew heals the whole squad and leaves it regenerating." },
       3: { name: "Lunar Eclipse", desc: "The eclipse bathes every enemy in cold fire and stuns them." },
       4: { name: "Luminance", desc: "Her radiance strengthens the whole squad's blows; she and the squad commander gain health." },
@@ -3660,7 +3660,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_reeftide: {
       1: { name: "Tide Bash", desc: "The tide strike slams one enemy and stuns them." },
       2: { name: "Reef Ward", desc: "The reef closes around the whole squad as a shield, and the hero taunts." },
-      3: { name: "Tidal Sanctuary", desc: "The sanctuary heals the whole squad and grants it a shield." },
+      3: { name: "Tidal Sanctuary", desc: "The sanctuary heals the whole squad and leaves it regenerating." },
       4: { name: "Coral Shell", desc: "Coral growth hardens the whole squad's defense; the hero and the squad commander gain health." },
       passive: { name: "Coral Shell", desc: "Coral growth hardens the whole squad's defense; the hero and the squad commander gain health." },
     },
@@ -3673,7 +3673,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     },
     ba_dawnacolyte: {
       1: { name: "Sunbolt", desc: "The solar discharge hits the weakest enemy and stuns them." },
-      2: { name: "Mend", desc: "The prayer heals the whole squad and grants it regeneration." },
+      2: { name: "Mend", desc: "The prayer heals the whole squad and removes its debuffs." },
       3: { name: "Dawn Blessing", desc: "Dawn's blessing heals the whole squad and leaves it regenerating." },
       4: { name: "Chapel Vigil", desc: "The acolyte's vigil sharpens the whole squad's attack; she and the squad commander gain defense." },
       passive: { name: "Chapel Vigil", desc: "The acolyte's vigil sharpens the whole squad's attack; she and the squad commander gain defense." },
@@ -3693,7 +3693,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Miasma", desc: "Miasma strengthens the witch's blows; as squad commander, the whole squad gains health." },
     },
     ba_frostleopard: {
-      1: { name: "Frost Slash", desc: "The frost swing hits one enemy and slows their stride." },
+      1: { name: "Frost Slash", desc: "The frost swing strikes one enemy and stuns them." },
       2: { name: "Frost Clarity", desc: "Cold removes his debuffs and sharpens his attack; as squad commander, the whole squad's too." },
       3: { name: "Blizzard Edge", desc: "The blizzard's ice edge passes over every enemy and freezes them." },
       4: { name: "Permafrost", desc: "The blade chills the air: he hits harder; as squad commander, the whole squad gains defense." },
@@ -3758,7 +3758,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_gaia: {
       1: { name: "Bramble Lash", desc: "The bramble lashes two enemies and leaves them exposed." },
       2: { name: "Lifebloom", desc: "The bloom heals the whole squad and wraps it in a shield." },
-      3: { name: "World-Tree Ascendant", desc: "The world tree heals the whole squad and fortifies it against damage." },
+      3: { name: "World-Tree Ascendant", desc: "The World Tree heals the whole squad and removes its debuffs." },
       4: { name: "Everbloom Grace", desc: "The bond with the roots adds health to the whole squad; Gaia and the squad commander gain defense." },
       passive: { name: "Everbloom Grace", desc: "The bond with the roots adds health to the whole squad; Gaia and the squad commander gain defense." },
     },

@@ -39,7 +39,7 @@ import {
 import {
   skillTaxonomy, SKILL_MAX_LEVEL,
 } from '../utils/skillStats';
-import { describeSkill } from '../utils/skillDescribe';
+import { describeSkill, describeCooldown } from '../utils/skillDescribe';
 import SkillInfoModal from '../components/SkillInfoModal';
 import { heroSkillText } from '../utils/heroSkillText';
 import { heroDisplayName } from '../utils/heroName';
@@ -94,7 +94,7 @@ import {
 const BattleScene = lazy(() => import('../components/BattleScene'));
 
 export function CodexDetail({ hero, onClose, owned = true }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const rarity     = rarityFrameClass(hero.rarity || 'common');
   const starCount  = RARITY_STARS[rarity] || 3;
   const isMythic = rarity === 'mythic';
@@ -256,6 +256,11 @@ export function CodexDetail({ hero, onClose, owned = true }) {
                 <p className="cdx-sdesc-name">
                   {heroSkillText(s, 'name', t)}
                   {s.unlockLevel>1 && <span className="cdx-unlock"> {t('heroes.unlockLevelShort', { n: s.unlockLevel })}</span>}
+                  {!s.passive && (
+                    <span className="cdx-sdesc-cd">
+                      {describeCooldown({ ...s, level: Math.max(1, Number(s.level) || 0) }, { t, locale })}
+                    </span>
+                  )}
                 </p>
                 <SkillDescLines
                   skill={{ ...s, level: Math.max(1, Number(s.level) || 0) }}
@@ -560,6 +565,9 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
         const tax = skillTaxonomy(s, { role: heroRole });
         const shown = locked && !(Number(s.level) > 0) ? { ...s, level: 1 } : s;
         const first = describeSkill(shown, { t, locale, role: heroRole })[0] || '';
+        // КД у каждого активного навыка — прямо в строке (заказ владельца
+        // 2026-09-13: «у героев нету КД»), а не только в окне навыка.
+        const cd = describeCooldown(shown, { t, locale });
         const { maxed } = costOf(s);
         return (
           <button
@@ -571,7 +579,10 @@ export function HeroSkillsSection({ hero, skills, onSkillUp, resources, onHeroRe
           >
             <SkillIcon skill={s} locked={locked} size="lg" className="skill-card-icon-wrap" />
             <span className="skill-row__info">
-              <span className="skill-row__name">{heroSkillText(s, 'name', t)}</span>
+              <span className="skill-row__head">
+                <span className="skill-row__name">{heroSkillText(s, 'name', t)}</span>
+                {cd && <span className="skill-row__cd">{cd}</span>}
+              </span>
               <span className="skill-tax">
                 <span className={`skill-tax__badge skill-tax__badge--${tax.type}`}>{t(`skillTax.type.${tax.type}`)}</span>
                 <span className={`skill-tax__badge skill-tax__badge--school skill-tax__badge--${tax.school}`}>{t(`skillTax.school.${tax.school}`)}</span>

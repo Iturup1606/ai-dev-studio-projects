@@ -61,7 +61,7 @@
           "name": "Bloody Slash",
           "desc": "A slanting cut strikes one enemy and leaves them bleeding.",
           "unlockLevel": 1,
-          "damagePct": 230,
+          "damagePct": 239,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
@@ -95,15 +95,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/hel_bless.webp",
           "name": "Blessing of Light",
-          "desc": "A blessing of light rains blades on every enemy and leaves them bleeding.",
+          "desc": "A blessing of light rains blades on every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 220,
+          "damagePct": 228,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true
+            "stun": true
           },
           "nameKey": "heroSkill.velvet_hellblade.3.name",
           "descKey": "heroSkill.velvet_hellblade.3.desc",
@@ -208,15 +208,13 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/sto_jolt.webp",
           "name": "Glaive Discharge",
-          "desc": "The glaive strikes one enemy with a discharge and slows them.",
+          "desc": "The glaive strikes one enemy with a discharge.",
           "unlockLevel": 1,
           "damagePct": 208,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
-          "behavior": {
-            "slow": true
-          },
+          "behavior": {},
           "nameKey": "heroSkill.ba_stormherald.1.name",
           "descKey": "heroSkill.ba_stormherald.1.desc",
           "fx": {
@@ -254,7 +252,7 @@
           "damagePct": 241,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 4,
+          "cooldown": 6,
           "behavior": {
             "aoe": true,
             "stun": true
@@ -512,7 +510,7 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/fro_arrow.webp",
           "name": "Ice Arrow",
-          "desc": "The ice needle seeks the enemy with the lowest HP and slows them.",
+          "desc": "The ice needle finds the enemy with the lowest HP and leaves them exposed.",
           "unlockLevel": 1,
           "damagePct": 175,
           "healPct": 0,
@@ -520,14 +518,12 @@
           "cooldown": 2,
           "behavior": {
             "preferLowHp": true,
-            "slow": true
+            "expose": true
           },
           "nameKey": "heroSkill.frostmourne_empress.1.name",
           "descKey": "heroSkill.frostmourne_empress.1.desc",
           "fx": {
-            "groundFx": "ice",
-            "status": "slow",
-            "duration": 2
+            "groundFx": "ice"
           }
         },
         {
@@ -712,7 +708,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/mal_dark.webp",
           "name": "Dark Healing",
-          "desc": "Darkness heals the whole squad and wraps it in a shield.",
+          "desc": "Darkness heals the whole squad and leaves it regenerating.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 13,
@@ -720,7 +716,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "shield": true
+            "regen": true
           },
           "nameKey": "heroSkill.grave_king_malachar.3.name",
           "descKey": "heroSkill.grave_king_malachar.3.desc",
@@ -829,7 +825,7 @@
           "name": "Fire Cleave",
           "desc": "The cleave leaves open fire in the wound.",
           "unlockLevel": 1,
-          "damagePct": 155,
+          "damagePct": 202,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 2,
@@ -870,22 +866,20 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/inf_hell.webp",
           "name": "Infernal Fury",
-          "desc": "The inferno rises and sets every enemy ablaze.",
+          "desc": "The inferno rises over every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 150,
+          "damagePct": 195,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "burn": true
+            "stun": true
           },
           "nameKey": "heroSkill.infernal_war_god.3.name",
           "descKey": "heroSkill.infernal_war_god.3.desc",
           "fx": {
-            "groundFx": "fire",
-            "status": "burn",
-            "duration": 2
+            "groundFx": "fire"
           }
         },
         {
@@ -1023,18 +1017,18 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/chr_meteor.webp",
           "name": "Meteor Storm",
-          "desc": "Stones from the void fall on every enemy twice and slow them.",
+          "desc": "Stones from the void fall twice on every enemy and set them on fire.",
           "unlockLevel": 5,
           "damagePct": 244,
           "healPct": 0,
-          "durationTurns": 0,
+          "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
             "aoe": true,
             "extraAttack": {
               "chance": 1
             },
-            "slow": true
+            "burn": true
           },
           "nameKey": "heroSkill.chronarch_of_the_void.3.name",
           "descKey": "heroSkill.chronarch_of_the_void.3.desc",
@@ -1450,14 +1444,15 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/rea_swift.webp",
           "name": "Swift Stroke",
-          "desc": "The swing finds the enemy with the lowest HP left.",
+          "desc": "The swing finds the enemy with the lowest HP left and stuns them.",
           "unlockLevel": 1,
-          "damagePct": 177,
+          "damagePct": 212,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 2,
           "behavior": {
-            "preferLowHp": true
+            "preferLowHp": true,
+            "stun": true
           },
           "nameKey": "heroSkill.ba_reaper.1.name",
           "descKey": "heroSkill.ba_reaper.1.desc",
@@ -1493,7 +1488,7 @@
           "name": "Execution",
           "desc": "Execution — one blow on the most wounded enemy, no windup, no mercy.",
           "unlockLevel": 5,
-          "damagePct": 353,
+          "damagePct": 424,
           "healPct": 0,
           "durationTurns": 0,
           "cooldown": 4,
@@ -1605,7 +1600,7 @@
           "name": "Blight",
           "desc": "Blight seeks the most wounded enemy and opens their veins, leaving them bleeding.",
           "unlockLevel": 1,
-          "damagePct": 120,
+          "damagePct": 180,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 2,
@@ -1642,18 +1637,21 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/sov_reap.webp",
           "name": "Soul Harvest",
-          "desc": "The harvest tears the whole line, leaving bleeding wounds.",
+          "desc": "The harvest tears the whole line and stuns it.",
           "unlockLevel": 5,
-          "damagePct": 160,
+          "damagePct": 240,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_sovereign.3.name",
-          "descKey": "heroSkill.ba_sovereign.3.desc"
+          "descKey": "heroSkill.ba_sovereign.3.desc",
+          "fx": {
+            "groundFx": "arcane"
+          }
         },
         {
           "slot": 4,
@@ -2212,21 +2210,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/emb_slash.webp",
           "name": "Flame Edge",
-          "desc": "The red-hot edge leaves a burn.",
+          "desc": "The flaming edge cuts one enemy and leaves them exposed.",
           "unlockLevel": 1,
-          "damagePct": 202,
+          "damagePct": 214,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 2,
           "behavior": {
-            "burn": true
+            "expose": true
           },
           "nameKey": "heroSkill.ba_ember.1.name",
           "descKey": "heroSkill.ba_ember.1.desc",
           "fx": {
-            "groundFx": "fire",
-            "status": "burn",
-            "duration": 2
+            "groundFx": "fire"
           }
         },
         {
@@ -2258,7 +2254,7 @@
           "name": "Fire Whirlwind",
           "desc": "A ring of fire spreads from the duelist, setting every enemy alight.",
           "unlockLevel": 5,
-          "damagePct": 240,
+          "damagePct": 254,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -2371,14 +2367,15 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/naga_pierce.webp",
           "name": "Tidal Trident",
-          "desc": "The trident strikes with a pull and slows the enemy.",
+          "desc": "The trident strikes two enemies and leaves them bleeding.",
           "unlockLevel": 1,
           "damagePct": 210,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "slow": true
+            "splash": true,
+            "bleed": true
           },
           "nameKey": "heroSkill.ba_naga.1.name",
           "descKey": "heroSkill.ba_naga.1.desc",
@@ -2832,21 +2829,17 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/gla_lance.webp",
           "name": "Ice Lance",
-          "desc": "A spear of ice strikes one enemy and slows them.",
+          "desc": "A spear of ice strikes one enemy.",
           "unlockLevel": 1,
           "damagePct": 210,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
-          "behavior": {
-            "slow": true
-          },
+          "behavior": {},
           "nameKey": "heroSkill.ba_glacia.1.name",
           "descKey": "heroSkill.ba_glacia.1.desc",
           "fx": {
-            "groundFx": "ice",
-            "status": "slow",
-            "duration": 2
+            "groundFx": "ice"
           }
         },
         {
@@ -2880,7 +2873,7 @@
           "damagePct": 250,
           "healPct": 0,
           "durationTurns": 2,
-          "cooldown": 4,
+          "cooldown": 6,
           "behavior": {
             "aoe": true,
             "freeze": true
@@ -2990,15 +2983,15 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/lich_bolt.webp",
           "name": "Soul Volley",
-          "desc": "The soul volley picks the weakest enemy and brands them with a curse.",
+          "desc": "The soul volley finds the enemy with the lowest HP and leaves them exposed.",
           "unlockLevel": 1,
-          "damagePct": 208,
+          "damagePct": 218,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 2,
           "behavior": {
             "preferLowHp": true,
-            "curseOnHit": true
+            "expose": true
           },
           "nameKey": "heroSkill.ba_lich.1.name",
           "descKey": "heroSkill.ba_lich.1.desc",
@@ -3031,7 +3024,7 @@
           "name": "Soul Nova",
           "desc": "The nova rolls across every enemy and leaves a curse on each.",
           "unlockLevel": 5,
-          "damagePct": 227,
+          "damagePct": 238,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -3299,7 +3292,7 @@
           "name": "Poison Orb",
           "desc": "The orb bursts on the weakest enemy and withers them.",
           "unlockLevel": 1,
-          "damagePct": 203,
+          "damagePct": 215,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 2,
@@ -3342,7 +3335,7 @@
           "name": "Pandemic",
           "desc": "The pandemic spreads to every enemy and withers them.",
           "unlockLevel": 5,
-          "damagePct": 228,
+          "damagePct": 241,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -3450,14 +3443,15 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/pha_slash.webp",
           "name": "Desert Slash",
-          "desc": "The swing raises sand that bogs the enemy down and slows them.",
+          "desc": "The slash whips up sand and cuts two enemies, leaving them bleeding.",
           "unlockLevel": 1,
           "damagePct": 168,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "slow": true
+            "splash": true,
+            "bleed": true
           },
           "nameKey": "heroSkill.ba_pharaoh.1.name",
           "descKey": "heroSkill.ba_pharaoh.1.desc",
@@ -3601,7 +3595,7 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/tho_mend.webp",
           "name": "Root Mend",
-          "desc": "Roots heal the whole squad and leave it regenerating.",
+          "desc": "Roots heal the whole squad and draw out its debuffs.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 15,
@@ -3609,14 +3603,12 @@
           "cooldown": 2,
           "behavior": {
             "teamHeal": true,
-            "regen": true
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_thornweaver.1.name",
           "descKey": "heroSkill.ba_thornweaver.1.desc",
           "fx": {
-            "groundFx": "heal",
-            "status": "regen",
-            "duration": 2
+            "groundFx": "heal"
           }
         },
         {
@@ -3907,21 +3899,20 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/frc_cleave.webp",
           "name": "Frost Cleave",
-          "desc": "A cleave across the ice hits one enemy and slows them.",
+          "desc": "The icy cleave catches two enemies and leaves them bleeding.",
           "unlockLevel": 1,
           "damagePct": 165,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "slow": true
+            "splash": true,
+            "bleed": true
           },
           "nameKey": "heroSkill.ba_frostclaw.1.name",
           "descKey": "heroSkill.ba_frostclaw.1.desc",
           "fx": {
-            "groundFx": "ice",
-            "status": "slow",
-            "duration": 2
+            "groundFx": "ice"
           }
         },
         {
@@ -3950,22 +3941,20 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/frc_annihil.webp",
           "name": "Arctic Annihilation",
-          "desc": "The arctic surge passes over every enemy and slows them.",
+          "desc": "The arctic wave rolls over every enemy and freezes them.",
           "unlockLevel": 5,
           "damagePct": 203,
           "healPct": 0,
-          "durationTurns": 2,
+          "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "slow": true
+            "freeze": true
           },
           "nameKey": "heroSkill.ba_frostclaw.3.name",
           "descKey": "heroSkill.ba_frostclaw.3.desc",
           "fx": {
-            "groundFx": "ice",
-            "status": "slow",
-            "duration": 2
+            "groundFx": "ice"
           }
         },
         {
@@ -4226,21 +4215,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/tw_bolt.webp",
           "name": "Time Bolt",
-          "desc": "A discharge of time drags one enemy back and slows them.",
+          "desc": "The time bolt locks one enemy's skills.",
           "unlockLevel": 1,
           "damagePct": 173,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "slow": true
+            "silence": true
           },
           "nameKey": "heroSkill.ba_timewarden.1.name",
           "descKey": "heroSkill.ba_timewarden.1.desc",
           "fx": {
-            "groundFx": "arcane",
-            "status": "slow",
-            "duration": 2
+            "groundFx": "arcane"
           }
         },
         {
@@ -4691,21 +4678,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/lun_beam.webp",
           "name": "Moonbeam",
-          "desc": "The moonbeam clings to one enemy and slows them.",
+          "desc": "The moonbeam scorches one enemy and sets them on fire.",
           "unlockLevel": 1,
           "damagePct": 170,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "slow": true
+            "burn": true
           },
           "nameKey": "heroSkill.ba_lunara.1.name",
           "descKey": "heroSkill.ba_lunara.1.desc",
           "fx": {
-            "groundFx": "holy",
-            "status": "regen",
-            "duration": 2
+            "groundFx": "fire"
           }
         },
         {
@@ -6117,7 +6102,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/ree_sanct.webp",
           "name": "Tidal Sanctuary",
-          "desc": "The sanctuary heals the whole squad and grants it a shield.",
+          "desc": "The sanctuary heals the whole squad and leaves it regenerating.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 12,
@@ -6125,7 +6110,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "shield": true
+            "regen": true
           },
           "nameKey": "heroSkill.ba_reeftide.3.name",
           "descKey": "heroSkill.ba_reeftide.3.desc",
@@ -6408,7 +6393,7 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/daw_mend.webp",
           "name": "Mend",
-          "desc": "The prayer heals the whole squad and grants it regeneration.",
+          "desc": "The prayer heals the whole squad and removes its debuffs.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 18,
@@ -6416,14 +6401,12 @@
           "cooldown": 3,
           "behavior": {
             "teamHeal": true,
-            "regen": true
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_dawnacolyte.2.name",
           "descKey": "heroSkill.ba_dawnacolyte.2.desc",
           "fx": {
-            "groundFx": "heal",
-            "status": "regen",
-            "duration": 2
+            "groundFx": "heal"
           }
         },
         {
@@ -6858,21 +6841,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/frl_slash.webp",
           "name": "Frost Slash",
-          "desc": "The frost swing hits one enemy and slows their stride.",
+          "desc": "The frost swing strikes one enemy and stuns them.",
           "unlockLevel": 1,
           "damagePct": 203,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "slow": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_frostleopard.1.name",
           "descKey": "heroSkill.ba_frostleopard.1.desc",
           "fx": {
-            "groundFx": "ice",
-            "status": "slow",
-            "duration": 2
+            "groundFx": "ice"
           }
         },
         {
@@ -8295,7 +8276,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/gaia_worldtree.webp",
           "name": "World-Tree Ascendant",
-          "desc": "The world tree heals the whole squad and fortifies it against damage.",
+          "desc": "The World Tree heals the whole squad and removes its debuffs.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 16,
@@ -8303,14 +8284,12 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "fortify": true
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_gaia.3.name",
           "descKey": "heroSkill.ba_gaia.3.desc",
           "fx": {
-            "groundFx": "heal",
-            "status": "regen",
-            "duration": 2
+            "groundFx": "heal"
           }
         },
         {
