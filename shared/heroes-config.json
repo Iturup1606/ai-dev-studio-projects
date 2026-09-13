@@ -95,14 +95,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/hel_bless.webp",
           "name": "Blessing of Light",
-          "desc": "A blessing of light rains blades on every enemy and stuns them.",
+          "desc": "A blessing of light cuts down two enemies and stuns them.",
           "unlockLevel": 5,
           "damagePct": 228,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "stun": true
           },
           "nameKey": "heroSkill.velvet_hellblade.3.name",
@@ -110,7 +110,7 @@
           "fx": {
             "groundFx": "physical"
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -397,14 +397,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/oce_cleave.webp",
           "name": "Cleaving Wave",
-          "desc": "The wave rolls through the whole line and stuns every enemy.",
+          "desc": "The cleaving wave crashes into the weakest enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 400,
+          "damagePct": 560,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "preferLowHp": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_ocean.3.name",
@@ -414,7 +414,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -571,7 +571,7 @@
             "status": "slow",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 90
         },
         {
           "slot": 4,
@@ -871,14 +871,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/inf_hell.webp",
           "name": "Infernal Fury",
-          "desc": "The inferno rises over every enemy and stuns them.",
+          "desc": "The inferno engulfs two enemies and stuns them.",
           "unlockLevel": 5,
           "damagePct": 195,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "stun": true
           },
           "nameKey": "heroSkill.infernal_war_god.3.name",
@@ -886,7 +886,7 @@
           "fx": {
             "groundFx": "fire"
           },
-          "rageCost": 100
+          "rageCost": 70
         },
         {
           "slot": 4,
@@ -1162,7 +1162,7 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/aeo_nova.webp",
           "name": "Astral Collapse",
-          "desc": "The collapse crushes every enemy and curses them.",
+          "desc": "The astral collapse lulls every enemy to sleep.",
           "unlockLevel": 1,
           "damagePct": 140,
           "healPct": 0,
@@ -1170,7 +1170,7 @@
           "cooldown": 3,
           "behavior": {
             "aoe": true,
-            "curseOnHit": true
+            "sleep": true
           },
           "nameKey": "heroSkill.ba_aeon.2.name",
           "descKey": "heroSkill.ba_aeon.2.desc",
@@ -1509,7 +1509,7 @@
           "fx": {
             "groundFx": "wind"
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -1662,7 +1662,7 @@
           "fx": {
             "groundFx": "arcane"
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -1783,15 +1783,15 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/sou_chains.webp",
           "name": "Soul Chains",
-          "desc": "Chains seize the enemy with the lowest HP and curse them.",
+          "desc": "The soul chains bind the most dangerous enemy and put them to sleep.",
           "unlockLevel": 1,
           "damagePct": 105,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 3,
           "behavior": {
-            "preferLowHp": true,
-            "curseOnHit": true
+            "preferHighAtk": true,
+            "sleep": true
           },
           "nameKey": "heroSkill.ba_soulbinder.2.name",
           "descKey": "heroSkill.ba_soulbinder.2.desc"
@@ -1954,22 +1954,20 @@
         {
           "slot": 3,
           "icon": "/images/battle-arena/skills/cru_cataclysm.webp",
-          "name": "Earth Cataclysm",
-          "desc": "A blow to the ground strikes every enemy and leaves them bleeding.",
+          "name": "Earthen Renewal",
+          "desc": "The earth renews the whole squad: it regenerates and sheds its debuffs.",
           "unlockLevel": 5,
-          "damagePct": 210,
+          "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "bleed": true
+            "teamBuff": true,
+            "regen": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_crusher.3.name",
           "descKey": "heroSkill.ba_crusher.3.desc",
-          "fx": {
-            "groundFx": "earth"
-          },
           "rageCost": 100
         },
         {
@@ -2107,24 +2105,20 @@
         {
           "slot": 3,
           "icon": "/images/battle-arena/skills/dawn_judgment.webp",
-          "name": "Dawn Judgment",
-          "desc": "Judgment strikes all, baring the enemy for the next blow.",
+          "name": "Dawn Aegis",
+          "desc": "The dawn aegis shields the whole squad and burns away its debuffs.",
           "unlockLevel": 5,
-          "damagePct": 170,
+          "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "expose": true
+            "teamBuff": true,
+            "shield": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_dawnguard.3.name",
           "descKey": "heroSkill.ba_dawnguard.3.desc",
-          "fx": {
-            "groundFx": "holy",
-            "status": "regen",
-            "duration": 2
-          },
           "rageCost": 100
         },
         {
@@ -2266,14 +2260,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/emb_whirl.webp",
           "name": "Fire Whirlwind",
-          "desc": "A ring of fire spreads from the duelist, setting every enemy alight.",
+          "desc": "The fire whirlwind catches two enemies and sets them on fire.",
           "unlockLevel": 5,
           "damagePct": 254,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_ember.3.name",
@@ -2283,7 +2277,7 @@
             "status": "burn",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -2419,14 +2413,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/naga_maelstrom.webp",
           "name": "Great Maelstrom",
-          "desc": "The whirlpool sucks in the enemy line and stuns every enemy.",
+          "desc": "The maelstrom drags two enemies under and stuns them.",
           "unlockLevel": 5,
           "damagePct": 250,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_naga.3.name",
@@ -2436,7 +2430,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 70
         },
         {
           "slot": 4,
@@ -2535,21 +2529,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/tmp_reap.webp",
           "name": "Storm Scythe",
-          "desc": "A storm scythe strikes one enemy with a discharge and stuns them.",
+          "desc": "The storm scythe cuts one enemy and heals the reaper for part of the damage.",
           "unlockLevel": 1,
           "damagePct": 212,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
-            "stun": true
+            "lifesteal": true
           },
           "nameKey": "heroSkill.ba_tempest.1.name",
           "descKey": "heroSkill.ba_tempest.1.desc",
           "fx": {
-            "groundFx": "lightning",
-            "status": "stun",
-            "duration": 2
+            "groundFx": "lightning"
           }
         },
         {
@@ -2576,14 +2568,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/tmp_harvest.webp",
           "name": "Storm Harvest",
-          "desc": "The storm reaps the whole enemy line and stuns every enemy.",
+          "desc": "The storm scythe reaps two enemies and stuns them.",
           "unlockLevel": 5,
           "damagePct": 252,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_tempest.3.name",
@@ -2593,7 +2585,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -2733,14 +2725,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/blade_storm.webp",
           "name": "Blade Storm",
-          "desc": "The blades go round, cutting every enemy and leaving them bleeding.",
+          "desc": "A storm of blades falls on the weakest enemy and leaves them bleeding.",
           "unlockLevel": 5,
-          "damagePct": 247,
+          "damagePct": 346,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "preferLowHp": true,
             "bleed": true
           },
           "nameKey": "heroSkill.ba_blade.3.name",
@@ -2748,7 +2740,7 @@
           "fx": {
             "groundFx": "lightning"
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -3152,21 +3144,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/mag_cleave.webp",
           "name": "Lava Cleave",
-          "desc": "The cleave drives a red-hot stone into one enemy and sets them on fire.",
+          "desc": "The lava cleave marks one enemy, and the whole squad strikes it.",
           "unlockLevel": 1,
           "damagePct": 220,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 2,
           "behavior": {
-            "burn": true
+            "mark": true
           },
           "nameKey": "heroSkill.ba_magma.1.name",
           "descKey": "heroSkill.ba_magma.1.desc",
           "fx": {
-            "groundFx": "fire",
-            "status": "burn",
-            "duration": 2
+            "groundFx": "fire"
           }
         },
         {
@@ -3311,7 +3301,7 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/pla_bolt.webp",
           "name": "Poison Orb",
-          "desc": "The orb bursts on the weakest enemy and withers them.",
+          "desc": "The poison orb finds the weakest enemy and strips their buffs.",
           "unlockLevel": 1,
           "damagePct": 215,
           "healPct": 0,
@@ -3319,14 +3309,12 @@
           "cooldown": 2,
           "behavior": {
             "preferLowHp": true,
-            "wither": true
+            "dispel": true
           },
           "nameKey": "heroSkill.ba_plague.1.name",
           "descKey": "heroSkill.ba_plague.1.desc",
           "fx": {
-            "groundFx": "poison",
-            "status": "poison",
-            "duration": 3
+            "groundFx": "poison"
           }
         },
         {
@@ -3366,7 +3354,7 @@
           },
           "nameKey": "heroSkill.ba_plague.3.name",
           "descKey": "heroSkill.ba_plague.3.desc",
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -3502,14 +3490,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/pha_wrath.webp",
           "name": "Pharaoh's Wrath",
-          "desc": "The pharaoh's wrath dumps sand on every enemy and stuns them.",
+          "desc": "The pharaoh's wrath buries two enemies in sand and stuns them.",
           "unlockLevel": 5,
           "damagePct": 194,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_pharaoh.3.name",
@@ -3519,7 +3507,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -3771,15 +3759,14 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/ara_fang.webp",
           "name": "Fang Strike",
-          "desc": "The fangs find the enemy with the lowest HP and wither them.",
+          "desc": "The fangs bite one enemy and leave them bleeding.",
           "unlockLevel": 1,
           "damagePct": 177,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "preferLowHp": true,
-            "wither": true
+            "bleed": true
           },
           "nameKey": "heroSkill.ba_arachnid.1.name",
           "descKey": "heroSkill.ba_arachnid.1.desc",
@@ -3815,7 +3802,7 @@
           "name": "Death Weave",
           "desc": "The death weave wraps the weakest enemy and withers it dry.",
           "unlockLevel": 5,
-          "damagePct": 279,
+          "damagePct": 363,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -3825,7 +3812,7 @@
           },
           "nameKey": "heroSkill.ba_arachnid.3.name",
           "descKey": "heroSkill.ba_arachnid.3.desc",
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -4297,7 +4284,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -4435,14 +4422,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/sp_rend.webp",
           "name": "Ember Rend",
-          "desc": "The rupture sweeps over every enemy and sets them on fire.",
+          "desc": "Ember claws rend the weakest enemy and set them on fire.",
           "unlockLevel": 5,
-          "damagePct": 203,
+          "damagePct": 284,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "preferLowHp": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_shadowpaw.3.name",
@@ -4452,7 +4439,7 @@
             "status": "burn",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -4551,14 +4538,14 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/iw_bash.webp",
           "name": "Shield Bash",
-          "desc": "The shield strikes one enemy in the face and stuns them.",
+          "desc": "The shield bash marks one enemy for the whole squad.",
           "unlockLevel": 1,
           "damagePct": 110,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
-            "stun": true
+            "mark": true
           },
           "nameKey": "heroSkill.ba_ironwolf.1.name",
           "descKey": "heroSkill.ba_ironwolf.1.desc",
@@ -4764,7 +4751,7 @@
           "fx": {
             "groundFx": "fire"
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -4863,14 +4850,14 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/ss_smash.webp",
           "name": "Hammer Smash",
-          "desc": "The hammer strikes one enemy and stuns them.",
+          "desc": "The hammer marks one enemy for the whole squad.",
           "unlockLevel": 1,
           "damagePct": 120,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
-            "stun": true
+            "mark": true
           },
           "nameKey": "heroSkill.ba_stoneshell.1.name",
           "descKey": "heroSkill.ba_stoneshell.1.desc",
@@ -5061,14 +5048,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/db_harvest.webp",
           "name": "Soul Harvest",
-          "desc": "The harvest sweeps every enemy in a wave of ash and sets them on fire.",
+          "desc": "The harvest finds the weakest enemy and sets them on fire.",
           "unlockLevel": 5,
-          "damagePct": 178,
+          "damagePct": 324,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "preferLowHp": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_duskblade.3.name",
@@ -5078,7 +5065,7 @@
             "status": "burn",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -5372,14 +5359,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/vr_annihil.webp",
           "name": "Annihilation",
-          "desc": "Annihilation tears through every enemy and stuns them.",
+          "desc": "Annihilation tears into the weakest enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 198,
+          "damagePct": 332,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "preferLowHp": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_voidreaper.3.name",
@@ -5387,7 +5374,7 @@
           "fx": {
             "groundFx": "arcane"
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -5539,7 +5526,7 @@
             "status": "regen",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 70
         },
         {
           "slot": 4,
@@ -5638,7 +5625,7 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/gh_cleave.webp",
           "name": "Titan Cleave",
-          "desc": "The cleave catches two enemies and leaves both bleeding.",
+          "desc": "The cleave catches two enemies and marks them for the whole squad.",
           "unlockLevel": 1,
           "damagePct": 155,
           "healPct": 0,
@@ -5646,7 +5633,7 @@
           "cooldown": 2,
           "behavior": {
             "splash": true,
-            "bleed": true
+            "mark": true
           },
           "nameKey": "heroSkill.ba_grimhorn.1.name",
           "descKey": "heroSkill.ba_grimhorn.1.desc",
@@ -5845,7 +5832,7 @@
             "status": "regen",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 70
         },
         {
           "slot": 4,
@@ -5985,14 +5972,13 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/siw_gale.webp",
           "name": "Gale Barrage",
-          "desc": "A squall of arrows sweeps every enemy and stuns them.",
+          "desc": "The gale arrow strikes one enemy with full force and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 221,
+          "damagePct": 448,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_silverwind.3.name",
@@ -6000,7 +5986,7 @@
           "fx": {
             "groundFx": "wind"
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -6257,21 +6243,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/cin_fist.webp",
           "name": "Ember Fist",
-          "desc": "A fist in the coals strikes one enemy and sets them on fire.",
+          "desc": "A fist in the coals strikes one enemy and heals the brawler for part of the damage.",
           "unlockLevel": 1,
           "damagePct": 203,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 2,
           "behavior": {
-            "burn": true
+            "lifesteal": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.1.name",
           "descKey": "heroSkill.ba_cinderhorn.1.desc",
           "fx": {
-            "groundFx": "fire",
-            "status": "burn",
-            "duration": 2
+            "groundFx": "fire"
           }
         },
         {
@@ -6298,14 +6282,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/cin_rampage.webp",
           "name": "Cinder Rampage",
-          "desc": "The rampage scatters embers over every enemy and sets them on fire.",
+          "desc": "The rampage scatters embers over two enemies and sets them on fire.",
           "unlockLevel": 5,
           "damagePct": 203,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.3.name",
@@ -6315,7 +6299,7 @@
             "status": "burn",
             "duration": 2
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -6612,24 +6596,20 @@
         {
           "slot": 3,
           "icon": "/images/battle-arena/skills/bra_quake.webp",
-          "name": "Quaking Guard",
-          "desc": "The tremor runs under every enemy and stuns them.",
+          "name": "Brass Warcry",
+          "desc": "The brass warcry raises the whole squad's attack and shakes off its debuffs.",
           "unlockLevel": 5,
-          "damagePct": 120,
+          "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "stun": true
+            "teamBuff": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_brassram.3.name",
           "descKey": "heroSkill.ba_brassram.3.desc",
-          "fx": {
-            "groundFx": "arcane",
-            "status": "stun",
-            "duration": 2
-          },
           "rageCost": 100
         },
         {
@@ -6729,14 +6709,14 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/dus_bolt.webp",
           "name": "Hex Bolt",
-          "desc": "The witch's bolt strikes short and sure and leaves a curse.",
+          "desc": "The witch's bolt strikes one enemy and strips their buffs.",
           "unlockLevel": 1,
           "damagePct": 204,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "curseOnHit": true
+            "dispel": true
           },
           "nameKey": "heroSkill.ba_duskthorn.1.name",
           "descKey": "heroSkill.ba_duskthorn.1.desc",
@@ -6786,7 +6766,7 @@
             "status": "poison",
             "duration": 3
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -6926,14 +6906,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/frl_bliz.webp",
           "name": "Blizzard Edge",
-          "desc": "The blizzard's ice edge passes over every enemy and freezes them.",
+          "desc": "The blizzard edge cuts two enemies and freezes them.",
           "unlockLevel": 5,
           "damagePct": 203,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "freeze": true
           },
           "nameKey": "heroSkill.ba_frostleopard.3.name",
@@ -6943,7 +6923,7 @@
             "status": "freeze",
             "duration": 1
           },
-          "rageCost": 100
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -7081,22 +7061,20 @@
         {
           "slot": 3,
           "icon": "/images/battle-arena/skills/sto_seismic.webp",
-          "name": "Seismic Rampage",
-          "desc": "The tremor rolls under every enemy and leaves them bleeding.",
+          "name": "Bedrock Roar",
+          "desc": "The bedrock roar raises the whole squad's attack and shakes off its debuffs.",
           "unlockLevel": 5,
-          "damagePct": 182,
+          "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "bleed": true
+            "teamBuff": true,
+            "buffAtk": true,
+            "cleanse": true
           },
           "nameKey": "heroSkill.ba_stonehoof.3.name",
           "descKey": "heroSkill.ba_stonehoof.3.desc",
-          "fx": {
-            "groundFx": "earth"
-          },
           "rageCost": 100
         },
         {
@@ -7253,7 +7231,7 @@
           "fx": {
             "groundFx": "arcane"
           },
-          "rageCost": 100
+          "rageCost": 70
         },
         {
           "slot": 4,
@@ -7391,14 +7369,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/bri_fury.webp",
           "name": "Wildgrowth Fury",
-          "desc": "The wild growth lashes every enemy and stuns them.",
+          "desc": "The wild growth lashes two enemies and stuns them.",
           "unlockLevel": 5,
           "damagePct": 187,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
+            "splash": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_briarback.3.name",
@@ -7406,7 +7384,7 @@
           "fx": {
             "groundFx": "earth"
           },
-          "rageCost": 100
+          "rageCost": 60
         },
         {
           "slot": 4,
@@ -7505,21 +7483,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/stm_fist.webp",
           "name": "Stone Fist",
-          "desc": "The stone fist hits one enemy and leaves them stunned.",
+          "desc": "The storm stone marks one enemy for the whole squad.",
           "unlockLevel": 1,
           "damagePct": 115,
           "healPct": 0,
           "durationTurns": 1,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
-            "stun": true
+            "mark": true
           },
           "nameKey": "heroSkill.ba_stormstone.1.name",
           "descKey": "heroSkill.ba_stormstone.1.desc",
           "fx": {
-            "groundFx": "earth",
-            "status": "stun",
-            "duration": 2
+            "groundFx": "earth"
           }
         },
         {
@@ -7880,7 +7856,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 120
+          "rageCost": 150
         },
         {
           "slot": 4,

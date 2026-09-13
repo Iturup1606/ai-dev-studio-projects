@@ -10,7 +10,9 @@ const { heroes } = require('../../shared/heroes-config.json');
 // Способность — урон, лечение и каждый эффект. Охват («по всем», «рядом»,
 // «дважды», «на весь отряд», «слабейшего») — это кого задевает навык, а не
 // отдельная способность.
-const SCOPE = new Set(['aoe', 'splash', 'preferLowHp', 'extraAttack', 'teamHeal', 'teamBuff', 'allyTwo', 'guardBelow']);
+// preferHighAtk — выбор цели («самый опасный враг»), а не отдельная способность,
+// как и preferLowHp (2026-09-13: Сон Soulbinder по самому опасному).
+const SCOPE = new Set(['aoe', 'splash', 'preferLowHp', 'preferHighAtk', 'extraAttack', 'teamHeal', 'teamBuff', 'allyTwo', 'guardBelow']);
 
 describe('в навыке не больше двух способностей', () => {
   for (const h of heroes) {

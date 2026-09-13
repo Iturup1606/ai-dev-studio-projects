@@ -208,6 +208,8 @@ export function skillCooldownAtLevel(skill) {
 // Зеркало backend/combat/skill-levels.js ultRageCost (2026-09-13): ульта героя
 // (слот 3) заряжается яростью, а не перезарядкой; перки 3 и 7 уровня снимают
 // по 10 ярости с её цены.
+// Вампиризм навыка — зеркало SKILL_LIFESTEAL_PCT в backend/combat-engine.js (в %).
+export const SKILL_LIFESTEAL_PCT = 25;
 export const ULT_RAGE_BASE = 100;
 export const ULT_RAGE_PERK_STEP = 10;
 export const ULT_RAGE_MIN = 60;
@@ -352,16 +354,22 @@ export function skillCcChips(skill) {
   // (backend/combat/statuses.js): формула уровня просит больше, но статус
   // обрезается. Карточка показывала «3 → 5 х.», бой давал 2 (аудит 2026-09-12).
   const skipCap = ([cur, max]) => [Math.min(CC_SKIP_MAX_TURNS, cur), Math.min(CC_SKIP_MAX_TURNS, max)];
-  if (b.stun) push('stun', '💫', 'skillChip.stunTurns', 'skillChip.stunTurnsMax', skipCap(dur(Number(skill?.durationTurns) || 1)), ruTurns('Стан'));
-  if (b.freeze) push('freeze', '🧊', 'skillChip.freezeTurns', 'skillChip.freezeTurnsMax', skipCap(dur(freezeBase)), ruTurns('Заморозка'));
+  // Массовый стан/заморозка — ровно 1 ход (бой, 2026-09-13: «всех на 1 ход,
+  // двоих на 2»); одиночный и по двоим растут с уровнем до 2.
+  const aoeCc = !!b.aoe;
+  if (b.stun) push('stun', '💫', 'skillChip.stunTurns', 'skillChip.stunTurnsMax', aoeCc ? [1, 1] : skipCap(dur(Number(skill?.durationTurns) || 1)), ruTurns('Стан'));
+  if (b.freeze) push('freeze', '🧊', 'skillChip.freezeTurns', 'skillChip.freezeTurnsMax', aoeCc ? [1, 1] : skipCap(dur(freezeBase)), ruTurns('Заморозка'));
+  // Сон (2026-09-13): пропуск хода до первого удара; массовый — 1 ход.
+  if (b.sleep) push('sleep', '💤', 'skillChip.sleepTurns', 'skillChip.sleepTurnsMax', aoeCc ? [1, 1] : skipCap(dur(Number(skill?.durationTurns) || 2)), ruTurns('Сон'));
   if (b.silence) push('silence', '🚫', 'skillChip.silenceTurns', 'skillChip.silenceTurnsMax', dur(Number(skill?.durationTurns) || 2), ruTurns('Молчание'));
   if (b.slow) push('slow', '❄️', 'skillChip.slowPct', 'skillChip.slowPctMax', pct(18, 99), ruPct('Замедление'));
   if (b.blind) push('blind', '🌑', 'skillChip.blindPct', 'skillChip.blindPctMax', pct(14, 99), ruPct('Ослепление'));
   if (b.mark) push('mark', '🎯', 'skillChip.markPct', 'skillChip.markPctMax', pct(12, 35), ruPct('Метка', '+'));
-  if (b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(10, 25), ruPct('Проклятие', '+'));
+  // Проклятие (2026-09-13): проклятый наносит меньше урона — −14%×сила, до −35%.
+  if (b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(14, 35), ruPct('Проклятие', '−'));
   if (b.antiHeal) push('antiHeal', '🚫', 'skillChip.antiHealPct', 'skillChip.antiHealPctMax', pct(55, 85), ruPct('Анти-хил', '−'));
   // Проклятие с удара (curseOnHit) — тот же статус «цель получает больше урона».
-  if (b.curseOnHit && !b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(10, 25), ruPct('Проклятие', '+'));
+  if (b.curseOnHit && !b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(14, 35), ruPct('Проклятие', '−'));
   // Урон по времени (2.1.x, просьба игроков). Тик — процент от МАКСИМУМА HP цели
   // за ход × сила статуса (combat-engine, applyRoundStatusEffects): горение 1.2%,
   // кровотечение 1.4%, яд 1.5%. Стаки складываются, общий тик ограничен потолком.
@@ -371,13 +379,14 @@ export function skillCcChips(skill) {
     return [cur, Math.max(cur, r(base * powMax))];
   };
   const ruDot = (name) => (a, b2) => (b2 > a ? `${name} ${a}% HP/ход → ${b2}%` : `${name} ${a}% HP/ход`);
-  if (b.burn) push('burn', '🔥', 'skillChip.burnPct', 'skillChip.burnPctMax', pct1(1.2), ruDot('Горение'));
-  if (b.bleed) push('bleed', '🩸', 'skillChip.bleedPct', 'skillChip.bleedPctMax', pct1(1.4), ruDot('Кровотечение'));
-  if (b.poison) push('poison', '☠️', 'skillChip.poisonPct', 'skillChip.poisonPctMax', pct1(1.5), ruDot('Яд'));
+  // 2026-09-13: урон по времени поднят до жанра — горение 3%, кровотечение 2.5%, яд 3%.
+  if (b.burn) push('burn', '🔥', 'skillChip.burnPct', 'skillChip.burnPctMax', pct1(3), ruDot('Горение'));
+  if (b.bleed) push('bleed', '🩸', 'skillChip.bleedPct', 'skillChip.bleedPctMax', pct1(2.5), ruDot('Кровотечение'));
+  if (b.poison) push('poison', '☠️', 'skillChip.poisonPct', 'skillChip.poisonPctMax', pct1(3), ruDot('Яд'));
   // Иссушение: цель получает меньше лечения (−60%×сила, лечение не ниже 10%).
   if (b.wither) push('wither', '🥀', 'skillChip.witherPct', 'skillChip.witherPctMax', pct(60, 90), ruPct('Иссушение: лечение', '−'));
   // Уязвимость: у цели срезается защита — −10 п.п.×сила (до 30), удар проходит сильнее.
-  if (b.expose) push('expose', '💢', 'skillChip.exposePct', 'skillChip.exposePctMax', pct(10, 30), ruPct('Уязвимость: урон', '+'));
+  if (b.expose) push('expose', '💢', 'skillChip.exposePct', 'skillChip.exposePctMax', pct(14, 40), ruPct('Уязвимость: урон', '+'));
   return chips;
 }
 
@@ -419,12 +428,12 @@ export function skillBuffChips(skill) {
   };
   const ruPct = (name, sign = '+') => (a, c) => (c > a ? `${name} ${sign}${a}% → ${sign}${c}%` : `${name} ${sign}${a}%`);
 
-  if (b.buffAtk) push('buffAtk', '⚡', 'skillChip.buffAtkPct', 'skillChip.buffAtkPctMax', pct(8), ruPct('Атака'));
+  if (b.buffAtk) push('buffAtk', '⚡', 'skillChip.buffAtkPct', 'skillChip.buffAtkPctMax', pct(18), ruPct('Атака'));
   if (b.buffCrit) push('buffCrit', '💥', 'skillChip.buffCritPct', 'skillChip.buffCritPctMax', pct(10), ruPct('Крит'));
   if (b.buffEvasion) push('buffEvasion', '💨', 'skillChip.buffEvaPct', 'skillChip.buffEvaPctMax', pct(8), ruPct('Уклонение'));
   // Щит и «защита» вешают один и тот же статус shield — показываем один чип.
   if (b.shield || b.buffDef) push('shield', '🛡️', 'skillChip.shieldPct', 'skillChip.shieldPctMax', pct(15, 35), ruPct('Щит', '−'));
-  if (b.regen) push('regen', '💚', 'skillChip.regenPct', 'skillChip.regenPctMax', pct(2), ruPct('Реген'));
+  if (b.regen) push('regen', '💚', 'skillChip.regenPct', 'skillChip.regenPctMax', pct(5.5), ruPct('Реген'));
   // Ускорение: +18% к скорости за единицу силы статуса — столько же, сколько
   // отнимает замедление. Порядок хода в бою считается от неё.
   if (b.haste) push('haste', '💨', 'skillChip.hastePct', 'skillChip.hastePctMax', pct(18, 80), ruPct('Скорость'));
@@ -538,11 +547,26 @@ export function skillTaxonomy(skill, { role } = {}) {
   else if (control) school = 'control';
   else school = 'support';
 
+  // Бирка цели (2026-09-13, аудит: «бирки целей на карточке, как в Honkai:
+  // Star Rail»): охват читается без текста — один, двое, все, самый слабый,
+  // самый опасный; у поддержки — весь отряд, себе и командиру, двое союзников.
+  // Охват баффов — из поля scope, которое присылает сервер (utilityTargetScope).
+  const enemyTarget = () => (b.aoe ? 'enemyGroup'
+    : b.splash ? 'enemyTwo'
+      : b.preferLowHp ? 'enemyWeakest'
+        : b.preferHighAtk ? 'enemyStrongest' : 'enemyOne');
+  const allyTarget = () => {
+    if (b.teamHeal || b.teamBuff || b.aoe || skill?.scope === 'team') return 'allyGroup';
+    if (b.allyTwo || skill?.scope === 'allyTwo') return 'allyTwo';
+    if (skill?.scope === 'selfCommander') return 'selfCommander';
+    if (skill?.scope === 'selfOrTeam') return 'selfOrTeam';
+    return 'allySquad';
+  };
   let target;
   if (b.passive) target = 'self';
-  else if (dmg) target = (b.aoe || b.splash) ? 'enemyGroup' : 'enemyOne';
-  else if (heal || support) target = (b.teamHeal || b.teamBuff || b.aoe) ? 'allyGroup' : 'allySquad';
-  else target = (b.aoe || b.splash) ? 'enemyGroup' : 'enemyOne';
+  else if (dmg) target = enemyTarget();
+  else if (heal || support) target = allyTarget();
+  else target = enemyTarget();
 
   return { type: b.passive ? 'passive' : 'active', school, target };
 }

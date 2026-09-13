@@ -68,6 +68,14 @@ function pickTarget(attacker, enemies, focusTargetName, rng = Math.random, curre
     if (focused) return focused;
   }
 
+  // 2b) МЕТКА (2026-09-13): весь отряд бьёт помеченного — это и отличает её от
+  //     уязвимости (та просто повышает получаемый урон). Из нескольких
+  //     помеченных — самый раненый.
+  const marked = live.filter((e) => statusPower(e, 'mark', currentRound) > 0);
+  if (marked.length) {
+    return marked.reduce((best, e) => ((e.curHp / e.maxHp) < (best.curHp / best.maxHp) ? e : best), marked[0]);
+  }
+
   // 3) СТРОЙ (1.9.40). Раньше центр выбирался автоматически: есть танк — бьют
   //    его, нет — среднего живого. Порядок слотов, который выставил игрок, ни
   //    на что не влиял, и расстановка была декорацией. Теперь бьют того, кого

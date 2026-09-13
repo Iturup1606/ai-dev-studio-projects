@@ -3,12 +3,36 @@ import { createPortal } from 'react-dom';
 import { useI18n } from '../i18n';
 import SkillIcon from './SkillIcon';
 import { heroSkillText } from '../utils/heroSkillText';
-import { skillTaxonomy, SKILL_MAX_LEVEL } from '../utils/skillStats';
+import { skillTaxonomy, SKILL_MAX_LEVEL, inferSkillBehavior, skillCcChips, skillBuffChips } from '../utils/skillStats';
 import { describeSkill, describeCooldown, describeNextPerk } from '../utils/skillDescribe';
 import './SkillInfoModal.css';
 
 const SCHOOL_ICON = { attack: '⚔', magic: '✦', heal: '✚', support: '⛨', control: '⛓', passive: '♾' };
-const TARGET_ICON = { enemyOne: '◎', enemyGroup: '◉', allySquad: '⚑', allyGroup: '⚑', self: '☗' };
+const TARGET_ICON = {
+  enemyOne: '◎', enemyGroup: '◉', enemyTwo: '⚔', enemyWeakest: '☠', enemyStrongest: '♛',
+  allySquad: '⚑', allyGroup: '⚑', allyTwo: '⚑', selfCommander: '☗', selfOrTeam: '☗', self: '☗',
+};
+
+// Глоссарий эффектов (2026-09-13, аудит: «одно значение на эффект + глоссарий»):
+// под текстом навыка — что делает каждый статус, который он накладывает.
+// Правила берутся из тех же подсказок, что и бейджи статусов в бою
+// (battleScene.statusTip) — без своих чисел: числа уже в тексте навыка.
+const CHIP_TO_STATUS = {
+  stun: 'stun', freeze: 'frozen', sleep: 'sleep', silence: 'silence', blind: 'blind',
+  bleed: 'bleed', burn: 'burn', poison: 'poison', wither: 'wither', antiHeal: 'wither',
+  expose: 'expose', curse: 'curse', mark: 'mark',
+  shield: 'shield', buffAtk: 'buff', buffEvasion: 'evasion', regen: 'regen', haste: 'haste',
+};
+function glossaryKeys(skill) {
+  const keys = [...skillCcChips(skill), ...skillBuffChips(skill)]
+    .map((c) => CHIP_TO_STATUS[c.key]).filter(Boolean);
+  const b = inferSkillBehavior(skill);
+  if (b.taunt) keys.push('taunt');
+  if (b.immune) keys.push('immune');
+  if (b.lifesteal) keys.push('vamp');
+  if (b.reflect) keys.push('thorns');
+  return [...new Set(keys)];
+}
 
 /**
  * Окно навыка (2026-09-12, по референсу владельца «Повышение навыков»):
@@ -39,6 +63,7 @@ export default function SkillInfoModal({
   const cd = describeCooldown(shown, { t, locale });
   const perk = !locked && !maxed ? describeNextPerk(shown, { t }) : null;
   const tax = skillTaxonomy(shown, { role });
+  const gloss = skill.passive ? [] : glossaryKeys(shown);
   const isMax = maxed || level >= SKILL_MAX_LEVEL;
 
   return createPortal(
@@ -90,6 +115,20 @@ export default function SkillInfoModal({
           {lines.map((line, i) => <p key={i}>{line}</p>)}
           {perk && <p className="skill-modal__perk">{t('skillModal.nextPerk', { perk })}</p>}
         </div>
+
+        {gloss.length > 0 && (
+          <div className="skill-modal__gloss">
+            <p className="skill-modal__gloss-title">{t('skillModal.effects')}</p>
+            <dl>
+              {gloss.map((k) => (
+                <div key={k} className="skill-modal__gloss-row">
+                  <dt>{t(`battleScene.statusTip.${k}.name`)}</dt>
+                  <dd>{t(`battleScene.statusTip.${k}.desc`)}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        )}
 
         <div className="skill-modal__foot">
           {locked && <p className="skill-modal__note">{t('skillModal.locked', { n: skill.unlockLevel })}</p>}

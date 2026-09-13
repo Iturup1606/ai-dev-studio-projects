@@ -146,6 +146,9 @@ const {
   rageForAction,
   RAGE_PER_KILL_HERO,
 } = require('./combat/actions');
+// Вампиризм навыка (behavior.lifesteal): доля нанесённого урона, которая лечит
+// героя. Зеркало карточки — frontend/src/utils/skillStats.js SKILL_LIFESTEAL_PCT.
+const SKILL_LIFESTEAL_PCT = 0.25;
 
 /**
  * Fx навыка из каталога — только визуал. Статус, подобранный fx-маппингом по
@@ -604,13 +607,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const roleMult = roleCounterMultiplier(attacker.role, target.role, target);
     const counterMult = roleMult;
     const buffPow = statusPower(attacker, 'buff', round);
-    const buffMult = buffPow > 0 ? 1 + buffPow * 0.08 : 1;
+    // Бафф атаки: +18%×сила (≈+25% на 1 уровне навыка) — жанровое значение
+    // (RAID ±25/50%); прежние +11% не окупали ход служебного навыка (2026-09-13).
+    const buffMult = buffPow > 0 ? 1 + buffPow * 0.18 : 1;
     const slowAtk = statusPower(attacker, 'slow', round);
     const slowDmgMult = slowAtk > 0 ? Math.max(0.7, 1 - 0.1 * slowAtk) : 1;
     const markPow = statusPower(target, 'mark', round);
     const markMult = markPow > 0 ? 1 + Math.min(0.35, 0.12 * markPow) : 1;
-    const cursePow = statusPower(target, 'curse', round);
-    const curseMult = cursePow > 0 ? 1 + Math.min(0.25, 0.1 * cursePow) : 1;
+    // Проклятие (2026-09-13) — проклятый БЬЁТ слабее (−14%×сила, до −35%), а не
+    // получает больше урона: иначе оно повторяло уязвимость и метку один в один.
+    const cursePow = statusPower(attacker, 'curse', round);
+    const curseMult = cursePow > 0 ? 1 - Math.min(0.35, 0.14 * cursePow) : 1;
     // ── Пассивки battle-arena: усиление урона атакующего (донор applyHit) ──
     // Мультипликативно с остальными множителями, ДО бюджета митигации и капа
     // удара. Пороги HP проверяются на момент удара, статусы — активные.
@@ -734,7 +741,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // бюджет митигации с капом 0.80 (как щит, тоже эффект навыка).
     // expose — анти-fortify: цель получает БОЛЬШЕ урона (уходит в минус пула).
     const fortifyMit = Math.min(0.30, 0.10 * statusPower(target, 'fortify', round));
-    const exposeAmp = Math.min(0.30, 0.10 * statusPower(target, 'expose', round));
+    const exposeAmp = Math.min(0.40, 0.14 * statusPower(target, 'expose', round));
     // pierce: удар навыком игнорирует весь пул митигации (absorb+щит+defPct);
     // контры и HIT_CAP при этом работают как обычно.
     const mitigation = skillBehavior.pierce
@@ -850,6 +857,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
 
     target.rage = Math.min(rageCapOf(target), (target.rage || 0) + rageFromHit(target, dmg, isCrit));
+    // Сон — мягкий контроль: удар по спящему будит его (2026-09-13).
+    if (dmg > 0 && target.curHp > 0 && (target.statuses || []).some((s) => s.type === 'sleep')) {
+      target.statuses = target.statuses.filter((s) => s.type !== 'sleep');
+      target.ccGuardUntil = round + 1; // проснувшийся — тоже ход без контроля
+    }
 
     const lifestealPct = (attacker.lifestealPct || 0)
       + (attacker.equipSpecials?.lifesteal || 0) // вампиризм с роллов экипировки
@@ -858,7 +870,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // Пассивки battle-arena: lifesteal 15% / soulreap 5% от наносимого урона
       // (донор applyHit). Идут в общий кап вампиризма 0.45.
       + passiveNum(attacker.passiveId, 'lifesteal', 'pct')
-      + (skillBehavior.lifesteal ? 0.08 : 0);
+      // Вампиризм навыка (2026-09-13 — эффект «Атаки» всадников): 25% урона.
+      + (skillBehavior.lifesteal ? SKILL_LIFESTEAL_PCT : 0);
     let lifestealHeal = 0;
     if (lifestealPct > 0 && dmg > 0 && attacker.curHp > 0) {
       const antiHealMult = antiHealFactor(attacker, round);
@@ -1022,6 +1035,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // Длительности duration-CC — уже с учётом уровня навыка (ccDurationTurns).
       if (skillBehavior.stun) { logStatus = 'stun'; logDuration = ccDurationTurns(Number(skill?.durationTurns) || 1, skill); }
       else if (skillBehavior.freeze) { logStatus = 'freeze'; logDuration = ccDurationTurns(1, skill); }
+      else if (skillBehavior.sleep) { logStatus = 'sleep'; logDuration = isAoeSkill(skill) ? 1 : ccDurationTurns(dur, skill); }
       else if (skillBehavior.blind) { logStatus = 'blind'; logDuration = Math.max(1, Number(skill?.durationTurns) || 1); }
       else if (skillBehavior.silence) { logStatus = 'silence'; logDuration = ccDurationTurns(dur, skill); }
       else if (skillBehavior.slow) { logStatus = 'slow'; logDuration = dur; }
@@ -1155,8 +1169,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       applyBehaviorStatus('blind', Math.max(1, Number(skill?.durationTurns) || 1), skillLevelScale(skill, SKILL_STEP_HERO));
     }
     if (skillBehavior.stun) {
-      const applied = applyBehaviorStatus('stun', Math.max(ccDurationTurns(Number(skill?.durationTurns) || 1, skill),
-        offensiveFxStatus === 'stun' ? fxCcDuration : 0), 1);
+      // Массовый стан — 1 ход, одиночный и «по двоим» — до 2 (решение владельца
+      // 13.09: «оглушение всех на 1 ход, двоих на 2»).
+      const stunTurns = isAoeSkill(skill) ? 1 : Math.max(ccDurationTurns(Number(skill?.durationTurns) || 1, skill),
+        offensiveFxStatus === 'stun' ? fxCcDuration : 0);
+      const applied = applyBehaviorStatus('stun', stunTurns, 1);
       // Бейдж — на РЕАЛЬНЫЙ срок пропусков (INT-резист/DR цели могли урезать
       // стан): иначе клиент держит «оглушён» дольше, чем боец пропускает, и тот
       // «атакует под оглушением».
@@ -1170,9 +1187,19 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     if (skillBehavior.freeze) {
       // Раньше freeze с удара жил только в логе (реально вешал его FX-маппинг);
       // behavior-заморозка теперь применяется по-настоящему, с ростом длительности.
-      const applied = applyBehaviorStatus('freeze', Math.max(ccDurationTurns(1, skill),
-        offensiveFxStatus === 'freeze' ? fxCcDuration : 0), 1);
+      const freezeTurns = isAoeSkill(skill) ? 1 : Math.max(ccDurationTurns(1, skill),
+        offensiveFxStatus === 'freeze' ? fxCcDuration : 0);
+      const applied = applyBehaviorStatus('freeze', freezeTurns, 1);
       if (hitEntry.statusApply === 'freeze') {
+        if (applied) hitEntry.statusDuration = applied;
+        else { hitEntry.statusApply = null; hitEntry.statusDuration = 0; }
+      }
+    }
+    if (skillBehavior.sleep) {
+      // Сон кладётся ПОСЛЕ урона этого же удара — будит только следующий удар.
+      const sleepTurns = isAoeSkill(skill) ? 1 : ccDurationTurns(Number(skill?.durationTurns) || 2, skill);
+      const applied = applyBehaviorStatus('sleep', sleepTurns, 1);
+      if (hitEntry.statusApply === 'sleep') {
         if (applied) hitEntry.statusDuration = applied;
         else { hitEntry.statusApply = null; hitEntry.statusDuration = 0; }
       }
@@ -1355,7 +1382,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       let dotType = null;
       let dotTop = 0;
       if (burnPow > 0) {
-        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * burnPow * pctHpEffectScale));
+        // 2026-09-13: урон по времени поднят до жанра (яд RAID 2.5–5%/ход).
+        const raw = Math.max(6, Math.round(f.maxHp * 0.03 * burnPow * pctHpEffectScale));
         const cap = dotTickCapOf('burn');
         const d = Math.min(cap, raw);
         dotTicksTotal += 1;
@@ -1364,7 +1392,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         if (d > dotTop) { dotTop = d; dotType = 'burn'; }
       }
       if (poisonPow > 0) {
-        const raw = Math.max(8, Math.round(f.maxHp * 0.015 * poisonPow * pctHpEffectScale));
+        const raw = Math.max(8, Math.round(f.maxHp * 0.03 * poisonPow * pctHpEffectScale));
         const cap = dotTickCapOf('poison');
         const d = Math.min(cap, raw);
         dotTicksTotal += 1;
@@ -1385,7 +1413,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // bleed (battle-arena): кровотечение — DoT со своей иконкой (🩸), тикает
       // между ожогом и ядом и стакается так же.
       if (bleedPow > 0) {
-        const raw = Math.max(7, Math.round(f.maxHp * 0.014 * bleedPow * pctHpEffectScale));
+        const raw = Math.max(7, Math.round(f.maxHp * 0.025 * bleedPow * pctHpEffectScale));
         const cap = dotTickCapOf('bleed');
         const d = Math.min(cap, raw);
         dotTicksTotal += 1;
@@ -1412,7 +1440,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
           ? (budgetMode ? Math.max(0.25, 1 - 0.2 * (round - suddenDeathFrom + 1)) : sdHealScale())
           : 1;
         const antiHealMult = antiHealFactor(f, round);
-        delta += Math.max(8, Math.round(f.maxHp * 0.02 * regenPow * regenScale * antiHealMult * pctHpEffectScale));
+        // 2026-09-13: регенерация 5.5%×сила (≈8%/ход) — жанр 7.5–15%, было 3%.
+        delta += Math.max(8, Math.round(f.maxHp * 0.055 * regenPow * regenScale * antiHealMult * pctHpEffectScale));
       }
       if (delta === 0) return;
       const before = f.curHp;
@@ -1523,6 +1552,13 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       for (const s of ccList) {
         s.remainingSkips -= 1;
         if (s.remainingSkips <= 0) fighter.statuses = fighter.statuses.filter((x) => x !== s);
+      }
+      // ХОД БЕЗ КОНТРОЛЯ (2026-09-13, аудит — «ограничители срабатывания»,
+      // как окна стойкости в AFK): контроль кончился — до конца следующего своего
+      // хода боец не принимает новый стан/заморозку/сон. Цепочка «стан за станом»
+      // больше не запирает героя, даже когда станящих в отряде соперника трое.
+      if (!(fighter.statuses || []).some((s) => CC_SKIP_TURN.has(s.type) && (s.remainingSkips || 0) > 0)) {
+        fighter.ccGuardUntil = round + 1;
       }
       log.push({
         round, attacker: fighter.name, target: fighter.name,
@@ -1751,7 +1787,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const others = enemies.filter((e) => e.curHp > 0 && e.name !== primaryTarget.name);
       if (!others.length) return;
       const second = others.reduce((best, e) => (e.curHp < best.curHp ? e : best), others[0]);
-      const splashMult = Math.max(0.35, actionMult * 0.5);
+      // Ульта «по двоим» (всадники, 2026-09-13) бьёт вторую цель в полную силу:
+      // рикошет вполсилы остаётся у навыков и перков уровня.
+      const splashMult = (fighter.ultSkillName && skill?.name === fighter.ultSkillName)
+        ? actionMult
+        : Math.max(0.35, actionMult * 0.5);
       // Рикошет помечаем в логе (isSplash): он идёт тем же именем навыка и вдвое
       // слабее — без пометки игрок видел мелкие цифры навыка и решал, что
       // прокачка не работает (жалоба 2026-09: «прокачал — бьёт как раньше»).

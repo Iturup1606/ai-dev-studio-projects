@@ -192,6 +192,13 @@
 .skill-row:focus-visible { outline: 2px solid var(--gold-bright); outline-offset: 2px; }
 .skill-row--locked { opacity: 0.55; filter: grayscale(0.5); }
 .skill-row__info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+/* Глоссарий эффектов навыка: название статуса и его правило. */
+.skill-modal__gloss { margin: 0 16px 12px; padding: 10px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--border-silver); }
+.skill-modal__gloss-title { margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-dim); }
+.skill-modal__gloss dl { margin: 0; display: grid; gap: 4px; }
+.skill-modal__gloss-row { display: grid; grid-template-columns: minmax(96px, auto) 1fr; gap: 8px; font-size: 12px; line-height: 1.35; }
+.skill-modal__gloss-row dt { margin: 0; font-weight: 700; color: var(--gold-bright); }
+.skill-modal__gloss-row dd { margin: 0; color: var(--text-dim); }
 .skill-row__head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .skill-row__name { font-size: 13px; font-weight: 700; color: var(--text-main); }
 .skill-row__cd { font-size: 11px; font-weight: 700; color: var(--gold); white-space: nowrap; }

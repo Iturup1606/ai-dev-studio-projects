@@ -173,12 +173,13 @@ describe('прирост за уровень', () => {
 describe('чипы баффов — числа как в бою', () => {
   const chip = (skill, key) => skillBuffChips(skill).find((c) => c.key === key);
 
-  it('атака: +8% на 0 уровне, растёт со шкалой навыка', () => {
+  it('атака: +18% на 0 уровне, растёт со шкалой навыка', () => {
+    // 2026-09-13: бафф атаки поднят до жанра (+18%×сила, было +8%).
     const c0 = chip({ name: 'Blood Frenzy', level: 0 }, 'buffAtk');
-    expect(c0.value).toBe(8);            // 8 × pow(1.0)
+    expect(c0.value).toBe(18);           // 18 × pow(1.0)
     const c5 = chip({ name: 'Blood Frenzy', level: 5 }, 'buffAtk');
-    expect(c5.value).toBe(19);           // 8 × pow(2.4) = 19.2 → 19
-    expect(c0.valueMax).toBe(27);        // потолок 10-го уровня: 8 × 3.4 = 27.2 → 27
+    expect(c5.value).toBe(43);           // 18 × pow(2.4) = 43.2 → 43
+    expect(c0.valueMax).toBe(61);        // потолок 10-го уровня: 18 × 3.4 = 61.2 → 61
   });
 
   it('крит: +10% → +24%', () => {

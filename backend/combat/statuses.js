@@ -5,7 +5,8 @@
  */
 const { hasSkillPerk, SKILL_SPLASH_LEVEL } = require('./skill-levels');
 
-const CC_SKIP_TURN = new Set(['stun', 'freeze']);
+// Сон (2026-09-13): пропуск хода, как стан, но первый же удар будит (combat-engine pushHit).
+const CC_SKIP_TURN = new Set(['stun', 'freeze', 'sleep']);
 const CC_BLOCK_SKILLS = new Set(['silence']);
 
 function hasTaunt(fighter, currentRound) {
@@ -40,7 +41,7 @@ function isSkipControlled(fighter) {
  * границу «лёгкой зоны», которую стережёт тест. Эти множители возвращают PvE в
  * рамки и при этом убирают бесконечный стан-лок.
  */
-const CC_DR_TYPES = new Set(['stun', 'freeze', 'silence']);
+const CC_DR_TYPES = new Set(['stun', 'freeze', 'silence', 'sleep']);
 const CC_DR_STEPS = [1, 0.6, 0.35, 0.15];
 const CC_DR_RESET_ROUNDS = 3;
 /** Потолок пропуска хода от одного наложения стана/заморозки (2.1.x). */
@@ -132,7 +133,7 @@ function intCcResist(fighter) {
 }
 
 /** Статусы, которые интеллект помогает стряхнуть (только вражеские). */
-const INT_RESISTABLE = new Set(['stun', 'freeze', 'silence', 'slow', 'blind', 'curse']);
+const INT_RESISTABLE = new Set(['stun', 'freeze', 'silence', 'slow', 'blind', 'curse', 'sleep']);
 
 function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null, skill = null) {
   // Возвращает ФАКТИЧЕСКУЮ длительность наложенного статуса (число ходов; для
@@ -146,7 +147,9 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
   // просто не накладывается, пока висит иммунитет. Паритет с донором: там
   // addStatus блокирует ровно type==='stun'||'frozen', остальные статусы
   // иммунитет не отражает — сознательно оставлено как есть.
-  if ((statusType === 'stun' || statusType === 'freeze') && statusPower(target, 'immune', currentRound) > 0) return 0;
+  if (CC_SKIP_TURN.has(statusType) && statusPower(target, 'immune', currentRound) > 0) return 0;
+  // Ход без контроля после стана/заморозки/сна (combat-engine, ccGuardUntil).
+  if (CC_SKIP_TURN.has(statusType) && Number(target.ccGuardUntil) >= currentRound) return 0;
   const dr = ccDiminishFactor(target, statusType, currentRound);
   if (dr <= 0) return 0;                      // цель невосприимчива к этому контролю
   // Интеллект цели срезает длительность вражеского контроля, интеллект кастера

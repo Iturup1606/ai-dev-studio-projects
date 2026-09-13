@@ -595,7 +595,7 @@ const REPLAY = { on: false, turns: [], ti: 0, curTi: -1, idMap: {}, winner: null
 // (старый фронт, локальный бой) — английские по умолчанию.
 const TXT_DEFAULT = {
   counter: 'COUNTER', weak: 'WEAKNESS', riposte: 'RIPOSTE',
-  stun: 'STUNNED', frozen: 'FROZEN', delay: 'DELAYED', skip: 'SKIP',
+  stun: 'STUNNED', frozen: 'FROZEN', sleep: 'ASLEEP', delay: 'DELAYED', skip: 'SKIP',
   victory: 'VICTORY', defeat: 'DEFEAT', draw: 'DRAW',
   // раньше зашиты английским мимо перевода (аудит 2026-09)
   round: 'ROUND', super: 'SUPER', dodge: 'DODGE', block: 'BLOCK',
@@ -617,7 +617,8 @@ function mapServerStatus(s) {
   return (s in M) ? M[s] : s;
 }
 // Контроль с пропуском хода (имена движка). Их срок — не раунды, а пропуски.
-const CC_SKIP = new Set(['stun', 'frozen']);
+// Сон (2026-09-13) — пропуск хода, как стан; сервер снимает его первым ударом.
+const CC_SKIP = new Set(['stun', 'frozen', 'sleep']);
 // Начало хода реплея: снять статусы, чей серверный срок истёк (exp ≤ раунда —
 // сервер держит статус, пока expiresRound > round). Актор, который РЕАЛЬНО
 // действует, уже не под контролем: сервер не дал бы ему ход при остатке
@@ -697,7 +698,7 @@ function applyReplayEvent(u, tgt, ev) {
     // подписывался STUNNED. Берём контроль из события, иначе — тот, что висит
     // на юните (старый лог без statusApply), и только потом общее «пропуск».
     const ccNow = mapServerStatus(ev.statusApply) || ((tgt.status.find((s) => CC_SKIP.has(s.type)) || {}).type);
-    const why = ev.actionType === 'mythic_delay' ? 'delay' : (ccNow === 'frozen' ? 'frozen' : (ccNow === 'stun' ? 'stun' : 'skip'));
+    const why = ev.actionType === 'mythic_delay' ? 'delay' : (ccNow === 'frozen' ? 'frozen' : (ccNow === 'stun' ? 'stun' : (ccNow === 'sleep' ? 'sleep' : 'skip')));
     floaters.push({ x: tgt.x, y: topY, vy: -50, life: 1, skipWhy: why });
     // Пропуск по контролю съедает один пропуск у ВСЕХ stun/freeze цели (сервер
     // гасит их совместно). statusDuration пропуска — остаток ДО этого хода, он
@@ -1690,7 +1691,7 @@ function buildOrder() {
 // poison/silence/blind добавлены вместе с их проходом в движок: без этого
 // «очищение» их не снимало, резонанс не считал целью с дебаффом, и ауры
 // дебаффа на них не появлялось — то есть три дебаффа были невидимы во всём.
-const DEBUFFS = new Set(['burn', 'curse', 'slow', 'frozen', 'stun', 'bleed', 'wither', 'expose', 'poison', 'silence', 'blind']);
+const DEBUFFS = new Set(['burn', 'curse', 'slow', 'frozen', 'stun', 'bleed', 'wither', 'expose', 'poison', 'silence', 'blind', 'sleep']);
 const BUFF_STATUSES = new Set(['buff', 'rage', 'shield', 'fortify', 'regen', 'immune']);   // для диспела
 function hasPassive(u, id) { return u.def.passive && u.def.passive.id === id; }
 function abilityReady(u, a) {

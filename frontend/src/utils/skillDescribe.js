@@ -22,6 +22,7 @@ import {
   skillBuffChips,
   skillCooldownAtLevel,
   ultRageCost,
+  SKILL_LIFESTEAL_PCT,
   skillLevelScale,
   skillDeadPerkCount,
   SKILL_MAX_LEVEL,
@@ -46,8 +47,8 @@ const fmtPct = (v) => `${Number((Number(v) || 0).toFixed(1))}%`;
 // Знак эффекта: «−» — эффект отнимает (скорость, лечение, входящий урон),
 // «+» — прибавляет (получаемый урон, атака, крит, уклонение).
 const SIGN = {
-  slow: '−', wither: '−', antiHeal: '−', shield: '−', fortify: '−',
-  expose: '+', curse: '+', mark: '+', blind: '+',
+  slow: '−', wither: '−', antiHeal: '−', shield: '−', fortify: '−', curse: '−',
+  expose: '+', mark: '+', blind: '+',
   buffAtk: '+', buffCrit: '+', buffEvasion: '+', haste: '+',
 };
 
@@ -118,9 +119,13 @@ function describeActive(skill, { t, locale, role }) {
   if (cc.stun) enemy.push(t('skillText.stun', { turns: ccTurns('stun') }));
   if (cc.freeze) enemy.push(t('skillText.freeze', { turns: ccTurns('freeze') }));
   if (cc.silence) enemy.push(t('skillText.silence', { turns: ccTurns('silence') }));
+  if (cc.sleep) enemy.push(t('skillText.sleep', { turns: ccTurns('sleep') }));
   for (const key of ['slow', 'bleed', 'burn', 'poison', 'wither', 'expose', 'curse', 'mark', 'blind', 'antiHeal']) {
     if (cc[key]) enemy.push(t(`skillText.${key}`, { v: val(cc, ccN, key), turns: durText }));
   }
+  // Снятие баффов с цели и вампиризм (эффекты «Атаки» по роли, 2026-09-13).
+  if (b.dispel) enemy.push(t('skillText.dispel'));
+  if (b.lifesteal) enemy.push(t('skillText.lifesteal', { v: fmtPct(SKILL_LIFESTEAL_PCT) }));
 
   const lines = [];
   if (st.damagePct > 0) {

@@ -234,7 +234,7 @@ function skillHasHeal(skill) {
 
 const NEGATIVE_STATUSES = new Set([
   'dot', 'anti_heal', 'stun', 'freeze', 'silence', 'blind', 'curse', 'mark',
-  'burn', 'poison', 'slow', 'bleed', 'wither', 'expose',
+  'burn', 'poison', 'slow', 'bleed', 'wither', 'expose', 'sleep',
 ]);
 // Словесные границы: «ally» ловил «Rally» (Ember Rally баффал весь отряд из-за
 // буквосочетания в имени). Такой охват теперь задаёт явный флаг teamBuff.
@@ -432,15 +432,16 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
         track({ type: 'slow', target: foe.name, duration }, foe);
       }
       if (behavior.stun) {
-        const stunDur = ccDurationTurns(Number(skill?.durationTurns) || 1, skill);
+        // Массовый стан — 1 ход (как у ударов по всем), одиночный — до 2.
+        const stunDur = aoeDebuff ? 1 : ccDurationTurns(Number(skill?.durationTurns) || 1, skill);
         const stunApplied = applyStatusToTarget(foe, 'stun', stunDur, round, 1);
         if (stunApplied) track({ type: 'stun', target: foe.name, duration: stunApplied }, foe);
       }
       if (behavior.freeze) {
         // Action-gauge freeze is brief; paired slow may use the full durationTurns.
-        const freezeDur = behavior.slow
+        const freezeDur = aoeDebuff ? 1 : (behavior.slow
           ? ccDurationTurns(1, skill)
-          : ccDurationTurns(Math.min(2, duration), skill);
+          : ccDurationTurns(Math.min(2, duration), skill));
         const freezeApplied = applyStatusToTarget(foe, 'freeze', freezeDur, round, 1);
         if (freezeApplied) track({ type: 'freeze', target: foe.name, duration: freezeApplied }, foe);
       }

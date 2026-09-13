@@ -17,10 +17,10 @@ describe('anti_heal affects all healing sources', () => {
     const result = simulateBattle(ally, enemy, null, { seed: 'anti-heal-regen', maxRounds: 3 });
     const regenTicks = result.log.filter((e) => e.kind === 'regen');
     assert.ok(regenTicks.length > 0);
-    // Without anti_heal, regen power 2 heals ~40 HP per tick (2% of 1000 * 2).
-    // With anti_heal (0.45), it should heal ~18 HP per tick.
+    // Without anti_heal, regen power 2 heals ~110 HP per tick (5.5% of 1000 * 2;
+    // регенерация поднята до жанра 2026-09-13). With anti_heal (0.45) — ~50.
     const healed = Math.abs(regenTicks[0].damage);
-    assert.ok(healed < 30, `expected regen reduced by anti_heal, got ${healed}`);
+    assert.ok(healed > 0 && healed < 60, `expected regen reduced by anti_heal, got ${healed}`);
   });
 
   it('reduces lifesteal by 55%', () => {
