@@ -429,15 +429,15 @@ async function preload() { await preloadCore(); }
  * просто меньше.
  */
 function bgSrcsForNow() {
-  // Ориентацию решает форма контейнера: книжная — вертикальные карты.
-  const portrait = (() => {
-    try { const r = cvs.getBoundingClientRect(); return r.height > r.width; } catch (_) { return false; }
-  })();
-  // Ждём ТОЛЬКО карту текущей ориентации: вторая приедет с остатком ядра, а
-  // поворот телефона в бою — редкость, ради которой не стоит держать игрока
-  // перед чёрным экраном лишние сотни килобайт.
-  const key = portrait ? (BACKGROUNDS[bgKey + '_v'] ? bgKey + '_v' : bgKey) : bgKey;
-  return [BACKGROUNDS[key]].filter(Boolean);
+  // Вертикальную карту ждём ВСЕГДА: и телефон, и ПК (телефонная колонка)
+  // рисуют поле SCENES.port. Раньше ориентацию мерили по канвасу, а в ещё
+  // скрытом iframe он 0×0 → «альбом» → грузилась только альбомная карта,
+  // вертикальная во встроенном бою не приезжала вовсе (остатка ядра там нет),
+  // и бой шёл на растянутой альбомной — «другой фон» (баг 2026-09-13).
+  // Альбомную добавляем, только если сцена сейчас действительно land.
+  const srcs = [BACKGROUNDS[bgKey + '_v'] || BACKGROUNDS[bgKey]];
+  if (sceneKey === 'land') srcs.push(BACKGROUNDS[bgKey]);
+  return [...new Set(srcs.filter(Boolean))];
 }
 
 function vfxSrcsForBattle(ids, log) {
@@ -3326,6 +3326,21 @@ function ease(k) { return k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
 // ---------- отрисовка ----------
 let bgKey = 'forest';
 
+// Карта активной сцены. Чужую НЕ подставляем: альбомная, растянутая на
+// вертикальное поле, и была «не тем фоном». Если своей ещё нет (таймаут сети,
+// вытеснение) — докачиваем её (не чаще раза в 3 с) и пока рисуем заливку.
+const bgRetryAt = {};
+function sceneBgImage() {
+  const src = BACKGROUNDS[bgKey + SCENES[sceneKey].bg] || BACKGROUNDS[bgKey];
+  if (IMG[src]) return IMG[src];
+  const now = performance.now();
+  if (now >= (bgRetryAt[src] || 0)) {
+    bgRetryAt[src] = now + 3000;
+    loadImgShared(src).then((im) => { if (im) IMG[src] = im; }).catch(() => {});
+  }
+  return null;
+}
+
 function draw() {
   ctx.setTransform(RENDER_K, 0, 0, RENDER_K, 0, 0);   // мировые единицы → пиксели канваса
   ctx.clearRect(0, 0, CW, CH);
@@ -3340,7 +3355,7 @@ function draw() {
   ctx.translate(-cam.x, -cam.y);
 
   // фон активной сцены (у вертикальной — своя карта)
-  drawSceneBg(IMG[BACKGROUNDS[bgKey + SCENES[sceneKey].bg]] || IMG[BACKGROUNDS[bgKey]]);
+  drawSceneBg(sceneBgImage());
 
   // затемнение сцены во время супера (spotlight — герои поверх остаются яркими)
   if (cineDur > 0) {
