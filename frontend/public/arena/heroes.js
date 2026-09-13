@@ -427,7 +427,7 @@ export const ROSTER = [
     hp: 17000, atk: 600, spd: 1.05, portrait: 'assets/card/timewarden.webp', card: 'assets/card/timewarden.webp',
     passive: { id: 'temporal', icon: 'assets/skills/temporal.webp', name: 'Temporal Mastery', desc: '+10% attack; as commander, +6.4% defense to all allies' },
     abilities: [
-      { id: 'tw_bolt', icon: 'assets/skills/tw_bolt.webp', name: 'Time Bolt', cd: 4, anim: 'attack', target: 'one', mult: 1.73, vfx: 'proj', onHit: [{ st: 'silence', n: 2 }] },
+      { id: 'tw_bolt', icon: 'assets/skills/tw_bolt.webp', name: 'Time Bolt', cd: 4, anim: 'attack', target: 'one', mult: 1.73, vfx: 'proj', onHit: [{ st: 'silence', n: 1 }] },
       { id: 'tw_cage', icon: 'assets/skills/aeo_rewind.webp', name: 'Clock Rewind', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
       { id: 'tw_collapse', icon: 'assets/skills/tw_collapse.webp', name: 'Temporal Collapse', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.08, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
     ],

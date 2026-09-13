@@ -278,6 +278,11 @@ const OVERHEAL_SHIELD_CAP = 0.20;
 // полным ударом вложение «+10% скорости» оставалось в шуме (+0.6±0.9 п.п.).
 // Шанс сверх 100% не сгорает — усиливает сам доп. удар (как крит сверх 100%).
 const ATTACK_SPEED_CHANCE_MULT = 2;
+// «Доп. удар» героя игрока — повтор его «Атаки» (навык 1-го слота: процент и
+// уровень) в этой доле (решение владельца 13.09). Удар от базовой атаки был в
+// 5–7 раз слабее удара навыком на 10-м уровне, и строка прокачки «Скорость
+// атаки» 40→50 давала −0.1±1.1 п.п. при +1.4–2.2 у «Атаки» и «Силы крита».
+const ATTACK_SPEED_HIT_SHARE = 0.5;
 // Раунд, с которого начинается sudden death. Та же точка, что была при
 // пределе 24 (maxRounds − 4 = 20): темп обычных боёв не меняется.
 // Точка добивания сдвинута вместе с пределом (та же дистанция в 10 раундов до
@@ -2070,6 +2075,15 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // раз, как готовы, и обычных атак почти нет — стат был пустышкой (+10 п. →
     // 50.8% побед в зеркале). Удар — полный базовый (решение владельца 13.09:
     // при половине «+10% скорости» давали ~+1% урона, замер −0.1±0.5 п.п.).
+    /** Сила «Доп. удара»: у героя игрока — доля его «Атаки», у прочих — базовый удар. */
+    function attackSpeedHitBase() {
+      if (!fighter.playerHero) return base;
+      const atk = (fighter.skills || []).find((s) => Number(s.slot) === 1 && (Number(s.level) || 0) > 0 && Number(s.damagePct) > 0);
+      if (!atk) return base;
+      const mult = skillDamageMultiplier(atk, 1, fighter) * skillLevelScale(atk, SKILL_STEP_HERO);
+      return base * Math.max(1, ATTACK_SPEED_HIT_SHARE * mult);
+    }
+
     function maybeAttackSpeedHit() {
       const atkSpdSkill = fighter.equipSpecials?.attackSpeed || 0;
       const pSkill = ATTACK_SPEED_CHANCE_MULT * atkSpdSkill;
@@ -2077,7 +2091,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const live3 = enemies.filter((e) => e.curHp > 0);
       if (!live3.length) return;
       const tgt3 = pickTarget(fighter, live3, focus, rng, round);
-      const extra3 = resolveHit(fighter, base * Math.max(1, pSkill), rng, round);
+      const extra3 = resolveHit(fighter, attackSpeedHitBase() * Math.max(1, pSkill), rng, round);
       pushHit(fighter, tgt3, extra3.damage, extra3.isCrit, 'attack', 'Доп. удар', 'attack', null);
     }
 
@@ -2257,7 +2271,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (live2.length) {
         const tgt2 = pickTarget(fighter, live2, focus, rng, round);
         // Полный базовый удар, как после навыка (13.09).
-        const extra = resolveHit(fighter, base * Math.max(1, pAtk), rng, round);
+        const extra = resolveHit(fighter, attackSpeedHitBase() * Math.max(1, pAtk), rng, round);
         pushHit(fighter, tgt2, extra.damage, extra.isCrit, 'attack', 'Доп. удар', 'attack', null);
       }
     }

@@ -4226,7 +4226,7 @@
           "unlockLevel": 1,
           "damagePct": 173,
           "healPct": 0,
-          "durationTurns": 2,
+          "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
             "silence": true
@@ -6153,7 +6153,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveDef": 0.145,
+            "passiveDef": 0.1,
             "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_reeftide.4.name",
@@ -6619,7 +6619,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveDef": 0.14,
+            "passiveDef": 0.1,
             "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_brassram.4.name",
@@ -7084,7 +7084,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveDef": 0.145,
+            "passiveDef": 0.1,
             "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_stonehoof.4.name",
