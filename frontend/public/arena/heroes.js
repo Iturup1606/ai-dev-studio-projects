@@ -23,7 +23,7 @@ export const ROSTER = [
     abilities: [
       { id: 'hel_cut', icon: 'assets/skills/hel_cut.webp', name: 'Bloody Slash', cd: 2, anim: 'attack', target: 'one', mult: 2.39, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'hel_rally', icon: 'assets/skills/hel_rally.webp', name: 'Battle Cry', cd: 3, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'buff', onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'hel_bless', icon: 'assets/skills/hel_bless.webp', name: 'Blessing of Light', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.28, vfx: 'melee', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'hel_bless', icon: 'assets/skills/hel_bless.webp', name: 'Blessing of Light', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.87, vfx: 'melee', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/helena_idle.webp',   cols: 1, rows: 1, frames: 1, fps: 1, crop: [131, 187, 138, 203], frameW: 400, frameH: 400 },
@@ -37,7 +37,7 @@ export const ROSTER = [
     abilities: [
       { id: 'sto_jolt', icon: 'assets/skills/sto_jolt.webp', name: 'Glaive Discharge', cd: 2, anim: 'attack', target: 'one', mult: 2.08, vfx: 'melee' },
       { id: 'sto_chain', icon: 'assets/skills/stm_ward.webp', name: 'Storm Ward', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'sto_wrath', icon: 'assets/skills/sto_wrath.webp', name: 'Wrath of Heavens', ult: true, cd: 6, anim: 'super', target: 'all', mult: 2.41, vfx: 'storm', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'sto_wrath', icon: 'assets/skills/sto_wrath.webp', name: 'Wrath of Heavens', ult: true, cd: 6, anim: 'super', target: 'all', mult: 2.5, vfx: 'storm', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/stormherald_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [146, 185, 107, 208], frameW: 400, frameH: 400 },
@@ -52,7 +52,7 @@ export const ROSTER = [
     abilities: [
       { id: 'oce_double', icon: 'assets/skills/oce_double.webp', name: 'Double Strike', cd: 2, anim: 'attack', target: 'two', mult: 1.73, vfx: 'melee' },
       { id: 'oce_stun', icon: 'assets/skills/dawnward.webp', name: "Corsair's Draught", cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', onHit: [{ st: 'buff', n: 2 }, { st: 'evasion', n: 2 }] },
-      { id: 'oce_cleave', icon: 'assets/skills/oce_cleave.webp', name: 'Cleaving Wave', ult: true, cd: 4, anim: 'super', target: 'all', mult: 4, vfx: 'wave', onHit: [{ st: 'stun', n: 1 }] },
+      { id: 'oce_cleave', icon: 'assets/skills/oce_cleave.webp', name: 'Cleaving Wave', ult: true, cd: 4, anim: 'super', target: 'lowest', mult: 4, vfx: 'wave', onHit: [{ st: 'stun', n: 1 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/ocean_idle.webp',   cols: 1, rows: 1, frames: 1, fps: 1, crop: [133, 187, 135, 203], frameW: 400, frameH: 400 },
@@ -97,7 +97,7 @@ export const ROSTER = [
     abilities: [
       { id: 'inf_split', icon: 'assets/skills/inf_split.webp', name: 'Fire Cleave', cd: 2, anim: 'attack', target: 'one', mult: 2.02, vfx: 'melee', onHit: [{ st: 'burn', n: 3 }] },
       { id: 'inf_rage', icon: 'assets/skills/inf_rage.webp', name: 'Battle Frenzy', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'inf_hell', icon: 'assets/skills/inf_hell.webp', name: 'Infernal Fury', ult: true, cd: 4, anim: 'super', target: 'two', mult: 1.95, vfx: 'wave', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'inf_hell', icon: 'assets/skills/inf_hell.webp', name: 'Infernal Fury', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.42, vfx: 'wave', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/infernal_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [116, 186, 165, 204], frameW: 400, frameH: 400 },
@@ -112,7 +112,7 @@ export const ROSTER = [
     abilities: [
       { id: 'chr_bolt', icon: 'assets/skills/chr_bolt.webp', name: 'Void Volley', cd: 2, anim: 'attack', target: 'lowest', mult: 2.13, vfx: 'proj' },
       { id: 'chr_expose', icon: 'assets/skills/aeo_rewind.webp', name: 'Void Fold', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'chr_meteor', icon: 'assets/skills/chr_meteor.webp', name: 'Meteor Storm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.44, vfx: 'meteors', onHit: [{ st: 'burn', n: 2 }] },
+      { id: 'chr_meteor', icon: 'assets/skills/chr_meteor.webp', name: 'Meteor Storm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.88, vfx: 'meteors', onHit: [{ st: 'burn', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/chronarch_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [122, 185, 139, 206], frameW: 400, frameH: 400 },
@@ -155,7 +155,7 @@ export const ROSTER = [
     hp: 18000, atk: 830, spd: 1.3, portrait: 'assets/cut/reaper.webp', card: 'assets/card/reaper.webp',
     passive: { id: 'assassin', icon: 'assets/skills/assassin.webp', name: 'Killer', desc: '+12% crit chance; as commander, +7.7% attack to all allies' },
     abilities: [
-      { id: 'rea_swift', icon: 'assets/skills/rea_swift.webp', name: 'Swift Stroke', cd: 3, anim: 'attack', target: 'lowest', mult: 2.12, vfx: 'melee', onHit: [{ st: 'stun', n: 1 }] },
+      { id: 'rea_swift', icon: 'assets/skills/rea_swift.webp', name: 'Swift Stroke', cd: 2, anim: 'attack', target: 'lowest', mult: 2.12, vfx: 'melee' },
       { id: 'rea_bleed', icon: 'assets/skills/soulward.webp', name: 'Moonshade Veil', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', onHit: [{ st: 'buff', n: 2 }, { st: 'evasion', n: 2 }] },
       { id: 'rea_exec', icon: 'assets/skills/rea_exec.webp', name: 'Execution', ult: true, cd: 4, anim: 'super', target: 'lowest', mult: 4.24, vfx: 'melee' },
     ],
@@ -232,7 +232,7 @@ export const ROSTER = [
     abilities: [
       { id: 'emb_slash', icon: 'assets/skills/emb_slash.webp', name: 'Flame Edge', cd: 2, anim: 'attack', target: 'one', mult: 2.14, vfx: 'melee', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'emb_bash', icon: 'assets/skills/hel_bless.webp', name: 'Ember Rally', cd: 4, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'emb_whirl', icon: 'assets/skills/emb_whirl.webp', name: 'Fire Whirlwind', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.54, vfx: 'firewhirl', onHit: [{ st: 'burn', n: 3 }] },
+      { id: 'emb_whirl', icon: 'assets/skills/emb_whirl.webp', name: 'Fire Whirlwind', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.57, vfx: 'firewhirl', onHit: [{ st: 'burn', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/ember_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [106, 183, 189, 210], frameW: 400, frameH: 400 },
@@ -247,7 +247,7 @@ export const ROSTER = [
     abilities: [
       { id: 'naga_pierce', icon: 'assets/skills/naga_pierce.webp', name: 'Tidal Trident', cd: 2, anim: 'attack', target: 'two', mult: 2.1, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'naga_surge', icon: 'assets/skills/daw_bless.webp', name: 'Rising Tide', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'naga_maelstrom', icon: 'assets/skills/naga_maelstrom.webp', name: 'Great Maelstrom', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.5, vfx: 'watervortex', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'naga_maelstrom', icon: 'assets/skills/naga_maelstrom.webp', name: 'Great Maelstrom', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.52, vfx: 'watervortex', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/naga_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [110, 184, 183, 210], frameW: 400, frameH: 400 },
@@ -262,7 +262,7 @@ export const ROSTER = [
     abilities: [
       { id: 'tmp_reap', icon: 'assets/skills/tmp_reap.webp', name: 'Storm Scythe', cd: 2, anim: 'attack', target: 'one', mult: 2.12, vfx: 'melee' },
       { id: 'tmp_chain', icon: 'assets/skills/hel_bless.webp', name: 'Tailwind', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'tmp_harvest', icon: 'assets/skills/tmp_harvest.webp', name: 'Storm Harvest', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.52, vfx: 'storm', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'tmp_harvest', icon: 'assets/skills/tmp_harvest.webp', name: 'Storm Harvest', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.54, vfx: 'storm', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/tempest_idle.webp',   cols: 5, rows: 5, frames: 10, fps: 9, crop: [91, 187, 213, 208], frameW: 400, frameH: 400 },
@@ -277,7 +277,7 @@ export const ROSTER = [
     abilities: [
       { id: 'blade_slash', icon: 'assets/skills/blade_slash.webp', name: 'Blade Dance', cd: 2, anim: 'attack', target: 'lowest', mult: 2.21, vfx: 'melee' },
       { id: 'blade_gale', icon: 'assets/skills/bog_bloom.webp', name: 'Sylvan Breath', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', onHit: [{ st: 'buff', n: 2 }, { st: 'evasion', n: 2 }] },
-      { id: 'blade_storm', icon: 'assets/skills/blade_storm.webp', name: 'Blade Storm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.47, vfx: 'wave', onHit: [{ st: 'bleed', n: 3 }] },
+      { id: 'blade_storm', icon: 'assets/skills/blade_storm.webp', name: 'Blade Storm', ult: true, cd: 4, anim: 'super', target: 'lowest', mult: 2.65, vfx: 'wave', onHit: [{ st: 'bleed', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/blade_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 10, crop: [102, 184, 194, 210], frameW: 400, frameH: 400 },
@@ -292,7 +292,7 @@ export const ROSTER = [
     abilities: [
       { id: 'gla_lance', icon: 'assets/skills/gla_lance.webp', name: 'Ice Lance', cd: 2, anim: 'attack', target: 'one', mult: 2.1, vfx: 'melee' },
       { id: 'gla_shards', icon: 'assets/skills/frostguard.webp', name: 'Glacial Bastion', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'gla_blizzard', icon: 'assets/skills/gla_blizzard.webp', name: 'Ice Storm', ult: true, cd: 6, anim: 'super', target: 'all', mult: 2.5, vfx: 'shards', onHit: [{ st: 'frozen', n: 1 }] },
+      { id: 'gla_blizzard', icon: 'assets/skills/gla_blizzard.webp', name: 'Ice Storm', ult: true, cd: 6, anim: 'super', target: 'all', mult: 2.52, vfx: 'shards', onHit: [{ st: 'frozen', n: 1 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/glacia_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [124, 184, 146, 209], frameW: 400, frameH: 400 },
@@ -307,7 +307,7 @@ export const ROSTER = [
     abilities: [
       { id: 'lich_bolt', icon: 'assets/skills/lich_bolt.webp', name: 'Soul Volley', cd: 2, anim: 'attack', target: 'lowest', mult: 2.18, vfx: 'proj', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'lich_wither', icon: 'assets/skills/soulward.webp', name: 'Unlife Seal', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'lich_nova', icon: 'assets/skills/lich_nova.webp', name: 'Soul Nova', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.38, vfx: 'shards', onHit: [{ st: 'curse', n: 2 }] },
+      { id: 'lich_nova', icon: 'assets/skills/lich_nova.webp', name: 'Soul Nova', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.62, vfx: 'shards', onHit: [{ st: 'curse', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/lich_idle.webp',   cols: 1, rows: 1, frames: 1, fps: 1, crop: [140, 185, 122, 208], frameW: 400, frameH: 400 },
@@ -322,7 +322,7 @@ export const ROSTER = [
     abilities: [
       { id: 'mag_cleave', icon: 'assets/skills/mag_cleave.webp', name: 'Lava Cleave', cd: 2, anim: 'attack', target: 'one', mult: 2.2, vfx: 'melee', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'mag_rupture', icon: 'assets/skills/cru_bulwark.webp', name: 'Obsidian Shield', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'mag_eruption', icon: 'assets/skills/mag_eruption.webp', name: 'Eruption', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.59, vfx: 'wave', onHit: [{ st: 'burn', n: 3 }] },
+      { id: 'mag_eruption', icon: 'assets/skills/mag_eruption.webp', name: 'Eruption', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.64, vfx: 'wave', onHit: [{ st: 'burn', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/magma_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [118, 182, 157, 211], frameW: 400, frameH: 400 },
@@ -337,7 +337,7 @@ export const ROSTER = [
     abilities: [
       { id: 'pla_bolt', icon: 'assets/skills/pla_bolt.webp', name: 'Poison Orb', cd: 2, anim: 'attack', target: 'lowest', mult: 2.15, vfx: 'proj', dispel: true },
       { id: 'pla_cloud', icon: 'assets/skills/bog_bloom.webp', name: 'Antidote Bloom', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'pla_pandemic', icon: 'assets/skills/pla_pandemic.webp', name: 'Pandemic', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.41, vfx: 'shards', onHit: [{ st: 'wither', n: 3 }] },
+      { id: 'pla_pandemic', icon: 'assets/skills/pla_pandemic.webp', name: 'Pandemic', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.58, vfx: 'shards', onHit: [{ st: 'wither', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/plague_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [135, 183, 128, 210], frameW: 400, frameH: 400 },
@@ -354,7 +354,7 @@ export const ROSTER = [
     abilities: [
       { id: 'pha_slash', icon: 'assets/skills/pha_slash.webp', name: 'Desert Slash', cd: 2, anim: 'attack', target: 'two', mult: 1.68, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'pha_dust', icon: 'assets/skills/daw_bless.webp', name: 'Grace of Sands', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'pha_wrath', icon: 'assets/skills/pha_wrath.webp', name: "Pharaoh's Wrath", ult: true, cd: 4, anim: 'super', target: 'two', mult: 1.94, vfx: 'wave', onHit: [{ st: 'stun', n: 1 }] },
+      { id: 'pha_wrath', icon: 'assets/skills/pha_wrath.webp', name: "Pharaoh's Wrath", ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.02, vfx: 'wave', onHit: [{ st: 'stun', n: 1 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/pharaoh_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [90, 196, 176, 201], frameW: 400, frameH: 400 },
@@ -414,7 +414,7 @@ export const ROSTER = [
     abilities: [
       { id: 'inf_demolish', icon: 'assets/skills/inf_demolish.webp', name: 'Demolish', cd: 3, anim: 'attack', target: 'one', mult: 1.79, vfx: 'melee', onHit: [{ st: 'stun', n: 1 }] },
       { id: 'inf_roar', icon: 'assets/skills/lh_aegis.webp', name: 'Ashen Bulwark', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'inf_hellstorm', icon: 'assets/skills/inf_hellstorm.webp', name: 'Hellstorm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.92, vfx: 'meteors', onHit: [{ st: 'burn', n: 3 }] },
+      { id: 'inf_hellstorm', icon: 'assets/skills/inf_hellstorm.webp', name: 'Hellstorm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.42, vfx: 'meteors', onHit: [{ st: 'burn', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/inferno_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [79, 161, 236, 235], frameW: 400, frameH: 400 },
@@ -429,7 +429,7 @@ export const ROSTER = [
     abilities: [
       { id: 'tw_bolt', icon: 'assets/skills/tw_bolt.webp', name: 'Time Bolt', cd: 3, anim: 'attack', target: 'one', mult: 1.73, vfx: 'proj', onHit: [{ st: 'silence', n: 2 }] },
       { id: 'tw_cage', icon: 'assets/skills/aeo_rewind.webp', name: 'Clock Rewind', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'tw_collapse', icon: 'assets/skills/tw_collapse.webp', name: 'Temporal Collapse', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.87, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'tw_collapse', icon: 'assets/skills/tw_collapse.webp', name: 'Temporal Collapse', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.08, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/timewarden_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [110, 169, 179, 227], frameW: 400, frameH: 400 },
@@ -459,7 +459,7 @@ export const ROSTER = [
     abilities: [
       { id: 'iw_bash', icon: 'assets/skills/iw_bash.webp', name: 'Shield Bash', cd: 2, anim: 'attack', target: 'one', mult: 1.1, vfx: 'melee', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'iw_ward', icon: 'assets/skills/iw_ward.webp', name: 'Moonward', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'iw_moonfall', icon: 'assets/skills/iw_moonfall.webp', name: 'Moonfall', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.2, vfx: 'shards', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'iw_moonfall', icon: 'assets/skills/iw_moonfall.webp', name: 'Moonfall', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.32, vfx: 'shards', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/ironwolf_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [129, 170, 138, 226], frameW: 400, frameH: 400 },
@@ -474,7 +474,7 @@ export const ROSTER = [
     abilities: [
       { id: 'lun_beam', icon: 'assets/skills/lun_beam.webp', name: 'Moonbeam', cd: 2, anim: 'attack', target: 'one', mult: 1.7, vfx: 'proj', onHit: [{ st: 'burn', n: 2 }] },
       { id: 'lun_dust', icon: 'assets/skills/aeo_mend.webp', name: 'Moondew', cd: 4, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'heal', heal: 0.16, onHit: [{ st: 'regen', n: 2 }] },
-      { id: 'lun_eclipse', icon: 'assets/skills/lun_eclipse.webp', name: 'Lunar Eclipse', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.7, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'lun_eclipse', icon: 'assets/skills/lun_eclipse.webp', name: 'Lunar Eclipse', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.04, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/lunara_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [127, 175, 143, 220], frameW: 400, frameH: 400 },
@@ -489,7 +489,7 @@ export const ROSTER = [
     abilities: [
       { id: 'ss_smash', icon: 'assets/skills/ss_smash.webp', name: 'Hammer Smash', cd: 2, anim: 'attack', target: 'one', mult: 1.2, vfx: 'melee', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'ss_fortify', icon: 'assets/skills/ss_fortify.webp', name: 'Tidal Fortress', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.15, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'ss_quake', icon: 'assets/skills/ss_quake.webp', name: 'Earthshatter', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.1, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'ss_quake', icon: 'assets/skills/ss_quake.webp', name: 'Earthshatter', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.44, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/stoneshell_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [82, 176, 227, 220], frameW: 400, frameH: 400 },
@@ -504,7 +504,7 @@ export const ROSTER = [
     abilities: [
       { id: 'db_slash', icon: 'assets/skills/db_slash.webp', name: 'Crescent Slash', cd: 2, anim: 'attack', target: 'one', mult: 1.91, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'db_sand', icon: 'assets/skills/dawnward.webp', name: 'Duskveil', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', onHit: [{ st: 'buff', n: 2 }, { st: 'evasion', n: 2 }] },
-      { id: 'db_harvest', icon: 'assets/skills/db_harvest.webp', name: 'Soul Harvest', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.78, vfx: 'wave', onHit: [{ st: 'burn', n: 3 }] },
+      { id: 'db_harvest', icon: 'assets/skills/db_harvest.webp', name: 'Soul Harvest', ult: true, cd: 4, anim: 'super', target: 'lowest', mult: 2.29, vfx: 'wave', onHit: [{ st: 'burn', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/duskblade_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [111, 170, 168, 228], frameW: 400, frameH: 400 },
@@ -519,7 +519,7 @@ export const ROSTER = [
     abilities: [
       { id: 'lh_strike', icon: 'assets/skills/lh_strike.webp', name: 'Holy Strike', cd: 3, anim: 'attack', target: 'one', mult: 1.2, vfx: 'melee', onHit: [{ st: 'stun', n: 1 }] },
       { id: 'lh_aegis', icon: 'assets/skills/lh_aegis.webp', name: "Lion's Aegis", cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'lh_judgment', icon: 'assets/skills/lh_judgment.webp', name: 'Divine Judgment', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.2, vfx: 'holy', onHit: [{ st: 'burn', n: 2 }] },
+      { id: 'lh_judgment', icon: 'assets/skills/lh_judgment.webp', name: 'Divine Judgment', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.44, vfx: 'holy', onHit: [{ st: 'burn', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/lionheart_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [103, 176, 193, 220], frameW: 400, frameH: 400 },
@@ -564,7 +564,7 @@ export const ROSTER = [
     abilities: [
       { id: 'gh_cleave', icon: 'assets/skills/gh_cleave.webp', name: 'Titan Cleave', cd: 2, anim: 'attack', target: 'two', mult: 1.55, vfx: 'melee', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'gh_roar', icon: 'assets/skills/bra_bulwark.webp', name: "Titan's Bulwark", cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'gh_rampage', icon: 'assets/skills/gh_rampage.webp', name: 'Rampage', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.67, vfx: 'wave', onHit: [{ st: 'bleed', n: 3 }] },
+      { id: 'gh_rampage', icon: 'assets/skills/gh_rampage.webp', name: 'Rampage', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.86, vfx: 'wave', onHit: [{ st: 'bleed', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/grimhorn_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [90, 170, 224, 227], frameW: 400, frameH: 400 },
@@ -579,7 +579,7 @@ export const ROSTER = [
     abilities: [
       { id: 'cel_moonfire', icon: 'assets/skills/sw_bolt.webp', name: 'Moonfire', cd: 2, anim: 'attack', target: 'one', mult: 2.23, vfx: 'proj', onHit: [{ st: 'burn', n: 3 }] },
       { id: 'cel_nova', icon: 'assets/skills/starblessing.webp', name: 'Astral Canopy', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'cel_cataclysm', icon: 'assets/skills/chr_meteor.webp', name: 'Celestial Cataclysm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.5, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'cel_cataclysm', icon: 'assets/skills/chr_meteor.webp', name: 'Celestial Cataclysm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.68, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/celestial_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [120, 175, 156, 220], frameW: 400, frameH: 400 },
@@ -594,7 +594,7 @@ export const ROSTER = [
     abilities: [
       { id: 'siw_twin', icon: 'assets/skills/blade_slash.webp', name: 'Twin Slash', cd: 2, anim: 'attack', target: 'one', mult: 2.21, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'siw_dash', icon: 'assets/skills/daw_mend.webp', name: 'Steady Aim', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'siw_gale', icon: 'assets/skills/blade_storm.webp', name: 'Gale Barrage', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.21, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'siw_gale', icon: 'assets/skills/blade_storm.webp', name: 'Gale Barrage', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.65, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/silverwind_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [118, 172, 171, 224], frameW: 400, frameH: 400 },
@@ -624,7 +624,7 @@ export const ROSTER = [
     abilities: [
       { id: 'cin_fist', icon: 'assets/skills/emb_slash.webp', name: 'Ember Fist', cd: 2, anim: 'attack', target: 'one', mult: 2.03, vfx: 'melee' },
       { id: 'cin_charge', icon: 'assets/skills/hel_bless.webp', name: 'Second Wind', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'regen', n: 2 }] },
-      { id: 'cin_rampage', icon: 'assets/skills/inf_hellstorm.webp', name: 'Cinder Rampage', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.03, vfx: 'firewhirl', onHit: [{ st: 'burn', n: 3 }] },
+      { id: 'cin_rampage', icon: 'assets/skills/inf_hellstorm.webp', name: 'Cinder Rampage', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.44, vfx: 'firewhirl', onHit: [{ st: 'burn', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/cinderhorn_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [143, 168, 120, 229], frameW: 400, frameH: 400 },
@@ -669,7 +669,7 @@ export const ROSTER = [
     abilities: [
       { id: 'dus_bolt', icon: 'assets/skills/pla_bolt.webp', name: 'Hex Bolt', cd: 2, anim: 'attack', target: 'one', mult: 2.04, vfx: 'proj', dispel: true },
       { id: 'dus_curse', icon: 'assets/skills/dus_blight.webp', name: 'Hexbrew', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'dus_blight', icon: 'assets/skills/lich_nova.webp', name: 'Blight Cloud', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.04, vfx: 'shards', onHit: [{ st: 'curse', n: 3 }] },
+      { id: 'dus_blight', icon: 'assets/skills/lich_nova.webp', name: 'Blight Cloud', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.45, vfx: 'shards', onHit: [{ st: 'curse', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/duskthorn_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [146, 162, 109, 235], frameW: 400, frameH: 400 },
@@ -684,7 +684,7 @@ export const ROSTER = [
     abilities: [
       { id: 'frl_slash', icon: 'assets/skills/frc_cleave.webp', name: 'Frost Slash', cd: 3, anim: 'attack', target: 'one', mult: 2.03, vfx: 'melee', onHit: [{ st: 'stun', n: 2 }] },
       { id: 'frl_cut', icon: 'assets/skills/daw_bless.webp', name: 'Frost Clarity', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'frl_bliz', icon: 'assets/skills/lich_nova.webp', name: 'Blizzard Edge', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.03, vfx: 'shards', onHit: [{ st: 'frozen', n: 1 }] },
+      { id: 'frl_bliz', icon: 'assets/skills/lich_nova.webp', name: 'Blizzard Edge', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.44, vfx: 'shards', onHit: [{ st: 'frozen', n: 1 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/frostleopard_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [100, 172, 196, 222], frameW: 400, frameH: 400 },
@@ -714,7 +714,7 @@ export const ROSTER = [
     abilities: [
       { id: 'dco_spit', icon: 'assets/skills/pla_bolt.webp', name: 'Venom Spit', cd: 2, anim: 'attack', target: 'one', mult: 1.3, vfx: 'proj', onHit: [{ st: 'wither', n: 3 }] },
       { id: 'dco_veil', icon: 'assets/skills/mal_ward.webp', name: 'Sand Veil', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'dco_storm', icon: 'assets/skills/lich_nova.webp', name: 'Sandstorm Hex', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.3, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'dco_storm', icon: 'assets/skills/lich_nova.webp', name: 'Sandstorm Hex', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.56, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/dustcobra_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [104, 165, 164, 231], frameW: 400, frameH: 400 },
@@ -729,7 +729,7 @@ export const ROSTER = [
     abilities: [
       { id: 'bri_smash', icon: 'assets/skills/mag_cleave.webp', name: 'Bramble Smash', cd: 2, anim: 'attack', target: 'one', mult: 1.73, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'bri_snare', icon: 'assets/skills/bog_bloom.webp', name: 'Earthsap', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'bri_fury', icon: 'assets/skills/gh_cleave.webp', name: 'Wildgrowth Fury', ult: true, cd: 4, anim: 'super', target: 'two', mult: 1.87, vfx: 'wave', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'bri_fury', icon: 'assets/skills/gh_cleave.webp', name: 'Wildgrowth Fury', ult: true, cd: 4, anim: 'super', target: 'two', mult: 2.08, vfx: 'wave', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/briarback_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [142, 164, 116, 234], frameW: 400, frameH: 400 },
@@ -744,7 +744,7 @@ export const ROSTER = [
     abilities: [
       { id: 'stm_fist', icon: 'assets/skills/ss_smash.webp', name: 'Stone Fist', cd: 2, anim: 'attack', target: 'one', mult: 1.15, vfx: 'melee', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'stm_ward', icon: 'assets/skills/lh_aegis.webp', name: 'Granite Ward', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', shield: 0.12, onHit: [{ st: 'taunt', n: 2, self: true }] },
-      { id: 'stm_slam', icon: 'assets/skills/ss_quake.webp', name: 'Stormstone Slam', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.3, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
+      { id: 'stm_slam', icon: 'assets/skills/ss_quake.webp', name: 'Stormstone Slam', ult: true, cd: 4, anim: 'super', target: 'all', mult: 1.38, vfx: 'wave', onHit: [{ st: 'stun', n: 2 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/stormstone_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [139, 165, 118, 231], frameW: 400, frameH: 400 },
@@ -759,7 +759,7 @@ export const ROSTER = [
     abilities: [
       { id: 'dra_claw', icon: 'assets/skills/mag_cleave.webp', name: 'Dragon Rend', cd: 2, anim: 'attack', target: 'one', mult: 2.52, vfx: 'melee', onHit: [{ st: 'bleed', n: 2 }] },
       { id: 'dra_breath', icon: 'assets/skills/hel_bless.webp', name: 'Everflame Breath', cd: 4, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'buff', n: 2 }] },
-      { id: 'dra_cataclysm', icon: 'assets/skills/inf_hell.webp', name: 'Everflame Cataclysm', ult: true, cd: 4, anim: 'super', target: 'all', mult: 2.65, vfx: 'meteors', onHit: [{ st: 'burn', n: 3 }] },
+      { id: 'dra_cataclysm', icon: 'assets/skills/inf_hell.webp', name: 'Everflame Cataclysm', ult: true, cd: 4, anim: 'super', target: 'two', mult: 3.4, vfx: 'meteors', onHit: [{ st: 'burn', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/dragonlord_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [111, 175, 219, 222], frameW: 400, frameH: 400 },
@@ -773,8 +773,8 @@ export const ROSTER = [
     passive: { id: 'warbanner', icon: 'assets/skills/warbanner.webp', name: 'Stormcrown Banner', desc: '+12% attack; as commander, +7.7% defense to all allies' },
     abilities: [
       { id: 'zep_bolt', icon: 'assets/skills/sto_jolt.webp', name: 'Thunderlance', cd: 2, anim: 'attack', target: 'lowest', mult: 2.51, vfx: 'proj', onHit: [{ st: 'expose', n: 2, amt: 0.15 }] },
-      { id: 'zep_chain', icon: 'assets/skills/dawn_light.webp', name: "Heaven's Canopy", cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'zep_judgment', icon: 'assets/skills/dawn_judgment.webp', name: 'Heaven’s Verdict', ult: true, cd: 5, anim: 'super', target: 'all', mult: 2.57, vfx: 'storm', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'zep_chain', icon: 'assets/skills/dawn_light.webp', name: "Heaven's Canopy", cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'regen', n: 2 }] },
+      { id: 'zep_judgment', icon: 'assets/skills/dawn_judgment.webp', name: 'Heaven’s Verdict', ult: true, cd: 5, anim: 'super', target: 'all', mult: 3.39, vfx: 'storm', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/tempestgod_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [123, 161, 160, 235], frameW: 400, frameH: 400 },
@@ -789,8 +789,8 @@ export const ROSTER = [
     abilities: [
       // Ближник: подходит и бьёт (vfx melee/wave → meleeStrike в engine.js). Раньше стоял и кидал proj/shards.
       { id: 'xul_rend', icon: 'assets/skills/vr_cleave.webp', name: 'Entropy Rend', cd: 2, anim: 'attack', target: 'one', mult: 2.35, vfx: 'melee', onHit: [{ st: 'wither', n: 3 }] },
-      { id: 'xul_collapse', icon: 'assets/skills/aeo_rewind.webp', name: 'Reality Mend', cd: 3, anim: 'attack', target: 'self', mult: 0, vfx: 'buff', cleanse: true },
-      { id: 'xul_unmake', icon: 'assets/skills/vr_annihil.webp', name: 'The Unmaking', ult: true, cd: 5, anim: 'super', target: 'all', mult: 2.68, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
+      { id: 'xul_collapse', icon: 'assets/skills/aeo_rewind.webp', name: 'Reality Mend', cd: 3, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'buff', cleanse: true, onHit: [{ st: 'regen', n: 2 }] },
+      { id: 'xul_unmake', icon: 'assets/skills/vr_annihil.webp', name: 'The Unmaking', ult: true, cd: 5, anim: 'super', target: 'all', mult: 3.2, vfx: 'shards', onHit: [{ st: 'stun', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/chaos_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [95, 164, 213, 230], frameW: 400, frameH: 400 },
@@ -803,7 +803,7 @@ export const ROSTER = [
     hp: 20000, atk: 880, spd: 1.1, portrait: 'assets/card/phoenix.webp', card: 'assets/card/phoenix.webp',
     passive: { id: 'valor', icon: 'assets/skills/valor.webp', name: 'Undying Ember', desc: '+12.5% attack to the whole squad; +5% defense to self and commander' },
     abilities: [
-      { id: 'aur_flare', icon: 'assets/skills/inf_split.webp', name: 'Solar Flare', cd: 2, anim: 'attack', target: 'one', mult: 1.7, vfx: 'proj', onHit: [{ st: 'burn', n: 3 }] },
+      { id: 'aur_flare', icon: 'assets/skills/inf_split.webp', name: 'Solar Flare', cd: 3, anim: 'attack', target: 'one', mult: 1.7, vfx: 'proj', onHit: [{ st: 'stun', n: 1 }] },
       { id: 'aur_ember', icon: 'assets/skills/hel_bless.webp', name: 'Emberheart', cd: 3, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'heal', heal: 0.12, onHit: [{ st: 'regen', n: 3 }] },
       { id: 'aur_rebirth', icon: 'assets/skills/sou_gate.webp', name: 'Undying Rebirth', ult: true, cd: 4, anim: 'super', target: 'allyAll', mult: 0, vfx: 'heal', heal: 0.15, revive: 0.45 },
     ],
@@ -820,7 +820,7 @@ export const ROSTER = [
     abilities: [
       { id: 'gaia_thorn', icon: 'assets/skills/bog_bloom.webp', name: 'Bramble Lash', cd: 2, anim: 'attack', target: 'two', mult: 1.3, vfx: 'proj', onHit: [{ st: 'expose', n: 3, amt: 0.15 }] },
       { id: 'gaia_bloom', icon: 'assets/skills/tho_mend.webp', name: 'Lifebloom', cd: 3, anim: 'attack', target: 'allyAll', mult: 0, vfx: 'heal', heal: 0.14, shield: 0.1 },
-      { id: 'gaia_worldtree', icon: 'assets/skills/starblessing.webp', name: 'World-Tree Ascendant', ult: true, cd: 4, anim: 'super', target: 'allyAll', mult: 0, vfx: 'heal', cleanse: true, heal: 0.16 },
+      { id: 'gaia_worldtree', icon: 'assets/skills/starblessing.webp', name: 'World-Tree Ascendant', ult: true, cd: 4, anim: 'super', target: 'allyAll', mult: 0, vfx: 'heal', heal: 0.16, onHit: [{ st: 'buff', n: 3 }] },
     ],
     sheets: {
       idle:   { src: 'assets/norm/gaia_idle.webp',   cols: 5, rows: 5, frames: 25, fps: 12, crop: [90, 156, 242, 242], frameW: 400, frameH: 400 },

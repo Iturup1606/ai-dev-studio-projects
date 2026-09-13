@@ -4,7 +4,7 @@
  * боя, разбиение монолита) без изменения поведения — сторожит эталон
  * tests/combat-golden.test.js. Зеркало на клиенте: frontend/src/utils/skillStats.js.
  */
-const { isAoeSkill } = require('../skill-behavior');
+const { isAoeSkill, resolveSkillBehavior } = require('../skill-behavior');
 
 const MIN_SKILL_COOLDOWN = 2;
 
@@ -90,12 +90,25 @@ function deadPerkCount(skill) {
   const lv = Number(skill?.level) || 0;
   if (lv < SKILL_COOLDOWN_LEVEL || lv > SKILL_MAX_LEVEL) return 0;
   if (!(Number(skill?.damagePct) > 0)) return 0;
-  const cd = Math.round(Number(skill?.cooldown) || 0);
   const area = isAoeSkill(skill);
   let n = 0;
-  if (lv >= SKILL_COOLDOWN_LEVEL && cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
-  if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
-  if (lv >= SKILL_SPLASH_LEVEL && area) n += 1;
+  if (Number(skill?.slot) === 3) {
+    // Ульта героя (аудит 13.09): перки 3/7 снимают ЯРОСТЬ, а не ход
+    // перезарядки. Ульта за 60 упирается в пол ULT_RAGE_MIN сразу, за 70 — на
+    // 7-м уровне: такой перк мёртв и платит +10% урона, как «−1 ход» у навыка
+    // с перезарядкой 2. Раньше мёртвость смотрела на cooldown ульты — мимо.
+    const base = Math.max(ULT_RAGE_MIN, Math.round(Number(skill?.rageCost) || ULT_RAGE_BASE));
+    if (lv >= SKILL_COOLDOWN_LEVEL && base - ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && base - 2 * ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+  } else {
+    const cd = Math.round(Number(skill?.cooldown) || 0);
+    if (lv >= SKILL_COOLDOWN_LEVEL && cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
+  }
+  // «Вторая цель» 5-го уровня пуста и у навыка, который и так бьёт двоих
+  // (behavior.splash, 13 навыков): applyCleaveSplash даёт ту же вторую цель.
+  // Третья цель 9-го уровня у такого навыка живая.
+  if (lv >= SKILL_SPLASH_LEVEL && (area || resolveSkillBehavior(skill).splash)) n += 1;
   if (lv >= SKILL_SPLASH2_LEVEL && area) n += 1;
   return n;
 }
@@ -119,6 +132,41 @@ function ultRageCost(skill) {
 function deadPerkDamageMult(fighter, skill) {
   if (String(fighter?.unitType || '') === 'monster' || fighter?.isBoss) return 1;
   return 1 + DEAD_PERK_DAMAGE_BONUS * deadPerkCount(skill);
+}
+
+/**
+ * Пустые перки навыка БЕЗ урона (2026-09-13, аудит навыков). «Вторая и третья
+ * цель» 5/9 у лечения, щита или баффа не значат ничего, «−1 ход» у навыка с
+ * перезарядкой 2–3 упирается в пол MIN_SKILL_COOLDOWN, у ульты за 60–70 — в
+ * пол ярости. Замер: у 68 навыков без урона уровни 5 и 9 были пустыми, у 21 —
+ * ещё 3 и 7. Такой перк платит +10% СИЛЫ эффекта (лечение, щит, бафф) — как
+ * навыки с уроном получают +10% урона (deadPerkCount). У навыка контроля 5-й
+ * уровень живой — пробитие сопротивления (statuses.js), его не считаем.
+ */
+function deadPerkEffectCount(skill) {
+  const lv = Number(skill?.level) || 0;
+  if (lv < SKILL_COOLDOWN_LEVEL || lv > SKILL_MAX_LEVEL) return 0;
+  if (Number(skill?.damagePct) > 0) return 0;   // навыки с уроном — deadPerkCount
+  let n = 0;
+  if (Number(skill?.slot) === 3) {
+    const base = Math.max(ULT_RAGE_MIN, Math.round(Number(skill?.rageCost) || ULT_RAGE_BASE));
+    if (base - ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && base - 2 * ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+  } else {
+    const cd = Math.round(Number(skill?.cooldown) || 0);
+    if (cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
+  }
+  const b = resolveSkillBehavior(skill);
+  const cc = !!(b.stun || b.freeze || b.sleep || b.silence);
+  if (lv >= SKILL_SPLASH_LEVEL && !cc) n += 1;
+  if (lv >= SKILL_SPLASH2_LEVEL) n += 1;
+  return n;
+}
+/** Множитель силы эффекта навыка без урона за пустые перки — только герою игрока. */
+function deadPerkEffectMult(fighter, skill) {
+  if (!fighter?.playerHero) return 1;
+  return 1 + DEAD_PERK_DAMAGE_BONUS * deadPerkEffectCount(skill);
 }
 // 2.0.19 (ТЗ владельца: «навыки должны быть на первом месте»). Замер до правки:
 // полная прокачка навыков (1→5) проигрывала простому +20% к статам — 38.7%
@@ -207,6 +255,8 @@ module.exports = {
   DEAD_PERK_DAMAGE_BONUS,
   deadPerkCount,
   deadPerkDamageMult,
+  deadPerkEffectMult,
+  deadPerkEffectCount,
   SKILL_STEP_HERO,
   SKILL_STEP_SOFT,
   SKILL_STEP_DEEP,

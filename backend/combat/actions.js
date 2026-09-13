@@ -5,7 +5,7 @@
  */
 const { isSupportRole } = require('../commander');
 const { classifySkillAction, resolveSkillBehavior, hasCatalogBehavior } = require('../skill-behavior');
-const { hasSkillPerk, SKILL_COOLDOWN_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_STEP_HERO, skillLevelScale, ccDurationTurns, MIN_SKILL_COOLDOWN, skillRarityMult, ultRageCost } = require('./skill-levels');
+const { hasSkillPerk, SKILL_COOLDOWN_LEVEL, SKILL_COOLDOWN2_LEVEL, SKILL_STEP_HERO, skillLevelScale, ccDurationTurns, MIN_SKILL_COOLDOWN, skillRarityMult, ultRageCost, deadPerkEffectMult } = require('./skill-levels');
 const { applyStatusToTarget, isSkipControlled } = require('./statuses');
 
 const RAGE_PER_ACTION = 16;
@@ -124,7 +124,11 @@ function chooseAction(attacker, options = {}, rng = Math.random) {
   // что давала очередь навыков (удар по всем, двойной удар и перки работают как
   // прежде); в логе удары помечаются как ульта (rageUlt → pushHit).
   const ult = heroUltSkill(attacker);
-  if (ult && round >= SUPER_FROM_ROUND && (attacker.rage || 0) >= ultRageCost(ult)
+  // PvE (2026-09-13, «ульта успевает в любом бою»): бой идёт 1–6 раундов, и с
+  // 4-го ульта почти не выходила. Движок передаёт героям игрока в PvE
+  // ultFromRound = 2 (и стартовую ярость); арена и монстры — прежний 4-й раунд.
+  const ultFrom = Number.isFinite(options.ultFromRound) ? options.ultFromRound : SUPER_FROM_ROUND;
+  if (ult && round >= ultFrom && (attacker.rage || 0) >= ultRageCost(ult)
     && (typeof options.isUseful !== 'function' || options.isUseful(ult))) {
     attacker.rage = 0;
     if (!attacker.skillLastUsed) attacker.skillLastUsed = {};
@@ -337,7 +341,9 @@ function skillWouldHelp(caster, allies, skill, round) {
 // («Врата душ», «Бессмертное возрождение»), а текст о нём молчал.
 function applyUtilityBuffEffects(caster, allies, skill, round, enemies = [], opts = {}) {
   const behavior = resolveSkillBehavior(skill);
-  let power = skillLevelScale(skill, SKILL_STEP_HERO);
+  // Пустые перки навыка без урона — +10% силы эффекта каждый (2026-09-13,
+  // skill-levels.js deadPerkEffectMult; только герою игрока).
+  let power = skillLevelScale(skill, SKILL_STEP_HERO) * deadPerkEffectMult(caster, skill);
   const duration = Math.max(1, Number(skill?.durationTurns) || 2);
   // Усиленная защита на низком HP (Unbreakable Core): «последний рубеж» —
   // щиты/баффы кастера сильнее, когда он уже при смерти.

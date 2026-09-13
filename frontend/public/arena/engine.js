@@ -827,7 +827,9 @@ function applyReplayEvent(u, tgt, ev) {
         if (k > 0) s.skips = Math.max(s.skips || 0, k);
       } else if (s && ev.round > 0) {
         const dur = Number(ev.statusDurationApplied) || Number(ev.statusDuration) || 0;
-        if (dur > 0) s.exp = Math.max(s.exp || 0, ev.round + dur);
+        // +1 — как на сервере с 13.09 (statuses.js newExpires): статус «на N
+        // ходов» живёт N раундов после наложения, а не N−1.
+        if (dur > 0) s.exp = Math.max(s.exp || 0, ev.round + dur + 1);
       }
       // Аура под статус. Дебафф красим в его же цвет из STATUS_COLOR, чтобы
       // ожог, яд и проклятие отличались друг от друга не только бейджем.
@@ -867,7 +869,9 @@ function replayAddStatus(u, serverType, dur, ev) {
   const amt = st === 'shield' ? (Math.round((u.maxhp || 0) * 0.12) || 1) : undefined;
   addStatus(u, st, dur || 2, amt);
   const s = u.status.find((x) => x.type === st);
-  if (s && ev.round > 0 && dur > 0) s.exp = Math.max(s.exp || 0, ev.round + dur);
+  // +1 — как на сервере с 13.09 (statuses.js newExpires). Пропуски хода exp
+  // не читают (replayExpireStatuses снимает их по ходу актора).
+  if (s && ev.round > 0 && dur > 0) s.exp = Math.max(s.exp || 0, ev.round + dur + 1);
   const aura = STATUS_AURA[st];
   if (aura) spawnAura(u, aura[0], 0.8, aura[1]);
   else if (DEBUFFS.has(st)) spawnAura(u, 'fx_debuffaura', 0.7, STATUS_COLOR[st] || '#c060ff');

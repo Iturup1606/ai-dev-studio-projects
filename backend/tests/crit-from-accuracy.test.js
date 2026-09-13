@@ -107,7 +107,15 @@ test('предметы со свойством «крит» перестали �
   assert.deepEqual(gearBonusForWearer(item, { crit: 0 }), {}, 'контроль: при нулевой базе прибавки нет');
   const bonus = gearBonusForWearer(item, { crit: 50 });
   assert.ok(bonus.crit > 0, 'предмет с критом не даёт прибавки');
-  assert.ok(combatBonusToFighterMods(bonus).critChanceBonus > 0, 'прибавка не доходит до бойца');
+  // 2026-09-13: «Точность» с вещи доходит до бойца через стат точности — от неё
+  // и шанс, и сила крита, и пробитие. Прямой ×0.01 в шанс был ошибкой: плоские
+  // значения 135–939 давали +1.35…+9.39 и упирали крит в потолок с одной вещи.
+  const mods = combatBonusToFighterMods(bonus);
+  assert.ok(mods.stats.acc > 0, 'прибавка не доходит до бойца');
+  assert.equal(mods.critChanceBonus, 0, '«Точность» с вещи не должна идти в шанс крита напрямую');
+  const flat = combatBonusToFighterMods(gearBonusForWearer({ props: [{ key: 'crit', value: 939 }] }, {}));
+  assert.equal(flat.critChanceBonus, 0, 'мифическая «Точность» 939 упирала крит в потолок одной вещью');
+  assert.equal(flat.stats.acc, 939);
 
   // И сама база больше не нулевая.
   const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'server.js'), 'utf8');

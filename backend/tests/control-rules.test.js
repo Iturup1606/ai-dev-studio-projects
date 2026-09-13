@@ -31,10 +31,11 @@ describe('контроль', () => {
     assert.equal(applyStatusToTarget(target, 'stun', 1, 3, 1), 1);
     assert.equal(isSkipControlled(target), true);
     const skips = target.statuses[0].remainingSkips;
-    const dr = target.ccDr.stun.count;
+    // Счётчик затухания общий для стана/заморозки/сна (аудит 13.09) — ключ 'skip'.
+    const dr = target.ccDr.skip.count;
     assert.equal(applyStatusToTarget(target, 'stun', 2, 3, 1), 0, 'новое наложение отклонено');
     assert.equal(target.statuses[0].remainingSkips, skips, 'срок блока не вырос');
-    assert.equal(target.ccDr.stun.count, dr, 'затухание не копится впустую');
+    assert.equal(target.ccDr.skip.count, dr, 'затухание не копится впустую');
   });
 
   it('после стана цель снова можно оглушить', () => {

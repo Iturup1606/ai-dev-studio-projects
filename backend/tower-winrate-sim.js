@@ -126,6 +126,11 @@ function buildReferencePlayerTeam(level = 10, options = {}) {
       templateId: tpl.id,
       name: tpl.name,
       element: tpl.element,
+      // Эталонный отряд — это отряд ИГРОКА (2026-09-13): бой считает его
+      // вложения без стен, как у настоящих героев (server.js heroToBattler).
+      // Без флага коридорные тесты башни мерили старые правила и не видели,
+      // что реальным игрокам башня стала легче.
+      playerHero: true,
       level,
       stats: buffed,
       maxHp,

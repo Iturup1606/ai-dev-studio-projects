@@ -192,10 +192,13 @@ describe('чипы баффов — числа как в бою', () => {
     expect(chip({ name: 'Veil Riposte', level: 5 }, 'buffEvasion').value).toBe(19);
   });
 
-  it('щит зажат потолком поглощения 35%, как в бою', () => {
+  // 2026-09-13 («вложения без стен»): щит героя игрока — запас HP носителя,
+  // 10% за единицу силы (backend/combat/statuses.js SHIELD_POOL_PER_POWER),
+  // а не процент в бюджете защиты: растёт с уровнем полностью.
+  it('щит — запас HP, растёт с уровнем без потолка', () => {
     const c = chip({ name: 'Iron Vein', level: 5 }, 'shield');
-    expect(c.value).toBe(35);            // 15 × 2.4 = 36, зажат потолком поглощения 35
-    expect(c.valueMax).toBeLessThanOrEqual(35);
+    expect(c.value).toBe(24);            // 10 × 2.4 = 24% HP
+    expect(c.valueMax).toBe(34);         // 10 × 3.4 = 34% HP
   });
 
   it('щит и «защита» дают ОДИН чип — в бою это один статус shield', () => {

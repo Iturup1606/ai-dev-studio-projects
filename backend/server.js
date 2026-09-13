@@ -108,9 +108,12 @@ const {
   skillLevelScale, SKILL_STEP_HERO, SKILL_STEP_SOFT,
   // 2.0.11: крит на карточке считаем боевыми константами, а не копией формулы —
   // витрина резала шанс по 50% и вовсе не знала о купленном крит-шансе.
-  ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, CRIT_CHANCE_CAP, CRIT_MULT_CAP, accCritDamageBonus,
+  ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, accCritDamageBonus,
   baseCritMultiplier,
 } = require('./combat-engine');
+// 2026-09-13 («вложения без стен»): карточка считает крит и защиту героя теми же
+// функциями, что бой у героя игрока — без потолков 0.65 / ×4.0 / 0.80.
+const { playerCritChance, softBudget } = require('./combat/crit-defense');
 const { buildSuperMonsterTeam } = require('./pve-bosses');
 const { pveMonsterBattleImageById, pveMonsterDisplayName, pveMonsterSkills, getMonsterTypeMods, resolvePveEnemyArt, pveEnemyPool, mapWorldBossId, MONSTER_BASE_STATS, pveDifficulty, enemyCountForDifficulty, buildEnemyHeroTeam, dungeonScaling } = require('./pve-monsters');
 const {
@@ -2474,6 +2477,11 @@ function heroToBattler(h, kazarmaLvl, user = null) {
   const hp = resolveHeroCurrentHp(h, maxHp);
   return {
     ...h,
+    // Герой игрока (2026-09-13): его вложения считаются без жёстких стен —
+    // сила статусов, защита, пробитие, крит, потолок удара (combat/crit-defense.js,
+    // «ВЛОЖЕНИЯ БЕЗ СТЕН»). Монстры и враги башни/подземелья флага не имеют и
+    // остаются на прежних потолках: это сложность PvE, а не вложения игрока.
+    playerHero: true,
     // Authoritative combat role from the hero's design class (falls back to the
     // engine's stat inference for attacker/universal). Ensures STR-heavy tanks
     // are recognised as the front line.
@@ -3570,7 +3578,9 @@ function heroCritChancePct(hero, stats) {
   const extras = battleExtrasFromStatLevels(hero.statLevels || {});
   const fromAcc = Math.min(ACC_CRIT_SOFT_CAP, (stats.acc || 0) * ACC_CRIT_COEF);
   const bought = extras?.critChanceBonus || 0;
-  return Math.round(Math.max(0.05, Math.min(CRIT_CHANCE_CAP, fromAcc + bought)) * 100);
+  // 2026-09-13: как в бою у героя игрока — потолка 0.65 нет, шанс ≤ 100%, а
+  // избыток показывает сила крита (heroCritMultiplier).
+  return Math.round(playerCritChance(fromAcc + bought).chance * 100);
 }
 
 /**
@@ -3584,10 +3594,11 @@ function heroCritMultiplier(hero, stats) {
   const extras = battleExtrasFromStatLevels(hero.statLevels || {});
   const bought = extras?.equipSpecials?.critDamage || 0;
   const fromGear = hero.equipSpecials?.critDamage || 0;
-  const mult = Math.min(
-    CRIT_MULT_CAP,
-    baseCritMultiplier(hero.rarity) + bought + fromGear + accCritDamageBonus(stats.acc || 0),
-  );
+  // 2026-09-13: как в бою у героя игрока — без потолка ×4.0, точность сверх
+  // насыщения без потолка +0.5, избыток шанса сверх 100% — в силу крита.
+  const fromAcc = Math.min(ACC_CRIT_SOFT_CAP, (stats.acc || 0) * ACC_CRIT_COEF);
+  const overflow = playerCritChance(fromAcc + (extras?.critChanceBonus || 0)).overflow;
+  const mult = baseCritMultiplier(hero.rarity) + bought + fromGear + accCritDamageBonus(stats.acc || 0, true) + overflow;
   return Math.round(mult * 100) / 100;
 }
 
@@ -3605,13 +3616,17 @@ function heroMitigationPct(hero, user) {
   const extras = battleExtrasFromStatLevels(hero.statLevels || {});
   const talents = user ? accountTalentBattleExtras(user.expertise) : null;
   const cosmetics = new Set(user?.ownedCosmetics || []);
-  const parts = (extras?.statBonuses?.defensePct || 0)
+  const defPct = (extras?.statBonuses?.defensePct || 0)
     + (talents?.statBonuses?.defensePct || 0)
     + (user ? getAmuletEffect(user, 'seal_endurance') : 0)
-    + (cosmetics.has('founder_frame') ? 0.05 : 0)
-    + (hero.equipSpecials?.damageAbsorb || 0)
-    + heroPassiveDefPct(hero);
-  return Math.round(Math.min(0.80, parts) * 100);
+    + (cosmetics.has('founder_frame') ? 0.05 : 0);
+  // 2026-09-13: как в бою у героя игрока (combat-engine, «вложения без стен») —
+  // до 80% сумма как раньше, выше вместо обрезки плавный выход к 100%
+  // (softBudget), поэтому каждое вложение в защиту видно на карточке. Стат
+  // «Защита» D/(D+A) зависит от атаки соперника и показан отдельно — числом
+  // защиты рядом.
+  const sum = defPct + (hero.equipSpecials?.damageAbsorb || 0) + heroPassiveDefPct(hero);
+  return Math.round(softBudget(sum) * 100);
 }
 
 /** Постоянная защита от пассивного навыка героя (зеркало applyPassives). */

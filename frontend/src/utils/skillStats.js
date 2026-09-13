@@ -129,13 +129,21 @@ export function skillDeadPerkCount(skill) {
   const lv = Number(skill?.level) || 0;
   if (lv < SKILL_COOLDOWN_LEVEL || lv > SKILL_MAX_LEVEL) return 0;
   if (!(Number(skill?.damagePct) > 0)) return 0;
-  const cd = Math.round(Number(skill?.cooldown) || 0);
   const b = inferSkillBehavior(skill);
   const area = b.aoe !== false && !(b.splash === true && b.aoe !== true) && (b.aoe === true || b.actionType === 'aoe');
   let n = 0;
-  if (lv >= SKILL_COOLDOWN_LEVEL && cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
-  if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
-  if (lv >= SKILL_SPLASH_LEVEL && area) n += 1;
+  if (Number(skill?.slot) === 3) {
+    // Ульта: перки 3/7 снимают ярость, мёртвы у упёршейся в пол цены (13.09).
+    const base = Math.max(ULT_RAGE_MIN, Math.round(Number(skill?.rageCost) || ULT_RAGE_BASE));
+    if (lv >= SKILL_COOLDOWN_LEVEL && base - ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && base - 2 * ULT_RAGE_PERK_STEP < ULT_RAGE_MIN) n += 1;
+  } else {
+    const cd = Math.round(Number(skill?.cooldown) || 0);
+    if (lv >= SKILL_COOLDOWN_LEVEL && cd - 1 < MIN_SKILL_COOLDOWN) n += 1;
+    if (lv >= SKILL_COOLDOWN2_LEVEL && cd - 2 < MIN_SKILL_COOLDOWN) n += 1;
+  }
+  // «Вторая цель» 5-го уровня пуста и у навыка, который и так бьёт двоих.
+  if (lv >= SKILL_SPLASH_LEVEL && (area || b.splash === true)) n += 1;
   if (lv >= SKILL_SPLASH2_LEVEL && area) n += 1;
   return n;
 }
@@ -230,7 +238,9 @@ export function skillCombatStats(skill) {
   const rarityMult = Number(skill.rarityMult) > 0 ? Number(skill.rarityMult) : 1;
   // Надбавка за «мёртвые» перки — как в бою (deadPerkDamageMult).
   const dmgScale = skillLevelScale(skill, SKILL_STEP_HERO) * (1 + DEAD_PERK_DAMAGE_BONUS * skillDeadPerkCount(skill)) * rarityMult;
-  const healScale = skillLevelScale(skill, SKILL_STEP_SOFT);
+  // 2026-09-13: лечение героя растёт тем же шагом, что урон (бой —
+  // combat-engine applySupportHeal, «навык защищает по полной»).
+  const healScale = skillLevelScale(skill, SKILL_STEP_HERO);
   const rawDamage = Math.max(0, Number(skill.damagePct) || 0);
   return {
     // Потолка нет (2.0.19): 1030% на 5 уровне — это 2318%, ровно как в бою.
@@ -322,6 +332,21 @@ export function skillCcChips(skill) {
     const max = Math.min(cap, Math.round(base * powMax));
     return [cur, Math.max(cur, max)];
   };
+  // Кривые боя героя игрока (combat-engine, 2026-09-13 «вложения без стен»):
+  // метка — «колено» на пороге (сверх него рост на 35%, а не ноль), проклятие —
+  // плавный пол множителя урона 0.65, уязвимость — без потолка. Карточка
+  // показывает то же, что даст бой на уровнях 6–10.
+  const knee = (v, t) => (v <= t ? v : t + (v - t) * 0.35);
+  const kneePct = (base, t) => {
+    const cur = Math.round(knee(base * powCur, t));
+    return [cur, Math.max(cur, Math.round(knee(base * powMax, t)))];
+  };
+  const softFloorMult = (v, f) => (v >= f ? v : (f * f) / (2 * f - v));
+  const cursePct = () => {
+    const at = (pow) => Math.round((1 - softFloorMult(1 - 0.14 * pow, 0.65)) * 100);
+    const cur = at(powCur);
+    return [cur, Math.max(cur, at(powMax))];
+  };
   // Длительность: текущий уровень → 5-й. База повторяет боевые пути:
   // стан — durationTurns||1; молчание — durationTurns||2; заморозка — 1 ход,
   // если навык с уроном или со slow (боевой freeze краткий), иначе min(2, dur).
@@ -364,12 +389,13 @@ export function skillCcChips(skill) {
   if (b.silence) push('silence', '🚫', 'skillChip.silenceTurns', 'skillChip.silenceTurnsMax', dur(Number(skill?.durationTurns) || 2), ruTurns('Молчание'));
   if (b.slow) push('slow', '❄️', 'skillChip.slowPct', 'skillChip.slowPctMax', pct(18, 99), ruPct('Замедление'));
   if (b.blind) push('blind', '🌑', 'skillChip.blindPct', 'skillChip.blindPctMax', pct(14, 99), ruPct('Ослепление'));
-  if (b.mark) push('mark', '🎯', 'skillChip.markPct', 'skillChip.markPctMax', pct(12, 35), ruPct('Метка', '+'));
-  // Проклятие (2026-09-13): проклятый наносит меньше урона — −14%×сила, до −35%.
-  if (b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(14, 35), ruPct('Проклятие', '−'));
+  if (b.mark) push('mark', '🎯', 'skillChip.markPct', 'skillChip.markPctMax', kneePct(12, 35), ruPct('Метка', '+'));
+  // Проклятие (2026-09-13): проклятый наносит меньше урона — −14%×сила; после
+  // −35% рост плавно замедляется, но не упирается.
+  if (b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', cursePct(), ruPct('Проклятие', '−'));
   if (b.antiHeal) push('antiHeal', '🚫', 'skillChip.antiHealPct', 'skillChip.antiHealPctMax', pct(55, 85), ruPct('Анти-хил', '−'));
   // Проклятие с удара (curseOnHit) — тот же статус «цель получает больше урона».
-  if (b.curseOnHit && !b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', pct(14, 35), ruPct('Проклятие', '−'));
+  if (b.curseOnHit && !b.curse) push('curse', '💀', 'skillChip.cursePct', 'skillChip.cursePctMax', cursePct(), ruPct('Проклятие', '−'));
   // Урон по времени (2.1.x, просьба игроков). Тик — процент от МАКСИМУМА HP цели
   // за ход × сила статуса (combat-engine, applyRoundStatusEffects): горение 1.2%,
   // кровотечение 1.4%, яд 1.5%. Стаки складываются, общий тик ограничен потолком.
@@ -386,7 +412,7 @@ export function skillCcChips(skill) {
   // Иссушение: цель получает меньше лечения (−60%×сила, лечение не ниже 10%).
   if (b.wither) push('wither', '🥀', 'skillChip.witherPct', 'skillChip.witherPctMax', pct(60, 90), ruPct('Иссушение: лечение', '−'));
   // Уязвимость: у цели срезается защита — −10 п.п.×сила (до 30), удар проходит сильнее.
-  if (b.expose) push('expose', '💢', 'skillChip.exposePct', 'skillChip.exposePctMax', pct(14, 40), ruPct('Уязвимость: урон', '+'));
+  if (b.expose) push('expose', '💢', 'skillChip.exposePct', 'skillChip.exposePctMax', pct(14, 999), ruPct('Уязвимость: урон', '+'));
   return chips;
 }
 
@@ -432,11 +458,20 @@ export function skillBuffChips(skill) {
   if (b.buffCrit) push('buffCrit', '💥', 'skillChip.buffCritPct', 'skillChip.buffCritPctMax', pct(10), ruPct('Крит'));
   if (b.buffEvasion) push('buffEvasion', '💨', 'skillChip.buffEvaPct', 'skillChip.buffEvaPctMax', pct(8), ruPct('Уклонение'));
   // Щит и «защита» вешают один и тот же статус shield — показываем один чип.
-  if (b.shield || b.buffDef) push('shield', '🛡️', 'skillChip.shieldPct', 'skillChip.shieldPctMax', pct(15, 35), ruPct('Щит', '−'));
+  // Щит героя игрока — ЗАПАС HP (2026-09-13, backend/combat/statuses.js
+  // SHIELD_POOL_PER_POWER): 10% HP носителя за единицу силы, поглощает урон
+  // целиком, пока не кончится. 1-й уровень ≈ 14% HP, 10-й ≈ 34%.
+  const shieldAt = (pow) => Math.round(10 * pow);
+  const shieldPct = [shieldAt(powCur), Math.max(shieldAt(powCur), shieldAt(powMax))];
+  const ruShield = (a, c) => (c > a ? `Щит ${a}% HP → ${c}%` : `Щит ${a}% HP`);
+  if (b.shield || b.buffDef) push('shield', '🛡️', 'skillChip.shieldPct', 'skillChip.shieldPctMax', shieldPct, ruShield);
   if (b.regen) push('regen', '💚', 'skillChip.regenPct', 'skillChip.regenPctMax', pct(5.5), ruPct('Реген'));
   // Ускорение: +18% к скорости за единицу силы статуса — столько же, сколько
-  // отнимает замедление. Порядок хода в бою считается от неё.
-  if (b.haste) push('haste', '💨', 'skillChip.hastePct', 'skillChip.hastePctMax', pct(18, 80), ruPct('Скорость'));
+  // отнимает замедление. Порядок хода в бою считается от неё. После +80% рост
+  // идёт на 35% (как в бою), а не упирается.
+  const hasteAt = (pow) => { const v = 18 * pow; return Math.round(v <= 80 ? v : 80 + (v - 80) * 0.35); };
+  const hastePct = [hasteAt(powCur), Math.max(hasteAt(powCur), hasteAt(powMax))];
+  if (b.haste) push('haste', '💨', 'skillChip.hastePct', 'skillChip.hastePctMax', hastePct, ruPct('Скорость'));
   return chips;
 }
 

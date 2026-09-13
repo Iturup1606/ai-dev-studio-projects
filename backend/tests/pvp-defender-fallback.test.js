@@ -35,7 +35,7 @@ function freshUser(id, over = {}) {
   };
 }
 
-function makeHarness({ defender }) {
+function makeHarness({ defender, winner = 'A' }) {
   const users = { [USER_ID]: freshUser(USER_ID), [OPP_ID]: defender };
   const routes = {};
   const app = {
@@ -45,6 +45,8 @@ function makeHarness({ defender }) {
 
   const buildCalls = [];
   let capturedEnemyTeam = null;
+  const focusArgs = [];
+  const outcomeCalls = [];
 
   registerBattleRoutes(app, {
     users,
@@ -67,7 +69,7 @@ function makeHarness({ defender }) {
     respondPersistError: (res) => res.status(503).json({ code: 'PERSISTENCE_FAILED' }),
     withIdempotentResult: (userId, requestId, op) => op(users[userId], () => {}),
     applyPassiveIncome: () => {},
-    applyPvpSeasonOutcome: () => ({ ratingDelta: 0 }),
+    applyPvpSeasonOutcome: (u, o) => { outcomeCalls.push({ userId: u.id, won: o.won }); return { ratingDelta: 0 }; },
     currentSeasonCombatModifier: () => null,
     findUser: async (id) => users[id] || null,
     requireServerBattleTeam: () => ({ ok: true, heroUids: ['a1'] }),
@@ -85,9 +87,10 @@ function makeHarness({ defender }) {
       }
       return { ok: false, status: 400, error: 'no heroes selected' };
     },
-    simulateBattle: (teamA, teamB) => {
+    simulateBattle: (teamA, teamB, focus) => {
       capturedEnemyTeam = teamB;
-      return { winner: 'A', powerA: 100, powerB: 50, log: [] };
+      focusArgs.push(focus);
+      return { winner, powerA: 100, powerB: 50, log: [] };
     },
     applyBattleDmg: () => {},
     questProgress: () => {},
@@ -116,7 +119,7 @@ function makeHarness({ defender }) {
     return routes[route](req, res).then(() => res);
   };
 
-  return { users, call, buildCalls, enemyTeam: () => capturedEnemyTeam };
+  return { users, call, buildCalls, focusArgs, outcomeCalls, enemyTeam: () => capturedEnemyTeam };
 }
 
 test('/api/battle/pvp fallback: повтор через buildPlayerBattleTeam с первыми героями защитника', async () => {
@@ -159,4 +162,38 @@ test('/api/battle/pvp fallback: защитник без героев — пус�
 
   assert.equal(res.statusCode, 200);
   assert.deepEqual(h.enemyTeam(), [], 'пустая команда защитника — без мусорных бойцов');
+});
+
+// Аудит боя 13.09: ручной фокус из тела запроса на арене — подделка (клиент его
+// не шлёт), он обходил танка защитника; ничья отдавалась защитнику победой.
+const defenderWithHero = () => freshUser(OPP_ID, {
+  heroes: [{ uid: 'd1', templateId: 't1', name: 'D1' }],
+  battleTeam: ['gone1'],
+});
+
+test('/api/battle/pvp: ручной фокус из запроса в бой арены не попадает', async () => {
+  const h = makeHarness({ defender: defenderWithHero() });
+  const session = await createPvpSession(h.users[USER_ID], {
+    opponentId: OPP_ID, opponentName: 'D', opponentRating: 1000, userRating: 1000, power: 100,
+  });
+
+  const res = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId, focusTargetName: 'defender' });
+
+  assert.equal(res.statusCode, 200);
+  assert.ok(h.focusArgs.length > 0);
+  assert.ok(h.focusArgs.every((f) => f == null), `фокус ушёл в бой: ${JSON.stringify(h.focusArgs)}`);
+});
+
+test('/api/battle/pvp: ничья не меняет рейтинг и не пишет поражение', async () => {
+  const h = makeHarness({ defender: defenderWithHero(), winner: 'draw' });
+  const session = await createPvpSession(h.users[USER_ID], {
+    opponentId: OPP_ID, opponentName: 'D', opponentRating: 1000, userRating: 1000, power: 100,
+  });
+
+  const res = await h.call('POST /api/battle/pvp', { pvpSessionId: session.pvpSessionId });
+
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(h.outcomeCalls, [], 'ни атакующему, ни защитнику рейтинг не пересчитывается');
+  assert.equal(h.users[USER_ID].losses, 0);
+  assert.equal(h.users[USER_ID].wins, 0);
 });

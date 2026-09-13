@@ -5,7 +5,7 @@
  */
 const { pickByFormation } = require('../formation');
 const { THREAT_WEIGHT } = require('./roles');
-const { ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, CRIT_CHANCE_CAP, CRIT_MULT_CAP, baseCritMultiplier, accCritDamageBonus } = require('./crit-defense');
+const { ACC_CRIT_COEF, ACC_CRIT_SOFT_CAP, CRIT_CHANCE_CAP, CRIT_MULT_CAP, baseCritMultiplier, accCritDamageBonus, softCap, playerCritChance } = require('./crit-defense');
 const { hasTaunt, statusPower } = require('./statuses');
 const { passiveNum } = require('./passives');
 
@@ -105,7 +105,13 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   // просто обрезался. Теперь у ВКЛАДА ТОЧНОСТИ свой потолок, а купленные проценты
   // ложатся сверху и всегда работают; общий потолок поднят 0.55 → 0.65.
   const critFromAcc = Math.min(ACC_CRIT_SOFT_CAP, acc * ACC_CRIT_COEF);
-  const critChance = Math.max(0.05, Math.min(CRIT_CHANCE_CAP, critFromAcc + critBonus));
+  // Герой игрока (2026-09-13): общего потолка 0.65 нет — шанс ограничен только
+  // 100%, а избыток уходит в силу крита (pc.overflow ниже). Точность сверх 4500
+  // и раньше шла в силу крита (accCritDamageBonus), теперь без потолка +0.5.
+  // Монстры — как прежде: их крит только от точности, сложность PvE не едет.
+  const player = attacker.playerHero === true;
+  const pc = player ? playerCritChance(critFromAcc + critBonus) : null;
+  const critChance = player ? pc.chance : Math.max(0.05, Math.min(CRIT_CHANCE_CAP, critFromAcc + critBonus));
   // 1.9.82: steadyDamage — боец бьёт РОВНО, без кубика. Ставится мировому
   // боссу. Смысл события — «нанести как можно больше», отряд гибнуть ВПРАВЕ, но
   // погибать он должен на предсказуемом раунде: когда случаен ещё и удар босса,
@@ -119,10 +125,14 @@ function resolveHit(attacker, baseDamage, rng = Math.random, currentRound = 1) {
   // и раньше сдерживался только HIT_CAP (что делало крит-билды сильнее против жирных
   // боссов). 1.9.16: потолок 3.5 → 4.0 — базовые 1.8 + до +2.2 бонусного крит-урона,
   // чтобы крит-билд из статов и снаряжения не упирался в стену на полпути.
-  const critMult = Math.min(
-    CRIT_MULT_CAP,
-    baseCritMultiplier(attacker.rarity) + (specs.critDamage || 0) + accCritDamageBonus(acc),
-  );
+  // Герой игрока (2026-09-13): без потолка ×4.0, а избыток шанса сверх 100%
+  // добавляется к силе крита 1:1.
+  const critMult = player
+    ? baseCritMultiplier(attacker.rarity) + (specs.critDamage || 0) + accCritDamageBonus(acc, true) + pc.overflow
+    : Math.min(
+      CRIT_MULT_CAP,
+      baseCritMultiplier(attacker.rarity) + (specs.critDamage || 0) + accCritDamageBonus(acc),
+    );
   // Множитель строя (1.9.40): передний бьёт слабее — он занят обороной, тыл
   // сильнее. Отряд в сумме не становится мощнее, сила перераспределяется.
   const formationMult = Number(attacker.formationDamageMult) || 1;
@@ -178,8 +188,12 @@ function checkDodge(attacker, defender, rng = Math.random, currentRound = 1) {
   // промах примерно каждый девятый удар, вдвое более быстрый — каждый пятый,
   // вдвое более меткий соперник срезает это до одного из двадцати.
   const speedEdge = baseDodgeChance(defender.stats.agi, attacker.stats.acc);
-  const chance = Math.max(0, Math.min(0.45,
-    speedEdge + evadeBonus - slowPenalty + blindMiss));
+  const raw = speedEdge + evadeBonus - slowPenalty + blindMiss;
+  // Вложение героя игрока (скорость, уклонение, ослепление) — «колено» на 45%
+  // вместо стены (2026-09-13); 0.95 — вероятность, а не баланс.
+  const chance = (defender.playerHero || attacker.playerHero)
+    ? Math.max(0, Math.min(0.95, softCap(raw, 0.45)))
+    : Math.max(0, Math.min(0.45, raw));
   return rng() < chance;
 }
 

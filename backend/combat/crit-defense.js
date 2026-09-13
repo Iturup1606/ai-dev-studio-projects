@@ -182,14 +182,82 @@ const ACC_PIERCE_HALF = 2000;
 function accuracyPierce(attacker) {
   const acc = Math.max(0, attacker?.stats?.acc || 0);
   if (!acc) return 0;
-  return Math.min(ACC_PIERCE_MAX, acc / (acc + ACC_PIERCE_HALF));
+  const raw = acc / (acc + ACC_PIERCE_HALF);
+  // Герой игрока (2026-09-13): вместо обрезки на 0.50 — «колено»: сверх порога
+  // пробитие растёт на 35%. Совсем без порога (первый вариант, замер A/B)
+  // пробитие тяжёлого отряда доходило до ~0.66 и обнуляло чужой стат «Защита».
+  // Монстры — как прежде, это сложность PvE.
+  return attacker?.playerHero ? softCap(raw, ACC_PIERCE_MAX) : Math.min(ACC_PIERCE_MAX, raw);
+}
+
+/**
+ * ВЛОЖЕНИЯ БЕЗ СТЕН (2026-09-13, заказ владельца: «убрать лимиты, чтобы все
+ * видели, куда что качать»).
+ *
+ * Замер на боевом пути показал: у тяжёлого отряда на арене 89–90% ударов
+ * упирались в бюджет защиты 0.80, пробитие — в 0.50 (99% ударов), урон по
+ * времени — в 4.5% (100% тиков), а в башне навыки теряли до 84% урона на
+ * потолке удара. +10% стойкости давали +0.3 п.п. винрейта — вложение пустое.
+ *
+ * Для героев игрока жёсткие обрезки заменены двумя правилами:
+ *  • «колено» (softCap): до порога значение идёт целиком, выше — на
+ *    OVERFLOW_KEEP (35%). Вложение сверх порога слабее, но никогда не ноль;
+ *  • общий бюджет защиты (softBudget): до 0.80 сумма долей как раньше, выше —
+ *    плавный выход к 100%, которого снятый урон никогда не достигает.
+ * Монстры и боссы остаются на прежних потолках — это сложность PvE, а не
+ * вложения игрока.
+ */
+const OVERFLOW_KEEP = 0.35;
+
+function softCap(x, threshold, keep = OVERFLOW_KEEP) {
+  const v = Number(x) || 0;
+  return v <= threshold ? v : threshold + (v - threshold) * keep;
+}
+
+/** Нижняя граница без стены: ниже порога значение плавно стремится к нулю. */
+function softFloor(x, floor) {
+  const v = Number(x);
+  if (!(floor > 0) || v >= floor) return v;
+  return (floor * floor) / (2 * floor - v);
+}
+
+/**
+ * Общий бюджет защиты героя игрока без стены: до knee (0.80) — сумма долей как
+ * раньше, выше — плавный выход к 100% с наклоном OVERFLOW_KEEP на пороге.
+ * Каждое вложение добавляет, но снятый урон никогда не достигает 100%.
+ *
+ * Первый вариант — единицы живучести 1/(1+Σ r/(1−r)) — замер A/B отверг: сумма
+ * r/(1−r) меньше суммы долей (две защиты по 0.3 давали 0.46 вместо 0.60), и
+ * защита героев падала на всех тирах, даже где бюджет 0.80 не упирался.
+ */
+// Наклон бюджета на пороге — свой, не общий OVERFLOW_KEEP (замер A/B, 13.09):
+// при 0.35 сумма тяжёлого отряда (~1.3) давала 0.90 снятого урона вместо
+// прежних 0.80 — урон по нему вдвое меньше, башня F350 40% → 67%, коридор
+// арены 25–30 у тяжёлых 90% → 67%. При 0.10 тяжёлый выходит около 0.85, а
+// вложение в защиту всё равно заметно: +0.05 поглощения ≈ −2.4% урона.
+const DEF_BUDGET_KEEP = 0.10;
+
+function softBudget(sum, knee = 0.80, keep = DEF_BUDGET_KEEP) {
+  const s = Number(sum) || 0;
+  if (s <= knee) return s;
+  const room = 1 - knee;
+  return knee + room * (1 - Math.exp(-(s - knee) * keep / room));
+}
+
+/**
+ * Шанс крита героя игрока: вероятность физически не больше 100%, а избыток
+ * сверх неё переходит в силу крита 1:1 — вложение не сгорает.
+ */
+function playerCritChance(raw) {
+  const v = Number(raw) || 0;
+  return { chance: Math.max(0.05, Math.min(1, v)), overflow: Math.max(0, v - 1) };
 }
 
 /** Доля урона, которую снимает стат «Защита» против конкретного атакующего.
  *  Ролевой буст (2.0.27) добавляется ТОЛЬКО в PvP (isPvp): всем +20 п.п., танкам
  *  +30 п.п., сумма зажата потолком STAT_DEF_MAX. Дальше уходит в общий бюджет
  *  0.80. В PvE (данж/башня/боссы) буста нет — сложность там не сдвигается. */
-function statDefenseMitigation(defender, attacker, isPvp = false) {
+function statDefenseMitigation(defender, attacker, isPvp = false, uncapped = false) {
   const cap = isPvp ? STAT_DEF_MAX_PVP : STAT_DEF_MAX;   // PvP-потолок 0.70, PvE 0.50
   const rawDef = statDefenseValue(defender?.stats);
   const def = rawDef * (1 - accuracyPierce(attacker));
@@ -201,7 +269,10 @@ function statDefenseMitigation(defender, attacker, isPvp = false) {
   const secondary = usesInt ? (s.str || 0) : (s.int || 0);
   const atk = (primary * 1.8 + secondary * 1.1) * STAT_DEF_ATTACK_WEIGHT;
   const base = atk > 0 ? def / (def + atk) : cap;
-  return Math.min(cap, base + bonus);
+  // Герой игрока (uncapped, 2026-09-13): без потолка 0.50 / 0.70 — кривая
+  // D/(D+A) сама не доходит до 1, а общий бюджет гасит избыток плавно
+  // (softBudget в combat-engine), поэтому стойкость не сгорает на пороге.
+  return uncapped ? base + bonus : Math.min(cap, base + bonus);
 }
 
 const RARITY_CRIT_MULT = {
@@ -220,9 +291,11 @@ function baseCritMultiplier(rarity) {
 
 
 /** Прибавка к множителю крита за точность сверх порога насыщения шанса. */
-function accCritDamageBonus(acc) {
+function accCritDamageBonus(acc, uncapped = false) {
   const surplus = Math.max(0, (Number(acc) || 0) - ACC_CRIT_SOFT_CAP / ACC_CRIT_COEF);
-  return Math.min(ACC_CRIT_DMG_CAP, surplus * ACC_CRIT_DMG_PER_POINT);
+  // Герой игрока (2026-09-13): без потолка +0.50 — точность сверх насыщения
+  // шанса всегда добавляет силы крита.
+  return uncapped ? surplus * ACC_CRIT_DMG_PER_POINT : Math.min(ACC_CRIT_DMG_CAP, surplus * ACC_CRIT_DMG_PER_POINT);
 }
 
 module.exports = {
@@ -248,4 +321,9 @@ module.exports = {
   DEFAULT_CRIT_MULT,
   baseCritMultiplier,
   accCritDamageBonus,
+  OVERFLOW_KEEP,
+  softCap,
+  softFloor,
+  softBudget,
+  playerCritChance,
 };

@@ -97,7 +97,7 @@
           "name": "Blessing of Light",
           "desc": "A blessing of light cuts down two enemies and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 228,
+          "damagePct": 287,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -250,7 +250,7 @@
           "name": "Wrath of Heavens",
           "desc": "The sky comes down on every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 241,
+          "damagePct": 250,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 6,
@@ -397,15 +397,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/oce_cleave.webp",
           "name": "Cleaving Wave",
-          "desc": "The wave rolls through the whole line and stuns every enemy.",
+          "desc": "The wave hunts down the weakest enemy and stuns them.",
           "unlockLevel": 5,
           "damagePct": 400,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "stun": true
+            "stun": true,
+            "preferLowHp": true
           },
           "nameKey": "heroSkill.ba_ocean.3.name",
           "descKey": "heroSkill.ba_ocean.3.desc",
@@ -873,7 +873,7 @@
           "name": "Infernal Fury",
           "desc": "The inferno engulfs two enemies and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 195,
+          "damagePct": 242,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -1023,17 +1023,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/chr_meteor.webp",
           "name": "Meteor Storm",
-          "desc": "Stones from the void fall twice on every enemy and set them on fire.",
+          "desc": "Stones from the void fall on every enemy and set them on fire.",
           "unlockLevel": 5,
-          "damagePct": 244,
+          "damagePct": 288,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "extraAttack": {
-              "chance": 1
-            },
             "burn": true
           },
           "nameKey": "heroSkill.chronarch_of_the_void.3.name",
@@ -1041,7 +1038,7 @@
           "fx": {
             "groundFx": "lightning"
           },
-          "rageCost": 100
+          "rageCost": 70
         },
         {
           "slot": 4,
@@ -1453,15 +1450,14 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/rea_swift.webp",
           "name": "Swift Stroke",
-          "desc": "The swing finds the enemy with the lowest HP left and stuns them.",
+          "desc": "The swing finds the enemy with the lowest HP left.",
           "unlockLevel": 1,
           "damagePct": 212,
           "healPct": 0,
           "durationTurns": 0,
-          "cooldown": 3,
+          "cooldown": 2,
           "behavior": {
-            "preferLowHp": true,
-            "stun": true
+            "preferLowHp": true
           },
           "nameKey": "heroSkill.ba_reaper.1.name",
           "descKey": "heroSkill.ba_reaper.1.desc",
@@ -1509,7 +1505,7 @@
           "fx": {
             "groundFx": "wind"
           },
-          "rageCost": 60
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -2260,15 +2256,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/emb_whirl.webp",
           "name": "Fire Whirlwind",
-          "desc": "A ring of fire spreads from the duelist, setting every enemy alight.",
+          "desc": "A ring of fire spreads from the duelist, setting two enemies alight.",
           "unlockLevel": 5,
-          "damagePct": 254,
+          "damagePct": 257,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "burn": true
+            "burn": true,
+            "splash": true
           },
           "nameKey": "heroSkill.ba_ember.3.name",
           "descKey": "heroSkill.ba_ember.3.desc",
@@ -2413,15 +2409,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/naga_maelstrom.webp",
           "name": "Great Maelstrom",
-          "desc": "The whirlpool sucks in the enemy line and stuns every enemy.",
+          "desc": "The whirlpool sucks in two enemies and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 250,
+          "damagePct": 252,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "stun": true
+            "stun": true,
+            "splash": true
           },
           "nameKey": "heroSkill.ba_naga.3.name",
           "descKey": "heroSkill.ba_naga.3.desc",
@@ -2568,15 +2564,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/tmp_harvest.webp",
           "name": "Storm Harvest",
-          "desc": "The storm reaps the whole enemy line and stuns every enemy.",
+          "desc": "The storm reaps two enemies and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 252,
+          "damagePct": 254,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "stun": true
+            "stun": true,
+            "splash": true
           },
           "nameKey": "heroSkill.ba_tempest.3.name",
           "descKey": "heroSkill.ba_tempest.3.desc",
@@ -2725,15 +2721,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/blade_storm.webp",
           "name": "Blade Storm",
-          "desc": "The blades go round, cutting every enemy and leaving them bleeding.",
+          "desc": "The blades find the weakest enemy and leave them bleeding.",
           "unlockLevel": 5,
-          "damagePct": 247,
+          "damagePct": 265,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "bleed": true
+            "bleed": true,
+            "preferLowHp": true
           },
           "nameKey": "heroSkill.ba_blade.3.name",
           "descKey": "heroSkill.ba_blade.3.desc",
@@ -2880,7 +2876,7 @@
           "name": "Ice Storm",
           "desc": "The storm covers every enemy and the ice freezes them.",
           "unlockLevel": 5,
-          "damagePct": 250,
+          "damagePct": 252,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 6,
@@ -3035,7 +3031,7 @@
           "name": "Soul Nova",
           "desc": "The nova rolls across every enemy and leaves a curse on each.",
           "unlockLevel": 5,
-          "damagePct": 238,
+          "damagePct": 262,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -3187,7 +3183,7 @@
           "name": "Eruption",
           "desc": "The eruption hits every enemy and sets them on fire.",
           "unlockLevel": 5,
-          "damagePct": 259,
+          "damagePct": 264,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -3344,7 +3340,7 @@
           "name": "Pandemic",
           "desc": "The pandemic spreads to every enemy and withers them.",
           "unlockLevel": 5,
-          "damagePct": 241,
+          "damagePct": 258,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -3492,7 +3488,7 @@
           "name": "Pharaoh's Wrath",
           "desc": "The pharaoh's wrath buries two enemies in sand and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 194,
+          "damagePct": 202,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
@@ -4110,17 +4106,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/inf_hellstorm.webp",
           "name": "Hellstorm",
-          "desc": "The storm strikes every enemy twice and sets them on fire.",
+          "desc": "The storm strikes every enemy and sets them on fire.",
           "unlockLevel": 5,
-          "damagePct": 192,
+          "damagePct": 242,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "extraAttack": {
-              "chance": 1
-            },
             "burn": true
           },
           "nameKey": "heroSkill.ba_inferno.3.name",
@@ -4269,7 +4262,7 @@
           "name": "Temporal Collapse",
           "desc": "The collapse hits every enemy and stuns them for a heartbeat.",
           "unlockLevel": 5,
-          "damagePct": 187,
+          "damagePct": 208,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -4581,7 +4574,7 @@
           "name": "Moonfall",
           "desc": "Moonfall crashes on every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 120,
+          "damagePct": 132,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -4738,7 +4731,7 @@
           "name": "Lunar Eclipse",
           "desc": "The eclipse bathes every enemy in cold fire and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 170,
+          "damagePct": 204,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -4893,7 +4886,7 @@
           "name": "Earthshatter",
           "desc": "The quake strikes every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 110,
+          "damagePct": 144,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -5048,15 +5041,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/db_harvest.webp",
           "name": "Soul Harvest",
-          "desc": "The harvest sweeps every enemy in a wave of ash and sets them on fire.",
+          "desc": "The harvest sweeps the weakest enemy in a wave of ash and sets them on fire.",
           "unlockLevel": 5,
-          "damagePct": 178,
+          "damagePct": 229,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "burn": true
+            "burn": true,
+            "preferLowHp": true
           },
           "nameKey": "heroSkill.ba_duskblade.3.name",
           "descKey": "heroSkill.ba_duskblade.3.desc",
@@ -5204,7 +5197,7 @@
           "name": "Divine Judgment",
           "desc": "Judgment strikes every enemy with light and fire, leaving them burning.",
           "unlockLevel": 5,
-          "damagePct": 120,
+          "damagePct": 144,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -5669,7 +5662,7 @@
           "name": "Rampage",
           "desc": "The rampage rolls over every enemy and leaves them all bleeding.",
           "unlockLevel": 5,
-          "damagePct": 167,
+          "damagePct": 186,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -5817,7 +5810,7 @@
           "name": "Celestial Cataclysm",
           "desc": "The sky falls on every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 250,
+          "damagePct": 268,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -5974,7 +5967,7 @@
           "name": "Gale Barrage",
           "desc": "A squall of arrows sweeps every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 221,
+          "damagePct": 265,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -6283,15 +6276,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/cin_rampage.webp",
           "name": "Cinder Rampage",
-          "desc": "The rampage scatters embers over every enemy and sets them on fire.",
+          "desc": "The rampage scatters embers over two enemies and sets them on fire.",
           "unlockLevel": 5,
-          "damagePct": 203,
+          "damagePct": 244,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "burn": true
+            "burn": true,
+            "splash": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.3.name",
           "descKey": "heroSkill.ba_cinderhorn.3.desc",
@@ -6752,7 +6745,7 @@
           "name": "Blight Cloud",
           "desc": "The plague cloud curses every enemy in the line.",
           "unlockLevel": 5,
-          "damagePct": 204,
+          "damagePct": 245,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -6909,7 +6902,7 @@
           "name": "Blizzard Edge",
           "desc": "The blizzard edge cuts two enemies and freezes them.",
           "unlockLevel": 5,
-          "damagePct": 203,
+          "damagePct": 244,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -7219,7 +7212,7 @@
           "name": "Sandstorm Hex",
           "desc": "The desert storm sweeps over every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 130,
+          "damagePct": 156,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -7372,7 +7365,7 @@
           "name": "Wildgrowth Fury",
           "desc": "The wild growth lashes two enemies and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 187,
+          "damagePct": 208,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
@@ -7527,7 +7520,7 @@
           "name": "Stormstone Slam",
           "desc": "The stormstone strikes every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 130,
+          "damagePct": 138,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
@@ -7679,18 +7672,15 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/dra_cataclysm.webp",
           "name": "Everflame Cataclysm",
-          "desc": "The cataclysm strikes every enemy twice with flame and sets them on fire.",
+          "desc": "The cataclysm rains flame on two enemies and sets them on fire.",
           "unlockLevel": 5,
-          "damagePct": 265,
+          "damagePct": 340,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "aoe": true,
-            "extraAttack": {
-              "chance": 1
-            },
-            "burn": true
+            "burn": true,
+            "splash": true
           },
           "nameKey": "heroSkill.ba_dragonlord.3.name",
           "descKey": "heroSkill.ba_dragonlord.3.desc",
@@ -7714,7 +7704,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveDef": 0.14,
+            "passiveDef": 0.19,
             "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_dragonlord.4.name",
@@ -7818,14 +7808,15 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/dawn_light.webp",
           "name": "Heaven's Canopy",
-          "desc": "The sky closes over the storm god and removes his debuffs; as squad commander, the whole squad's.",
+          "desc": "The sky closes over the storm god, removing his debuffs and granting regeneration; as squad commander, to the whole squad.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "cleanse": true
+            "cleanse": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_tempestgod.2.name",
           "descKey": "heroSkill.ba_tempestgod.2.desc",
@@ -7837,17 +7828,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/zep_judgment.webp",
           "name": "Heaven’s Verdict",
-          "desc": "The verdict falls twice on every enemy and stuns them.",
+          "desc": "The verdict falls on every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 257,
+          "damagePct": 339,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 5,
           "behavior": {
             "aoe": true,
-            "extraAttack": {
-              "chance": 1
-            },
             "stun": true
           },
           "nameKey": "heroSkill.ba_tempestgod.3.name",
@@ -7872,7 +7860,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveAtk": 0.12,
+            "passiveAtk": 0.17,
             "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_tempestgod.4.name",
@@ -7975,14 +7963,16 @@
           "slot": 2,
           "icon": "/images/battle-arena/skills/aeo_rewind.webp",
           "name": "Reality Mend",
-          "desc": "The world reassembles clean, removing his debuffs; as squad commander, the whole squad's too.",
+          "desc": "The world reassembles: it removes the squad's debuffs and grants it regeneration.",
           "unlockLevel": 1,
           "damagePct": 0,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 3,
           "behavior": {
-            "cleanse": true
+            "teamBuff": true,
+            "cleanse": true,
+            "regen": true
           },
           "nameKey": "heroSkill.ba_chaos.2.name",
           "descKey": "heroSkill.ba_chaos.2.desc"
@@ -7993,7 +7983,7 @@
           "name": "The Unmaking",
           "desc": "Unmaking strikes every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 268,
+          "damagePct": 320,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 5,
@@ -8021,7 +8011,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveAtk": 0.125,
+            "passiveAtk": 0.18,
             "leaderStat": "passiveHp"
           },
           "nameKey": "heroSkill.ba_chaos.4.name",
@@ -8105,21 +8095,19 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/aur_flare.webp",
           "name": "Solar Flare",
-          "desc": "The solar flare strikes one enemy and sets them on fire.",
+          "desc": "The solar flare strikes one enemy and stuns them.",
           "unlockLevel": 1,
           "damagePct": 170,
           "healPct": 0,
-          "durationTurns": 3,
-          "cooldown": 2,
+          "durationTurns": 1,
+          "cooldown": 3,
           "behavior": {
-            "burn": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_phoenix.1.name",
           "descKey": "heroSkill.ba_phoenix.1.desc",
           "fx": {
-            "groundFx": "fire",
-            "status": "burn",
-            "duration": 2
+            "groundFx": "fire"
           }
         },
         {
@@ -8180,7 +8168,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveAtk": 0.125,
+            "passiveAtk": 0.18,
             "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_phoenix.4.name",
@@ -8306,7 +8294,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/gaia_worldtree.webp",
           "name": "World-Tree Ascendant",
-          "desc": "The World Tree heals the whole squad and removes its debuffs.",
+          "desc": "The World Tree heals the whole squad and raises its attack.",
           "unlockLevel": 5,
           "damagePct": 0,
           "healPct": 16,
@@ -8314,7 +8302,7 @@
           "cooldown": 4,
           "behavior": {
             "teamHeal": true,
-            "cleanse": true
+            "buffAtk": true
           },
           "nameKey": "heroSkill.ba_gaia.3.name",
           "descKey": "heroSkill.ba_gaia.3.desc",
@@ -8336,7 +8324,7 @@
           "cooldown": 0,
           "behavior": {
             "passive": true,
-            "passiveHp": 0.145,
+            "passiveHp": 0.2,
             "leaderStat": "passiveDef"
           },
           "nameKey": "heroSkill.ba_gaia.4.name",

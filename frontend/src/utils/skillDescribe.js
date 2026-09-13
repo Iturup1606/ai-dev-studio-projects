@@ -120,8 +120,11 @@ function describeActive(skill, { t, locale, role }) {
   if (cc.freeze) enemy.push(t('skillText.freeze', { turns: ccTurns('freeze') }));
   if (cc.silence) enemy.push(t('skillText.silence', { turns: ccTurns('silence') }));
   if (cc.sleep) enemy.push(t('skillText.sleep', { turns: ccTurns('sleep') }));
+  // Метка ударного навыка висит 3 хода (combat-engine pushHit: mark на 3),
+  // служебного — не меньше 2 (combat/actions.js) — аудит 13.09: текст писал 1–2.
+  const markText = turns(t, locale, Number(skill?.damagePct) > 0 ? 3 : Math.max(2, dur));
   for (const key of ['slow', 'bleed', 'burn', 'poison', 'wither', 'expose', 'curse', 'mark', 'blind', 'antiHeal']) {
-    if (cc[key]) enemy.push(t(`skillText.${key}`, { v: val(cc, ccN, key), turns: durText }));
+    if (cc[key]) enemy.push(t(`skillText.${key}`, { v: val(cc, ccN, key), turns: key === 'mark' ? markText : durText }));
   }
   // Снятие баффов с цели и вампиризм (эффекты «Атаки» по роли, 2026-09-13).
   if (b.dispel) enemy.push(t('skillText.dispel'));
@@ -240,7 +243,9 @@ export function describeNextPerk(skill, { t } = {}) {
   }
   const b = inferSkillBehavior(skill);
   const singleHit = Number(skill.damagePct || 0) > 0 && !b.aoe;
-  if (singleHit && next === SKILL_SPLASH_LEVEL) return t('heroes.skillPerkSplash');
+  // У навыка, который и так бьёт двоих (splash), «+вторая цель» пуста — этот
+  // уровень мёртвый и уже ушёл в надбавку урона выше.
+  if (singleHit && !b.splash && next === SKILL_SPLASH_LEVEL) return t('heroes.skillPerkSplash');
   if (singleHit && next === SKILL_SPLASH2_LEVEL) return t('heroes.skillPerkThirdTarget');
   return null;
 }

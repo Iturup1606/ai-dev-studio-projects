@@ -1,5 +1,5 @@
 const crypto = require('crypto');
-const { PVP_DAMAGE_SCALE, PVP_HP_SCALE, PVP_DAMAGE_RAMP, pvpResilienceMult } = require('../combat-scale');
+const { simulatePvpBattle } = require('../pvp-pace');
 const { resolveDefenders } = require('../defense-squad');
 const { hashBattleLog } = require('../battle-log');
 const {
@@ -828,7 +828,10 @@ function registerBattleRoutes(app, deps) {
   }));
 
   app.post('/api/battle/pvp', guardAsync(async (req, res) => {
-    const { userId, focusTargetName, pvpSessionId } = req.body;
+    // focusTargetName из тела запроса на арене не принимаем (аудит боя 13.09):
+    // ручной фокус есть только у стороны A и сильнее строя и метки — поддельный
+    // запрос обходил танка защитника и давал +8…11 п.п. побед. Клиент его не шлёт.
+    const { userId, pvpSessionId } = req.body;
     const user = req.gameUser || users[userId];
     if (!user) return res.status(404).json({ error: 'not found' });
 
@@ -913,7 +916,7 @@ function registerBattleRoutes(app, deps) {
       }));
     }
 
-    const result = simulateBattle(team, enemyTeam, focusTargetName || null, battleSimOpts(sessionResult.session, {
+    const result = simulatePvpBattle(team, enemyTeam, null, battleSimOpts(sessionResult.session, {
       seasonModifier: currentSeasonCombatModifier(),
       // 2.0.27: ролевой буст стат-защиты (всем +20 п.п., танкам +30) — ТОЛЬКО на
       // арене (PvP). PvE (данж/башня/боссы) флаг не ставит, сложность там прежняя.
@@ -927,23 +930,15 @@ function registerBattleRoutes(app, deps) {
       // упирается в предел. Заодно защита снова что-то значит на арене: игрок
       // вкладывался в неё, а на арене она не работала вовсе.
       noDefensePct: false,
-      // Темп арены (2.1.x, решение владельца: «бьют по 20к, надо 2к; раундов
-      // выживания надо 20, сейчас 2-3, чтоб было в пвп»). Обе ручки живут
-      // ТОЛЬКО здесь: общий делитель урона ломает PvE — башня уже идёт 39-44
-      // раунда, и при ÷4 и глубже бои перестают заканчиваться добиванием,
-      // упираются в предел и решаются по проценту HP (винрейт рубежей
-      // подскакивает с 85% до 100%). Замеры — в combat-scale.js.
-      damageScale: PVP_DAMAGE_SCALE,
-      // Стойкость и разгон (2026-09-12, цель владельца — PvP хотя бы 20
-      // раундов): множитель HP один на весь бой, от средней мощи бойца обеих
-      // сторон — расклад героев он не меняет, только длину. См. combat-scale.
-      hpScale: PVP_HP_SCALE * pvpResilienceMult(
-        [...team, ...enemyTeam].reduce((s, h) => s + estimateBattlerPower(h), 0) / Math.max(1, team.length + enemyTeam.length),
-      ),
-      damageRamp: PVP_DAMAGE_RAMP,
-    }));
+      // Темп арены — в simulatePvpBattle: делитель урона (только PvP — общий
+      // ломает PvE, см. combat-scale), разгон, стойкость по мощи и подбор
+      // запаса HP под коридор 25–30 раундов (2026-09-13, требование владельца).
+    }), simulateBattle);
     const pvpBattleId = `pvp_${pvpSessionId}`;
     const won = result.winner === 'A';
+    // Ничья (обе стороны пали одновременно, например от тика) — рейтинг не
+    // трогаем ни у кого: раньше `!won` отдавал её защитнику как победу.
+    const isDraw = result.winner === 'draw';
     // Бой против «тренировочного манекена» (нет реального соперника в бракете):
     // враг — ослабленный клон самого игрока. Такой бой НЕ влияет на рейтинг арены
     // и НЕ засчитывается в PvP-лидерборд (Champions/Aphrodites) — иначе в бете
@@ -960,7 +955,7 @@ function registerBattleRoutes(app, deps) {
       awardAllianceActivity?.(user, 'pvp_win');
       if (!isBot) bumpModeWin(user, 'pvp'); // Champions/Aphrodites — только реальные PvP-победы
       recordTokenEvent(user, 'pvp_win', pvpBattleId);
-    } else user.losses = (user.losses || 0) + 1;
+    } else if (!isDraw) user.losses = (user.losses || 0) + 1;
 
     // Поражение не даёт наград (1.3.3) — только победа.
     //
@@ -1001,8 +996,8 @@ function registerBattleRoutes(app, deps) {
     // считалась от устаревших чисел). Сессия — только фолбэк.
     const userRatingAtStart = user.arenaRating ?? sessionResult.session.userRating ?? 1000;
     const oppRatingAtStart = oppUser?.arenaRating ?? sessionResult.session.opponentRating ?? userRatingAtStart;
-    // Манекен не меняет рейтинг/сезонные очки/seasonPvpWins — no-op outcome.
-    const pvpOutcome = isBot ? {
+    // Манекен и ничья не меняют рейтинг/сезонные очки/seasonPvpWins — no-op outcome.
+    const pvpOutcome = (isBot || isDraw) ? {
       ratingBefore: userRatingAtStart,
       ratingAfter: user.arenaRating ?? userRatingAtStart,
       ratingDelta: 0,
@@ -1013,7 +1008,8 @@ function registerBattleRoutes(app, deps) {
       tierAfter: null,
       tierPromoted: false,
       opponentRating: oppRatingAtStart,
-      bot: true,
+      bot: isBot,
+      ...(isDraw ? { draw: true } : {}),
     } : applyPvpSeasonOutcome(user, {
       won,
       opponentId,
@@ -1022,7 +1018,7 @@ function registerBattleRoutes(app, deps) {
     });
 
     let oppOutcome = null;
-    if (oppUser) {
+    if (oppUser && !isDraw) {
       oppOutcome = applyPvpSeasonOutcome(oppUser, {
         won: !won,
         opponentId: userId,

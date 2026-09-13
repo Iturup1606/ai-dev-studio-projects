@@ -47,10 +47,15 @@ const CC_DR_RESET_ROUNDS = 3;
 /** Потолок пропуска хода от одного наложения стана/заморозки (2.1.x). */
 const CC_SKIP_MAX_TURNS = 2;
 
+// Счётчик затухания у пропуска хода ОБЩИЙ для стана, заморозки и сна (аудит
+// 13.09): отдельный на тип давал цепочку «стан → заморозка → стан» полной
+// длительностью, как будто контроля до этого не было. Безмолвие — своё.
+const ccDrKey = (statusType) => (CC_SKIP_TURN.has(statusType) ? 'skip' : statusType);
+
 /** Во сколько раз короче будет следующий контроль этого типа по этой цели. */
 function ccDiminishFactor(target, statusType, currentRound) {
   if (!CC_DR_TYPES.has(statusType)) return 1;
-  const dr = target.ccDr && target.ccDr[statusType];
+  const dr = target.ccDr && target.ccDr[ccDrKey(statusType)];
   if (!dr) return 1;
   if (currentRound - dr.lastRound > CC_DR_RESET_ROUNDS) return 1;  // остыл
   return CC_DR_STEPS[dr.count] ?? 0;                               // 0 = иммунитет
@@ -64,9 +69,10 @@ function noteCcApplied(target, statusType, currentRound, duration = 0) {
   if (!CC_DR_TYPES.has(statusType)) return;
   if (!target.ccDr) target.ccDr = {};
   const endsRound = currentRound + Math.max(0, Number(duration) || 0);
-  const dr = target.ccDr[statusType];
+  const key = ccDrKey(statusType);
+  const dr = target.ccDr[key];
   if (!dr || currentRound - dr.lastRound > CC_DR_RESET_ROUNDS) {
-    target.ccDr[statusType] = { count: 1, lastRound: endsRound };
+    target.ccDr[key] = { count: 1, lastRound: endsRound };
     return;
   }
   dr.count = Math.min(CC_DR_STEPS.length, dr.count + 1);
@@ -84,6 +90,8 @@ function noteCcApplied(target, statusType, currentRound, duration = 0) {
  */
 const DOT_STACK_TYPES = new Set(['dot', 'burn', 'poison', 'bleed']);
 const DOT_MAX_STACKS = 3;
+/** Баффы, которые герой вешает своим без кастера (applyUtilityBuffEffects). */
+const SELF_BUFF_TYPES = new Set(['buff', 'buff_crit', 'shield', 'regen', 'evasion', 'haste', 'fortify', 'thorns', 'vamp']);
 /**
  * РОЛЬ ИНТЕЛЛЕКТА (2.0.11).
  *
@@ -135,7 +143,9 @@ function intCcResist(fighter) {
 /** Статусы, которые интеллект помогает стряхнуть (только вражеские). */
 const INT_RESISTABLE = new Set(['stun', 'freeze', 'silence', 'slow', 'blind', 'curse', 'sleep']);
 
-function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null, skill = null) {
+// Ядро наложения статуса; снаружи его зовут через applyStatusToTarget (ниже),
+// которая дописывает поля «вложений без стен» (щит-запас, DoT от удара кастера).
+function applyStatusCore(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null, skill = null) {
   // Возвращает ФАКТИЧЕСКУЮ длительность наложенного статуса (число ходов; для
   // stun/freeze — итоговый remainingSkips), либо 0 при отказе (иммунитет,
   // затухание контроля до нуля, нулевая длительность). Число ≥1 истинно, 0 —
@@ -168,15 +178,31 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
   const rawDuration = Math.max(1, Math.round(duration * dr * (1 - resist)));
   const normalizedDuration = CC_SKIP_TURN.has(statusType) ? Math.min(CC_SKIP_MAX_TURNS, rawDuration) : rawDuration;
   const casterInt = caster && INT_RESISTABLE.has(statusType) ? intCcFactor(caster) : 1;
-  const clampedPower = Math.max(0.5, Math.min(2.5, (power || 1) * casterInt));
-  const newExpires = currentRound + normalizedDuration;
+  // Вложения героя игрока (2026-09-13): сила статуса НЕ обрезается на 2.5 —
+  // иначе уровни навыка 6–10 и интеллект не усиливали баффы, дебаффы и DoT, а
+  // карточка обещала рост до ×3.4. Избыток гасит кривая самого эффекта
+  // (combat-engine: softCap / единицы живучести). Монстрам и боссам — прежний
+  // срез: их уровень навыка идёт по геройской кривой, без среза PvE потяжелело бы.
+  // Бафф без кастера (applyUtilityBuffEffects) — по флагу цели, дебафф — только
+  // по флагу кастера.
+  const playerPower = caster ? !!caster.playerHero : (!!target.playerHero && SELF_BUFF_TYPES.has(statusType));
+  const rawPower = (power || 1) * casterInt;
+  const clampedPower = playerPower ? Math.max(0.5, rawPower) : Math.max(0.5, Math.min(2.5, rawPower));
+  // Срок — на раунд позже (аудит 13.09): истечение идёт в НАЧАЛЕ раунда, до
+  // ходов, и статус «на N ходов» жил N−1 — ожог на 2 тикал раз, бафф на 2
+  // покрывал один удар. Пропуск хода (стан/заморозка/сон) считает пропуски
+  // remainingSkips и длится ровно N — ему поправка не нужна.
+  const newExpires = currentRound + normalizedDuration + (CC_SKIP_TURN.has(statusType) ? 0 : 1);
   if (!target.statuses) target.statuses = [];
   const existing = target.statuses.find((s) => s.type === statusType);
   // Повторный стан/заморозка по уже запертой цели не продлевает блок (пункт 3
   // плана после аудита навыков): два станящих навыка подряд держали героя по
   // 4 хода вместо 2, и 13% станов в PvP ложились на уже оглушённых. Пока цель
   // пропускает ходы, новое наложение ничего не делает и не копит затухание.
-  if (existing && CC_SKIP_TURN.has(statusType) && (existing.remainingSkips || 0) > 0) return 0;
+  // Аудит 13.09: отказ был только для ТОГО ЖЕ типа — стан + заморозка от разных
+  // героев давали 3–4 пропуска подряд в обход CC_SKIP_MAX_TURNS. Теперь любой
+  // пропуск хода не ложится поверх другого.
+  if (CC_SKIP_TURN.has(statusType) && isSkipControlled(target)) return 0;
   if (existing) {
     if (DOT_STACK_TYPES.has(statusType)) {
       // Урон по времени копится стаками, а не перезаписывается. Сила растёт
@@ -185,7 +211,10 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
       const prevStacks = existing.stacks || 1;
       if (prevStacks < DOT_MAX_STACKS) {
         existing.stacks = prevStacks + 1;
-        existing.power = Math.min(2.5 * DOT_MAX_STACKS, (existing.power || 1) + clampedPower);
+        // Стак героя игрока — без потолка силы (три стака остаются механикой).
+        existing.power = playerPower
+          ? (existing.power || 1) + clampedPower
+          : Math.min(2.5 * DOT_MAX_STACKS, (existing.power || 1) + clampedPower);
       } else {
         existing.power = Math.max(existing.power || 1, clampedPower);
       }
@@ -227,6 +256,54 @@ function applyStatusToTarget(target, statusType, duration, currentRound, power =
   return normalizedDuration;
 }
 
+/**
+ * ЩИТ — ЗАПАС HP (2026-09-13, «навык защищает по полной»). Процентный щит тонул
+ * в общем бюджете защиты: с 3-го по 10-й уровень он снимал те же 1.0–1.4% HP
+ * за удар. Как в жанре (Summoners War — 15% HP, Epic Seven — барьер 20% HP),
+ * щит героя игрока — запас: 10% HP носителя за единицу силы (1-й уровень
+ * ×1.4 → 14%, 10-й ×3.4 → 34%), поглощает урон целиком, пока не кончится.
+ * Замер коридоров башни (эталонный отряд 10 уровня): при 0.035 запас 5–12%
+ * HP съедался первым же ударом босса, F20/F30 падали до 40%; при 0.10 —
+ * 62.5% / 63.8%, как со старым процентным щитом.
+ */
+const SHIELD_POOL_PER_POWER = 0.10;
+
+/** Удар кастера без множителей — основа урона по времени героя игрока. */
+function dotBaseOf(caster) {
+  const s = caster?.stats || {};
+  const role = String(caster?.role || '').toLowerCase();
+  const usesInt = role === 'mage' || role === 'support';
+  const primary = usesInt ? (s.int || 0) : (s.str || 0);
+  const secondary = usesInt ? (s.str || 0) : (s.int || 0);
+  return Math.max(0, (primary * 1.8 + secondary * 1.1) * (Number(caster?.damageMult) || 1));
+}
+
+/**
+ * Наложение статуса + поля «вложений без стен» для героев игрока:
+ *  • playerSrc — статус наложил герой игрока (анти-хил/иссушение идут плавным
+ *    полом, а не упираются — antiHealFactor);
+ *  • absorbHp — запас щита (combat-engine поглощает им урон);
+ *  • dotBase — урон по времени считается от удара кастера, а не от HP цели:
+ *    растёт с вложениями и не платит премию за толщину врага.
+ * Монстры и боссы полей не получают — их статусы работают как прежде.
+ */
+function applyStatusToTarget(target, statusType, duration, currentRound, power = 1, tickCap = null, caster = null, skill = null) {
+  const applied = applyStatusCore(target, statusType, duration, currentRound, power, tickCap, caster, skill);
+  if (!applied) return applied;
+  const s = (target.statuses || []).find((x) => x.type === statusType);
+  if (!s) return applied;
+  const playerSrc = caster ? !!caster.playerHero : (!!target.playerHero && SELF_BUFF_TYPES.has(statusType));
+  if (playerSrc) s.playerSrc = true;
+  if (statusType === 'shield' && target.playerHero) {
+    const pool = Math.round(SHIELD_POOL_PER_POWER * (s.power || 1) * (Number(target.maxHp) || 0));
+    s.absorbHp = Math.max(s.absorbHp || 0, pool);
+  }
+  if (DOT_STACK_TYPES.has(statusType) && caster?.playerHero) {
+    s.dotBase = Math.max(s.dotBase || 0, dotBaseOf(caster));
+  }
+  return applied;
+}
+
 function statusPower(fighter, type, currentRound) {
   const active = (fighter.statuses || []).filter((s) => s.type === type && s.expiresRound > currentRound);
   if (!active.length) return 0;
@@ -256,14 +333,26 @@ function supportHealFactor(fighter, allies) {
  * с ростом силы статуса (уровень навыка) режется сильнее. Пол 0.15: лечение
  * не обнуляется полностью даже на максимальной силе.
  */
+// Множитель лечения под одним анти-хилом. Статус героя игрока (playerSrc,
+// 2026-09-13) идёт плавным полом: ниже порога лечение стремится к нулю, но
+// не упирается, — иначе уровни 3–10 иссушения не давали ничего (100% лечения
+// цели лежало на полу 0.10 уже с 3-го уровня). Монстрам — прежний жёсткий пол.
+function healCutOf(fighter, type, currentRound, perPower, floor) {
+  const active = (fighter.statuses || []).filter((s) => s.type === type && s.expiresRound > currentRound);
+  if (!active.length) return 1;
+  const s = active.reduce((m, x) => ((x.power || 1) > (m.power || 1) ? x : m), active[0]);
+  const raw = 1 - perPower * (s.power || 1);
+  if (!s.playerSrc) return Math.max(floor, raw);
+  return raw >= floor ? raw : (floor * floor) / (2 * floor - raw);
+}
+
 function antiHealFactor(fighter, currentRound) {
-  const pow = statusPower(fighter, 'anti_heal', currentRound);
-  const factor = pow <= 0 ? 1 : Math.max(0.15, 1 - 0.55 * pow);
-  // wither (battle-arena): цель получает меньше исцеления (−60% за единицу
-  // силы статуса). Берётся худший из двух анти-хилов.
-  const witherPow = statusPower(fighter, 'wither', currentRound);
-  if (witherPow <= 0) return factor;
-  return Math.min(factor, Math.max(0.1, 1 - 0.6 * witherPow));
+  // anti_heal: −55% за единицу силы; wither (battle-arena): −60%. Берётся
+  // худший из двух.
+  return Math.min(
+    healCutOf(fighter, 'anti_heal', currentRound, 0.55, 0.15),
+    healCutOf(fighter, 'wither', currentRound, 0.6, 0.1),
+  );
 }
 
 module.exports = {

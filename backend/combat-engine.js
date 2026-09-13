@@ -37,6 +37,7 @@ const {
   CC_DURATION_CAP,
   ccDurationTurns,
   MIN_SKILL_COOLDOWN,
+  deadPerkEffectMult,
 } = require('./combat/skill-levels');
 // Роли, контры и состав отряда — отдельный модуль.
 const {
@@ -78,6 +79,9 @@ const {
   RARITY_CRIT_MULT,
   baseCritMultiplier,
   accCritDamageBonus,
+  softCap,
+  softFloor,
+  softBudget,
 } = require('./combat/crit-defense');
 // Статусы: наложение и истечение, затухание контроля, стаки DoT, влияние интеллекта на контроль и лечение. — отдельный модуль.
 const {
@@ -254,12 +258,12 @@ const MAX_ROUNDS_HARD_CAP = 50;
 // бой за 19.6 раунда (это и есть цель владельца), а голый отряд — за 28.1, и
 // при прежнем пределе почти треть таких боёв не доводилась до добивания.
 const ELIMINATION_MAX_ROUNDS = 44;
-// PvP без предела раундов (решение владельца 2026-09-12: «убери лимит раундов,
-// он не нужен»): бой идёт до гибели стороны, итога «по доле HP» нет. Конец
-// гарантирует нарастание с SUDDEN_DEATH_FROM_ROUND — урон +12% за раунд без
-// потолка, лечение затухает до нуля, кап удара растёт. Это число — только
-// страховка сервера от зависания, живой бой до него не доходит.
-const PVP_SAFETY_MAX_ROUNDS = 300;
+// PvP — до 50 раундов и без ничьих (решение владельца 2026-09-13: «ничьи не
+// должно быть, бьётся до 50 раундов»; 12.09 предел снимали совсем — страховка
+// 300). Бой добивает нарастание с SUDDEN_DEATH_FROM_ROUND — урон +12% за раунд,
+// лечение затухает до нуля, кап удара растёт; редкий бой, доживший до 50-го,
+// решается долей HP → нанесённым уроном → жребием по сиду (итог боя ниже).
+const PVP_MAX_ROUNDS = 50;
 // Раунд, с которого начинается sudden death. Та же точка, что была при
 // пределе 24 (maxRounds − 4 = 20): темп обычных боёв не меняется.
 // Точка добивания сдвинута вместе с пределом (та же дистанция в 10 раундов до
@@ -267,6 +271,13 @@ const PVP_SAFETY_MAX_ROUNDS = 300;
 // там, где бой и так шёл нормально.
 const SUDDEN_DEATH_FROM_ROUND = 34;
 /** Per-hit damage caps as fraction of target maxHp (kind → pct). */
+// PvE (2026-09-13, «ульта успевает в любом бою»): бои башни и подземелья идут
+// 1–6 раундов, и ульта с 4-го раунда почти не выходила (25–99% навыков без
+// каста). Героям игрока в PvE — стартовая ярость в половину цены ульты и ульта
+// со 2-го раунда. Арена и монстры — прежние правила.
+const SKILLS_FROM_ROUND_PVE_ULT = 2;
+const PVE_START_RAGE_SHARE = 0.5;
+
 const HIT_CAP_PCT = {
   ultimate: 0.80,
   power: 0.60,
@@ -321,7 +332,7 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
   const budgetMode = explicitMaxRounds != null;
   const maxRounds = budgetMode
     ? Math.max(1, Math.min(MAX_ROUNDS_HARD_CAP, explicitMaxRounds))
-    : (options.pvp ? PVP_SAFETY_MAX_ROUNDS : ELIMINATION_MAX_ROUNDS);
+    : (options.pvp ? PVP_MAX_ROUNDS : ELIMINATION_MAX_ROUNDS);
   const suddenDeathFrom = budgetMode
     ? Math.max(1, maxRounds - 4)
     : SUDDEN_DEATH_FROM_ROUND;
@@ -379,19 +390,32 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     skills: h.skills || [],
     level: h.level || 1,
     cds: { 1: 0, 2: 0, 3: 0, 4: 0 },
-    rage: 0,
+    // Стартовая ярость героя игрока в PvE — половина цены ульты (2026-09-13):
+    // вместе с ультой со 2-го раунда она успевает и в коротком бою.
+    rage: (!options.pvp && h.playerHero) ? Math.round(PVE_START_RAGE_SHARE * ultRageThreshold(h)) : 0,
     statuses: Array.isArray(h.statuses)
       ? h.statuses
         .filter((s) => s && s.type)
         .map((s) => ({
           type: s.type,
           expiresRound: Number.isFinite(s.expiresRound) ? s.expiresRound : 99,
-          power: Math.max(0.5, Math.min(2.5, s.power || 1)),
+          // Сила уже ограничена при наложении (applyStatusToTarget: монстрам —
+          // 2.5, героям игрока — без среза, 2026-09-13). Второй срез здесь резал
+          // стак DoT (до 3 наложений) до одного при пересборке снапшота.
+          power: Math.max(0.5, s.power || 1),
           // Остаток пропусков контроля переживает пересборку (useCurrentHp-
           // снапшоты): иначе оглушённый в снапшоте боец «оттаивал» мгновенно.
           remainingSkips: Number.isFinite(s.remainingSkips) ? s.remainingSkips : undefined,
           // Кап DoT-тика переживает пересборку статуса (useCurrentHp-снапшоты).
           tickCap: Number.isFinite(s.tickCap) ? s.tickCap : undefined,
+          // Поля «вложений без стен» (2026-09-13) тоже переживают пересборку:
+          // запас щита, основа DoT от удара кастера, пометка «наложил герой
+          // игрока». И число стаков DoT — без него три стака становились одним,
+          // и стакать можно было сверх DOT_MAX_STACKS.
+          absorbHp: Number.isFinite(s.absorbHp) ? s.absorbHp : undefined,
+          dotBase: Number.isFinite(s.dotBase) ? s.dotBase : undefined,
+          playerSrc: s.playerSrc ? true : undefined,
+          stacks: Number.isFinite(s.stacks) ? s.stacks : undefined,
         }))
       : [],
     cheatDeathUsed: false,
@@ -622,13 +646,17 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // (RAID ±25/50%); прежние +11% не окупали ход служебного навыка (2026-09-13).
     const buffMult = buffPow > 0 ? 1 + buffPow * 0.18 : 1;
     const slowAtk = statusPower(attacker, 'slow', round);
-    const slowDmgMult = slowAtk > 0 ? Math.max(0.7, 1 - 0.1 * slowAtk) : 1;
+    // Потолки 0.35 / полы 0.7 заменены плавными кривыми (2026-09-13, «вложения
+    // без стен»): до прежнего порога значение то же, дальше растёт медленнее, но
+    // не упирается. Сила статусов монстров ≤ 2.5 до порогов не доходит — PvE
+    // эти кривые не сдвигают; растёт только сила навыков героев 6–10 уровня.
+    const slowDmgMult = slowAtk > 0 ? softFloor(1 - 0.1 * slowAtk, 0.7) : 1;
     const markPow = statusPower(target, 'mark', round);
-    const markMult = markPow > 0 ? 1 + Math.min(0.35, 0.12 * markPow) : 1;
-    // Проклятие (2026-09-13) — проклятый БЬЁТ слабее (−14%×сила, до −35%), а не
+    const markMult = markPow > 0 ? 1 + softCap(0.12 * markPow, 0.35) : 1;
+    // Проклятие (2026-09-13) — проклятый БЬЁТ слабее (−14%×сила), а не
     // получает больше урона: иначе оно повторяло уязвимость и метку один в один.
     const cursePow = statusPower(attacker, 'curse', round);
-    const curseMult = cursePow > 0 ? 1 - Math.min(0.35, 0.14 * cursePow) : 1;
+    const curseMult = cursePow > 0 ? softFloor(1 - 0.14 * cursePow, 0.65) : 1;
     // ── Пассивки battle-arena: усиление урона атакующего (донор applyHit) ──
     // Мультипликативно с остальными множителями, ДО бюджета митигации и капа
     // удара. Пороги HP проверяются на момент удара, статусы — активные.
@@ -751,18 +779,48 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // fortify (battle-arena): носитель получает МЕНЬШЕ урона — идёт в общий
     // бюджет митигации с капом 0.80 (как щит, тоже эффект навыка).
     // expose — анти-fortify: цель получает БОЛЬШЕ урона (уходит в минус пула).
-    const fortifyMit = Math.min(0.30, 0.10 * statusPower(target, 'fortify', round));
-    const exposeAmp = Math.min(0.40, 0.14 * statusPower(target, 'expose', round));
-    // pierce: удар навыком игнорирует весь пул митигации (absorb+щит+defPct);
-    // контры и HIT_CAP при этом работают как обычно.
-    const mitigation = skillBehavior.pierce
-      ? 0
-      : Math.max(-0.30, Math.min(0.80, absorb + shieldAbsorb + defPct + passiveDef + statDef + fortifyMit - exposeAmp));
-    // Отрицательная митигация — тоже рабочее значение: expose против цели без
-    // защитных источников УСИЛИВАЕТ урон на exposeAmp (нижний кап −0.30, как и
-    // кап самого exposeAmp при наложении). Раньше усиление отбрасывалось
-    // проверкой `> 0`, и expose-навыки против «голой» цели не делали ничего.
-    if (mitigation !== 0) dmg = Math.max(1, Math.round(dmg * (1 - mitigation)));
+    const fortifyPow = statusPower(target, 'fortify', round);
+    const exposePow = statusPower(target, 'expose', round);
+    const fortifyMit = Math.min(0.30, 0.10 * fortifyPow);
+    // Уязвимость на монстре от удара героя игрока — «колено» на 0.40, а не
+    // потолок (2026-09-13: на 10-м уровне 100% наложений упирались в 0.40).
+    const exposeAmp = attacker.playerHero ? softCap(0.14 * exposePow, 0.40) : Math.min(0.40, 0.14 * exposePow);
+    if (target.playerHero) {
+      // ГЕРОЙ ИГРОКА (2026-09-13, «вложения без стен», combat/crit-defense.js).
+      // Источники защиты складываются долями, как раньше, но без стен: стат
+      // «Защита» D/(D+A) без потолков 0.50/0.70, щит и fortify — «колено» на
+      // прежних 35% / 30%, а общий бюджет 0.80 — не обрезка, а плавный выход к
+      // 100% (softBudget): до 0.80 всё как было, выше каждое вложение
+      // добавляет, но снятый урон никогда не доходит до 100%. Замер до правки:
+      // у тяжёлого отряда 89–92% ударов упирались в бюджет. Первый вариант —
+      // единицы живучести 1/(1+Σ r/(1−r)) — замер A/B отверг: он ослаблял
+      // защиту героев на всех тирах (урон по ним ×1.2–1.8), даже там, где
+      // бюджет не упирался; просели лекари и танки, fresh на F10 99 → 96%.
+      // Уязвимость — отдельный множитель (1 + 0.14×сила), без потолка 0.40.
+      // Против «бессмертного танка» защита гаснет в sudden death так же, как
+      // лечение (sdHealScale): бой обязан кончиться добиванием.
+      // pierce по-прежнему игнорирует всю защиту.
+      if (!skillBehavior.pierce) {
+        const statDefRaw = noDefensePct ? 0 : statDefenseMitigation(target, attacker, isPvp, true);
+        // Щита в сумме нет: у героя игрока он — запас HP (поглощение ниже,
+        // перед вычитанием урона), а не процент в бюджете.
+        const sum = absorb + defPct + passiveDef + statDefRaw
+          + softCap(0.10 * fortifyPow, 0.30);
+        const mitigation = softBudget(sum) * sdHealScale();
+        dmg = Math.max(1, Math.round(dmg * (1 - mitigation) * (1 + 0.14 * exposePow)));
+      }
+    } else {
+      // pierce: удар навыком игнорирует весь пул митигации (absorb+щит+defPct);
+      // контры и HIT_CAP при этом работают как обычно.
+      const mitigation = skillBehavior.pierce
+        ? 0
+        : Math.max(-0.30, Math.min(0.80, absorb + shieldAbsorb + defPct + passiveDef + statDef + fortifyMit - exposeAmp));
+      // Отрицательная митигация — тоже рабочее значение: expose против цели без
+      // защитных источников УСИЛИВАЕТ урон на exposeAmp (нижний кап −0.30, как и
+      // кап самого exposeAmp при наложении). Раньше усиление отбрасывалось
+      // проверкой `> 0`, и expose-навыки против «голой» цели не делали ничего.
+      if (mitigation !== 0) dmg = Math.max(1, Math.round(dmg * (1 - mitigation)));
+    }
     // Пассивки battle-arena защитника и защитные ауры — мультипликативно ПОСЛЕ
     // бюджета митигации, как в доноре (там — после def и до щита). Осознанное
     // решение при переносе: итоговый пол урона при полном стеке (кап пула 0.80
@@ -803,7 +861,26 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // «вечную» раскладку против сильного лечения. В бюджетном режиме — как было.
     const maxHitPct = sdHitCapPct(HIT_CAP_PCT[kind] ?? HIT_CAP_PCT.default);
     const maxHit = Math.max(1, Math.round(target.maxHp * maxHitPct));
-    dmg = Math.min(dmg, maxHit);
+    // Удар героя игрока (2026-09-13): вместо обрезки — «колено». До потолка удар
+    // идёт целиком, сверх — на 35%: крит, уровень навыка и урон по боссу работают
+    // и выше порога (замер до правки: в башне навыки теряли на потолке до 84%
+    // урона, сила и крит-урон на рубежах давали +0…0.4%). Удары монстров —
+    // прежний жёсткий потолок: это сложность PvE.
+    dmg = attacker.playerHero ? Math.round(softCap(dmg, maxHit)) : Math.min(dmg, maxHit);
+
+    // Щит героя игрока — запас HP (2026-09-13, combat/statuses.js
+    // SHIELD_POOL_PER_POWER): поглощает урон целиком, пока не кончится;
+    // исчерпанный щит снимается. Процентного щита у героя игрока больше нет —
+    // он тонул в бюджете защиты и не рос с 3-го по 10-й уровень.
+    if (target.playerHero && dmg > 0) {
+      const sh = (target.statuses || []).find((s) => s.type === 'shield' && s.expiresRound > round && s.absorbHp > 0);
+      if (sh) {
+        const absorbed = Math.min(sh.absorbHp, dmg);
+        sh.absorbHp -= absorbed;
+        dmg -= absorbed;
+        if (sh.absorbHp <= 0) sh.expiresRound = round;
+      }
+    }
 
     const wouldDie = target.curHp - dmg <= 0;
     const alliesOfTarget = sideTeam(target);
@@ -888,7 +965,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       const antiHealMult = antiHealFactor(attacker, round);
       // sdHealScale: в бою на уничтожение вампиризм затухает в sudden death,
       // иначе самолечение могло бесконечно перекрывать урон.
-      const heal = Math.round(dmg * Math.min(0.45, lifestealPct) * antiHealMult * sdHealScale());
+      // Герой игрока (2026-09-13): «колено» на 0.45 вместо стены — навык,
+      // пассивка и печать складываются, избыток работает на 35%.
+      const lifestealEff = attacker.playerHero ? softCap(lifestealPct, 0.45) : Math.min(0.45, lifestealPct);
+      const heal = Math.round(dmg * lifestealEff * antiHealMult * sdHealScale());
       if (heal > 0) {
         attacker.curHp = Math.min(attacker.maxHp, attacker.curHp + heal);
         lifestealHeal = heal;
@@ -971,7 +1051,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       + passiveNum(target.passiveId, 'thorns', 'pct');
     let thornsDamage = 0;
     if (thornsPct > 0 && dmg > 0 && attacker.curHp > 0) {
-      const reflect = Math.max(1, Math.round(dmg * Math.min(0.35, thornsPct)));
+      // Шипы героя игрока (2026-09-13): «колено» на 0.35 вместо стены.
+      const thornsEff = target.playerHero ? softCap(thornsPct, 0.35) : Math.min(0.35, thornsPct);
+      const reflect = Math.max(1, Math.round(dmg * thornsEff));
       // Отражение не обходит защиту от смерти: Void Clock и cheat-death
       // атакующего срабатывают так же, как от прямого удара или DoT-тика.
       if (attacker.curHp - reflect <= 0) {
@@ -1395,46 +1477,50 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // (яд ≠ ожог), а не всегда 🔥.
       let dotType = null;
       let dotTop = 0;
-      if (burnPow > 0) {
-        // 2026-09-13: урон по времени поднят до жанра (яд RAID 2.5–5%/ход).
-        const raw = Math.max(6, Math.round(f.maxHp * 0.03 * burnPow * pctHpEffectScale));
-        const cap = dotTickCapOf('burn');
-        const d = Math.min(cap, raw);
+      // DoT героя игрока (2026-09-13, «вложения без стен»): статус несёт dotBase —
+      // удар кастера (combat/statuses.js). Тик считается от него, а не от HP
+      // цели: растёт с вложениями и уровнем навыка, толщина врага премии не даёт,
+      // поэтому общий потолок 4.5% HP к нему не применяется (в PvE он резал
+      // 46–100% тиков, уровни DoT с 3-го были мёртвыми). Масштаб — как у прямого
+      // удара: делитель урона арены и разгон. Коэффициенты — доля удара кастера
+      // за тик на единицу силы статуса.
+      const DOT_DMG_COEF = { burn: 0.10, poison: 0.10, dot: 0.04, bleed: 0.085 };
+      const dmgTickScale = (Number(options.damageScale) > 0 ? Number(options.damageScale) : DAMAGE_SCALE) * damageRampAt(round);
+      const dotBaseFor = (type) => (f.statuses || []).reduce(
+        (m, s) => (s.type === type && s.expiresRound > round && s.dotBase > 0 ? Math.max(m, s.dotBase) : m), 0);
+      let pctDelta = 0;   // тики от HP цели — под общим потолком ниже
+      let dmgDelta = 0;   // тики от удара кастера — без потолка
+      const tickOf = (type, pow, pctOfHp, minTick) => {
+        if (!(pow > 0)) return;
         dotTicksTotal += 1;
+        const raw = Math.max(minTick, Math.round(f.maxHp * pctOfHp * pow * pctHpEffectScale));
+        const cap = dotTickCapOf(type);
+        const pctTick = Math.min(cap, raw);
+        // DoT героя игрока — большее из двух: прежний тик от HP цели (под общим
+        // потолком ниже) или тик от удара кастера (мимо потолка). Так он не
+        // слабее прежнего — замер: эталонный отряд 10 уровня добивал босса F10
+        // именно %HP-тиком, и чистый «от удара» ронял F10 с 85% до 1%, — а
+        // сверх него растёт с вложениями без стены.
+        const base = dotBaseFor(type);
+        const dmgTick = base > 0 ? Math.max(1, Math.round(base * DOT_DMG_COEF[type] * pow * dmgTickScale)) : 0;
+        if (dmgTick > pctTick) {
+          dmgDelta -= dmgTick;
+          if (dmgTick > dotTop) { dotTop = dmgTick; dotType = type; }
+          return;
+        }
         if (cap < raw) dotTicksCapped += 1;
-        delta -= d;
-        if (d > dotTop) { dotTop = d; dotType = 'burn'; }
-      }
-      if (poisonPow > 0) {
-        const raw = Math.max(8, Math.round(f.maxHp * 0.03 * poisonPow * pctHpEffectScale));
-        const cap = dotTickCapOf('poison');
-        const d = Math.min(cap, raw);
-        dotTicksTotal += 1;
-        if (cap < raw) dotTicksCapped += 1;
-        delta -= d;
-        if (d > dotTop) { dotTop = d; dotType = 'poison'; }
-      }
+        pctDelta -= pctTick;
+        if (pctTick > dotTop) { dotTop = pctTick; dotType = type; }
+      };
+      // 2026-09-13: урон по времени поднят до жанра (яд RAID 2.5–5%/ход).
+      tickOf('burn', burnPow, 0.03, 6);
+      tickOf('poison', poisonPow, 0.03, 8);
       // Generic DoT (FX status "dot") ticks like a light burn
-      if (dotPow > 0) {
-        const raw = Math.max(6, Math.round(f.maxHp * 0.012 * dotPow * pctHpEffectScale));
-        const cap = dotTickCapOf('dot');
-        const d = Math.min(cap, raw);
-        dotTicksTotal += 1;
-        if (cap < raw) dotTicksCapped += 1;
-        delta -= d;
-        if (d > dotTop) { dotTop = d; dotType = 'dot'; }
-      }
+      tickOf('dot', dotPow, 0.012, 6);
       // bleed (battle-arena): кровотечение — DoT со своей иконкой (🩸), тикает
       // между ожогом и ядом и стакается так же.
-      if (bleedPow > 0) {
-        const raw = Math.max(7, Math.round(f.maxHp * 0.025 * bleedPow * pctHpEffectScale));
-        const cap = dotTickCapOf('bleed');
-        const d = Math.min(cap, raw);
-        dotTicksTotal += 1;
-        if (cap < raw) dotTicksCapped += 1;
-        delta -= d;
-        if (d > dotTop) { dotTop = d; dotType = 'bleed'; }
-      }
+      tickOf('bleed', bleedPow, 0.025, 7);
+      delta += pctDelta;
       // ПОТОЛОК УРОНА ПО ВРЕМЕНИ (1.9.68, вместе со стаками).
       //
       // Тик считается в процентах от максимума HP ЦЕЛИ. Со стаками сила ожога
@@ -1444,9 +1530,20 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // стаки остаются осмысленными на героях и не ломают боссов.
       const dotCap = Math.max(6, Math.round(f.maxHp * DOT_TICK_CAP_PCT * pctHpEffectScale));
       if (delta < -dotCap) {
-        if (dotTop > dotCap) dotTop = dotCap;
-        delta = -dotCap;
+        // «Колено» вместо общего потолка — только на арене (2026-09-13, «вложения
+        // без стен»): стаки, уровни навыка и второй DoT-герой работают и сверх
+        // 4.5% — на 35%. Замер до правки: на арене обрезано 100% тиков, срезано
+        // 49–55% урона по времени. В PvE потолок прежний и жёсткий для всех: тик
+        // считается от HP ЦЕЛИ, и без потолка он платит за толщину врага, а не
+        // за вложения игрока (враг 900 тыс. HP получал ~97 тыс. за тик вместо
+        // 40 тыс. — та же премия, что у боссов в 1.9.68, 2.7 млн за тик).
+        const hardCap = !options.pvp || f.isBoss || f.capDotTicks;
+        const capped = hardCap ? dotCap : Math.round(softCap(-delta, dotCap));
+        if (dotTop > capped) dotTop = capped;
+        delta = -capped;
       }
+      // Тики от удара кастера (DoT героя игрока) — после потолка, мимо него.
+      delta += dmgDelta;
       if (regenPow > 0) {
         // Бюджетный режим (боссы): прежняя формула с полом 0.25. Бой на
         // уничтожение: реген затухает до нуля вместе с остальным лечением.
@@ -1594,7 +1691,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // Пункт 2 плана после аудита навыков: навык поддержки, от которого сейчас
     // нет пользы (нечего очищать, все здоровы, щит ещё висит), ИИ не тратит.
     const isUseful = (skill) => skillWouldHelp(fighter, allies, skill, round);
-    const action = chooseAction(fighter, { skillsBlocked, round, isUseful }, rng);
+    // Ульта героя игрока в PvE — со 2-го раунда (2026-09-13): бой идёт 1–6
+    // раундов, и с 4-го она почти не выходила. Арена и монстры — прежний 4-й.
+    const ultFromRound = (!options.pvp && fighter.playerHero) ? SKILLS_FROM_ROUND_PVE_ULT : undefined;
+    const action = chooseAction(fighter, { skillsBlocked, round, isUseful, ultFromRound }, rng);
     fighter.rage = Math.min(rageCapOf(fighter), (fighter.rage || 0) + rageForAction(fighter));
     // Удары ульты, сработавшей от ярости, помечаются в логе как ульта (баннер реплея).
     fighter.ultSkillName = action.rageUlt ? (action.skill?.name || null) : null;
@@ -1729,9 +1829,15 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       if (rawHealPct <= 0 && skillHasExplicitCombatFields(skill)) {
         return;
       }
+      // Лечение героя игрока растёт тем же шагом уровня, что урон (2026-09-13,
+      // «навык защищает по полной»): «мягкий» шаг 0.05 давал за каст 11.7% HP
+      // на 1-м уровне и 17.8% на 10-м при уроне ×3.4 — качать лекаря было
+      // невыгодно. От затяжки защищает затухание лечения в sudden death.
+      // Монстрам и боссам — прежний мягкий шаг: это сложность PvE.
       const healMult = (rawHealPct > 0
         ? skillHealMultiplier(skill, healFallback)
-        : healFallback * 0.45) * skillLevelScale(skill, SKILL_STEP_SOFT) * supportHealFactor(fighter, allies) * seasonHealMult(seasonModifier);
+        : healFallback * 0.45) * skillLevelScale(skill, fighter.playerHero ? SKILL_STEP_HERO : SKILL_STEP_SOFT)
+        * deadPerkEffectMult(fighter, skill) * supportHealFactor(fighter, allies) * seasonHealMult(seasonModifier);
       // Утилити-эффекты навыка, который ВДОБАВОК лечит (2.0.11). Раньше эта
       // ветка выходила из applySupportHeal раньше вызова applyUtilityBuffEffects,
       // и всё, кроме самого лечения, пропадало: «Heals all allies and clears weak
@@ -2046,7 +2152,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     pushHit(fighter, tgt, damage, isCrit, 'attack', null, 'attack');
 
     const atkSpd = fighter.equipSpecials?.attackSpeed || 0;
-    if (atkSpd > 0 && rng() < atkSpd && tgt.curHp > 0) {
+    // fighter.curHp: шипы могли убить самого бойца его же ударом — мёртвый
+    // «Доп. удар» не наносит. Проверка после rng(), чтобы поток сида не сдвигать.
+    if (atkSpd > 0 && rng() < atkSpd && tgt.curHp > 0 && fighter.curHp > 0) {
       const live2 = enemies.filter(e => e.curHp > 0);
       if (live2.length) {
         const tgt2 = pickTarget(fighter, live2, focus, rng, round);
@@ -2070,8 +2178,11 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
         // Скорость = agi. Замедление и ускорение симметричны (±18% за единицу
         // силы статуса), каждое со своим потолком: подряд висящие баффы не
         // должны выкручивать очередь до бесконечности.
-        const agiMult = (slowPow > 0 ? Math.max(0.45, 1 - 0.18 * slowPow) : 1)
-          * (hastePow > 0 ? Math.min(1.8, 1 + 0.18 * hastePow) : 1);
+        // Кривые вместо потолков (2026-09-13, «вложения без стен»): до прежних
+        // ×0.45 / ×1.8 то же, дальше медленнее — сила статусов героев 6–10
+        // уровня не сгорает. Статусы монстров (≤ 2.5) до порогов не доходят.
+        const agiMult = (slowPow > 0 ? softFloor(1 - 0.18 * slowPow, 0.45) : 1)
+          * (hastePow > 0 ? 1 + softCap(0.18 * hastePow, 0.8) : 1);
         return { f, roll: f.stats.agi * agiMult * (0.85 + rng() * 0.3) };
       })
       .sort((x, y) => y.roll - x.roll)
@@ -2096,8 +2207,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     const pctB = maxSum(b) > 0 ? hpSum(b) / maxSum(b) : 0;
     if (pctA > pctB + 0.001) winner = 'A';
     else if (pctB > pctA + 0.001) winner = 'B';
-    else if (timedOut) {
-      // Near-equal HP%: break ties by damage dealt (regen stalemates).
+    else if (timedOut || isPvp) {
+      // Near-equal HP%: break ties by damage dealt (regen stalemates). В PvP —
+      // и при одновременной гибели обеих сторон (тик DoT), не только на пределе.
       const dmgDealt = (side) => log.reduce((s, e) => {
         if (!(e.damage > 0)) return s;
         const fromA = e.attackerSide === 'A';
@@ -2111,6 +2223,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       else if (dB > dA) winner = 'B';
     }
   }
+  // PvP без ничьих (владелец 13.09): полное равенство — жребий по сиду боя.
+  // rng() зовётся уже после боя, поток сида самого боя не сдвигает.
+  if (winner === 'draw' && isPvp) winner = rng() < 0.5 ? 'A' : 'B';
 
   const battlerPower = estimateBattlerPower;
   const serializeSide = (side) => side.map((h) => ({
@@ -2208,7 +2323,7 @@ module.exports = {
   MONSTER_WEAKNESS_BONUS,
   BOSS_BATTLE_ROUNDS,
   ELIMINATION_MAX_ROUNDS,
-  PVP_SAFETY_MAX_ROUNDS,
+  PVP_MAX_ROUNDS,
   SUDDEN_DEATH_FROM_ROUND,
   MAX_ROUNDS_HARD_CAP,
   inferRole,

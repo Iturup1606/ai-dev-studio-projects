@@ -20,8 +20,13 @@ function emptySideCombatStats() {
 
 function buildCombatReport(result) {
   const log = result.log || [];
+  // Сторону берём из события (attackerSide/targetSide пишет движок). По имени —
+  // только для старых логов без этих полей: при одном и том же герое у обеих
+  // сторон (PvP, 17% пар) весь урон уходил стороне A, а врагу — ноль.
   const aNames = new Set((result.teamAResult || []).map((h) => h.name));
-  const sideOf = (name) => (aNames.has(name) ? 'A' : 'B');
+  const byName = (name) => (aNames.has(name) ? 'A' : 'B');
+  const atkSideOf = (e) => (e.attackerSide === 'A' || e.attackerSide === 'B' ? e.attackerSide : byName(e.attacker));
+  const tgtSideOf = (e) => (e.targetSide === 'A' || e.targetSide === 'B' ? e.targetSide : byName(e.target));
 
   const sides = { A: emptySideCombatStats(), B: emptySideCombatStats() };
   const byActionType = {};
@@ -32,18 +37,18 @@ function buildCombatReport(result) {
     // Додж-запись несёт actionType исходной атаки (фронт показывает «через ульту/площадь»),
     // поэтому считаем уклонения по kind, а не по actionType.
     if (e.kind === 'dodge') {
-      sides[sideOf(e.target)].dodges += 1;
+      sides[tgtSideOf(e)].dodges += 1;
       return;
     }
     if (e.actionType === 'status_tick') {
-      const tgtSide = sideOf(e.target);
+      const tgtSide = tgtSideOf(e);
       if (e.damage > 0) sides[tgtSide].dotDamage += e.damage;
       else if (e.damage < 0) sides[tgtSide].healing += -e.damage;
       sides[tgtSide].statusTicks += 1;
       return;
     }
 
-    const atkSide = sideOf(e.attacker);
+    const atkSide = atkSideOf(e);
     const tgtSide = atkSide === 'A' ? 'B' : 'A';
     if (e.damage > 0) {
       sides[atkSide].directDamage += e.damage;
