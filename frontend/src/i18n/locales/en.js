@@ -3597,7 +3597,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_lunara: {
       1: { name: "Moonbeam", desc: "The moonbeam clings to one enemy and slows them." },
       2: { name: "Moondew", desc: "Moon dew heals the whole squad and leaves it regenerating." },
-      3: { name: "Lunar Eclipse", desc: "The eclipse bathes every enemy in cold fire that burns them." },
+      3: { name: "Lunar Eclipse", desc: "The eclipse bathes every enemy in cold fire and stuns them." },
       4: { name: "Luminance", desc: "Her radiance strengthens the whole squad's blows; she and the squad commander gain health." },
       passive: { name: "Luminance", desc: "Her radiance strengthens the whole squad's blows; she and the squad commander gain health." },
     },
@@ -3625,12 +3625,12 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_voidreaper: {
       1: { name: "Void Cleave", desc: "The void cleave leaves a bleeding wound that will not close." },
       2: { name: "Void Veil", desc: "The void veils the reaper: attack and evasion up — for the whole squad if he is squad commander." },
-      3: { name: "Annihilation", desc: "Annihilation tears through every enemy and leaves them bleeding." },
+      3: { name: "Annihilation", desc: "Annihilation tears through every enemy and stuns them." },
       4: { name: "Death Mark", desc: "The death mark guides his blade to more crits; as squad commander, the whole squad hits harder." },
       passive: { name: "Death Mark", desc: "The death mark guides his blade to more crits; as squad commander, the whole squad hits harder." },
     },
     ba_starweaver: {
-      1: { name: "Arcane Bolt", desc: "The discharge brands one enemy with a star curse." },
+      1: { name: "Arcane Bolt", desc: "The discharge strikes one enemy and stuns them." },
       2: { name: "Astral Empower", desc: "Constellations empower the whole squad: blows land heavier for a while." },
       3: { name: "Starfall Grace", desc: "The starfall heals the whole squad and shields it." },
       4: { name: "Star Blessing", desc: "Starlight grants the oracle more health; as squad commander, the whole squad gains defense." },
@@ -3653,7 +3653,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_silverwind: {
       1: { name: "Twin Slash", desc: "A precise shot opens one enemy's veins and leaves them bleeding." },
       2: { name: "Steady Aim", desc: "The scout removes her debuffs and raises her crit chance; as squad commander, the whole squad's too." },
-      3: { name: "Gale Barrage", desc: "A squall of arrows sweeps every enemy and leaves them bleeding." },
+      3: { name: "Gale Barrage", desc: "A squall of arrows sweeps every enemy and stuns them." },
       4: { name: "Shadow Step", desc: "Shadow step: the scout lands more crits; as squad commander, the whole squad gains attack." },
       passive: { name: "Shadow Step", desc: "Shadow step: the scout lands more crits; as squad commander, the whole squad gains attack." },
     },
@@ -3672,7 +3672,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
       passive: { name: "Blazing Fury", desc: "Blazing fury makes the brawler hit harder; as squad commander, the whole squad gains health." },
     },
     ba_dawnacolyte: {
-      1: { name: "Sunbolt", desc: "The solar discharge hits the weakest enemy and leaves them exposed." },
+      1: { name: "Sunbolt", desc: "The solar discharge hits the weakest enemy and stuns them." },
       2: { name: "Mend", desc: "The prayer heals the whole squad and grants it regeneration." },
       3: { name: "Dawn Blessing", desc: "Dawn's blessing heals the whole squad and leaves it regenerating." },
       4: { name: "Chapel Vigil", desc: "The acolyte's vigil sharpens the whole squad's attack; she and the squad commander gain defense." },
@@ -3709,14 +3709,14 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_dustcobra: {
       1: { name: "Venom Spit", desc: "The cobra's spit withers the enemy from inside." },
       2: { name: "Sand Veil", desc: "A veil of sand blows away the priest's debuffs — or the whole squad's, if he is squad commander." },
-      3: { name: "Sandstorm Hex", desc: "The desert hex sweeps over every enemy and curses them." },
+      3: { name: "Sandstorm Hex", desc: "The desert storm sweeps over every enemy and stuns them." },
       4: { name: "Desert Blessing", desc: "The sands' blessing thickens the priest's health; as squad commander, the whole squad gains defense." },
       passive: { name: "Desert Blessing", desc: "The sands' blessing thickens the priest's health; as squad commander, the whole squad gains defense." },
     },
     ba_briarback: {
       1: { name: "Bramble Smash", desc: "The bramble swing strikes one enemy and leaves them bleeding." },
       2: { name: "Earthsap", desc: "Roots press the debuffs out of him and feed his attack; as squad commander, the whole squad's too." },
-      3: { name: "Wildgrowth Fury", desc: "The wild growth lashes every enemy and leaves them bleeding." },
+      3: { name: "Wildgrowth Fury", desc: "The wild growth lashes every enemy and stuns them." },
       4: { name: "Thorn Hide", desc: "The thorned hide hardens the brute's defense; as squad commander, the whole squad gains health." },
       passive: { name: "Thorn Hide", desc: "The thorned hide hardens the brute's defense; as squad commander, the whole squad gains health." },
     },

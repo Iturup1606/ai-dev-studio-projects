@@ -4734,7 +4734,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/lun_eclipse.webp",
           "name": "Lunar Eclipse",
-          "desc": "The eclipse bathes every enemy in cold fire that burns them.",
+          "desc": "The eclipse bathes every enemy in cold fire and stuns them.",
           "unlockLevel": 5,
           "damagePct": 170,
           "healPct": 0,
@@ -4742,14 +4742,12 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "burn": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_lunara.3.name",
           "descKey": "heroSkill.ba_lunara.3.desc",
           "fx": {
-            "groundFx": "fire",
-            "status": "burn",
-            "duration": 2
+            "groundFx": "fire"
           }
         },
         {
@@ -5355,7 +5353,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/vr_annihil.webp",
           "name": "Annihilation",
-          "desc": "Annihilation tears through every enemy and leaves them bleeding.",
+          "desc": "Annihilation tears through every enemy and stuns them.",
           "unlockLevel": 5,
           "damagePct": 198,
           "healPct": 0,
@@ -5363,10 +5361,13 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_voidreaper.3.name",
-          "descKey": "heroSkill.ba_voidreaper.3.desc"
+          "descKey": "heroSkill.ba_voidreaper.3.desc",
+          "fx": {
+            "groundFx": "arcane"
+          }
         },
         {
           "slot": 4,
@@ -5465,14 +5466,14 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/sw_bolt.webp",
           "name": "Arcane Bolt",
-          "desc": "The discharge brands one enemy with a star curse.",
+          "desc": "The discharge strikes one enemy and stuns them.",
           "unlockLevel": 1,
           "damagePct": 130,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 2,
           "behavior": {
-            "curseOnHit": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_starweaver.1.name",
           "descKey": "heroSkill.ba_starweaver.1.desc",
@@ -5961,7 +5962,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/siw_gale.webp",
           "name": "Gale Barrage",
-          "desc": "A squall of arrows sweeps every enemy and leaves them bleeding.",
+          "desc": "A squall of arrows sweeps every enemy and stuns them.",
           "unlockLevel": 5,
           "damagePct": 221,
           "healPct": 0,
@@ -5969,7 +5970,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_silverwind.3.name",
           "descKey": "heroSkill.ba_silverwind.3.desc",
@@ -6387,7 +6388,7 @@
           "slot": 1,
           "icon": "/images/battle-arena/skills/daw_bolt.webp",
           "name": "Sunbolt",
-          "desc": "The solar discharge hits the weakest enemy and leaves them exposed.",
+          "desc": "The solar discharge hits the weakest enemy and stuns them.",
           "unlockLevel": 1,
           "damagePct": 140,
           "healPct": 0,
@@ -6395,7 +6396,7 @@
           "cooldown": 2,
           "behavior": {
             "preferLowHp": true,
-            "expose": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_dawnacolyte.1.name",
           "descKey": "heroSkill.ba_dawnacolyte.1.desc",
@@ -7210,7 +7211,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/dco_storm.webp",
           "name": "Sandstorm Hex",
-          "desc": "The desert hex sweeps over every enemy and curses them.",
+          "desc": "The desert storm sweeps over every enemy and stuns them.",
           "unlockLevel": 5,
           "damagePct": 130,
           "healPct": 0,
@@ -7218,10 +7219,13 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "curseOnHit": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_dustcobra.3.name",
-          "descKey": "heroSkill.ba_dustcobra.3.desc"
+          "descKey": "heroSkill.ba_dustcobra.3.desc",
+          "fx": {
+            "groundFx": "arcane"
+          }
         },
         {
           "slot": 4,
@@ -7359,7 +7363,7 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/bri_fury.webp",
           "name": "Wildgrowth Fury",
-          "desc": "The wild growth lashes every enemy and leaves them bleeding.",
+          "desc": "The wild growth lashes every enemy and stuns them.",
           "unlockLevel": 5,
           "damagePct": 187,
           "healPct": 0,
@@ -7367,7 +7371,7 @@
           "cooldown": 4,
           "behavior": {
             "aoe": true,
-            "bleed": true
+            "stun": true
           },
           "nameKey": "heroSkill.ba_briarback.3.name",
           "descKey": "heroSkill.ba_briarback.3.desc",
