@@ -397,14 +397,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/oce_cleave.webp",
           "name": "Cleaving Wave",
-          "desc": "The cleaving wave crashes into the weakest enemy and stuns them.",
+          "desc": "The wave rolls through the whole line and stuns every enemy.",
           "unlockLevel": 5,
-          "damagePct": 560,
+          "damagePct": 400,
           "healPct": 0,
           "durationTurns": 1,
           "cooldown": 4,
           "behavior": {
-            "preferLowHp": true,
+            "aoe": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_ocean.3.name",
@@ -414,7 +414,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 80
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2260,14 +2260,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/emb_whirl.webp",
           "name": "Fire Whirlwind",
-          "desc": "The fire whirlwind catches two enemies and sets them on fire.",
+          "desc": "A ring of fire spreads from the duelist, setting every enemy alight.",
           "unlockLevel": 5,
           "damagePct": 254,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "splash": true,
+            "aoe": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_ember.3.name",
@@ -2277,7 +2277,7 @@
             "status": "burn",
             "duration": 2
           },
-          "rageCost": 80
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2413,14 +2413,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/naga_maelstrom.webp",
           "name": "Great Maelstrom",
-          "desc": "The maelstrom drags two enemies under and stuns them.",
+          "desc": "The whirlpool sucks in the enemy line and stuns every enemy.",
           "unlockLevel": 5,
           "damagePct": 250,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "splash": true,
+            "aoe": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_naga.3.name",
@@ -2430,7 +2430,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 70
+          "rageCost": 90
         },
         {
           "slot": 4,
@@ -2568,14 +2568,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/tmp_harvest.webp",
           "name": "Storm Harvest",
-          "desc": "The storm scythe reaps two enemies and stuns them.",
+          "desc": "The storm reaps the whole enemy line and stuns every enemy.",
           "unlockLevel": 5,
           "damagePct": 252,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
-            "splash": true,
+            "aoe": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_tempest.3.name",
@@ -2585,7 +2585,7 @@
             "status": "stun",
             "duration": 2
           },
-          "rageCost": 80
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -2725,14 +2725,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/blade_storm.webp",
           "name": "Blade Storm",
-          "desc": "A storm of blades falls on the weakest enemy and leaves them bleeding.",
+          "desc": "The blades go round, cutting every enemy and leaving them bleeding.",
           "unlockLevel": 5,
-          "damagePct": 346,
+          "damagePct": 247,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "preferLowHp": true,
+            "aoe": true,
             "bleed": true
           },
           "nameKey": "heroSkill.ba_blade.3.name",
@@ -2740,7 +2740,7 @@
           "fx": {
             "groundFx": "lightning"
           },
-          "rageCost": 60
+          "rageCost": 100
         },
         {
           "slot": 4,
@@ -5048,14 +5048,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/db_harvest.webp",
           "name": "Soul Harvest",
-          "desc": "The harvest finds the weakest enemy and sets them on fire.",
+          "desc": "The harvest sweeps every enemy in a wave of ash and sets them on fire.",
           "unlockLevel": 5,
-          "damagePct": 324,
+          "damagePct": 178,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "preferLowHp": true,
+            "aoe": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_duskblade.3.name",
@@ -5065,7 +5065,7 @@
             "status": "burn",
             "duration": 2
           },
-          "rageCost": 60
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -5972,13 +5972,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/siw_gale.webp",
           "name": "Gale Barrage",
-          "desc": "The gale arrow strikes one enemy with full force and stuns them.",
+          "desc": "A squall of arrows sweeps every enemy and stuns them.",
           "unlockLevel": 5,
-          "damagePct": 448,
+          "damagePct": 221,
           "healPct": 0,
           "durationTurns": 2,
           "cooldown": 4,
           "behavior": {
+            "aoe": true,
             "stun": true
           },
           "nameKey": "heroSkill.ba_silverwind.3.name",
@@ -5986,7 +5987,7 @@
           "fx": {
             "groundFx": "wind"
           },
-          "rageCost": 60
+          "rageCost": 80
         },
         {
           "slot": 4,
@@ -6282,14 +6283,14 @@
           "slot": 3,
           "icon": "/images/battle-arena/skills/cin_rampage.webp",
           "name": "Cinder Rampage",
-          "desc": "The rampage scatters embers over two enemies and sets them on fire.",
+          "desc": "The rampage scatters embers over every enemy and sets them on fire.",
           "unlockLevel": 5,
           "damagePct": 203,
           "healPct": 0,
           "durationTurns": 3,
           "cooldown": 4,
           "behavior": {
-            "splash": true,
+            "aoe": true,
             "burn": true
           },
           "nameKey": "heroSkill.ba_cinderhorn.3.name",
@@ -6299,7 +6300,7 @@
             "status": "burn",
             "duration": 2
           },
-          "rageCost": 60
+          "rageCost": 80
         },
         {
           "slot": 4,

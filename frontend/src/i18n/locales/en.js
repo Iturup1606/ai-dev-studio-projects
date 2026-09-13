@@ -3413,7 +3413,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_ocean: {
       1: { name: "Double Strike", desc: "Two blades strike as one — the second reaches the neighbor." },
       2: { name: "Corsair's Draught", desc: "The corsair drinks deep: attack and evasion rise — for the whole squad if he is squad commander." },
-      3: { name: "Cleaving Wave", desc: "The cleaving wave crashes into the weakest enemy and stuns them." },
+      3: { name: "Cleaving Wave", desc: "The wave rolls through the whole line and stuns every enemy." },
       4: { name: "Ocean Surge", desc: "The surf smells weakness: hero attack rises; as squad commander, the whole squad gains crit chance." },
       passive: { name: "Ocean Surge", desc: "The surf smells weakness: hero attack rises; as squad commander, the whole squad gains crit chance." },
     },
@@ -3497,28 +3497,28 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_ember: {
       1: { name: "Flame Edge", desc: "The flaming edge cuts one enemy and leaves them exposed." },
       2: { name: "Ember Rally", desc: "Embers flare across the whole squad: debuffs burn away and blows land heavier." },
-      3: { name: "Fire Whirlwind", desc: "The fire whirlwind catches two enemies and sets them on fire." },
+      3: { name: "Fire Whirlwind", desc: "A ring of fire spreads from the duelist, setting every enemy alight." },
       4: { name: "Blade and Shield", desc: "Blade and shield as one: the hero gains defense; as squad commander, the whole squad gains max HP." },
       passive: { name: "Blade and Shield", desc: "Blade and shield as one: the hero gains defense; as squad commander, the whole squad gains max HP." },
     },
     ba_naga: {
       1: { name: "Tidal Trident", desc: "The trident strikes two enemies and leaves them bleeding." },
       2: { name: "Rising Tide", desc: "Water washes the debuffs off and raises attack — for the whole squad if the hero is squad commander." },
-      3: { name: "Great Maelstrom", desc: "The maelstrom drags two enemies under and stuns them." },
+      3: { name: "Great Maelstrom", desc: "The whirlpool sucks in the enemy line and stuns every enemy." },
       4: { name: "Undertow", desc: "An undertow underfoot: the hero gains attack; as squad commander, the whole squad gains defense." },
       passive: { name: "Undertow", desc: "An undertow underfoot: the hero gains attack; as squad commander, the whole squad gains defense." },
     },
     ba_tempest: {
       1: { name: "Storm Scythe", desc: "The storm scythe cuts one enemy and heals the reaper for part of the damage." },
       2: { name: "Tailwind", desc: "The storm at his back clears debuffs and lifts attack — for the whole squad if he's squad commander." },
-      3: { name: "Storm Harvest", desc: "The storm scythe reaps two enemies and stuns them." },
+      3: { name: "Storm Harvest", desc: "The storm reaps the whole enemy line and stuns every enemy." },
       4: { name: "Storm Reaper", desc: "The reaper never misses: his crit chance rises; as squad commander, the whole squad gains attack." },
       passive: { name: "Storm Reaper", desc: "The reaper never misses: his crit chance rises; as squad commander, the whole squad gains attack." },
     },
     ba_blade: {
       1: { name: "Blade Dance", desc: "The blade dance ends on the weakest." },
       2: { name: "Sylvan Breath", desc: "The forest exhales: attack and evasion rise — for the whole squad if the hero is squad commander." },
-      3: { name: "Blade Storm", desc: "A storm of blades falls on the weakest enemy and leaves them bleeding." },
+      3: { name: "Blade Storm", desc: "The blades go round, cutting every enemy and leaving them bleeding." },
       4: { name: "Dancing Death", desc: "The dance never falters: the hero crits more; as squad commander, the whole squad gains attack." },
       passive: { name: "Dancing Death", desc: "The dance never falters: the hero crits more; as squad commander, the whole squad gains attack." },
     },
@@ -3623,7 +3623,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_duskblade: {
       1: { name: "Crescent Slash", desc: "The crescent opens one enemy's veins in a single motion, leaving them bleeding." },
       2: { name: "Duskveil", desc: "Dusk veils the reaper, raising attack and evasion — for the whole squad if he is squad commander." },
-      3: { name: "Soul Harvest", desc: "The harvest finds the weakest enemy and sets them on fire." },
+      3: { name: "Soul Harvest", desc: "The harvest sweeps every enemy in a wave of ash and sets them on fire." },
       4: { name: "Soul Reap", desc: "The reaper's scythe crits more often; as squad commander, he makes the whole squad hit harder." },
       passive: { name: "Soul Reap", desc: "The reaper's scythe crits more often; as squad commander, he makes the whole squad hit harder." },
     },
@@ -3665,7 +3665,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_silverwind: {
       1: { name: "Twin Slash", desc: "A precise shot opens one enemy's veins and leaves them bleeding." },
       2: { name: "Steady Aim", desc: "The scout removes her debuffs and raises her crit chance; as squad commander, the whole squad's too." },
-      3: { name: "Gale Barrage", desc: "The gale arrow strikes one enemy with full force and stuns them." },
+      3: { name: "Gale Barrage", desc: "A squall of arrows sweeps every enemy and stuns them." },
       4: { name: "Shadow Step", desc: "Shadow step: the scout lands more crits; as squad commander, the whole squad gains attack." },
       passive: { name: "Shadow Step", desc: "Shadow step: the scout lands more crits; as squad commander, the whole squad gains attack." },
     },
@@ -3679,7 +3679,7 @@ toggle: 'Layout edit mode', copy: 'Copy coordinates', copied: 'Copied', reset: '
     ba_cinderhorn: {
       1: { name: "Ember Fist", desc: "A fist in the coals strikes one enemy and heals the brawler for part of the damage." },
       2: { name: "Second Wind", desc: "The brawler removes his debuffs and gains regeneration; as squad commander, so does the whole squad." },
-      3: { name: "Cinder Rampage", desc: "The rampage scatters embers over two enemies and sets them on fire." },
+      3: { name: "Cinder Rampage", desc: "The rampage scatters embers over every enemy and sets them on fire." },
       4: { name: "Blazing Fury", desc: "Blazing fury makes the brawler hit harder; as squad commander, the whole squad gains health." },
       passive: { name: "Blazing Fury", desc: "Blazing fury makes the brawler hit harder; as squad commander, the whole squad gains health." },
     },
