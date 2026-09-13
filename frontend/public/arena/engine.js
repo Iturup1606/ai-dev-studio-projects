@@ -613,7 +613,8 @@ function mapServerStatus(s) {
   // silence/blind/haste раньше обнулялись — до движка они не доходили вообще, и
   // эти эффекты в бою были невидимы. Теперь проходят как есть: ниже у каждого
   // свои иконка и цвет, а на исход они не влияют (в реплее всё решает лог).
-  const M = { freeze: 'frozen', anti_heal: 'wither', dot: 'burn', mark: 'expose', buff_crit: 'buff' };
+  // Метка (2026-09-13) — свой бейдж и подсказка, а не «уязвимость».
+  const M = { freeze: 'frozen', anti_heal: 'wither', dot: 'burn', buff_crit: 'buff' };
   return (s in M) ? M[s] : s;
 }
 // Контроль с пропуском хода (имена движка). Их срок — не раунды, а пропуски.
@@ -835,6 +836,41 @@ function applyReplayEvent(u, tgt, ev) {
       else if (DEBUFFS.has(st)) spawnAura(tgt, 'fx_debuffaura', 0.7, STATUS_COLOR[st] || '#c060ff');
     }
   }
+  // Остальные статусы события (аудит 2026-09-13). Бафф на нескольких союзников
+  // сервер пишет ОДНОЙ записью: главный — в statusApply, полный список — в
+  // appliedStatuses (у каждого свой targetId). Дебаффы behavior-пути
+  // (кровотечение, поджог, уязвимость, проклятие, иссушение…) — в
+  // behaviorStatuses. Движок читал только statusApply: щит «всему отряду» был
+  // виден на одном герое из трёх, а кровотечения и поджоги с ударов — никогда.
+  if (Array.isArray(ev.appliedStatuses)) {
+    for (const s of ev.appliedStatuses) {
+      if (!s || !s.type || s.type === 'cleanse' || s.type === 'dispel') continue;
+      const who = (s.targetId && REPLAY.idMap[s.targetId]) || null;
+      if (!who || (who === tgt && s.type === ev.statusApply)) continue;
+      replayAddStatus(who, s.type, Number(s.duration) || 0, ev);
+    }
+  }
+  if (Array.isArray(ev.behaviorStatuses) && tgt.hp > 0) {
+    ev.behaviorStatuses.forEach((type, i) => {
+      if (!type || type === ev.statusApply) return;
+      const d = Array.isArray(ev.behaviorDurations) ? Number(ev.behaviorDurations[i]) || 0 : 0;
+      replayAddStatus(tgt, type, d || 2, ev);
+    });
+  }
+}
+// Статус из списка события: бейдж, срок в серверных раундах и аура — как у
+// statusApply выше. Контроль с пропуском хода сюда не идёт: его пропуски
+// ведёт statusApply и ветка skip.
+function replayAddStatus(u, serverType, dur, ev) {
+  const st = mapServerStatus(serverType);
+  if (!st || !u || u.hp <= 0 || CC_SKIP.has(st)) return;
+  const amt = st === 'shield' ? (Math.round((u.maxhp || 0) * 0.12) || 1) : undefined;
+  addStatus(u, st, dur || 2, amt);
+  const s = u.status.find((x) => x.type === st);
+  if (s && ev.round > 0 && dur > 0) s.exp = Math.max(s.exp || 0, ev.round + dur);
+  const aura = STATUS_AURA[st];
+  if (aura) spawnAura(u, aura[0], 0.8, aura[1]);
+  else if (DEBUFFS.has(st)) spawnAura(u, 'fx_debuffaura', 0.7, STATUS_COLOR[st] || '#c060ff');
 }
 // Активные действия задают «ход» героя (выпад + анимация). Пассивки, тики
 // статусов и реакции (шипы/вампиризм/обман смерти/мификовые проки) не рисуют
@@ -1709,8 +1745,10 @@ function buildOrder() {
 // poison/silence/blind добавлены вместе с их проходом в движок: без этого
 // «очищение» их не снимало, резонанс не считал целью с дебаффом, и ауры
 // дебаффа на них не появлялось — то есть три дебаффа были невидимы во всём.
-const DEBUFFS = new Set(['burn', 'curse', 'slow', 'frozen', 'stun', 'bleed', 'wither', 'expose', 'poison', 'silence', 'blind', 'sleep']);
-const BUFF_STATUSES = new Set(['buff', 'rage', 'shield', 'fortify', 'regen', 'immune']);   // для диспела
+const DEBUFFS = new Set(['burn', 'curse', 'slow', 'frozen', 'stun', 'bleed', 'wither', 'expose', 'poison', 'silence', 'blind', 'sleep', 'mark']);
+// для диспела: сервер снимает ВСЕ положительные статусы (аудит 13.09 — уклонение,
+// ускорение, шипы, вампиризм и провокация висели бейджами после снятия)
+const BUFF_STATUSES = new Set(['buff', 'rage', 'shield', 'fortify', 'regen', 'immune', 'evasion', 'haste', 'thorns', 'vamp', 'taunt']);
 function hasPassive(u, id) { return u.def.passive && u.def.passive.id === id; }
 function abilityReady(u, a) {
   if (a.ult && round < 2) return false;   // супер-способности — не раньше 2-го раунда
@@ -2955,7 +2993,7 @@ function drawCharges() {
 const STATUS_COLOR = {
   frozen: '#7fd8ff', slow: '#6fe3d2', rage: '#ff9a3c', curse: '#c77bff', regen: '#57e08a', vamp: '#ff6a6a',
   burn: '#ff5a2a', shield: '#9fd8ff', buff: '#ffcf5a', stun: '#ffe14a', taunt: '#ff8a3c', bleed: '#e03050', wither: '#c66',
-  fortify: '#8fb4ff', expose: '#ff5aa0', immune: '#ffe9a8',
+  fortify: '#8fb4ff', expose: '#ff5aa0', immune: '#ffe9a8', mark: '#ff6a3c', sleep: '#b9a6ff',
   poison: '#6fcf97', silence: '#e85d5d', blind: '#9aa3ad', haste: '#8fe3c8', evasion: '#7ec8e8', thorns: '#8fd6a0',
 };
 function hasStatus(u, type) { return u.status.some((s) => s.type === type); }
@@ -3722,6 +3760,16 @@ function drawStatusIcon(type, cx, cy, r, col) {
       ctx.rotate(Math.PI / 3);
       ctx.beginPath(); ctx.moveTo(-r * 0.24, -r * 0.5); ctx.lineTo(0, -r * 1.05); ctx.lineTo(r * 0.24, -r * 0.5); ctx.closePath(); ctx.fill();
     }
+  } else if (type === 'sleep') {                // сон — «Z» (раньше пустой квадрат)
+    ctx.font = `900 ${Math.round(r * 1.6)}px Georgia, serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Z', 0, r * 0.08);
+  } else if (type === 'mark') {                 // метка — прицел: весь отряд бьёт эту цель
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-r, 0); ctx.lineTo(-r * 0.28, 0); ctx.moveTo(r * 0.28, 0); ctx.lineTo(r, 0);
+    ctx.moveTo(0, -r); ctx.lineTo(0, -r * 0.28); ctx.moveTo(0, r * 0.28); ctx.lineTo(0, r); ctx.stroke();
   } else {
     ctx.beginPath(); ctx.arc(0, 0, r * 0.5, 0, Math.PI * 2); ctx.fill();
   }

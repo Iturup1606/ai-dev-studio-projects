@@ -11651,6 +11651,9 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
   object-position: top center;
   display: block;
 }
+/* Враг-герой на этаже — карточка сборника (ArenaHeroCard), как в алтаре. */
+.monsters-floor-detail__boss-card { width: 128px; margin: 8px auto 4px; }
+.monsters-floor-detail__boss-card .ba-card { width: 100%; cursor: default; }
 .battle-floor-banner--monsters { margin-bottom: 10px; }
 
 .castle-inner-tabs--img .cit-btn--img {

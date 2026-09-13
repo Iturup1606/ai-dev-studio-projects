@@ -166,7 +166,7 @@ function showEngine(on) {
 const STATUS_TIP_KEYS = new Set([
   'burn', 'bleed', 'curse', 'poison', 'wither', 'slow', 'frozen', 'stun', 'silence', 'blind',
   'expose', 'rage', 'buff', 'regen', 'shield', 'fortify', 'taunt', 'vamp', 'immune', 'evasion',
-  'haste', 'thorns',
+  'haste', 'thorns', 'sleep', 'mark',
 ]);
 
 /** Сколько ждём первый кадр боя после ack движка, прежде чем показать итог без анимации. */

@@ -36,6 +36,7 @@ import {
   formatHeroHp, heroMaxHpDisplay, resolveCombatProfile, formatCombatStat, COMBAT_STAT_ORDER, COMBAT_STAT_META,
 } from '../utils/heroDisplay';
 import { heroDisplayName } from '../utils/heroName';
+import ArenaHeroCard from '../components/ArenaHeroCard';
 import { skillStatChips, formatSkillStatsLine } from '../utils/skillStats';
 import {
   EXPERTISE_MAX_PER_STAT, EXPERTISE_STAT_ORDER, expertiseCostFor,
@@ -766,14 +767,34 @@ export default function BattleTab({
                       <h3 className="stage-card-name">
                         {t('battle.dungeon.floorTitle', { n: selectedFloor })}{isBossFloor ? t('battle.superMonsterSuffix') : ''}
                       </h3>
-                      {isBossFloor && (enemyPreview.find((e) => e.featured) || enemyPreview[0])?.image && (
-                        <div className="monsters-floor-detail__boss-preview">
-                          <img
-                            src={(enemyPreview.find((e) => e.featured) || enemyPreview[0]).image}
-                            alt={(enemyPreview.find((e) => e.featured) || enemyPreview[0]).name}
-                          />
-                        </div>
-                      )}
+                      {isBossFloor && (() => {
+                        const boss = enemyPreview.find((e) => e.featured) || enemyPreview[0];
+                        if (!boss) return null;
+                        // Враг-герой: карточка сборника, а не картинка врага. Его
+                        // image — battleSide, а это теперь лист кадров анимации
+                        // (баг 13.09: в окне этажа висела сетка 5×5 спрайтов).
+                        const heroId = boss.templateId || boss.monsterId;
+                        const cat = heroId ? HEROES_CATALOG.find((c) => c.templateId === heroId) : null;
+                        if (cat) {
+                          return (
+                            <div className="monsters-floor-detail__boss-card">
+                              <ArenaHeroCard
+                                name={heroDisplayName(t, cat)}
+                                rarity={boss.rarity || cat.rarity}
+                                portrait={`/images/battle-arena/heroes/${cat.templateId}/card.webp`}
+                                fallbackPortrait={cat.portrait}
+                                level={boss.level}
+                              />
+                            </div>
+                          );
+                        }
+                        if (!boss.image || /\/idle\.webp$/.test(boss.image)) return null;
+                        return (
+                          <div className="monsters-floor-detail__boss-preview">
+                            <img src={boss.image} alt={boss.name} />
+                          </div>
+                        );
+                      })()}
                       <p className="stage-card-sub">
                         {isLockedFloor(selectedFloor, maxUnlocked)
                           ? t('battle.dungeon.passPrev')

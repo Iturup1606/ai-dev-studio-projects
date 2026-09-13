@@ -573,6 +573,9 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     // анти-хил или замедление вообще применились: аудит ловил их лишь по
     // состоянию цели.
     const behaviorStatuses = [];
+    // Длительности тех же статусов (2026-09-13): реплей рисует по ним бейдж и
+    // гасит его в срок — раньше дебаффы с ударов в реплее не показывались вовсе.
+    const behaviorDurations = [];
     const applyBehaviorStatus = (type, duration, power, tickCap = null) => {
       // В лог попадает только ФАКТ наложения: иммунитет или затухание контроля
       // могли отклонить статус — тогда событие не должно его показывать.
@@ -581,7 +584,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // 4% дебаффов в PvP и 21% в PvE уходили в труп).
       if (target.curHp <= 0) return 0;
       const applied = applyStatusToTarget(target, type, duration, round, power, tickCap, attacker, skill);
-      if (applied) behaviorStatuses.push(type);
+      if (applied) {
+        behaviorStatuses.push(type);
+        behaviorDurations.push(typeof applied === 'number' && applied > 0 ? applied : (Number(duration) || 0));
+      }
       return applied;
     };
     const fx = catalogFx(resolveSkillFx(skillName, kind, actionType, skill), skill);
@@ -1257,7 +1263,10 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
     }
     // Статусы behavior-пути — в уже записанное событие: сам лог пишется выше,
     // до применения эффектов, поэтому дополняем запись здесь.
-    if (behaviorStatuses.length) hitEntry.behaviorStatuses = behaviorStatuses;
+    if (behaviorStatuses.length) {
+      hitEntry.behaviorStatuses = behaviorStatuses;
+      hitEntry.behaviorDurations = behaviorDurations;
+    }
     // Лог фиксирует только реально наложенный статус: запись собиралась ДО
     // применения, а иммунитет/затухание контроля могли его отклонить (или
     // weekly-статус не встал из-за dmg=0/гибели цели). Если на цели статуса
@@ -1731,7 +1740,8 @@ function simulateBattle(teamA, teamB, focusTargetName = null, options = {}) {
       // работали — отсюда и разное поведение двух навыков одного лекаря.
       // Ударные навыки (гибрид урон + лечение) баффаются в своей power/hybrid-
       // ветке — здесь только навыки без урона, иначе бафф ложился бы дважды.
-      const utilityApplied = skillHasDamage(skill) ? null : applyUtilityBuffEffects(fighter, allies, skill, round, enemies);
+      const utilityApplied = skillHasDamage(skill) ? null
+        : applyUtilityBuffEffects(fighter, allies, skill, round, enemies, { noSelfFallback: true });
       const healEach = Math.round((fighter.maxHp || 600) * Math.min(0.55, healMult) * (behavior.teamHeal ? 0.72 : 1) * pctHpEffectScale);
 
       if (behavior.teamHeal && liveAllies.length > 1) {

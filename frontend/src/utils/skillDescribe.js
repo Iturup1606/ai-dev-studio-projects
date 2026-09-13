@@ -129,9 +129,14 @@ function describeActive(skill, { t, locale, role }) {
 
   const lines = [];
   if (st.damagePct > 0) {
+    // Сколько врагов задевает не-AoE удар (аудит 2026-09-13: 58 навыков писали
+    // «одному врагу», а с 5-го уровня бьют второго, с 9-го — третьего). Зеркало
+    // applyCleaveSplash: рикошет — от behavior.splash или перка SKILL_SPLASH_LEVEL.
+    const hits = b.aoe ? 0 : ((b.splash || lv >= SKILL_SPLASH_LEVEL) ? (lv >= SKILL_SPLASH2_LEVEL ? 3 : 2) : 1);
     const key = b.aoe ? (b.extraAttack ? 'dmgAllTwice' : 'dmgAll')
-      : b.splash ? 'dmgSplash'
-        : b.preferLowHp ? 'dmgLow' : 'dmgOne';
+      : hits === 3 ? 'dmgThree'
+        : hits === 2 ? 'dmgSplash'
+          : b.preferLowHp ? 'dmgLow' : 'dmgOne';
     let s = t(`skillText.${key}`, { v: grow(st.damagePct, stN?.damagePct) });
     if (enemy.length) s += `${t('skillText.and')}${joinList(enemy, t)}`;
     lines.push(`${s}.`);

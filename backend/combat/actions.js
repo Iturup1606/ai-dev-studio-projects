@@ -332,7 +332,10 @@ function skillWouldHelp(caster, allies, skill, round) {
   return !known;
 }
 
-function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
+// opts.noSelfFallback — вызов из пути лечения (2026-09-13, аудит): у навыка
+// «только лечение/воскрешение» запасной бафф атаки себе ложился в 100% кастов
+// («Врата душ», «Бессмертное возрождение»), а текст о нём молчал.
+function applyUtilityBuffEffects(caster, allies, skill, round, enemies = [], opts = {}) {
   const behavior = resolveSkillBehavior(skill);
   let power = skillLevelScale(skill, SKILL_STEP_HERO);
   const duration = Math.max(1, Number(skill?.durationTurns) || 2);
@@ -498,7 +501,7 @@ function applyUtilityBuffEffects(caster, allies, skill, round, enemies = []) {
     }
   }
 
-  if (!applied.length) {
+  if (!applied.length && !opts.noSelfFallback) {
     applyStatusToTarget(caster, 'buff', duration, round, power);
     applied.push({ type: 'buff', target: caster.name, duration });
   }
