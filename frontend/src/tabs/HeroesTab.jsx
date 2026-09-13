@@ -29,7 +29,7 @@ import DisabledCtaHint, {
 import { resolveBackpackItemDisplay, legacyBackpackFromItems, CHEST_META, equipImageSrc } from '../utils/backpackItems';
 import {
   HEROES_CATALOG, HERO_LOCAL, heroThumbSrc, heroCodexPortraitSrc, heroCardThumbSrc, heroArenaStanceSrc,
-  heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass,
+  heroCodexPortraitStyle, heroCodexFrameClass, catalogCodexFrameClass, normalizeHeroRarity, rarityFrameClass, heroPortraitUrl,
   resolveLordAvatar, resolveLordAvatarTemplateId, heroMissingAssetWarning, CLASS_SYNERGY,
 } from '../data/heroesCatalog';
 import {
@@ -482,23 +482,46 @@ export function StatBar({ label, value, max, color, statKey, showHelp = true, di
  * живых героев, а выбирать жертв в узкой полоске слотов невозможно. Кнопка
  * открывает полноценное окно (HeroFusionSheet), где видно и то, и другое.
  */
-export function StarUpSection({ hero, heroDust = 0, onStarUp, backpackCount = 0 }) {
+export function StarUpSection({ hero, heroDust = 0, onStarUp, backpackCount = 0, cardBackpack = null }) {
   const { t } = useI18n();
-  // Хук — до раннего return (иначе «Rendered fewer hooks» на максимуме звёзд).
+  // Хуки — до раннего return (иначе «Rendered fewer hooks» на максимуме звёзд).
   const [busy, setBusy] = useState(false);
+  // Выбранные карты других героев: { templateId: count }. Сбрасывается сменой
+  // key компонента — когда меняется герой или его звезда.
+  const [picked, setPicked] = useState({});
   if (hero.stars >= hero.maxStars) {
     return <p className="empty-text" style={{margin:'0 0 14px'}}>{t('heroes.maxStars')}</p>;
   }
-  // 2026-09-13 (решение владельца): звезда любой редкости — карты этого героя
-  // плюс пыль героя. Обе цены считает сервер (economy.js starUpCards /
-  // starUpCost → hero.progression), здесь их не повторяем. Кнопки «разобрать
-  // в пыль» тут нет: она сжигала бы те самые карты, что нужны на звезду.
+  // 2026-09-13 (решение владельца): звезда любой редкости = карты этого героя
+  // + столько же карт ДРУГИХ героев той же редкости (какие — выбирает игрок)
+  // + пыль. Все цены и редкость считает сервер (economy.js / hero.progression),
+  // здесь их не повторяем; выбор карт проверяет он же (checkStarUpOtherCards).
+  // Кнопки «разобрать в пыль» тут нет: она сжигала бы нужные на звезду карты.
   const cost = Number(hero.progression?.starUpCost) || 0;
   const have = Number(heroDust) || 0;
   const needCards = Number(hero.progression?.starUpCards) || 0;
   const cards = Number(backpackCount) || 0;
+  const needOther = Number(hero.progression?.starUpOtherCards) || 0;
+  const otherRarity = normalizeHeroRarity(hero.progression?.starUpOtherRarity || hero.rarity);
+  const candidates = Object.entries(cardBackpack || {})
+    .filter(([tpl, n]) => tpl !== hero.templateId && Number(n) > 0)
+    .map(([tpl, n]) => ({ tpl, n: Number(n), cat: HEROES_CATALOG.find((c) => c.templateId === tpl) }))
+    .filter((c) => c.cat && normalizeHeroRarity(c.cat.rarity) === otherRarity);
+  const given = Object.values(picked).reduce((s, n) => s + n, 0);
   const enoughDust = cost > 0 && have >= cost;
   const enoughCards = needCards > 0 && cards >= needCards;
+  const enoughOther = needOther > 0 && given === needOther;
+  // По кругу: 0 → 1 → … → сколько есть → 0. Больше нужного не набрать.
+  const toggle = (tpl, n) => setPicked((prev) => {
+    const cur = prev[tpl] || 0;
+    const sum = Object.values(prev).reduce((s, x) => s + x, 0);
+    if (cur >= n || sum >= needOther) {
+      const next = { ...prev };
+      delete next[tpl];
+      return next;
+    }
+    return { ...prev, [tpl]: cur + 1 };
+  });
   const run = async (fn) => {
     if (busy) return;
     setBusy(true);
@@ -515,15 +538,38 @@ export function StarUpSection({ hero, heroDust = 0, onStarUp, backpackCount = 0 
             <p className={`star-up-sub${enoughCards ? '' : ' star-up-sub--poor'}`}>
               {t('heroes.starDust.cardsNeed', { need: needCards, have: cards })}
             </p>
+            <p className={`star-up-sub${enoughOther ? '' : ' star-up-sub--poor'}`}>
+              {t('heroes.starDust.otherNeed', { picked: given, need: needOther })}
+            </p>
             <p className={`star-up-sub${enoughDust ? '' : ' star-up-sub--poor'}`}>
               {t('heroes.starDust.need', { need: fmt(cost), have: fmt(have) })}
             </p>
           </div>
         </div>
       </div>
-      <button type="button" className="btn btn-gold star-up-btn" disabled={!enoughDust || !enoughCards || busy}
-        onClick={() => run(() => onStarUp?.(hero.uid))}>
-        {t('heroes.starDust.button', { to: hero.stars + 1, cards: needCards, cost: fmt(cost) })}
+      {candidates.length ? (
+        <div className="star-up-pick">
+          <p className="star-up-hint">{t('heroes.starDust.otherTap')}</p>
+          <div className="star-up-pick__grid">
+            {candidates.map((c) => (
+              <button key={c.tpl} type="button" disabled={busy}
+                className={`star-up-pick__card rarity-${otherRarity}${picked[c.tpl] ? ' is-picked' : ''}`}
+                onClick={() => toggle(c.tpl, c.n)}>
+                <img src={heroPortraitUrl(c.tpl)} alt="" aria-hidden loading="lazy" />
+                <span className="star-up-pick__name">{heroDisplayName(t, { templateId: c.tpl, name: c.cat.name })}</span>
+                <span className="star-up-pick__count">×{c.n}</span>
+                {!!picked[c.tpl] && <span className="star-up-pick__picked" aria-hidden>{picked[c.tpl]}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p className="star-up-sub star-up-sub--poor">{t('heroes.starDust.otherEmpty')}</p>
+      )}
+      <button type="button" className="btn btn-gold star-up-btn"
+        disabled={!enoughDust || !enoughCards || !enoughOther || busy}
+        onClick={() => run(() => onStarUp?.(hero.uid, picked))}>
+        {t('heroes.starDust.button', { to: hero.stars + 1 })}
       </button>
       <p className="star-up-hint">{t('heroes.starDust.hint')}</p>
     </div>
@@ -1194,8 +1240,8 @@ export default function HeroesTab({
                 onNext={nextHero ? () => switchHero(nextHero) : null}
                 pages={{
                   stars: (
-                    <StarUpSection hero={hero} heroDust={heroDust} onStarUp={onStarUp}
-                      backpackCount={dupCards} />
+                    <StarUpSection key={`${hero.uid}:${hero.stars}`} hero={hero} heroDust={heroDust} onStarUp={onStarUp}
+                      backpackCount={dupCards} cardBackpack={cardBackpack} />
                   ),
                   skills: (
                     <HeroSkillsSection hero={hero} skills={skills} onSkillUp={onSkillUp} resources={resources}

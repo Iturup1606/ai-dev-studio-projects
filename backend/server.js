@@ -91,6 +91,7 @@ const {
 } = require('./account-talents');
 const {
   fusionRequirements,
+  checkStarUpOtherCards,
   canSacrifice,
   fusionCandidates,
   SACRIFICE_REASONS,
@@ -148,6 +149,7 @@ const {
   backpackExpandCost,
   starUpCost,
   starUpCards,
+  starUpOtherCards,
   fusionDustCost,
   fusionDustTopUpCrystals,
   speedupCost,
@@ -657,7 +659,7 @@ function countStarRemediation(u) {
   }
   return { heroes, cards: trimEpicLegendaryCards(u, false) };
 }
-const { planStarUpBugRollback, applyStarUpBugRollbackOnce, ROLLBACK_FLAG: STAR_UP_BUG_FLAG } = require('./star-up-bug-rollback');
+const { planStarUpBugRollback, applyStarUpBugRollbackOnce, isStarUpRollbackDone } = require('./star-up-bug-rollback');
 function applyStarRemediationOnce(u) {
   if ((u.starCapVersion || 0) >= STAR_CAP_VERSION) return { heroes: 0, cards: 0, applied: false };
   const heroes = setEpicLegendaryOneStar(u, RARITY_BY_TEMPLATE);
@@ -2969,7 +2971,7 @@ app.post('/api/admin/star-up-bug-rollback', adminAuth, requireRole(ROLES.OWNER),
   for (const [id, u] of Object.entries(map)) {
     if (!u || !u.id) continue;
     totalPlayers += 1;
-    if (u[STAR_UP_BUG_FLAG]) { alreadyDone += 1; continue; }
+    if (isStarUpRollbackDone(u)) { alreadyDone += 1; continue; }
     const plan = planStarUpBugRollback(u);
     if (plan.logMayBeTruncated) checkManually.push(id);
     if (!plan.stars) {
@@ -2983,7 +2985,7 @@ app.post('/api/admin/star-up-bug-rollback', adminAuth, requireRole(ROLES.OWNER),
     playersAffected += 1;
     starsRemoved += plan.stars;
     dustRefunded += plan.dust;
-    affected.push({ id, name: u.lordName || u.firstName || null, heroes: plan.heroes.map((p) => ({ templateId: p.templateId, from: p.from, to: p.from - p.stars, dust: p.dust })) });
+    affected.push({ id, name: u.lordName || u.firstName || null, heroes: plan.heroes.map((p) => ({ templateId: p.templateId, from: p.from, to: p.to, dust: p.dust, cards: p.cards })) });
     if (dryRun) continue;
     applyStarUpBugRollbackOnce(u);
     if (kv) {
@@ -8149,6 +8151,16 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
       if (haveCards < needCards) {
         return { status: 400, body: { error: `Нужно ${needCards} карт «${hero.name}» (есть ${haveCards})`, code: 'NEED_CARDS', need: needCards, have: haveCards } };
       }
+      // + столько же карт ДРУГИХ героев той же редкости — какие, выбирает игрок
+      // (как у прежнего слияния). Всё проверяем до списания.
+      const other = checkStarUpOtherCards(user, hero, req.body.otherCards, {
+        need: starUpOtherCards(hero),
+        rarity: hero.rarity || RARITY_BY_TEMPLATE[hero.templateId] || null,
+        rarityOf: (tpl) => RARITY_BY_TEMPLATE[tpl],
+      });
+      if (!other.ok) {
+        return { status: 400, body: { error: other.error, code: other.code, need: other.need, have: other.have } };
+      }
       const cost = starUpCost(hero);
       const ownedDust = Number(user.heroDust || 0);
       if (ownedDust < cost) {
@@ -8157,7 +8169,7 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
       const charge = ac.chargeResources(user, { heroDust: cost }, {
         actionType: 'hero_star_up',
         requestId: req.securityContext?.requestId,
-        meta: { heroUid, stars: hero.stars + 1, dust: cost, cards: needCards },
+        meta: { heroUid, stars: hero.stars + 1, dust: cost, cards: needCards, otherCards: other.cards },
       });
       if (!charge.ok) return { status: 400, body: { error: 'Недостаточно пыли героев', code: 'NEED_DUST' } };
       // Повтор requestId при вытесненном replay-кэше: пыль не списана —
@@ -8167,6 +8179,7 @@ app.post('/api/hero/star-up', guardAsync(async (req, res) => {
       }
 
       backpackRemoveItem(user, 'card', hero.templateId, needCards);
+      for (const [tpl, n] of Object.entries(other.cards)) backpackRemoveItem(user, 'card', tpl, n);
       hero.stars += 1;
       const result = { status: 200, body: { user: publicState(user) } };
       markResult(result);

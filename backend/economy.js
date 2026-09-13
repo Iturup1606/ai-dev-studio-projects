@@ -569,6 +569,13 @@ function starUpCards(hero) {
   return Math.max(1, Math.floor(Number(hero?.stars) || 1));
 }
 
+// И столько же карт ДРУГИХ героев той же редкости (игрок выбирает, какие) —
+// вторая половина прежней цены слияния (hero-fusion.js otherHeroes), только
+// картами. Проверка выбора — hero-fusion.js checkStarUpOtherCards.
+function starUpOtherCards(hero) {
+  return starUpCards(hero);
+}
+
 // Пыль за слияние эпик+ героев (карты + пыль). Чем выше звезда — тем больше
 // пыли. Обычные/редкие (maxStars ≤ 5) слияние пылью не облагается (у них своя
 // «пыльная» альтернатива starUpCost).
@@ -785,6 +792,7 @@ module.exports = {
   BACKPACK_MAX_SLOTS,
   starUpCost,
   starUpCards,
+  starUpOtherCards,
   fusionDustCost,
   fusionDustTopUpCrystals,
   FUSION_DUST_PER_CRYSTAL,

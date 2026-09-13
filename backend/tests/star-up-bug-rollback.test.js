@@ -2,19 +2,28 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  STAR_UP_BUG_FROM, ROLLBACK_FLAG, planStarUpBugRollback, applyStarUpBugRollbackOnce,
+  STAR_UP_BUG_FROM, STAR_UP_NO_OTHER_CARDS_FROM, ROLLBACK_FLAG, ROLLBACK_FLAGS,
+  planStarUpBugRollback, applyStarUpBugRollbackOnce, isStarUpRollbackDone,
 } = require('../star-up-bug-rollback');
+const { backpackCount } = require('../backpack');
 
 const T = STAR_UP_BUG_FROM + 60_000;
+const T2 = STAR_UP_NO_OTHER_CARDS_FROM + 60_000;
 
 // Запись журнала, как её пишет chargeResources в каждой версии роута.
 const bugEntry = (heroUid, stars, dust, at = T) => ({
   actionType: 'hero_star_up', deltas: { heroDust: -dust }, createdAt: at,
   meta: { heroUid, stars, dust },
 });
-const fixedEntry = (heroUid, stars, dust) => ({
-  actionType: 'hero_star_up', deltas: { heroDust: -dust }, createdAt: T,
+// 14:41–…: карты героя есть, карт других героев нет.
+const noOtherEntry = (heroUid, stars, dust, at = T2) => ({
+  actionType: 'hero_star_up', deltas: { heroDust: -dust }, createdAt: at,
   meta: { heroUid, stars, dust, cards: stars - 1 },
+});
+// Правильная цена: карты героя + карты других героев + пыль.
+const fixedEntry = (heroUid, stars, dust, at = T2) => ({
+  actionType: 'hero_star_up', deltas: { heroDust: -dust }, createdAt: at,
+  meta: { heroUid, stars, dust, cards: stars - 1, otherCards: { other_tpl: stars - 1 } },
 });
 const oldEntry = (heroUid, dust) => ({
   actionType: 'hero_star_up', deltas: { heroDust: -dust }, createdAt: T, meta: { heroUid },
@@ -53,11 +62,11 @@ describe('откат баговых звёзд', () => {
     assert.equal(u.heroDust, 900);
   });
 
-  it('звёзды до бага и после исправления (с картами) не трогает', () => {
+  it('звёзды до бага и по правильной цене не трогает', () => {
     const u = user(
       [{ uid: 'A', stars: 3 }, { uid: 'B', stars: 3 }, { uid: 'C', stars: 2 }],
       [
-        fixedEntry('A', 3, 120), fixedEntry('A', 2, 60), // честно: карты + пыль
+        fixedEntry('A', 3, 120), fixedEntry('A', 2, 60), // честно: все карты + пыль
         oldEntry('B', 400), oldEntry('B', 200),          // до бага: meta без stars
         bugEntry('C', 2, 30, STAR_UP_BUG_FROM - 60_000), // раньше выкладки
       ],
@@ -87,6 +96,39 @@ describe('откат баговых звёзд', () => {
     assert.equal(u.heroes[0].stars, 1);
     // Снята одна звезда — возвращена пыль за одну (самую свежую запись).
     assert.equal(r.dust, 600);
+  });
+
+  it('окно 14:41: звезда без карт других героев снимается, пыль и карты героя возвращаются', () => {
+    const u = user(
+      [{ uid: 'P', templateId: 'epic_a', stars: 3, maxStars: 10 }],
+      [noOtherEntry('P', 3, 300), noOtherEntry('P', 2, 150)],
+    );
+    const r = applyStarUpBugRollbackOnce(u);
+    assert.equal(r.stars, 2);
+    assert.equal(u.heroes[0].stars, 1);
+    assert.equal(u.heroDust, 450);
+    assert.equal(backpackCount(u, 'card', 'epic_a'), 3); // 2 + 1 карты героя
+    assert.ok(isStarUpRollbackDone(u));
+  });
+
+  it('звезда по правильной цене (с картами других героев) остаётся', () => {
+    const u = user([{ uid: 'F', stars: 2 }], [fixedEntry('F', 2, 150)]);
+    applyStarUpBugRollbackOnce(u);
+    assert.equal(u.heroes[0].stars, 2);
+    assert.equal(u.heroDust, 0);
+  });
+
+  it('игрок, у которого первый откат уже прошёл, получает только второй', () => {
+    // Баговая запись V1 осталась в журнале, но звезда за неё уже снята.
+    const u = user(
+      [{ uid: 'L', templateId: 'leg', stars: 2 }],
+      [noOtherEntry('L', 2, 300), bugEntry('L', 3, 600)],
+    );
+    u[ROLLBACK_FLAG] = true;
+    applyStarUpBugRollbackOnce(u);
+    assert.equal(u.heroes[0].stars, 1);
+    assert.equal(u.heroDust, 300);
+    assert.ok(ROLLBACK_FLAGS.every((f) => u[f]));
   });
 
   it('полный журнал, начатый после выкладки, помечается для ручной проверки', () => {

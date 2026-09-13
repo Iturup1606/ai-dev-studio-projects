@@ -9190,6 +9190,38 @@ img.expertise-icon.stat-glyph-img { width: 26px; height: 26px; }
 }
 .star-up-cards__btn { flex-shrink: 0; font-size: 11px; padding: 6px 10px; }
 .star-up-hint { margin: 0; font-size: 10px; line-height: 1.4; color: var(--text-dim); }
+/* Выбор карт других героев той же редкости (как в прежнем окне слияния). */
+.star-up-pick { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.star-up-pick__grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px;
+  max-height: 34vh; overflow-y: auto;
+}
+.star-up-pick__card {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 4px; border-radius: 10px; border: 1px dashed rgba(120, 100, 80, 0.5);
+  background: rgba(20, 15, 12, 0.8); color: #cfc3ad; cursor: pointer;
+}
+.star-up-pick__card img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; object-position: center top; }
+.star-up-pick__name {
+  font-size: 10px; line-height: 1.15; text-align: center; overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.star-up-pick__count {
+  position: absolute; left: 5px; top: 4px; padding: 0 4px; border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6); font-size: 10px; color: #cfc3ad;
+}
+.star-up-pick__picked {
+  position: absolute; right: 5px; top: 4px; min-width: 16px; text-align: center;
+  border-radius: 8px; background: rgba(232, 185, 77, 0.9); color: #1a1208; font-size: 11px; font-weight: 800;
+}
+.star-up-pick__card.rarity-legendary { border-color: rgba(255, 200, 90, 0.5); }
+.star-up-pick__card.rarity-epic { border-color: rgba(180, 130, 235, 0.5); }
+.star-up-pick__card.rarity-rare { border-color: rgba(110, 170, 235, 0.5); }
+.star-up-pick__card.rarity-mythic { border-color: rgba(255, 90, 90, 0.55); }
+.star-up-pick__card.is-picked {
+  border-style: solid; border-color: rgba(255, 200, 90, 0.85);
+  background: rgba(232, 185, 77, 0.16); color: #ffe9c9;
+}
 
 /* Тряска экрана при появлении эпик/легендарного героя в призыве */
 @keyframes rewards-shake {

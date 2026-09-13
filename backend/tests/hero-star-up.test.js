@@ -1,6 +1,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { starUpCost, starUpCards } = require('../economy');
+const { starUpCost, starUpCards, starUpOtherCards } = require('../economy');
+const { checkStarUpOtherCards } = require('../hero-fusion');
 const { heroProgressionCosts } = require('../hero-progression');
 
 describe('hero star-up cost consistency', () => {
@@ -37,6 +38,33 @@ describe('hero star-up cost consistency', () => {
     const costs = heroProgressionCosts(commonHero, { buildings: {} });
     assert.equal(costs.starUpCost, 30);
     assert.equal(costs.starUpCards, 1);
+    assert.equal(costs.starUpOtherCards, 1);
+    assert.equal(costs.starUpOtherRarity, 'common');
+  });
+
+  describe('карты других героев той же редкости', () => {
+    const rarities = { me: 'legendary', l1: 'legendary', l2: 'legendary', e1: 'epic' };
+    const opts = (need) => ({ need, rarity: 'legendary', rarityOf: (tpl) => rarities[tpl] });
+    const hero = { templateId: 'me', rarity: 'legendary', stars: 2 };
+    const u = () => ({ backpackItems: { 'card:me': 5, 'card:l1': 1, 'card:l2': 3, 'card:e1': 4 } });
+
+    it('на звезду их столько же, сколько звёзд', () => {
+      assert.equal(starUpOtherCards({ stars: 1 }), 1);
+      assert.equal(starUpOtherCards({ stars: 4 }), 4);
+    });
+
+    it('верный выбор проходит', () => {
+      const r = checkStarUpOtherCards(u(), hero, { l1: 1, l2: 1 }, opts(2));
+      assert.deepEqual(r, { ok: true, cards: { l1: 1, l2: 1 } });
+    });
+
+    it('мало, чужая редкость, карта самого героя, больше, чем есть — отказ', () => {
+      assert.equal(checkStarUpOtherCards(u(), hero, { l2: 1 }, opts(2)).code, 'NEED_OTHER_CARDS');
+      assert.equal(checkStarUpOtherCards(u(), hero, undefined, opts(1)).code, 'NEED_OTHER_CARDS');
+      assert.equal(checkStarUpOtherCards(u(), hero, { e1: 2 }, opts(2)).code, 'OTHER_CARD_RARITY');
+      assert.equal(checkStarUpOtherCards(u(), hero, { me: 2 }, opts(2)).code, 'SAME_HERO_CARD');
+      assert.equal(checkStarUpOtherCards(u(), hero, { l1: 2 }, opts(2)).code, 'OTHER_CARD_COUNT');
+    });
   });
 
   it('heroProgressionCosts returns null crystals for maxed skills', () => {

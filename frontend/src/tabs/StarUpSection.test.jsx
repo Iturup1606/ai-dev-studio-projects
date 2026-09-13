@@ -1,42 +1,71 @@
-// Раздел «Звёзды» (2026-09-13, баг владельца: «добавили пыль, а ты убрал
-// карты — надо чтоб было карты плюс пыль»). Звезда стоит И карты героя, И пыль:
-// обе цены приходят с сервера (hero.progression.starUpCards / starUpCost), и
-// кнопка открыта только когда хватает того и другого.
+// Раздел «Звёзды» (2026-09-13, владелец): звезда = карты этого героя + столько
+// же карт ДРУГИХ героев той же редкости (выбирает игрок) + пыль. Все цены и
+// редкость приходят с сервера (hero.progression), кнопка открыта, только когда
+// хватает всего и выбрано ровно нужное число «других» карт.
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 
 import { StarUpSection } from './HeroesTab';
 import { I18nProvider } from '../i18n';
+import { HEROES_CATALOG, normalizeHeroRarity } from '../data/heroesCatalog';
+
+const epics = HEROES_CATALOG.filter((h) => normalizeHeroRarity(h.rarity) === 'epic');
+const notEpic = HEROES_CATALOG.find((h) => normalizeHeroRarity(h.rarity) !== 'epic');
+const [me, a, b] = epics;
 
 const hero = {
-  uid: 'h1', templateId: 't1', stars: 2, maxStars: 5,
-  progression: { starUpCost: 120, starUpCards: 2 },
+  uid: 'h1', templateId: me.templateId, rarity: 'epic', stars: 2, maxStars: 10,
+  progression: { starUpCost: 300, starUpCards: 2, starUpOtherCards: 2, starUpOtherRarity: 'epic' },
 };
-const wrap = (props) => render(
-  <I18nProvider><StarUpSection hero={hero} onStarUp={() => {}} {...props} /></I18nProvider>,
+const backpack = { [me.templateId]: 2, [a.templateId]: 5, [b.templateId]: 1, [notEpic.templateId]: 9 };
+const wrap = (props = {}) => render(
+  <I18nProvider>
+    <StarUpSection hero={hero} heroDust={1000} backpackCount={2} cardBackpack={backpack} onStarUp={() => {}} {...props} />
+  </I18nProvider>,
 );
+const mainButton = () => screen.getByRole('button', { name: /3★/ });
+const cards = (container) => [...container.querySelectorAll('.star-up-pick__card')];
 
-describe('StarUpSection: карты + пыль', () => {
-  it('хватает карт и пыли — кнопка открыта, обе цены видны', () => {
-    const { container } = wrap({ heroDust: 500, backpackCount: 2 });
-    expect(screen.getByRole('button').disabled).toBe(false);
-    expect(container.textContent).toMatch(/2 \((есть|have) 2\)/);
-    expect(container.textContent).toMatch(/120 \((есть|have) 500\)/);
+describe('StarUpSection: карты героя + карты других героев той же редкости + пыль', () => {
+  it('в выборе — только другие герои той же редкости', () => {
+    const { container } = wrap();
+    expect(cards(container)).toHaveLength(2);
   });
 
-  it('пыли хватает, карт нет — кнопка закрыта', () => {
-    wrap({ heroDust: 500, backpackCount: 1 });
-    expect(screen.getByRole('button').disabled).toBe(true);
+  it('пока не выбраны другие карты — кнопка закрыта; выбрал ровно нужное — открыта', () => {
+    const { container } = wrap();
+    expect(mainButton().disabled).toBe(true);
+    const [ca, cb] = cards(container);
+    fireEvent.click(ca);
+    expect(mainButton().disabled).toBe(true);
+    fireEvent.click(cb);
+    expect(mainButton().disabled).toBe(false);
   });
 
-  it('карты есть, пыли мало — кнопка закрыта', () => {
-    wrap({ heroDust: 50, backpackCount: 5 });
-    expect(screen.getByRole('button').disabled).toBe(true);
+  it('больше нужного не набрать: лишнее нажатие сбрасывает карту', () => {
+    const { container } = wrap();
+    const [ca] = cards(container);
+    fireEvent.click(ca);
+    fireEvent.click(ca);
+    expect(mainButton().disabled).toBe(false);
+    fireEvent.click(ca);
+    expect(mainButton().disabled).toBe(true);
   });
 
-  it('кнопки «разобрать в пыль» в разделе нет — она сжигала бы нужные карты', () => {
-    wrap({ heroDust: 500, backpackCount: 5 });
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+  it('выбраны другие карты, но мало карт героя или пыли — кнопка закрыта', () => {
+    const { container, unmount } = wrap({ backpackCount: 1 });
+    cards(container).forEach((c) => fireEvent.click(c));
+    expect(mainButton().disabled).toBe(true);
+    unmount();
+    const second = wrap({ heroDust: 10 });
+    cards(second.container).forEach((c) => fireEvent.click(c));
+    expect(mainButton().disabled).toBe(true);
+  });
+
+  it('нет подходящих карт — выбора нет, кнопка закрыта', () => {
+    const { container } = wrap({ cardBackpack: { [me.templateId]: 2, [notEpic.templateId]: 3 } });
+    expect(cards(container)).toHaveLength(0);
+    expect(mainButton().disabled).toBe(true);
   });
 });

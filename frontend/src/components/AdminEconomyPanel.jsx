@@ -1296,10 +1296,10 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
         <div className="admin-summon__starcap" style={{ marginTop: 16, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.12)' }}>
           <h3>Откат звёзд с бага «только пыль» (13.09)</h3>
           <p>
-            13.09 с 12:53 МСК звезду можно было поднять за одну пыль, без карт героя. Кнопка снимает у всех игроков
-            именно эти звёзды (по журналу списаний, не ниже 1★) и <b>возвращает пыль</b>, заплаченную за них.
-            Честные звёзды — до бага и после исправления — не трогаются. Вошедшим в игру откат делается сам;
-            кнопка нужна для тех, кто не заходит.
+            13.09 с 12:53 МСК звезду можно было поднять за одну пыль, без карт, а с 14:41 — без карт других героев
+            той же редкости. Кнопка снимает у всех игроков именно эти звёзды (по журналу списаний, не ниже 1★) и
+            <b> возвращает всё, что за них взято</b> — пыль и карты героя. Звёзды по правильной цене и до бага не
+            трогаются. Вошедшим в игру откат делается сам; кнопка нужна для тех, кто не заходит.
           </p>
           <div className="admin-economy__row" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" disabled={starBugBusy} onClick={() => runStarBug(true)}>Проверить (dry-run)</button>
@@ -1321,7 +1321,7 @@ export default function AdminEconomyPanel({ onLogout, onSessionLost }) {
                 <ul className="admin-summon__meta" style={{ margin: '4px 0 0', paddingLeft: 18 }}>
                   {starBug.affected.map((a) => (
                     <li key={a.id}>
-                      {a.name || a.id}: {a.heroes.map((h) => `${h.templateId} ${h.from}★→${h.to}★ (+${fmt(h.dust)} пыли)`).join(', ')}
+                      {a.name || a.id}: {a.heroes.map((h) => `${h.templateId} ${h.from}★→${h.to}★ (+${fmt(h.dust)} пыли${h.cards ? `, +${fmt(h.cards)} карт` : ''})`).join(', ')}
                     </li>
                   ))}
                 </ul>

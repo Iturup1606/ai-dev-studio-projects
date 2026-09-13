@@ -19,6 +19,7 @@
  */
 
 const { defaultStatLevels } = require('./hero-stats');
+const { backpackCount } = require('./backpack');
 
 /**
  * Сколько и чего нужно для перехода на следующую звезду.
@@ -115,7 +116,49 @@ function fusionCandidates(user, targetHero, { rarityOf = null } = {}) {
   return { same, others };
 }
 
+/**
+ * «Другие» карты за звезду (2026-09-13, владелец: «было 1 карта одинаковая и
+ * плюс любая другая карта той же редкости, выше звезда — больше карт»).
+ * Кроме карт самого героя звезда берёт столько же карт ДРУГИХ героев той же
+ * редкости — какие именно, выбирает игрок (rawCards: { templateId: count }).
+ * Правило то же, что у прежнего слияния (otherRarity), только без живых героев.
+ *
+ * @returns {{ ok: true, cards: Record<string, number> } | { ok: false, code: string, error: string, need?: number, have?: number }}
+ */
+function checkStarUpOtherCards(user, hero, rawCards, { need, rarity, rarityOf }) {
+  const src = rawCards && typeof rawCards === 'object' && !Array.isArray(rawCards) ? rawCards : {};
+  const cards = {};
+  let given = 0;
+  for (const [tpl, raw] of Object.entries(src)) {
+    const count = Math.max(0, Math.floor(Number(raw) || 0));
+    if (!count) continue;
+    if (tpl === hero.templateId) {
+      return { ok: false, code: 'SAME_HERO_CARD', error: 'Карты этого героя уже идут в цену звезды' };
+    }
+    if (rarity && rarityOf(tpl) !== rarity) {
+      return { ok: false, code: 'OTHER_CARD_RARITY', error: 'Отдать можно только карты той же редкости' };
+    }
+    const have = backpackCount(user, 'card', tpl);
+    if (have < count) {
+      return { ok: false, code: 'OTHER_CARD_COUNT', error: `Карт всего ${have}, а выбрано ${count}` };
+    }
+    cards[tpl] = count;
+    given += count;
+  }
+  if (given !== need) {
+    return {
+      ok: false,
+      code: 'NEED_OTHER_CARDS',
+      error: `Нужно отдать ${need} карт(ы) других героев той же редкости, выбрано ${given}`,
+      need,
+      have: given,
+    };
+  }
+  return { ok: true, cards };
+}
+
 module.exports = {
+  checkStarUpOtherCards,
   fusionRequirements,
   canSacrifice,
   fusionCandidates,

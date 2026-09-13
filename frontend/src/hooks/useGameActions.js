@@ -183,9 +183,10 @@ export function useGameActions(ctx) {
     return data;
   }, [userId, setUser]);
 
-  const handleStarUp = useCallback(async (heroUid) => {
+  // otherCards — выбранные карты других героев той же редкости { templateId: count }.
+  const handleStarUp = useCallback(async (heroUid, otherCards = {}) => {
     try {
-      const data = await api('/api/hero/star-up', { userId, heroUid });
+      const data = await api('/api/hero/star-up', { userId, heroUid, otherCards });
       setUser(data.user);
     } catch (e) { setError(normalizeAppError(e, t)); }
   }, [userId, t, setUser, setError]);

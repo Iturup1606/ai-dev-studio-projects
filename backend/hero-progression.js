@@ -7,6 +7,7 @@ const {
   skillUpgradeCostOptions,
   starUpCost,
   starUpCards,
+  starUpOtherCards,
   fusionDustCost,
   fusionDustTopUpCrystals,
 } = require('./economy');
@@ -79,6 +80,10 @@ function heroProgressionCosts(h, user) {
     skillCosts,
     starUpCost: starUpCost(h),
     starUpCards: starUpCards(h),
+    // Сколько карт других героев и какой редкости — клиент только показывает
+    // и даёт выбрать, проверяет сервер (checkStarUpOtherCards).
+    starUpOtherCards: starUpOtherCards(h),
+    starUpOtherRarity: String(h.rarity || '').toLowerCase() || null,
     fusionDustCost: fuseDust,
     fusionDustTopUpCrystals: fusionDustTopUpCrystals(fuseDustShort),
     labDiscountPct: Math.round(labDiscount * 100),
