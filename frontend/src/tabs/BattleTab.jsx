@@ -78,7 +78,6 @@ import {
   layeredSceneBgStyle,
   squadFromBattleTeam,
   battleTeamFromSquad,
-  heroCanCommand,
 } from '../app/gameUiShared';
 
 const GUILD_BOSS_ART = '/images/alliance/boss/varkhan-battle.webp';
@@ -999,11 +998,10 @@ function DefenseSquadPicker({ state, battleTeam, heroes, userId, onUserUpdate, t
             </span>
             {Array.from({ length: max }, (_, slot) => {
               const h = byUid.get(squad[slot]);
-              // Танк/саппорт на месте командира усиливает себя и командира, а не весь отряд.
-              const selfCmd = slot === 1 && h && !heroCanCommand(h.combatRole || h.role);
+              // Строй [ПЕРЕДНИЙ] [КОМАНДИР] [ОПОРА] — как в отрядах героев.
               const slotBadge = (
-                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : slot === 1 ? (selfCmd ? 'selfcmd' : 'commander') : 'back'}`}>
-                  {t(slot === 0 ? 'heroes.line.front' : slot === 1 ? (selfCmd ? 'heroes.line.selfCommander' : 'heroes.line.commander') : 'heroes.line.back')}
+                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : slot === 1 ? 'commander' : 'pillar'}`}>
+                  {t(slot === 0 ? 'heroes.line.front' : slot === 1 ? 'heroes.line.commander' : 'heroes.line.back')}
                 </span>
               );
               if (!h) {

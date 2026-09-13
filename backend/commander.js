@@ -48,8 +48,27 @@ function isSupportRole(role) {
  * Механически место остаётся тыловым (formation.js: +15% урона, достают ассасины).
  */
 const COMMANDER_SLOT = 1;
+/**
+ * Место «ОПОРА» (2026-09-13, решение владельца: «одно место — фиксированный
+ * командир, другое — саппорт; если командир встаёт в клетку саппорта, его
+ * усиление командиру не работает»). Строй: [ПЕРЕДНИЙ] [КОМАНДИР] [ОПОРА].
+ * Вторую характеристику пассивки «себе и командиру» танк или саппорт даёт
+ * только отсюда; атакер на этом месте её не даёт (у него командирская часть,
+ * а она работает лишь на месте командира). Механически место тыловое.
+ */
+const SUPPORT_SLOT = 2;
 
 const hasFormationSlot = (f) => f && f.formationSlot != null && Number.isFinite(Number(f.formationSlot));
+
+/**
+ * Стоит ли боец на месте опоры. Отряд без расстановки (враги PvE, башня) —
+ * прежнее правило: бонус «себе и командиру» даёт любой не командир.
+ */
+function onSupportSlot(team, f) {
+  const list = Array.isArray(team) ? team : [];
+  if (!list.some(hasFormationSlot)) return true;
+  return hasFormationSlot(f) && Number(f.formationSlot) === SUPPORT_SLOT;
+}
 
 function designateCommander(team) {
   const list = Array.isArray(team) ? team : [];
@@ -82,6 +101,8 @@ function heroCanCommand(hero) {
 
 module.exports = {
   COMMANDER_SLOT,
+  SUPPORT_SLOT,
+  onSupportSlot,
   COMMANDER_ROLES,
   SUPPORT_ROLES,
   isCommanderRole,

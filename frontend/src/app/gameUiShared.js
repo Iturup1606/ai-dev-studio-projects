@@ -473,6 +473,16 @@ export function commanderUidOfSquad(slots, roleByUid) {
   const uid = (slots || [])[COMMANDER_SLOT];
   return uid && heroCanCommand(roleByUid(uid)) ? uid : null;
 }
+/**
+ * Место «ОПОРА» — третий слот (зеркало backend/commander.js SUPPORT_SLOT).
+ * Бонус «себе и командиру» даёт только танк или саппорт на этом месте; атакер
+ * здесь его не даёт, а танк на другом месте — тоже.
+ */
+export const SUPPORT_SLOT = 2;
+export function pillarUidOfSquad(slots, roleByUid) {
+  const uid = (slots || [])[SUPPORT_SLOT];
+  return uid && !heroCanCommand(roleByUid(uid)) ? uid : null;
+}
 
 /** Порядок рядов фильтров и их подписи. */
 export const CODEX_FILTER_GROUPS = [

@@ -13,6 +13,9 @@ export default function ArenaHeroCard({
   hero = {},
   name, rarity, portrait, fallbackPortrait, classLabel, level, stars, passiveIcon,
   inTeam, upgradable, selected, locked, onClick, isCommander, commanderLabel,
+  // «Опора» (13.09, владелец): танк/саппорт на месте опоры (третий слот)
+  // усиливает себя и командира — своя метка на месте короны командира.
+  isAide, aideLabel, aideHint,
 }) {
   const r = String(rarity || hero.rarity || 'common').toLowerCase();
   const frame = FRAME[r] || 'frame_blue';
@@ -35,7 +38,8 @@ export default function ArenaHeroCard({
       {locked ? <div style={{ position: 'absolute', inset: 0, zIndex: 4, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 26, color: '#cbd5e6', textShadow: '0 2px 4px #000' }}>🔒</div> : null}
       <img className="frame" src={`/images/battle-arena/ui/${frame}.png`} alt="" />
       {isCommander ? <div className="hcmd" title={commanderLabel || 'Commander'}>👑</div> : null}
-      {cls ? <div className={`htag${isCommander ? ' htag--cmd' : ''}`}>{cls}</div> : null}
+      {isAide && !isCommander ? <div className="haide" title={aideHint || aideLabel}>🛡 {aideLabel}</div> : null}
+      {cls ? <div className={`htag${isCommander ? ' htag--cmd' : ''}${isAide && !isCommander ? ' htag--aide' : ''}`}>{cls}</div> : null}
       {upgradable ? <div className="hbang">!</div> : null}
       {inTeam ? <div className="hassign">In Team</div> : null}
       {pIco ? <div className="hskill"><img src={pIco} alt="" onError={(e) => { e.target.style.display = 'none'; }} /></div> : null}

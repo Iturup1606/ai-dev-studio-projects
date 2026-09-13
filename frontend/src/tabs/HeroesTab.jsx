@@ -89,7 +89,7 @@ import {
   ownedHeroForCodex,
   RARITY_STARS,
   commanderUidOfSquad,
-  heroCanCommand,
+  pillarUidOfSquad,
 } from '../app/gameUiShared';
 
 const BattleScene = lazy(() => import('../components/BattleScene'));
@@ -1339,12 +1339,12 @@ export default function HeroesTab({
               // 1.9.40: слот 0 — передний, он принимает удары. Подпись
               // обязательна: без неё игрок не догадается, что расстановка вообще
               // на что-то влияет, и строй снова станет декорацией.
-              // Танк/саппорт на месте командира — не командир: он усиливает себя
-              // и командира, поэтому вместо «КОМАНДИР» — «СЕБЕ И КОМАНДИРУ».
-              const selfCmd = slot === 1 && h && !heroCanCommand(roleByUid(h.uid));
+              // 2026-09-13: строй [ПЕРЕДНИЙ] [КОМАНДИР] [ОПОРА] — места
+              // фиксированные; бонус «себе и командиру» — только с места опоры.
+              const pillarUid = pillarUidOfSquad(squads[i], roleByUid);
               const slotBadge = (
-                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : slot === 1 ? (selfCmd ? 'selfcmd' : 'commander') : 'back'}`}>
-                  {t(slot === 0 ? 'heroes.line.front' : slot === 1 ? (selfCmd ? 'heroes.line.selfCommander' : 'heroes.line.commander') : 'heroes.line.back')}
+                <span className={`squad-card__line squad-card__line--${slot === 0 ? 'front' : slot === 1 ? 'commander' : 'pillar'}`}>
+                  {t(slot === 0 ? 'heroes.line.front' : slot === 1 ? 'heroes.line.commander' : 'heroes.line.back')}
                 </span>
               );
               if (!h) {
@@ -1381,6 +1381,9 @@ export default function HeroesTab({
                     stars={h.stars}
                     isCommander={h.uid === commanderUid}
                     commanderLabel={t('heroes.commander')}
+                    isAide={h.uid === pillarUid}
+                    aideLabel={t('heroes.line.back')}
+                    aideHint={t('heroes.aideHint')}
                   />
                 </div>
               );

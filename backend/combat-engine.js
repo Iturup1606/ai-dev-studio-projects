@@ -2,7 +2,7 @@
  * Core PvE/PvP battle simulation — shared by server and balance tools.
  */
 const { resolveSkillFx, OFFENSIVE_STATUSES } = require('./battle-effects');
-const { designateCommander, isCommanderRole, isSupportRole } = require('./commander');
+const { designateCommander, isCommanderRole, isSupportRole, onSupportSlot } = require('./commander');
 // Одно правило выбора основного стата на оба калькулятора мощи — иначе они
 // снова разъедутся (см. комментарий в estimateBattlerPower).
 // Общий делитель урона — одна ручка на длину боя, см. combat-scale.js.
@@ -183,7 +183,8 @@ function catalogFx(fx, skill) {
 // характеристика, что пассивка даёт самому герою (атака, защита, здоровье или
 // крит), уходит отряду:
 //   — герой-командир: всем союзникам, доля commanderShare от его значения;
-//   — не командир: себе и командиру, доля followerShare (командира нет — себе).
+//   — не командир: себе и командиру, доля followerShare (командира нет — себе);
+//     с 2026-09-13 в отряде со строем — только с места «ОПОРА» (SUPPORT_SLOT).
 // Значение растёт с уровнем пассивки — тем же множителем, что и сама пассивка.
 const LEADERSHIP = require('../shared/passives.json').leadership;
 function applyStatBonus(f, stat, x) {
@@ -215,6 +216,9 @@ function applyCommanderAura(team, commander) {
       const x = f.leaderValue * LEADERSHIP.commanderShare;
       for (const al of team) { if (al) { applyStatBonus(al, f.leaderStat, x); al.commanderAura = true; } }
     } else {
+      // 2026-09-13: «себе и командиру» — только с места «ОПОРА» (commander.js
+      // SUPPORT_SLOT); отряд без расстановки — прежнее правило.
+      if (!onSupportSlot(team, f)) continue;
       const x = f.leaderValue * LEADERSHIP.followerShare;
       applyStatBonus(f, f.leaderStat, x);
       if (commander && commander !== f) applyStatBonus(commander, f.leaderStat, x);

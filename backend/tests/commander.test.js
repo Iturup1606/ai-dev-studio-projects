@@ -6,7 +6,7 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  designateCommander, isCommanderRole, isSupportRole, heroCanCommand,
+  designateCommander, isCommanderRole, isSupportRole, heroCanCommand, SUPPORT_SLOT, onSupportSlot,
 } = require('../commander');
 const { applyCommanderAura, LEADERSHIP } = require('../combat-engine');
 
@@ -137,5 +137,57 @@ describe('место «КОМАНДИР» в строю', () => {
   it('отряд без расстановки (враги PvE) — прежнее правило', () => {
     const team = [{ name: 'T', role: 'tank' }, { name: 'M', role: 'mage' }];
     assert.equal(designateCommander(team)?.name, 'M');
+  });
+});
+
+// 2026-09-13 (решение владельца): «одно место — фиксированный командир, другое —
+// саппорт; если командир встаёт в клетку саппорта, его усиление командиру не
+// работает». Строй [ПЕРЕДНИЙ] [КОМАНДИР] [ОПОРА].
+describe('место «ОПОРА» в строю', () => {
+  const mk = (name, role, formationSlot, leaderStat, leaderValue) => ({
+    uid: name, name, role, formationSlot, leaderStat, leaderValue, maxHp: 1000, curHp: 1000,
+  });
+  const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} ≠ ${b}`);
+
+  it('место опоры — третий слот', () => {
+    assert.equal(SUPPORT_SLOT, 2);
+  });
+
+  it('танк на месте опоры усиливает себя и командира', () => {
+    const team = [mk('A', 'cavalry', 0), mk('M', 'mage', 1), mk('T', 'tank', 2, 'passiveDef', 0.14)];
+    const cmd = designateCommander(team);
+    applyCommanderAura(team, cmd);
+    const x = 0.14 * LEADERSHIP.followerShare;
+    close(team[2].passiveDefPct, x, 'опора себе');
+    close(cmd.passiveDefPct, x, 'командиру');
+    assert.ok(!team[0].passiveDefPct, 'переднему — нет');
+  });
+
+  it('танк не на месте опоры бонуса «себе и командиру» не даёт', () => {
+    const team = [mk('T', 'tank', 0, 'passiveDef', 0.14), mk('M', 'mage', 1), mk('C', 'cavalry', 2)];
+    applyCommanderAura(team, designateCommander(team));
+    team.forEach((f) => assert.ok(!f.passiveDefPct, `${f.name}: лишний бонус`));
+  });
+
+  it('атакер на месте опоры ничего не даёт', () => {
+    const team = [mk('T', 'tank', 0), mk('M', 'mage', 1), mk('C', 'cavalry', 2, 'passiveAtk', 0.2)];
+    const cmd = designateCommander(team);
+    applyCommanderAura(team, cmd);
+    assert.equal(cmd.name, 'M');
+    team.forEach((f) => assert.ok(!(f.commanderDmgMult > 1), `${f.name}: лишний бонус`));
+  });
+
+  it('своя прибавка танка всему отряду работает с любого места', () => {
+    const team = [{ ...mk('T', 'tank', 0), teamStat: 'passiveDef', teamValue: 0.12 }, mk('M', 'mage', 1), mk('C', 'cavalry', 2)];
+    applyCommanderAura(team, designateCommander(team));
+    team.forEach((f) => close(f.passiveDefPct, 0.12, `${f.name}: защита от танка`));
+  });
+
+  it('отряд без расстановки (враги PvE) — «себе и командиру» у любого не командира', () => {
+    const team = [mk('T', 'tank', undefined, 'passiveDef', 0.1), mk('M', 'mage')];
+    const cmd = designateCommander(team);
+    applyCommanderAura(team, cmd);
+    close(cmd.passiveDefPct, 0.1 * LEADERSHIP.followerShare, 'командиру');
+    assert.equal(onSupportSlot(team, team[0]), true);
   });
 });
