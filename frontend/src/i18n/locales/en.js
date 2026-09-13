@@ -239,7 +239,7 @@ export default {
   heroes: {
     makeBattleSquad: 'Set as battle squad',
     activateError: 'Could not switch squad',
-    line: { front: 'FRONT', commander: 'COMMANDER', back: 'BACK', hint: 'Slot one is the front line: it takes the hits (+durability, −damage). Slot two is the commander: their commander passive boosts the whole squad. Commander and back deal more, but assassins can reach them.' },
+    line: { front: 'FRONT', commander: 'COMMANDER', selfCommander: 'SELF + COMMANDER', back: 'BACK', hint: 'The first slot is the front: it takes the hits (+survival, −damage). The second is the commander spot: a mage or attacker here buffs the whole squad, a tank or support buffs itself and the commander. The commander and the back row hit harder, but assassins reach them.' },
     commander: 'COMMANDER',
     commanderHint: 'The commander (a mage or an attacker) buffs the whole squad. Tanks and supports buff themselves and the commander.',
     pickerTitle: 'Pick a hero — Squad {n}',

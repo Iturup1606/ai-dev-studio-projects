@@ -462,13 +462,16 @@ export const COMMANDER_ROLES = new Set(['mage', 'cavalry', 'assassin', 'archer']
 export function heroCanCommand(role) {
   return COMMANDER_ROLES.has(String(role || '').toLowerCase());
 }
-/** uid командира отряда по списку слотов (uid|null) и функции роли по uid. */
+/**
+ * Место командира — средний слот (зеркало backend/commander.js COMMANDER_SLOT).
+ * Командир — только маг или атакер НА ЭТОМ МЕСТЕ; танк или саппорт там
+ * усиливает себя и командира, а командира в отряде тогда нет. Раньше здесь
+ * брался первый маг/атакер в любом слоте, и корона стояла не у того героя.
+ */
+export const COMMANDER_SLOT = 1;
 export function commanderUidOfSquad(slots, roleByUid) {
-  for (const uid of slots || []) {
-    if (!uid) continue;
-    if (heroCanCommand(roleByUid(uid))) return uid;
-  }
-  return null;
+  const uid = (slots || [])[COMMANDER_SLOT];
+  return uid && heroCanCommand(roleByUid(uid)) ? uid : null;
 }
 
 /** Порядок рядов фильтров и их подписи. */

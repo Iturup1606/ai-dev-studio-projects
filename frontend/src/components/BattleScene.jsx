@@ -31,7 +31,7 @@ import BattleOutcomePanel from './BattleOutcomePanel';
 import { outcomeModeLabel } from '../utils/battleOutcome';
 import { entrySkillName, buildBattleNameResolver } from '../utils/battleLog';
 import { heroBattleSpriteUrl, isBattleArtUrl, HERO_LOCAL, HEROES_CATALOG } from '../data/heroesCatalog';
-import { heroCanCommand } from '../app/gameUiShared';
+import { heroCanCommand, COMMANDER_SLOT } from '../app/gameUiShared';
 import { arenaLayoutStyle } from '../utils/battleArenaLayouts';
 import { initVfx, playVfx, playVfxOnEach, playVfxTravel, playVfxDecal, playVfxFlash, playVfxGlow, configureVfx } from '../utils/vfx';
 import { skillFxFor, basicAttackFx } from '../utils/battleVfxMap';
@@ -490,16 +490,22 @@ function renderTeamSlots(team, side, hpMap, heroesCatalog, heroAssets, ctx, enem
   // Per-unit state (HP, damage floats, FX) is keyed by the unique combatantId so
   // two same-named units on a side never collide. Fall back to name for older logs.
   const keyOf = (h) => h.combatantId || h.name;
-  // Командир стороны — ближайший к первому слоту атакующий (зеркало
-  // backend/commander.js). Считаем на клиенте: метка бойца в бой не сериализуется.
+  // Командир стороны — зеркало backend/commander.js: в отряде со строем это
+  // маг или атакер НА МЕСТЕ КОМАНДИРА (средний слот); танк или саппорт там
+  // командиром не становится — корона не рисуется. У отрядов без разметки
+  // строя (враги PvE) — прежнее правило: ближайший к первому слоту атакующий.
+  // Считаем на клиенте: метка бойца в бой не сериализуется.
   const roleOfUnit = (h) => {
     const cat = (heroesCatalog || []).find((c) => c.templateId === h.templateId);
     return String(h.combatRole || cat?.combatRole || h.role || '').toLowerCase();
   };
-  const commanderUnit = [...units]
-    .filter((h) => heroCanCommand(roleOfUnit(h)))
-    .sort((x, y) => (Number.isFinite(x.formationSlot) ? x.formationSlot : 99)
-      - (Number.isFinite(y.formationSlot) ? y.formationSlot : 99))[0] || null;
+  const hasFormation = units.some((h) => Number.isFinite(h.formationSlot));
+  const commanderUnit = hasFormation
+    ? (units.find((h) => h.formationSlot === COMMANDER_SLOT && heroCanCommand(roleOfUnit(h))) || null)
+    : ([...units]
+      .filter((h) => heroCanCommand(roleOfUnit(h)))
+      .sort((x, y) => (Number.isFinite(x.formationSlot) ? x.formationSlot : 99)
+        - (Number.isFinite(y.formationSlot) ? y.formationSlot : 99))[0] || null);
   const commanderKey = commanderUnit ? keyOf(commanderUnit) : null;
   const hpOf = (h) => (hpMap[keyOf(h)] ?? h.maxHp);
   const living = units.filter((h) => hpOf(h) > 0);

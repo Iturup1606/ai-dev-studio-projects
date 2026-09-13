@@ -239,7 +239,7 @@ export default {
   heroes: {
     makeBattleSquad: '设为出战小队',
     activateError: '无法切换小队',
-    line: { front: '前排', commander: '队长', back: '后排', hint: '第一个格子是前排：承受攻击（+耐久，−伤害）。第二个格子是队长：其队长被动强化全队。队长和后排伤害更高，但会被刺客突破。' },
+    line: { front: '前排', commander: '队长', selfCommander: '自身与指挥官', back: '后排', hint: '第一格为前排：承受伤害（+生存，−伤害）。第二格为指挥位：法师或输出在此增益全队，坦克或辅助则增益自身与指挥官。指挥位与后排伤害更高，但会被刺客突袭。' },
     commander: '指挥官',
     commanderHint: '指挥官（法师或输出）增益全队。坦克和辅助则增益自己和指挥官。',
     pickerTitle: '选择英雄 — 队伍 {n}',
